@@ -1,0 +1,41 @@
+const els = {};
+const fs = require("fs"),
+  vm = require("vm"),
+  THREE = require("./three.min.js");
+let ctx = {
+  THREE: {
+    ...THREE,
+    WebGLRenderer: class {
+      setPixelRatio() {}
+      setSize() {}
+      render(scene) {
+        scene.traverse((o) => {
+          if (o.isMesh && !o.material) throw Error("Missing material");
+        });
+      }
+    },
+  },
+  document: {
+    body: { prepend() {}, classList: { toggle() {} } },
+    getElementById(id) {
+      return (els[id] ??= { style: {}, dataset: {}, blur() {} });
+    },
+  },
+  performance,
+  innerWidth: 1000,
+  innerHeight: 650,
+  devicePixelRatio: 1,
+  navigator: {},
+  window: {},
+  requestAnimationFrame() {},
+  onresize: null,
+  onkeydown: null,
+  onkeyup: null,
+  onblur: null,
+  oncontextmenu: null,
+  console,
+};
+vm.runInNewContext(
+  fs.readFileSync("game.js", "utf8") + fs.readFileSync("route.test.js", "utf8"),
+  ctx,
+);

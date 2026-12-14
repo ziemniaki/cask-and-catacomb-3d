@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
+    />
+    <title>Cask & Catacomb 3D • The Astral Heist</title>
+    <link rel="icon" href="item_vaultrelic.png" />
+    <style>
+      * {
+        box-sizing: border-box;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      body {
+        margin: 0;
+        background: #191633;
+        color: #fff4d6;
+        font:
+          bold 16px Georgia,
+          serif;
+        text-shadow: 0 2px 3px #160e29;
+        overflow: hidden;
+      }
+      canvas,
+      #ui,
+      #veil {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      #veil {
+        background:
+          linear-gradient(90deg, #130e2efc 0%, #1d103cd6 27%, #24143b00 68%),
+          linear-gradient(transparent 65%, #130c2a99);
+        display: flex;
+        align-items: center;
+      }
+      #menu {
+        text-align: center;
+        width: 53%;
+        padding: 2vw;
+        position: relative;
+      }
+      h1 {
+        font-size: min(7vw, 12vh);
+        line-height: 0.91;
+        letter-spacing: -0.05em;
+        margin: 0.2em 0 0.28em;
+        text-transform: uppercase;
+        filter: drop-shadow(0 3px #8f421f) drop-shadow(0 4px #34132b)
+          drop-shadow(0 6px 6px #140724);
+      }
+      h1 span {
+        display: block;
+        color: #ffdc84;
+        background: linear-gradient(
+          #fffde3 14%,
+          #ffda88 54%,
+          #ed9136 57%,
+          #ffde81 94%
+        );
+        background-clip: text;
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        text-shadow: none;
+      }
+      h1 span:first-child {
+        font-size: 1.28em;
+      }
+      small,
+      b,
+      button,
+      #hint,
+      #toast,
+      #boss {
+        font:
+          800 clamp(11px, 1.4vw, 16px) system-ui,
+          sans-serif;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+      small {
+        color: #ffdc91;
+        letter-spacing: 0.27em;
+        display: block;
+      }
+      #crest {
+        font-size: min(5vw, 7vh);
+        color: #ffd26e;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+      }
+      #crest:before,
+      #crest:after {
+        content: "";
+        width: 22%;
+        height: 2px;
+        background: linear-gradient(90deg, transparent, #ffdb8b);
+      }
+      #crest:after {
+        transform: rotate(180deg);
+      }
+      #sub {
+        font-size: min(2vw, 4vh);
+        letter-spacing: 0.21em;
+      }
+      p {
+        line-height: 1.45;
+        font-weight: 400;
+        font-size: clamp(15px, 1.5vw, 22px);
+        margin: 3vh auto;
+        max-width: 29em;
+      }
+      button {
+        color: #fff3d4;
+        cursor: pointer;
+        background: #281a3ddd;
+        border: 1px solid #ffdb95ab;
+        text-shadow: inherit;
+        border-radius: 10px;
+        padding: 10px;
+      }
+      #go {
+        background: linear-gradient(#ffeb9e, #ffb638 55%, #eb8021);
+        color: #421924;
+        font-size: clamp(14px, 1.6vw, 21px);
+        text-shadow: 0 1px #fff5a8;
+        padding: 0.74em 2em;
+        border: 2px solid #fff1b7;
+        border-radius: 4px;
+        box-shadow:
+          0 0 0 3px #672b24,
+          0 6px #401a2a,
+          0 8px 24px #100620;
+        transform: skew(-6deg);
+      }
+      button:active,
+      #go:hover {
+        filter: brightness(1.16);
+      }
+      #guide {
+        margin: 3.5vh auto 0;
+        color: #ffeccc;
+        font: 600 clamp(11px, 1.13vw, 16px)/1.8 system-ui;
+      }
+      #icons {
+        position: fixed;
+        right: max(14px, env(safe-area-inset-right));
+        top: max(14px, env(safe-area-inset-top));
+        display: flex;
+        gap: 8px;
+      }
+      #icons button {
+        width: 42px;
+        height: 42px;
+        font-size: 18px;
+        padding: 0;
+      }
+      #stats {
+        position: absolute;
+        left: max(16px, env(safe-area-inset-left));
+        top: max(14px, env(safe-area-inset-top));
+        font-size: 22px;
+      }
+      #stats div {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 4px;
+      }
+      img {
+        image-rendering: pixelated;
+        width: 28px;
+        filter: drop-shadow(0 2px 1px #1e0e22);
+      }
+      meter {
+        width: 115px;
+        height: 20px;
+        accent-color: #e42c46;
+      }
+      #place,
+      #hint,
+      #toast,
+      #boss {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        text-align: center;
+        white-space: nowrap;
+      }
+      #place {
+        top: max(15px, env(safe-area-inset-top));
+        font-size: clamp(19px, 2.4vw, 32px);
+        filter: drop-shadow(0 2px 4px #100b23);
+      }
+      #place small {
+        font-size: 11px;
+      }
+      #hint,
+      #toast,
+      #boss {
+        background: #1b122edb;
+        border: 1px solid #eabe7d99;
+        border-radius: 5px;
+        padding: 8px 14px;
+        letter-spacing: 0.05em;
+        font-size: clamp(10px, 1.25vw, 15px);
+      }
+      #hint {
+        bottom: max(4vh, env(safe-area-inset-bottom));
+      }
+      #toast,
+      #boss {
+        top: 15%;
+        color: #ffdfa1;
+      }
+      #boss {
+        top: 12%;
+        color: white;
+      }
+      #boss meter {
+        display: block;
+        width: 100%;
+      }
+      #pad {
+        display: none;
+        position: absolute;
+        inset: auto max(20px, env(safe-area-inset-right))
+          max(18px, env(safe-area-inset-bottom))
+          max(20px, env(safe-area-inset-left));
+        height: 155px;
+      }
+      #pad > * {
+        position: absolute;
+        border-radius: 50%;
+        border: 2px solid #fff3;
+        background: #23143380;
+        box-shadow: inset 0 0 16px #ffe4ab38;
+        color: white;
+        padding: 0;
+        font: 800 12px system-ui;
+      }
+      #stick {
+        bottom: 0;
+        left: 0;
+        width: 116px;
+        height: 116px;
+      }
+      #nub {
+        position: absolute;
+        inset: 29px;
+        border: 2px solid #fff9;
+        border-radius: 50%;
+        background: #ffdfa66b;
+      }
+      #pad #jump {
+        bottom: 0;
+        right: 0;
+        width: 82px;
+        height: 82px;
+        background: #b8651ac9;
+        border-color: #ffe594;
+      }
+      #hit {
+        bottom: 0;
+        right: 92px;
+        width: 65px;
+        height: 65px;
+      }
+      #dash {
+        bottom: 92px;
+        right: 6px;
+        width: 59px;
+        height: 59px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .touch #pad {
+        display: block;
+      }
+      .touch #hint {
+        bottom: 16px;
+        max-width: 44vw;
+        white-space: normal;
+      }
+      @media (max-height: 500px) {
+        #crest {
+          display: none;
+        }
+        #guide {
+          margin-top: 4vh;
+        }
+        p {
+          margin: 3vh auto;
+          font-size: 13px;
+        }
+        #place {
+          font-size: 18px;
+        }
+        #boss,
+        #toast {
+          top: 19%;
+        }
+        #stats {
+          font-size: 17px;
+        }
+        img {
+          width: 21px;
+        }
+      }
+      @media (max-aspect-ratio: 4/5) {
+        #veil {
+          align-items: flex-start;
+          justify-content: center;
+          background: linear-gradient(
+            #170e32ed,
+            #22122fa8 28%,
+            transparent 55%,
+            #160926bb
+          );
+        }
+        #menu {
+          width: 100%;
+          padding: 0 4vw;
+          margin-top: max(7vh, 60px);
+        }
+        h1 {
+          font-size: min(13vw, 8vh);
+        }
+        #crest {
+          display: none;
+        }
+        #sub {
+          font-size: 4vw;
+        }
+        p {
+          font-size: 15px;
+          margin: 2vh auto;
+        }
+        #guide {
+          position: fixed;
+          bottom: 3vh;
+          left: 5%;
+          width: 90%;
+        }
+        #place {
+          top: 13%;
+          font-size: 20px;
+        }
+        #stats {
+          font-size: 18px;
+        }
+        img {
+          width: 24px;
+        }
+        #hint,
+        body.touch #hint {
+          bottom: max(22%, 176px);
+          font-size: 10px;
+          max-width: 90vw;
+        }
+        #toast,
+        #boss {
+          top: 21%;
+          font-size: 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="ui" hidden>
+      <div id="stats">
+        <div>
+          <img src="heart.png" /><meter id="life" max="12"></meter
+          ><span id="hp"></span>
+        </div>
+        <div>
+          <img src="gold.png" /><span id="cash"></span> <b id="gifts"></b>
+        </div>
+      </div>
+      <div id="place"></div>
+      <div id="boss" hidden></div>
+      <div id="toast" hidden></div>
+      <div id="hint"></div>
+      <div id="pad">
+        <div id="stick"><div id="nub"></div></div>
+        <button id="hit">SLASH</button><button id="jump">JUMP</button
+        ><button id="dash">DASH</button>
+      </div>
+    </div>
+    <div id="veil">
+      <div id="menu">
+        <div id="crest">✦</div>
+        <h1 id="title"><span>Cask &amp;</span><span>Catacomb</span></h1>
+        <small id="sub">The Astral Heist</small>
+        <p id="story">
+          Steal the Clockwork Astral Reliquary.<br />Make it back to the Tavern
+          alive.
+        </p>
+        <button id="go">Start adventure</button>
+        <div id="guide"></div>
+      </div>
+    </div>
+    <div id="icons">
+      <button id="sound" aria-label="Toggle audio">♫</button
+      ><button id="full" aria-label="Fullscreen">⛶</button
+      ><button id="pause" aria-label="Pause" hidden>Ⅱ</button>
+    </div>
+    <script src="three.min.js"></script>
+    <script src="game.js"></script>
+  </body>
+</html>
