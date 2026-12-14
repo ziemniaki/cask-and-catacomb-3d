@@ -374,11 +374,231 @@
           font-size: 10px;
         }
       }
+      body {
+        background: #080709;
+        color: #ddd3bf;
+      }
+      canvas {
+        image-rendering: pixelated;
+      }
+      body:after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background:
+          radial-gradient(ellipse, transparent 37%, #04030988 110%),
+          repeating-linear-gradient(#10050809 0 1px, transparent 1px 3px);
+        z-index: 0;
+      }
+      #veil,
+      #ui,
+      #icons {
+        z-index: 1;
+      }
+      #veil {
+        background:
+          linear-gradient(90deg, #050507fc 0%, #08070bea 30%, transparent 68%),
+          linear-gradient(transparent 65%, #0606099e);
+      }
+      #menu {
+        width: 53%;
+      }
+      #crest {
+        font-size: 0;
+        height: 7vh;
+        background: linear-gradient(#b8a47f, #9b1215);
+        width: 3.2vh;
+        margin: 0 auto 2vh;
+        clip-path: polygon(
+          50% 0,
+          58% 29%,
+          100% 34%,
+          58% 39%,
+          50% 100%,
+          42% 39%,
+          0 34%,
+          42% 29%
+        );
+      }
+      h1 {
+        font-family: "Times New Roman", serif;
+        letter-spacing: -0.036em;
+        font-weight: 400;
+        line-height: 0.95;
+        filter: drop-shadow(0 3px 1px #050203);
+        font-size: min(6.6vw, 11vh);
+      }
+      h1 span,
+      h1 span:first-child {
+        background: linear-gradient(#f4efdd, #9e9485 64%, #665e56);
+        background-clip: text;
+        -webkit-background-clip: text;
+        font-size: 1em;
+      }
+      h1 span:first-child {
+        font-size: 0.77em;
+        letter-spacing: 0.15em;
+      }
+      small,
+      #sub {
+        color: #d79072;
+        font-weight: 400;
+        letter-spacing: 0.32em;
+      }
+      p,
+      #guide {
+        color: #aba69c;
+        font-weight: 400;
+      }
+      button,
+      #icons button {
+        background: #08080bd6;
+        border-radius: 1px;
+        border-color: #9384697d;
+        color: #c9b99b;
+      }
+      #go,
+      #retry {
+        background: linear-gradient(90deg, transparent, #5e080bba, transparent);
+        border: none;
+        border-block: 1px solid #916951;
+        color: #f2dec0;
+        letter-spacing: 0.17em;
+        font:
+          normal clamp(13px, 1.42vw, 18px) Georgia,
+          serif;
+        text-shadow: 0 2px 3px black;
+        border-radius: 0;
+        box-shadow: none;
+        transform: none;
+        padding: 12px 26px;
+      }
+      #retry {
+        margin-left: 10px;
+        font-size: 12px;
+        background: #100c0c;
+      }
+      #stats {
+        font-size: 17px;
+      }
+      #stats img {
+        width: 19px;
+        filter: saturate(0.6);
+      }
+      #life {
+        appearance: none;
+        background: #24080a;
+        border: 1px solid #957b56;
+        height: 10px;
+        border-radius: 0;
+      }
+      #life::-webkit-meter-bar {
+        border: 0;
+        border-radius: 0;
+        background: #24080a;
+      }
+      #life::-webkit-meter-optimum-value {
+        background: linear-gradient(#b51a14, #630604);
+      }
+      #gear,
+      #clock {
+        font-size: 11px;
+        letter-spacing: 0.12em;
+        color: #d4be9e;
+      }
+      #clock {
+        font: 600 14px monospace;
+        letter-spacing: 0;
+        font-variant-numeric: tabular-nums;
+      }
+      #place {
+        font-size: clamp(17px, 2.1vw, 27px);
+        font-weight: 400;
+        letter-spacing: 0.04em;
+      }
+      #hint,
+      #boss,
+      #toast {
+        font:
+          normal clamp(11px, 1.21vw, 16px) Georgia,
+          serif;
+        background: linear-gradient(
+          90deg,
+          transparent,
+          #060504dd 15% 85%,
+          transparent
+        );
+        border: none;
+        color: #ebd6b1;
+        letter-spacing: 0.08em;
+        padding: 8px 22px;
+      }
+      #pad > * {
+        color: #dad3bd;
+        background: #0c080987;
+        border: 1px solid #a48f6d;
+        box-shadow: inset 0 0 13px #050203;
+        font: normal 12px Georgia;
+      }
+      #pad #jump {
+        background: #400409bd;
+        border: 1px solid #c39768;
+      }
+      #nub {
+        background: #79684d88;
+        border: 1px solid #b39f80;
+      }
+      @media (max-aspect-ratio: 4/5) {
+        #veil {
+          background: linear-gradient(
+            #040408fa,
+            #080709bf 32%,
+            transparent 61%,
+            #060609d9
+          );
+        }
+        #menu {
+          width: 100%;
+        }
+        h1 {
+          font-size: min(13vw, 7.8vh);
+        }
+        #place {
+          top: max(14%, 117px);
+        }
+        #boss,
+        #toast {
+          top: max(21%, 159px);
+        }
+        #go,
+        #retry {
+          padding: 10px 13px;
+        }
+      }
+      @media (max-height: 500px) {
+        #gear {
+          display: none !important;
+        }
+        #clock {
+          font-size: 12px;
+        }
+        #toast,
+        #boss {
+          top: 16%;
+        }
+        #go,
+        #retry {
+          padding: 8px 14px;
+        }
+      }
     </style>
   </head>
   <body>
     <div id="ui" hidden>
       <div id="stats">
+        <div id="clock"></div>
+        <div id="gear"></div>
         <div>
           <img src="heart.png" /><meter id="life" max="12"></meter
           ><span id="hp"></span>
@@ -406,7 +626,8 @@
           Steal the Clockwork Astral Reliquary.<br />Make it back to the Tavern
           alive.
         </p>
-        <button id="go">Start adventure</button>
+        <button id="go">Enter the crypt</button
+        ><button id="retry" hidden>Restart</button>
         <div id="guide"></div>
       </div>
     </div>
@@ -416,6 +637,6 @@
       ><button id="pause" aria-label="Pause" hidden>Ⅱ</button>
     </div>
     <script src="three.min.js"></script>
-    <script src="game.js?v=2"></script>
+    <script src="game.js?v=3"></script>
   </body>
 </html>

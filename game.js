@@ -24,18 +24,46 @@ function resize() {
 }
 onresize = resize;
 resize();
-const sun = new T.DirectionalLight(0xffe6be, 2.1);
+const sun = new T.DirectionalLight(0xa7c8e3, 2.26);
 sun.position.set(-6, 10, 5);
-scene.add(sun, new T.HemisphereLight(0xfff4ff, 0xd1a2ed, 1.72));
-const rim = new T.DirectionalLight(0xffb255, 2.2);
+scene.add(sun, new T.HemisphereLight(0x97a3b6, 0x4c262d, 1.22));
+const rim = new T.DirectionalLight(0xff4834, 2.65);
 rim.position.set(3, 3, -7);
 scene.add(rim);
-const gold = 0xf5ab39,
+const torch = new T.PointLight(0xff713b, 16, 8),
+  glow = new T.PointLight(0xff3316, 29, 9);
+scene.add(torch, glow);
+// Grain in world coordinates keeps the stone coarse even at close range.
+function weather(mat) {
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      "varying vec3 stone;\n" +
+      shader.vertexShader.replace(
+        "#include <project_vertex>",
+        `#include <project_vertex>
+ vec4 surface=vec4(transformed,1.);
+ #ifdef USE_INSTANCING
+ surface=instanceMatrix*surface;
+ #endif
+ stone=(modelMatrix*surface).xyz;`,
+      );
+    shader.fragmentShader =
+      "varying vec3 stone;\n" +
+      shader.fragmentShader.replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+ vec3 q=floor(stone*22.);float grain=fract(sin(dot(mod(q,117.),vec3(3.43,7.53,1.79)))*131.08);
+ diffuseColor.rgb*=.71+grain*.39+.09*sin(stone.x*8.+stone.y*17.+stone.z*3.);`,
+      );
+  };
+  return mat;
+}
+const gold = 0xb79454,
   light = 0xffe69f,
-  ink = 0x211c39,
-  red = 0xc51c38,
-  steel = 0x839bb6,
-  oak = 0x834125;
+  ink = 0x16151b,
+  red = 0x92111a,
+  steel = 0x777779,
+  oak = 0x533529;
 const cube = new T.BoxGeometry(),
   round = new T.DodecahedronGeometry(0.55),
   tube = new T.CylinderGeometry(0.5, 0.5, 1, 12),
@@ -55,7 +83,14 @@ function mesh(g, shape, c, x, y, z, w = 1, h = w, d = w, lit = true) {
     mats.set(
       key,
       lit
-        ? new T.MeshLambertMaterial({ color: c, flatShading: true })
+        ? ([
+            0x686668, 0x797473, 0x646369, 0x510c14, 0x494442, 0x514c4c,
+            0x624234, 0x543a31, 0x644032, 0x1d1d25, 0x373439,
+          ].includes(c)
+            ? weather
+            : (m) => m)(
+            new T.MeshLambertMaterial({ color: c, flatShading: true }),
+          )
         : new T.MeshBasicMaterial({ color: c }),
     );
   let a = new T.Mesh(shape, mats.get(key));
@@ -92,56 +127,180 @@ function batch(g) {
     g.add(a);
   }
 }
+// The same articulated rig drives the player and the three wardens.
 function knight(parent, color = red, metal = steel) {
-  let a = group(parent),
-    body = group(a),
-    head = group(body, 0, 1.28),
-    feet = [],
-    arm = group(body, -0.45, 0.84);
-  for (let s of [-1, 1]) {
-    let f = group(a, s * 0.195, 0.42);
-    feet.push(f);
-    cyl(f, ink, 0, -0.13, 0, 0.26, 0.34);
-    box(f, 0x462536, 0, -0.3, 0.05, 0.32, 0.24, 0.46);
-    box(f, gold, 0, -0.2, 0, 0.34, 0.06, 0.36);
-    ball(body, metal, s * 0.41, 0.88, 0, 0.42, 0.4, 0.49);
-    ball(body, 0x492134, s * 0.48, 0.6, 0.11, 0.29, 0.32, 0.32);
-    cyl(head, gold, s * 0.464, 0, 0, 0.24, 0.11).rotation.z = pi / 2;
-    box(head, 0xffdb73, s * 0.155, 0.012, 0.462, 0.071, 0.122, 0.035, false);
-  }
-  cyl(body, metal, 0, 0.69, 0, 0.73, 0.62, 0.56);
-  cyl(body, 0x4c2634, 0, 0.53, 0, 0.78, 0.14, 0.6);
-  box(body, gold, 0, 0.53, 0.307, 0.19, 0.15, 0.06);
-  ball(head, metal, 0, 0.05, 0, 1.02, 1.04, 1);
-  cyl(head, ink, 0, 0, 0, 1, 0.32, 0.91);
-  for (let s of [-1, 1]) cyl(head, gold, 0, s * 0.164, 0, 1.035, 0.056, 0.96);
-  box(head, light, 0, 0.09, 0.46, 0.075, 0.4, 0.08);
-  cyl(head, gold, 0, 0.52, 0, 0.22, 0.21);
-  for (let i = 0; i < 8; i++)
-    ball(
-      head,
-      i < 4 ? color : 0x9c1233,
+  const a = group(parent),
+    body = group(a, 0, 0.91),
+    head = group(body, 0, 0.99),
+    limbs = [],
+    tails = [];
+  const mail = 0x343542,
+    bone = 0xb6ab91,
+    leather = 0x352428;
+  cyl(body, mail, 0, 0.36, 0, 0.55, 0.69, 0.36);
+  ball(body, metal, 0, 0.53, 0.06, 0.69, 0.53, 0.4);
+  cyl(body, leather, 0, 0.1, 0, 0.62, 0.18, 0.47);
+  box(body, gold, 0, 0.11, 0.25, 0.13, 0.12, 0.04);
+  for (let i = 0; i < 5; i++)
+    box(
+      body,
+      ink,
+      (i - 2) * 0.12,
+      -0.125,
       0,
-      0.68 + 0.13 * sin(i * 0.65) - i * 0.041,
-      -i * 0.12,
-      0.31 - i * 0.02,
-      0.38 - i * 0.025,
-      0.33,
-    );
-  cyl(body, color, 0, 1.01, 0, 0.96, 0.2, 0.91);
-  let cape = group(body, 0, 1, -0.38);
-  box(cape, color, 0, -0.394, 0, 0.84, 0.83, 0.09);
-  box(cape, gold, 0, -0.73, -0.052, 0.83, 0.052, 0.025);
-  mesh(cape, gem, light, 0, -0.38, -0.068, 0.3, 0.44, 0.049);
-  cyl(arm, oak, 0, -0.09, 0.26, 0.107, 0.52).rotation.x = pi / 2;
-  box(arm, gold, 0, -0.09, 0.51, 0.52, 0.13, 0.115);
-  box(arm, 0xe1ffff, 0, -0.09, 1, 0.206, 0.078, 0.96);
-  mesh(arm, gem, 0xc3eeff, 0, -0.09, 1.45, 0.21, 0.08, 0.42);
-  arm.rotation.y = -0.49;
-  arm.rotation.x = -0.48;
-  if (parent === scene) batch(head);
-  return { a, feet, arm, cape, body };
+      0.135,
+      0.39 - 0.045 * abs(i - 2),
+      0.4,
+    ).rotation.z = (i - 2) * 0.14;
+  ball(head, 0x292a36, 0, 0, -0.045, 0.62, 0.72, 0.69);
+  tip(head, 0x252631, 0, 0.245, -0.12, 0.52, 0.33, 0.51).rotation.x = -0.69;
+  ball(head, 0x070709, 0, -0.015, 0.17, 0.51, 0.56, 0.27);
+  // Split ivory death mask.
+  mesh(head, gem, bone, 0, -0.084, 0.259, 0.435, 0.575, 0.23);
+  box(head, 0x29221e, 0, -0.185, 0.334, 0.021, 0.24, 0.048);
+  for (let s of [-1, 1]) {
+    box(
+      head,
+      0x070709,
+      s * 0.091,
+      -0.031,
+      0.361,
+      0.159,
+      0.061,
+      0.063,
+    ).rotation.z = s * 0.32;
+    ball(head, 0xff471d, s * 0.084, -0.039, 0.396, 0.061, 0.015, 0.013, false);
+    box(head, ink, s * 0.19, -0.052, 0.151, 0.093, 0.54, 0.19).rotation.z =
+      s * 0.19;
+    box(head, mail, s * 0.115, 0.182, 0.21, 0.33, 0.104, 0.21).rotation.z =
+      -s * 0.48;
+    let hip = group(a, s * 0.148, 0.92),
+      knee = group(hip, 0, -0.435),
+      foot = group(knee, 0, -0.37);
+    cyl(hip, 0x2c2630, 0, -0.2, 0, 0.236, 0.46, 0.255);
+    ball(knee, steel, 0, 0, 0.047, 0.225, 0.245, 0.21);
+    cyl(knee, 0x29232a, 0, -0.205, 0, 0.19, 0.37, 0.22);
+    for (let j = 0; j < 2; j++)
+      cyl(knee, leather, 0, -0.11 - j * 0.16, 0, 0.205, 0.048, 0.23);
+    box(foot, 0x15141a, 0, -0.025, 0.066, 0.213, 0.16, 0.364);
+    let shoulder = group(body, s * 0.366, 0.6),
+      elbow = group(shoulder, 0, -0.366),
+      hand = group(elbow, 0, -0.32);
+    for (let j = 0; j < 3; j++)
+      ball(
+        shoulder,
+        j === 2 ? mail : metal,
+        s * 0.026 * j,
+        -j * 0.068,
+        0,
+        0.35 - j * 0.022,
+        0.237,
+        0.395,
+      );
+    cyl(shoulder, ink, 0, -0.236, 0, 0.19, 0.29);
+    cyl(elbow, leather, 0, -0.148, 0, 0.18, 0.35);
+    cyl(elbow, steel, 0, -0.272, 0, 0.19, 0.09);
+    ball(hand, ink, 0, 0, 0, 0.18, 0.22, 0.21);
+    shoulder.rotation.z = s * 0.19;
+    elbow.rotation.x = -0.51;
+    limbs.push({ hip, knee, foot, shoulder, elbow, hand, s });
+  }
+  let blade = group(limbs[0].hand);
+  cyl(blade, leather, 0, 0, 0, 0.068, 0.42).rotation.x = pi / 2;
+  box(blade, gold, 0, 0, 0.21, 0.46, 0.065, 0.09);
+  mesh(blade, gem, 0xdbe2de, 0, 0, 0.92, 0.17, 0.055, 1.52);
+  box(blade, steel, 0, 0, 0.63, 0.127, 0.046, 0.83);
+  blade.rotation.y = -0.42;
+  blade.rotation.x = 0.16;
+  cyl(body, color, 0, 0.77, 0, 0.747, 0.216, 0.613);
+  for (let s of [-1, 1]) {
+    let joint = group(body, s * 0.107, 0.765, -0.224);
+    for (let i = 0; i < 5; i++) {
+      let panel = group(joint);
+      box(panel, color, 0, -0.164, 0, 0.36 - 0.04 * i, 0.36, 0.061);
+      if (i === 2) box(panel, gold, 0, -0.22, -0.036, 0.15, 0.022, 0.021);
+      panel.rotation.z = s * 0.085;
+      tails.push(panel);
+      joint = group(panel, 0, -0.307, 0);
+    }
+  }
+  if (parent === scene) {
+    batch(head);
+    for (let l of limbs) batch(l.foot);
+  }
+  return { a, body, head, limbs, tails, blade };
 }
+let stride = 0,
+  lean = 0,
+  landing = 0,
+  bank = 0;
+function pose(dt, preview = false) {
+  let pace = preview ? 0 : min(1, hypot(vx, vz) / 9),
+    air = !preview && !floor,
+    burst = !preview && dash > 0;
+  stride += dt * (5 + pace * 12);
+  landing = max(0, landing - dt * 6);
+  lean += ((burst ? 1.09 : air ? 0.45 : pace * 0.36) - lean) * min(1, dt * 19);
+  bank +=
+    ((preview ? -0.11 : clamp(-vx * 0.031, -0.28, 0.28)) - bank) *
+    min(1, dt * 10);
+  let bounce =
+    0.075 * abs(sin(stride)) * pace + 0.022 * sin(time * 3.3) - 0.19 * landing;
+  hero.body.position.y = 0.91 + bounce;
+  hero.body.rotation.set(
+    lean + 0.17 * landing + 0.065,
+    0.16 * cos(stride) * pace,
+    bank,
+  );
+  hero.head.rotation.set(
+    -lean * 0.76 + 0.12 + 0.052 * sin(time * 2),
+    -0.17 * sin(stride) * pace + 0.115 * sin(time * 1.41),
+    0,
+  );
+  for (let l of hero.limbs) {
+    let wave = sin(stride) * l.s,
+      flex = (1 + cos(stride) * l.s) * 0.5;
+    l.hip.position.y = 0.918 + bounce;
+    l.hip.rotation.z = l.s * (0.095 + landing * 0.15);
+    l.hip.rotation.x =
+      (burst
+        ? l.s * 0.92
+        : air
+          ? l.s * 0.71 - 0.32
+          : wave * 0.85 * pace - 0.14) -
+      landing * 0.61;
+    l.knee.rotation.x =
+      0.25 + (air ? 0.76 : flex * 1.16 * pace) + landing * 0.93;
+    l.foot.rotation.x = -0.15 - pace * 0.12;
+    l.shoulder.rotation.x = burst
+      ? 0.92
+      : air
+        ? 0.34 * l.s
+        : -wave * 0.86 * pace + 0.11 * sin(time * 3.3 + l.s);
+    l.shoulder.rotation.z = l.s * (air ? 0.74 : 0.18 + pace * 0.18);
+    l.elbow.rotation.x = -0.48 - 0.6 * pace * flex;
+  }
+  let swing = preview ? 0 : max(0, attack) / swingDuration;
+  if (swing > 0) {
+    hero.limbs[0].shoulder.rotation.x = -1.24;
+    hero.body.rotation.y += swing * 1.14 - 0.57;
+  }
+  hero.blade.rotation.set(
+    swing ? 1.43 : preview ? 0.37 : pace * 1.64 + 0.08,
+    swing ? 1.36 - swing * 3 : -0.39,
+    0,
+  );
+  hero.tails.forEach((v, i) => {
+    let j = i % 5;
+    v.rotation.x =
+      j === 0
+        ? 0.37 + pace * 0.55 + 0.08 * sin(time * 5)
+        : 0.165 * sin(time * (6 + pace * 7) - j * 0.94 + i * 0.09) - 0.065;
+    v.rotation.z =
+      (i < 5 ? -1 : 1) * 0.059 + 0.11 * sin(time * 5 - j * 0.9) + bank * 0.25;
+  });
+}
+
 function cat(g, x, z, dark) {
   let a = group(g, x, 0, z),
     c = dark ? ink : 0xe6781d;
@@ -173,44 +332,217 @@ function rand() {
   seed = (seed * 16807) % 2147483647;
   return seed / 2147483647;
 }
-function tower(g, x, y, z, r, h, roof = true) {
-  let a = group(g, x, y, z);
-  cyl(a, 0x5b5479, 0, -h / 2, 0, r, h);
-  for (let v of [0, -0.45, -h * 0.5]) cyl(a, 0x393559, 0, v, 0, r * 1.14, 0.28);
-  for (let i = 0; i < 8; i++) {
-    let b = group(a);
-    b.rotation.y = (i * pi) / 4;
-    box(b, 0x726589, 0, 0.38, r * 0.46, r * 0.23, 1, r * 0.14);
-    for (let j = 0; j < 2; j++)
-      box(b, 0xffce68, 0, -1.7 - j * 3, r * 0.496, 0.28, 1, 0.09, false);
-  }
-  if (roof) {
-    tip(a, 0x293262, 0, r * 0.75, 0, r * 1.36, r * 1.65);
-    cyl(a, gold, 0, r * 1.63, 0, 0.11, 1.8);
-    ball(a, gold, 0, r * 1.85, 0, 0.34);
-    box(a, red, 0.92, r * 1.71, 0, 1.84, 0.63, 0.1);
-  }
-}
 function lamp(g, x, z) {
-  cyl(g, ink, x, 0.74, z, 0.14, 1.5);
-  for (let y of [1, 1.52]) cyl(g, gold, x, y, z, 0.35, 0.16);
-  ball(g, 0xff8a15, x, 1.94, z, 0.52, 0.83, 0.52, false);
-  tip(g, 0xffdf62, x, 2.23, z, 0.41, 0.8, 0.41, false);
+  cyl(g, ink, x, 0.74, z, 0.095, 1.5);
+  for (let y of [1.18, 1.48]) cyl(g, gold, x, y, z, 0.31, 0.065);
+  for (let s of [-1, 1]) tip(g, ink, x + s * 0.123, 1.56, z, 0.108, 0.54);
+  ball(g, 0xff420e, x, 1.71, z, 0.24, 0.55, 0.26, false);
+  tip(g, 0xffbb60, x, 1.89, z, 0.17, 0.55, 0.19, false).rotation.z = 0.21;
 }
-function pine(g, x, z, h) {
-  cyl(g, oak, x, h * 0.26, z, 0.29, h * 0.52);
-  for (let i = 0; i < 3; i++)
-    tip(
-      g,
-      [0x174352, 0x156062, 0x2d836e][i],
-      x,
-      h * (0.45 + i * 0.19),
-      z,
-      h * (0.62 - 0.12 * i),
-      h * 0.58,
+function arch(g, x, y, z, r, h) {
+  const frame = group(g, x, y, z);
+  for (let s of [-1, 1]) {
+    box(frame, 0x373439, s * r, h / 2, 0, 0.45, h, 0.59);
+    for (let j = 0; j <= 2; j++)
+      box(frame, 0x68605b, s * r, (h * j) / 2, 0, 0.56, 0.12, 0.67);
+    for (let i = 0; i < 8; i++) {
+      let a = ((i + 0.5) * pi) / 24;
+      box(
+        frame,
+        0x514c4c,
+        s * r * (2 * cos(a) - 1),
+        h + 2 * r * sin(a),
+        0,
+        0.41,
+        r * 0.253,
+        0.56,
+      ).rotation.z = s * a;
+    }
+  }
+  return frame;
+}
+function altar(g, x, y, z, r) {
+  let a = group(g, x, y, z);
+  for (let j of [1, 0.84, 0.38])
+    mesh(a, hoop, 0x746056, 0, 0, 0, r * j, r * j, 1);
+  for (let i = 0; i < 12; i++) {
+    let spoke = group(a);
+    spoke.rotation.z = (pi * i) / 6;
+    mesh(
+      spoke,
+      gem,
+      0xc52717,
+      0,
+      r * 0.312,
+      0,
+      r * 0.1,
+      r * 0.275,
+      0.16,
+      false,
     );
+    box(spoke, ink, 0, r * 0.28, 0.14, 0.039, r * 0.42, 0.056);
+  }
+  mesh(a, gem, 0xff833c, 0, 0, 0.06, r * 0.115, r * 0.285, 0.18, false);
 }
-const backdrop = group(scene);
+function bones(g, x, y, z) {
+  let a = group(g, x, y, z);
+  a.rotation.y = rand() * 2 - 1;
+  ball(a, 0xb1a082, 0, 0.205, 0, 0.41, 0.42, 0.394);
+  for (let s of [-1, 1])
+    ball(a, 0x130c0c, s * 0.084, 0.2, 0.17, 0.133, 0.137, 0.072);
+  box(a, 0xb8a38b, 0, 0.076, 0.134, 0.193, 0.105, 0.139);
+}
+function stain(g, x, y, z, r) {
+  for (let i = 0; i < 12; i++) {
+    let t = rand() * pi * 2,
+      d = i ? r * rand() : 0,
+      w = i ? r * rand() * 0.36 : r;
+    cyl(
+      g,
+      i % 2 ? 0x570709 : 0x770914,
+      x + cos(t) * d,
+      y + 0.009 + i * 0.001,
+      z + sin(t) * d,
+      w,
+      0.016,
+      w * 1.44,
+    );
+  }
+}
+function nave() {
+  // Continuous walls and pointed arcades disappear into the shaft.
+  for (let s of [-1, 1]) {
+    for (let j = 0; j < Math.ceil(-goal.z / 8) + 3; j++) {
+      let z = 4 - j * 8,
+        x = s * (level === 0 || level === 13 ? 7.2 : 13.6);
+      box(stat, 0x1d1d25, x + s * 1.1, -12, z, 1.5, 56, 8.05);
+      let col = group(stat, x, 0, z + 4);
+      for (let k = -1; k <= 1; k++)
+        cyl(
+          col,
+          k ? 0x37373f : 0x4d4642,
+          -s * 0.5,
+          0,
+          k * 0.46,
+          k ? 0.5 : 1.04,
+          33,
+        );
+      for (let h of [-6, -1, 4, 8])
+        box(col, 0x494345, -s * 0.39, h, 0, 1.65, 0.42, 2);
+      let win = arch(stat, x, -4, z, 2.4, 8);
+      win.rotation.y = (-s * pi) / 2;
+      for (let k = -1; k <= 1; k++) {
+        let h = k ? 6 : 8;
+        box(win, 0x7d170d, k * 0.82, 5, 0, 0.52, h, 0.078, false);
+        box(win, 0xff7139, k * 0.82, 5, 0.057, 0.086, h, 0.05, false);
+      }
+      box(win, ink, 0, 6, 0.12, 3, 0.26, 0.23);
+      if (j % 2 === 0) {
+        let banner = group(stat, x - s * 1.48, 2, z + 4);
+        box(banner, 0x660e16, 0, 0, 0, 1.49, 6, 0.092);
+        mesh(banner, gem, gold, 0, 0.2, 0.063, 0.52, 2.92, 0.08);
+      }
+      if (j % 2 === 1) {
+        let xx = x * 0.68;
+        for (let i = 0; i < 18; i++)
+          mesh(
+            stat,
+            hoop,
+            0x564f42,
+            xx,
+            9 - i * 0.57,
+            z,
+            0.383,
+            0.797,
+            1.5,
+          ).rotation.y = (i % 2) * 1.21;
+        for (let k = 0; k < 6; k++)
+          cyl(
+            stat,
+            ink,
+            xx + 0.5 * cos((k * pi) / 3),
+            -2,
+            z + 0.5 * sin((k * pi) / 3),
+            0.083,
+            2.1,
+          );
+        for (let h of [-3, -1]) cyl(stat, ink, xx, h, z, 1.24, 0.15);
+        bones(stat, xx, -2.95, z);
+      }
+    }
+  }
+  const far = goal.z - 6;
+  for (let s of [-1, 1])
+    for (let i = 0; i < 11; i++) {
+      let z = 4 - i * 7;
+      if (z < far) break;
+      let x = s * (level === 0 || level === 13 ? 5.8 : 10.1);
+      cyl(stat, 0x28242a, x, -9, z, 1.49, 18);
+      for (let j = 0; j < 3; j++)
+        cyl(stat, 0x585057, x, -1 - j * 4, z, 1.92, 0.47);
+      if (i % 2 === 0)
+        for (let k = -1; k <= 1; k++)
+          box(
+            stat,
+            0xc4380a,
+            x - s * 0.78,
+            -6,
+            z + k * 0.28,
+            0.062,
+            8,
+            0.066,
+            false,
+          );
+    }
+  box(stat, 0x202028, 0, -12, far - 1, 36, 56, 1.5);
+  arch(stat, 0, -3, far, 4.55, 9);
+  altar(stat, 0, 7, far + 0.5, 8.45);
+  for (let s of [-1, 1]) {
+    arch(stat, s * 7.7, -5, far, 2.25, 10);
+    for (let i = 0; i < 5; i++)
+      box(
+        stat,
+        0x8c1d11,
+        s * 7.7 + i * 0.52 - 1,
+        1,
+        far,
+        0.29,
+        10 - abs(i - 2),
+        0.11,
+        false,
+      );
+  }
+  for (let q of platforms) {
+    if (q.type === "move") continue;
+    if (q !== platforms[0])
+      box(
+        stat,
+        0xa69274,
+        q.x,
+        q.y - 0.081,
+        q.z + q.d / 2 + 0.011,
+        q.w,
+        0.078,
+        0.026,
+        false,
+      );
+    for (let s of [-1, 1]) {
+      let xx = q.x + s * (q.w / 2 - 0.155);
+      box(stat, 0x958276, xx, q.y + 0.005, q.z, 0.065, 0.017, q.d, false);
+      if (q.d >= 6)
+        for (let k = 0; k < 4; k++) {
+          let z = q.z + q.d * 0.4 - k * q.d * 0.267;
+          cyl(stat, 0xc3ac85, xx, q.y + 0.21, z, 0.116, 0.42);
+          ball(stat, 0xffad48, xx, q.y + 0.5, z, 0.06, 0.164, 0.071, false);
+        }
+    }
+    if (q.d >= 6 || rand() < 0.26) {
+      stain(stat, q.x - q.w * 0.28, q.y, q.z + 0.42, 0.71);
+      bones(stat, q.x - q.w * 0.3, q.y + 0.02, q.z + 0.45);
+    }
+  }
+}
+
 const sky = new T.Mesh(
   new T.SphereGeometry(130, 40, 28),
   new T.ShaderMaterial({
@@ -224,36 +556,14 @@ const sky = new T.Mesh(
       "varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
     fragmentShader: `varying vec3 v;uniform vec3 top,edge;
  void main(){vec3 n=normalize(v);float t=n.y;
- vec3 c=mix(edge,top,smoothstep(-.1,.55,t));
- c=mix(c,vec3(.29,.16,.41),smoothstep(.0,.68,-t));
- float d=distance(n,normalize(vec3(.32,.23,-1.)));
- c+=vec3(.5,.3,.11)*exp(-d*5.)+vec3(.62,.85,.72)*(1.-smoothstep(.093,.095,d));
+ vec3 c=mix(edge,top,smoothstep(-.56,.15,t));
+ float f=sin(14.*n.x+7.*sin(n.z*11.))+sin(19.*n.z+sin(28.*n.x));
+ c*=.64+.11*f;
  gl_FragColor=vec4(c,1.);}`,
   }),
 );
 scene.add(sky);
-for (let i = 0; i < 50; i++) {
-  let x = rand() * 180 - 90,
-    z = -55 - rand() * 29;
-  tip(backdrop, 0x483768, x, -14, z, 12 + rand() * 20, 19 + rand() * 34);
-  ball(
-    backdrop,
-    0xffce9e,
-    x,
-    rand() * 25 - 4,
-    z,
-    6 + rand() * 21,
-    0.4 + rand() * 1.25,
-    4,
-  );
-}
-for (let s of [-1, 1])
-  for (let i = 0; i < 11; i++) {
-    let x = s * (15 + rand() * 32),
-      z = -i * 6 + 10;
-    tower(backdrop, x, rand() * 17 - 5, z, 3 + rand() * 5, 32, rand() > 0.26);
-  }
-batch(backdrop);
+
 const sparks = new T.BufferGeometry();
 sparks.setAttribute(
   "position",
@@ -264,7 +574,7 @@ sparks.setAttribute(
 );
 const dust = new T.Points(
   sparks,
-  new T.PointsMaterial({ color: 0xffe19a, size: 0.075 }),
+  new T.PointsMaterial({ color: 0xff8d48, size: 0.075 }),
 );
 scene.add(dust);
 const hero = knight(scene),
@@ -308,7 +618,7 @@ let traps = [],
   notice = 0;
 const names = [
   "The Tavern",
-  "The Sunlit Clearing",
+  "The Ossuary",
   "The Smuggler’s Vault",
   "The Last Belfry",
   "Barrel Rot",
@@ -328,21 +638,22 @@ const gifts = [
   "Ash’s Sash • +12% dash speed",
   "Meridian’s Lens • faster strikes",
 ];
-const p = hero.a.position;
+const pivot = group(scene);
+pivot.add(hero.a);
+const p = pivot.position;
 function platform(x, y, z, w, d, type = "stone") {
   let a = group(type === "move" ? world : stat, x, y, z),
     q = { x, y, z, w, d, type, a, base: x };
   platforms.push(q);
-  let grass = [0, 1, 3, 13].includes(level),
-    wood = type === "move" || type === "wood";
-  box(a, wood ? oak : 0x423e61, 0, -0.52, 0, w, 1, d);
+  let wood = type === "move" || type === "wood";
+  box(a, wood ? oak : 0x242327, 0, -0.52, 0, w, 1, d);
   if (!wood) {
-    box(a, 0x686281, 0, -1.08, 0, w * 0.94, 0.34, d * 0.94);
-    box(a, 0x3d3754, 0, -2.14, 0, w * 0.83, 2, d * 0.83);
+    box(a, 0x494442, 0, -1.08, 0, w * 0.94, 0.34, d * 0.94);
+    box(a, 0x242228, 0, -2.14, 0, w * 0.83, 2, d * 0.83);
     for (let i = 0; i < 6; i++)
       ball(
         a,
-        0x393450,
+        0x1b1716,
         (rand() - 0.5) * w * 0.67,
         -3.68,
         (rand() - 0.5) * d * 0.67,
@@ -351,17 +662,13 @@ function platform(x, y, z, w, d, type = "stone") {
         d * 0.41,
       );
   }
-  box(a, wood ? gold : 0x968499, 0, -0.31, 0, w + 0.09, 0.12, d + 0.09);
+  box(a, wood ? gold : 0x817460, 0, -0.31, 0, w + 0.09, 0.12, d + 0.09);
   let nx = wood ? 1 : Math.ceil(w / 1.35),
     nz = Math.ceil(d / (wood ? 0.55 : 1.35));
   for (let i = 0; i < nx; i++)
     for (let j = 0; j < nz; j++) {
       let c = (
-        wood
-          ? [0xbd7541, 0x96532a, 0xaa6233]
-          : grass
-            ? [0x73a744, 0x669b44, 0x76a849]
-            : [0x97859b, 0x817993, 0x8a839e]
+        wood ? [0x624234, 0x543a31, 0x644032] : [0x686668, 0x797473, 0x646369]
       )[Math.floor(rand() * 3)];
       box(
         a,
@@ -374,27 +681,10 @@ function platform(x, y, z, w, d, type = "stone") {
         d / nz - 0.022,
       );
     }
-  if (grass)
-    for (let i = 0; i < w * 3; i++) {
-      let side = rand() < 0.5 ? -1 : 1,
-        xx = side * (w / 2 - rand() * 0.55),
-        zz = (rand() - 0.5) * d;
-      for (let j = -1; j < 2; j++)
-        tip(
-          a,
-          0x48772e,
-          xx + j * 0.09,
-          0.13,
-          zz,
-          0.15,
-          0.2 + rand() * 0.45,
-        ).rotation.z = -j * 0.45;
-      if (rand() < 0.46)
-        ball(a, rand() < 0.5 ? 0xffdb47 : 0xfff4ea, xx, 0.32, zz, 0.2);
-    }
+
   if (type === "move") {
     for (let s of [-1, 1])
-      box(a, 0x84faff, s * (w / 2 - 0.15), 0.012, 0, 0.13, 0.03, d, false);
+      box(a, 0xb7b9aa, s * (w / 2 - 0.15), 0.012, 0, 0.13, 0.03, d, false);
     batch(a);
   }
   return q;
@@ -402,9 +692,9 @@ function platform(x, y, z, w, d, type = "stone") {
 function pickup(q, kind = "coin", dx = 0, dz = 0) {
   let a = group(world, q.x + dx, q.y + 0.85, q.z + dz);
   if (kind === "coin") {
-    cyl(a, gold, 0, 0, 0, 0.65, 0.15).rotation.x = pi / 2;
+    cyl(a, gold, 0, 0, 0, 0.49, 0.116, 0.49, false).rotation.x = pi / 2;
     for (let s of [-1, 1])
-      mesh(a, gem, light, 0, 0, s * 0.09, 0.28, 0.45, 0.08);
+      mesh(a, gem, light, 0, 0, s * 0.09, 0.21, 0.36, 0.08, false);
   } else {
     let color = kind === "heal" ? 0xff3851 : 0x46ffff;
     mesh(a, gem, color, 0, 0, 0, 0.77, 1.36, 0.77, false);
@@ -420,7 +710,7 @@ function enemy(q, boss = 0) {
     let b = knight(
       a,
       [gold, red, 0x52dbff][boss - 1],
-      [0x573497, ink, 0x32579d][boss - 1],
+      [0x453c32, ink, 0x39464d][boss - 1],
     );
     b.a.scale.setScalar(1.35);
     for (let i = -1; i <= 1; i++) tip(a, gold, i * 0.38, 2.63, 0, 0.25, 0.5);
@@ -432,8 +722,8 @@ function enemy(q, boss = 0) {
       tip(a, light, s * 0.12, 0.68, 0.39, 0.081, 0.2).rotation.z = pi;
       let wing = group(a, s * 0.35, 0.88);
       wings.push(wing);
-      ball(wing, 0x663592, s * 0.42, 0, 0, 1, 0.64, 0.18);
-      tip(wing, 0x452a70, s * 0.75, 0.21, 0, 0.48, 0.78).rotation.z = -s * 1.1;
+      ball(wing, 0x431018, s * 0.42, 0, 0, 1, 0.64, 0.18);
+      tip(wing, 0x3b0a0a, s * 0.75, 0.21, 0, 0.48, 0.78).rotation.z = -s * 1.1;
     }
   }
   let hp = boss ? 18 + 9 * boss : 4;
@@ -455,47 +745,21 @@ function portal(q) {
   goal = q;
   door = group(world, q.x, q.y, q.z - 1);
   for (let s of [-1, 1]) lamp(door, s * 2, 0);
-  for (let i = 0; i < 15; i++) {
-    let r = (i * pi) / 14;
-    box(
-      door,
-      i === 7 ? gold : 0x53476b,
-      1.83 * cos(r),
-      1.85 + 1.83 * sin(r),
-      0,
-      0.45,
-      0.41,
-      0.63,
-    ).rotation.z = r;
+  arch(door, 0, 0, 0, 1.56, 2.24);
+  const gate = box(door, 0xe0b57b, 0, 2.18, 0, 0.056, 4.35, 0.043, false);
+  const disk = group(door, 0, 2.31, 0.1);
+  for (let i = -6; i <= 6; i++) {
+    let x = i * 0.223,
+      h = 2.2 + Math.sqrt(3.12 ** 2 - (abs(x) + 1.56) ** 2) - 0.17;
+    box(door, 0x0b070a, x, h / 2, -0.18, 0.231, h, 0.28, false);
+    box(door, 0x53150d, x, h / 2, -0.024, 0.016, h, 0.027, false);
   }
-  for (let s of [-1, 1]) box(door, 0x53476b, s * 1.83, 0.9, 0, 0.46, 1.9, 0.61);
-  let gate = mesh(door, hoop, 0x5dffff, 0, 1.73, 0, 3.22, 3.22, 3.22, false);
-  let disk = mesh(
-    door,
-    new T.CircleGeometry(1.54, 36),
-    0x2267aa,
-    0,
-    1.73,
-    0,
-    1,
-    1,
-    1,
-    false,
-  );
-  for (let i = 0; i < 3; i++)
-    mesh(
-      disk,
-      hoop,
-      0x61eaff,
-      0,
-      0,
-      0.04 + i * 0.01,
-      2.6 - i * 0.65,
-      2.6 - i * 0.65,
-      0.6,
-      false,
-    );
-  mesh(disk, gem, 0xffeda4, 0, 0, 0.18, 0.61, 1.25, 0.25, false);
+  for (let s of [-1, 1]) {
+    box(disk, 0xff963a, s * 0.134, 0, 0, 0.031, 3.8, 0.048, false);
+    box(disk, 0xffb255, s * 0.426, 0.48, 0, 0.87, 0.062, 0.05, false);
+    mesh(disk, gem, 0xffcb76, s * 0.91, 0.48, 0.06, 0.134, 0.21, 0.045, false);
+  }
+  mesh(disk, gem, 0xffefb7, 0, 0.48, 0.16, 0.28, 0.69, 0.1, false);
   door.userData = { gate, disk };
 }
 function load(n) {
@@ -507,6 +771,7 @@ function load(n) {
     scene.remove(world);
   }
   level = n;
+  splats = [];
   seed = 87 + n;
   world = group(scene);
   stat = group(world);
@@ -515,80 +780,35 @@ function load(n) {
   loot = [];
   enemies = [];
   notice = 0;
-  let sunset = n < 4 || n === 13,
-    fire = n >= 4 && n <= 6;
-  sky.material.uniforms.top.value.set(
-    ...(sunset
-      ? [0.18, 0.24, 0.63]
-      : fire
-        ? [0.25, 0.04, 0.27]
-        : [0.025, 0.016, 0.18]),
-  );
+  sky.material.uniforms.top.value.set(0.016, 0.017, 0.024);
   sky.material.uniforms.edge.value.set(
-    ...(sunset ? [1, 0.62, 0.35] : fire ? [1, 0.28, 0.19] : [0.38, 0.26, 0.81]),
+    ...(n >= 4 && n <= 6
+      ? [0.42, 0.045, 0.009]
+      : n >= 7 && n < 13
+        ? [0.026, 0.105, 0.15]
+        : [0.185, 0.043, 0.039]),
   );
   scene.fog = new T.FogExp2(
-    sunset ? 0xf6a37f : fire ? 0xd96369 : 0x7358bf,
-    0.022,
+    n >= 4 && n <= 6 ? 0x3e100c : n >= 7 && n < 13 ? 0x11232a : 0x1d1922,
+    0.036,
   );
+  torch.color.setHex(n >= 7 && n < 13 ? 0x80e4ff : 0xff713b);
   let duel = [3, 6, 9].includes(n),
     start = platform(0, 0, 0, 10, 8);
   if (n === 0 || n === 13) {
-    // Timber-framed taprooms flank the landing.
     for (let s of [-1, 1]) {
-      let house = group(stat, s * 7, -0.3, -8);
-      box(house, oak, 0, -4, 0, 6, 9, 7);
-      box(house, 0xdb9657, 0, 1.7, 0, 5.9, 3.8, 6.9);
-      for (let i = -1; i <= 1; i++) {
-        box(house, 0x542337, i * 2.85, 1.8, 3.48, 0.24, 4, 0.21);
-        box(house, 0x542337, -s * 2.94, 1.8, i * 3.35, 0.24, 4, 0.21);
-      }
-      for (let i of [-1, 1]) {
-        box(house, ink, i * 1.41, 1.8, 3.47, 1.62, 2, 0.19);
-        for (let j of [-1, 1])
-          box(
-            house,
-            0xffbd42,
-            i * 1.41 + j * 0.34,
-            1.8,
-            3.59,
-            0.55,
-            1.63,
-            0.085,
-            false,
-          );
-        box(house, 0x632130, i * 1.41, 1.83, 3.66, 1.52, 0.13, 0.1);
-        box(house, 0x942637, i * 1.65, 4.7, 0, 4.43, 0.39, 7.8).rotation.z =
-          -i * 0.59;
-      }
-      for (let y of [0.23, 3.48])
-        box(house, 0x522334, 0, y, 0, 6.2, 0.35, 7.15);
-      box(house, 0x523547, s * 1.8, 5.4, 1, 1, 3.1, 1);
-    }
-
-    for (let s of [-1, 1]) {
-      for (let i = 0; i < 3; i++)
-        pine(stat, s * (4.4 - rand() * 0.52), -3 + i * 2.7, 3 + rand() * 2);
+      arch(stat, s * 4.68, -1, -5.7, 1.52, 4.7);
+      for (let i = 0; i < 4; i++)
+        cyl(stat, ink, s * 4.52, 1.25, -3.6 + i * 0.39, 0.112, 2.52);
       cask(stat, s * 3.35, -1);
       cask(stat, s * 3.7, 1.35);
       lamp(stat, s * 2.95, -3.4);
       cat(stat, s * 1.93, -1.47, s > 0);
     }
-    for (let i = 0; i < 8; i++)
-      box(
-        stat,
-        i % 2 ? 0xa66038 : 0x894327,
-        0,
-        0.015,
-        2 - i * 0.78,
-        2.4,
-        0.046,
-        0.74,
-      );
-    for (let s of [-1, 1]) {
-      for (let j = 0; j < 4; j++)
-        tower(stat, s * (7 + j * 2), 4 + rand() * 5, -24 - j * 2, 4, 24);
-    }
+    box(stat, 0x510c14, 0, 0.011, -0.14, 2.47, 0.024, 7.63);
+    for (let s of [-1, 1])
+      box(stat, 0x927444, s * 1.12, 0.031, -0.14, 0.075, 0.016, 7.63);
+    tavern();
     platform(0, 0, -6, 3, 4, "wood");
     portal(platform(0, 0, -11, 8, 6));
   } else {
@@ -635,7 +855,13 @@ function load(n) {
       if (i === 1 || i === 4) {
         let s = q.x < 0 ? -1 : 1,
           side = platform(q.x + 6.6 * s, y + 0.85, q.z, 3.8, 3.8);
-        pickup(side, "diamond");
+        if (n === 2 && i === 1) {
+          pickup(side, "neck");
+          let prize = loot.at(-1).a;
+          prize.clear();
+          giraffe(prize);
+          prize.scale.setScalar(0.78);
+        } else pickup(side, "diamond");
         cask(stat, side.x + s * 1.27, side.z - 0.8);
       }
       prev = q;
@@ -667,7 +893,6 @@ function load(n) {
     }
     if (n === 10) pickup(end, "vault", 0, 1.7);
     for (let s of [-1, 1]) {
-      tower(stat, s * (end.w / 2 + 2), end.y + 5, end.z - 4, 4, 22);
       lamp(stat, s * (end.w / 2 - 0.6), end.z + end.d / 2 - 0.7);
       if (duel)
         for (let i = 0; i < 3; i++) {
@@ -690,6 +915,7 @@ function load(n) {
     portal(end);
     door.position.z = end.z - (duel ? 4.6 : 1.75);
   }
+  nave();
   batch(stat);
   checkpoint = start;
   respawn();
@@ -721,6 +947,12 @@ let vx = 0,
   lastX = 0,
   lastZ = -1;
 function respawn() {
+  roll = 0;
+  hero.a.position.set(0, 0, 0);
+  hero.a.rotation.x = 0;
+  lean = bank = stride = 0;
+  boost = 0;
+  landing = 0;
   floor = checkpoint;
   p.set(floor.x, floor.y, floor.z + (floor === goal ? 4.9 : 0));
   hero.a.rotation.y = pi;
@@ -760,18 +992,161 @@ function tone(f, to, d = 0.18, type = "sine", v = 0.08) {
   o.start();
   o.stop(t + d);
 }
+let roll = 0,
+  boost = 0,
+  neck = false,
+  pour = 0,
+  swingDuration = 0.3,
+  splats = [],
+  clockAt = 0,
+  best = 0,
+  recordSplits = [],
+  splits = [],
+  splitText = "";
+try {
+  let saved = JSON.parse(localStorage.getItem("astral-clock-v1"));
+  if (saved) {
+    best = saved.best;
+    recordSplits = saved.recordSplits;
+  }
+} catch {}
+function clock(seconds) {
+  let n = Math.floor(seconds * 100);
+  return (
+    Math.floor(n / 6000) +
+    ":" +
+    String(Math.floor(n / 100) % 60).padStart(2, "0") +
+    "." +
+    String(n % 100).padStart(2, "0")
+  );
+}
+function syncClock() {
+  run = (performance.now() - clockAt) / 1000;
+}
+function split(i) {
+  syncClock();
+  splits[i] = run;
+  let delta = run - recordSplits[i];
+  splitText =
+    clock(run) +
+    (Number.isFinite(delta)
+      ? "   " + (delta < 0 ? "−" : "+") + abs(delta).toFixed(2) + " vs best"
+      : "   •   " + names[i]);
+}
+function mult() {
+  return pour === 1 && level >= 1 && level <= 3 ? 2 : 1;
+}
+function tavern() {
+  for (let s of [-1, 1]) {
+    let a = group(stat, s * 3.35, 1.1, -1);
+    cyl(a, s < 0 ? 0x36554c : 0x811422, 0, 0.24, 0, 0.27, 0.39);
+    cyl(a, light, 0, 0.49, 0, 0.14, 0.21);
+    ball(a, s < 0 ? 0x85ecca : 0xff3717, 0, 0.63, 0, 0.13, 0.16, 0.13, false);
+  }
+  // The barkeep keeps the party's tab.
+  const npc = group(stat, -3.3, 0, -1.98);
+  cyl(npc, 0x423431, 0, 0.73, 0, 0.83, 1.45);
+  box(npc, 0x92816d, 0, 0.86, 0.37, 0.53, 0.98, 0.12);
+  ball(npc, 0x946753, 0, 1.64, 0, 0.6, 0.62, 0.56);
+  tip(npc, 0x312623, 0, 1.41, 0.2, 0.61, 0.77).rotation.z = pi;
+  for (let s of [-1, 1]) {
+    box(npc, ink, s * 0.122, 1.68, 0.251, 0.116, 0.048, 0.052);
+    cyl(npc, 0x4c3021, s * 0.46, 1.05, 0.13, 0.24, 0.71).rotation.x = -0.56;
+  }
+  npc.rotation.y = 0.62;
+}
+
+function giraffe(g) {
+  cyl(g, 0x70bab2, 0, 0.73, 0, 0.21, 1.56);
+  for (let i = 0; i < 5; i++)
+    cyl(g, 0xd4ffec, 0, 0.26 * i + 0.21, 0, 0.224, 0.056);
+  ball(g, 0x91ead2, 0, 1.56, 0.18, 0.46, 0.39, 0.78, false);
+  for (let s of [-1, 1]) {
+    cyl(g, gold, s * 0.121, 1.8, 0, 0.061, 0.32);
+    ball(g, light, s * 0.12, 1.97, 0, 0.102);
+    ball(g, ink, s * 0.179, 1.61, 0.252, 0.089);
+  }
+}
+const streaks = [];
+for (let i = 0; i < 7; i++) {
+  let b = mesh(
+    scene,
+    gem,
+    i % 3 ? 0xba2520 : 0xff9f58,
+    0,
+    0,
+    0,
+    0.047,
+    0.039,
+    1,
+    false,
+  );
+  b.visible = false;
+  streaks.push(b);
+}
+const ghost = group(hero.limbs[0].hand);
+giraffe(ghost);
+ghost.visible = false;
+function blood(pos, count) {
+  if (pos.y < checkpoint.y - 2) return;
+  for (let i = 0; i < count && splats.length < 50; i++) {
+    let a = mesh(
+      world,
+      gem,
+      i % 3 ? 0x98080a : 0x48070b,
+      pos.x,
+      pos.y + 0.92,
+      pos.z,
+      0.11,
+      0.21,
+      0.115,
+      false,
+    );
+    let vel = new T.Vector3((rand() - 0.5) * 5, rand() * 4, (rand() - 0.5) * 5);
+    splats.push({ a, vel, life: 1.55, y: pos.y + 0.028 });
+  }
+}
+function effects(dt) {
+  ghost.visible = neck;
+  hero.blade.visible = !neck;
+  ghost.rotation.x = attack > 0 ? 1.54 : 0.42;
+  ghost.scale.y = attack > 0 ? 1.1 + 1.5 * sin((attack / 0.44) * pi) : 0.78;
+  for (let i = splats.length - 1; i >= 0; i--) {
+    let v = splats[i];
+    v.life -= dt;
+    v.vel.y -= 15 * dt;
+    v.a.position.addScaledVector(v.vel, dt);
+    if (v.a.position.y < v.y) {
+      v.a.position.y = v.y;
+      v.vel.set(0, 0, 0);
+      v.a.scale.set(0.32, 0.021, 0.39);
+    }
+    if (v.life <= 0) {
+      world.remove(v.a);
+      splats.splice(i, 1);
+    }
+  }
+}
 function music() {
   if (time < next) return;
-  next = time + (level > 10 ? 0.145 : 0.215);
-  let root = [146.83, 116.54, 174.61, 130.81][Math.floor(beat / 8) % 4],
-    note = root * [1, 1.5, 2, 3, 2.5, 2, 1.5, 2][beat % 8];
-  if (beat % 4 === 0) tone(root / 2, root / 2, 1.4, "triangle", 0.11);
-  tone(note, note, 0.65, "triangle", 0.046);
-  if (beat % 3 === 0) tone(note * 2, note * 2, 0.85, "sine", 0.018);
+  next = time + (level > 10 ? 0.117 : 0.158);
+  const root = [36.71, 36.71, 38.89, 34.65][Math.floor(beat / 16) % 4];
+  if (beat % 8 === 0) {
+    tone(root * 2, root * 2, 3.8, "triangle", 0.124);
+    tone(root * 3.012, root * 3, 3.34, "sine", 0.056);
+  }
+  if ([0, 5, 11].includes(beat % 16) || (boost > 0.85 && beat % 4 === 0))
+    tone(109, 32, 0.32, "sine", 0.167);
+  if (beat % 16 === 3) {
+    for (let f of [1, 2.01, 2.73, 4.27])
+      tone(root * 5 * f, root * 4.98 * f, 2.12 / f, "sine", 0.042 / f);
+  }
   beat++;
 }
+
 function hurt(d) {
   if (immune > 0 || dash > 0) return;
+  blood(p, 10);
   health = max(0, health - d);
   immune = 1.28;
   tone(173, 43, 0.35, "sawtooth");
@@ -877,7 +1252,8 @@ function locked() {
 }
 function step(dt) {
   time += dt;
-  run += dt;
+  if (level) run += dt;
+  effects(dt);
   music();
   notice -= dt;
   immune -= dt;
@@ -909,10 +1285,13 @@ function step(dt) {
     jumps = grace > 0 ? 1 : 2;
     grace = buffer = 0;
     vy = jumps === 1 ? 10 : 9;
+    if (jumps === 2) roll = 0.45;
     floor = null;
-    tone(jumps === 1 ? 260 : 410, 770, 0.23, "triangle");
+    tone(jumps === 1 ? 121 : 190, 53, 0.16, "triangle");
   }
-  let speed = 7.6 * (relics ? 1.08 : 1) * (relics === 3 ? 1.04 : 1);
+  boost = clamp(boost + dt * (len > 0.84 ? 0.78 : -3.7), 0, 1);
+  let speed =
+    (8.35 + boost * 2.15) * (relics ? 1.08 : 1) * (relics === 3 ? 1.04 : 1);
   if (dash > 0) {
     vx = dx;
     vz = dz;
@@ -931,6 +1310,11 @@ function step(dt) {
   for (let q of platforms)
     if (inside(q, p.x, p.z) && old >= q.y - 0.002) {
       if (vy <= 0 && p.y <= q.y) {
+        if (vy < -5) {
+          landing = 1;
+          dc = max(0, dc - 0.32);
+          tone(90, 36, 0.12, "triangle", 0.09);
+        }
         p.y = q.y;
         vy = 0;
         jumps = 0;
@@ -954,13 +1338,24 @@ function step(dt) {
   }
   if (mode !== "play") return;
   if ((held || keys.has("KeyJ") || keys.has("KeyX")) && attack <= 0) {
-    attack = 0.3 * (relics === 3 ? 0.88 : 1);
+    attack = swingDuration = (neck ? 0.44 : 0.3) * (relics === 3 ? 0.88 : 1);
     tone(300, 61, 0.17, "triangle");
     for (let e of enemies.slice()) {
       let b = e.a.position;
-      if (gap(b) > 2.43 || abs(b.y - p.y) > 1.82) continue;
-      e.hp -= (level > 10 ? 4 : 3) * (e.cd < 0 ? 1.5 : 1);
+      if (
+        neck &&
+        gap(b) > 2.43 &&
+        (b.x - p.x) * lastX + (b.z - p.z) * lastZ < 0.83 * gap(b)
+      )
+        continue;
+      if (gap(b) > (neck ? 5.7 : 2.43) || abs(b.y - p.y) > 1.82) continue;
+      e.hp -=
+        ((neck ? 5.5 : 3) +
+          (level > 10 ? 1 : 0) +
+          (level === 1 && pour === 2 ? 2 : 0)) *
+        (e.cd < 0 ? 1.5 : 1);
       e.flash = 0.12;
+      blood(b, e.hp <= 0 ? 16 : 4);
       tone(733, 189, 0.1);
       if (e.hp <= 0) {
         enemies.splice(enemies.indexOf(e), 1);
@@ -972,7 +1367,7 @@ function step(dt) {
             pickup(e.q, "diamond", 2 * i - (e.boss - 1), -2);
           say("Victory • Walk over the blue relic");
         } else {
-          goldCount += 7;
+          goldCount += 7 * mult();
           hud();
         }
       }
@@ -1001,9 +1396,21 @@ function step(dt) {
     } else if (l.kind === "heal") {
       health = min(level > 10 ? 13 : 12, health + 2);
       say("Heart crystal • +2 HP");
-    } else goldCount += l.kind === "diamond" ? 500 : 10;
+    } else if (l.kind === "neck") {
+      neck = true;
+      say("Ghostraffe • Mind the low ceilings.");
+    } else goldCount += (l.kind === "diamond" ? 500 : 10) * mult();
     hud();
-    tone(860, 1510, 0.19);
+    tone(1250, 1190, 0.24, "sine", 0.032);
+  }
+  if (!level && !pour && abs(p.x) > 2.65 && abs(p.z + 1.07) < 1.02) {
+    pour = p.x < 0 ? 1 : 2;
+    say(
+      pour === 1
+        ? "Black Bile • Dim lamp, double gold I–III"
+        : "Fermented Rage • +2 damage on I",
+    );
+    tone(216, 53, 0.54);
   }
   if (!level)
     for (let s of [-1, 1]) {
@@ -1017,12 +1424,24 @@ function step(dt) {
       }
     }
   if (floor === goal && !locked() && gap(door.position) < 1.54) {
-    tone(370, 1120, 0.66);
+    tone(146, 36, 1.43, "triangle", 0.19);
     if (level === 13) {
       goldCount += 5000;
       hud();
+      split(13);
       menu("won");
-    } else load(level + 1);
+    } else {
+      let old = level;
+      if (old) split(old);
+      load(level + 1);
+      if (!old) {
+        run = 0;
+        time = 0;
+        next = 0;
+        beat = 0;
+        clockAt = performance.now();
+      } else say(splitText);
+    }
     return;
   }
   for (let { q, rotor } of traps) {
@@ -1038,15 +1457,21 @@ function step(dt) {
   hero.a.rotation.y +=
     Math.atan2(sin(angle - hero.a.rotation.y), cos(angle - hero.a.rotation.y)) *
     min(1, dt * 23);
-  hero.a.visible = immune <= 0 || Math.floor(time * 14) % 3 !== 0;
-  hero.feet.forEach(
-    (f, i) =>
-      (f.rotation.x =
-        (i ? 1 : -1) * (floor ? sin(time * 16) * min(len, 1) * 0.84 : 0.6)),
+  hero.a.visible = true;
+  pose(dt);
+  roll = max(0, roll - dt);
+  if (floor) roll = 0;
+  const flip = roll ? 2 * pi * (1 - roll / 0.45) : 0;
+  hero.a.rotation.order = "YXZ";
+  hero.a.rotation.x = flip;
+  // Keep the somersault centred at the waist, leaving physics at the feet.
+  const lift = 1 - cos(flip);
+  hero.a.position.set(
+    -sin(hero.a.rotation.y) * sin(flip),
+    lift,
+    -cos(hero.a.rotation.y) * sin(flip),
   );
-  hero.body.position.y = abs(sin(time * 16)) * 0.066 * min(1, len);
-  hero.cape.rotation.x = 0.22 + min(1, len) * 0.58 + sin(time * 9) * 0.1;
-  hero.arm.rotation.y = attack > 0 ? 1.6 - attack * 11 : -0.5;
+
   arc.visible = attack > 0.135;
   camY += (max(checkpoint.y - 1, p.y) - camY) * min(1, dt * 5.4);
 }
@@ -1056,7 +1481,19 @@ $("guide").innerHTML = touch
   ? "Left thumb to move • Tap jump twice to double jump<br>Hold slash to attack • Dash across wide gaps"
   : "WASD / Arrows  ·  Move &nbsp; &nbsp; Space  ·  Double jump<br>J  ·  Hold to slash &nbsp; &nbsp; Shift  ·  Dash &nbsp; &nbsp; Esc  ·  Pause";
 function menu(state) {
+  if (level && mode === "play") syncClock();
   mode = state;
+  $("retry").hidden = state !== "pause";
+  if (state === "won" && (!best || run < best)) {
+    best = run;
+    recordSplits = splits.slice();
+    try {
+      localStorage.setItem(
+        "astral-clock-v1",
+        JSON.stringify({ best, recordSplits }),
+      );
+    } catch {}
+  }
   keys.clear();
   held = false;
   resetStick();
@@ -1082,8 +1519,8 @@ function menu(state) {
     "<br>" +
     goldCount +
     " gold  •  " +
-    Math.floor(run) +
-    " seconds" +
+    clock(run) +
+    (best ? "<br>Fastest • " + clock(best) : "") +
     (record ? "<br>Best return  •  " + record + " gold" : "");
   $("go").textContent = pause ? "Resume" : "New adventure";
 }
@@ -1094,15 +1531,26 @@ function start() {
   if (mode !== "pause") {
     pet = goldCount = relics = run = 0;
     health = 12;
+    hero.blade.visible = true;
+    arc.visible = false;
+    neck = false;
+    pour = 0;
+    splits = [];
+    ghost.visible = false;
     load(0);
   }
   mode = "play";
+  clockAt = performance.now() - run * 1000;
   $("veil").hidden = true;
   $("ui").hidden = $("pause").hidden = false;
   tone(330, 660, 0.35);
   $("go").blur();
 }
 $("go").onclick = start;
+$("retry").onclick = () => {
+  mode = "lost";
+  start();
+};
 $("pause").onclick = () => menu("pause");
 $("sound").onclick = function () {
   muted = !muted;
@@ -1122,10 +1570,11 @@ function action(k) {
   if (mode !== "play") return;
   if (k === "jump") buffer = 0.15;
   if (k === "dash" && dc <= 0) {
-    let speed = 19 * (relics >= 2 ? 1.12 : 1);
+    let speed = 22 * (relics >= 2 ? 1.12 : 1);
     dx = lastX * speed;
     dz = lastZ * speed;
     dash = 0.154;
+    boost = 1;
     dc = 1.05 * (relics ? 0.85 : 1);
     tone(520, 70, 0.23, "triangle");
   }
@@ -1135,6 +1584,10 @@ onkeydown = (e) => {
   if (["Space", "Enter", "ArrowDown", "ArrowUp"].includes(k))
     e.preventDefault();
   if (e.repeat) return;
+  if (k === "KeyR" && mode === "pause") {
+    $("retry").onclick();
+    return;
+  }
   if (k === "Escape") {
     if (mode === "play") menu("pause");
     else if (mode === "pause") start();
@@ -1184,16 +1637,16 @@ for (let k of ["jump", "dash", "hit"]) {
 }
 oncontextmenu = (e) => e.preventDefault();
 function display() {
+  scene.fog.density = portrait ? 0.029 : 0.036;
   if (mode === "menu") {
     shadow.position.set(0, 0.08, 0);
     hero.a.rotation.y = -0.44 + 0.09 * sin(time);
-    hero.cape.rotation.x = 0.4;
-    hero.body.position.y = sin(time * 2) * 0.034;
+    pose(0.016, true);
     let offset = portrait ? 0 : -camera.aspect * 1.08;
-    camera.position.set(offset, portrait ? 1.76 : 1.55, portrait ? 6.35 : 4.65);
-    camera.lookAt(offset, portrait ? 2.36 : 1.17, 0);
+    camera.position.set(offset, portrait ? 1.66 : 1.23, portrait ? 6.75 : 3.79);
+    camera.lookAt(offset, portrait ? 2.34 : 1.23, 0);
   } else {
-    let d = portrait ? Math.min(16, 6.45 / camera.aspect) : 8.3;
+    let d = portrait ? Math.min(14, 5.85 / camera.aspect) : 8.3;
     camera.position.set(p.x * 0.85, camY + d * 0.78, p.z + d * 0.77);
     camera.lookAt(p.x * 0.85, camY + 0.47, p.z - (portrait ? 3.7 : 2.55));
     let e = enemies.find((v) => v.boss);
@@ -1212,7 +1665,9 @@ function display() {
     $("toast").hidden = notice <= 0;
     let hint =
       level === 0
-        ? "Walk through the blue portal"
+        ? pour
+          ? "Cross the threshold"
+          : "← Black Bile   ·   Gate ↑   ·   Rage →"
         : level === 13
           ? "Return to the Tavern"
           : e
@@ -1222,23 +1677,48 @@ function display() {
               : level === 1
                 ? "Jump twice to cross the gaps"
                 : level === 2
-                  ? "Hold slash near bats"
+                  ? "Ghostraffe on the first side island"
                   : level === 4
                     ? "Jump over the spinning bars"
                     : level > 10
                       ? "Escape through the portal"
                       : "Reach the portal";
     if ($("hint").textContent !== hint) $("hint").textContent = hint;
+    $("clock").textContent = clock(run) + (best ? "  /  " + clock(best) : "");
+    $("gear").textContent =
+      (neck ? "Ghostraffe" : "Iron Sword") +
+      (pour === 1 ? " · Black Bile" : pour === 2 ? " · Rage" : "");
     $("dash").style.opacity = dc > 0 ? 0.4 : 1;
   }
-  backdrop.position.copy(camera.position);
+  torch.position.set(p.x - 1.6, p.y + 2.55, p.z + 1.6);
+  torch.intensity =
+    (level === 1 && pour === 1 ? 6 : 15) + sin(time * 17) + sin(time * 9);
+  glow.position.copy(door.position);
+  glow.position.y += 2;
+  glow.position.z += 1;
+  const lens = mode === "menu" ? 48 : 54 + boost * 6 + (dash > 0 ? 5 : 0);
+  camera.fov += (lens - camera.fov) * 0.18;
+  camera.updateProjectionMatrix();
   sky.position.copy(camera.position);
   dust.position.copy(camera.position);
   dust.rotation.y = time * 0.024;
+  streaks.forEach((v, i) => {
+    v.visible = mode === "play" && dash > 0;
+    if (v.visible) {
+      let f = 1 - dash / 0.154;
+      v.position.set(
+        p.x - dx * f * 0.082 + 0.46 * cos(i * 2.4),
+        p.y + 0.71 + 0.48 * sin(i * 2.4),
+        p.z - dz * f * 0.082 + 0.46 * sin(i * 2.4),
+      );
+      v.rotation.y = Math.atan2(dx, dz);
+      v.scale.z = 1.6 + 1.9 * sin(f * pi);
+    }
+  });
   let { disk, gate } = door.userData;
   disk.visible = !locked();
-  disk.rotation.z = time;
-  gate.material.color.setHex(locked() ? 0xff2647 : 0x5dffff);
+  disk.position.y = 2.31 + sin(time * 2.7) * 0.047;
+  gate.material.color.setHex(locked() ? 0xff2647 : 0xe0b57b);
   renderer.render(scene, camera);
 }
 let last = performance.now();
@@ -1251,6 +1731,7 @@ function frame(now) {
       step(h);
       dt -= h;
     }
+    if (level && mode === "play") syncClock();
   } else if (mode === "menu") time += dt;
   display();
   requestAnimationFrame(frame);
@@ -1353,9 +1834,9 @@ function createRenderer() {
               size;
         let k = l * (1 - fog),
           rgb = pack(
-            color.r * k + fog * 194,
-            color.g * k + fog * 127,
-            color.b * k + fog * 151,
+            color.r * k + fog * 26,
+            color.g * k + fog * 19,
+            color.b * k + fog * 25,
           );
         let dz1 = (z1 - z) / area,
           dz2 = (z2 - z) / area;
@@ -1399,8 +1880,8 @@ function createRenderer() {
             r = max(0, i / h - 0.55);
           pixels.fill(
             pack(
-              255 * (top.x * (1 - t) + edge.x * t) - r * 210,
-              255 * (top.y * (1 - t) + edge.y * t) - r * 165,
+              255 * (top.x * (1 - t) + edge.x * t) - r * 36,
+              255 * (top.y * (1 - t) + edge.y * t) - r * 9,
               255 * (top.z * (1 - t) + edge.z * t),
             ),
             i * w,

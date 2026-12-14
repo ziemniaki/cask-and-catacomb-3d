@@ -14,6 +14,22 @@ A single-player, third-person platform adventure. Start at the Tavern, greet Mar
 
 Use your shadow to judge landings. Red floors mark incoming attacks. Jump clear or dash through them, then close in during recovery for 1.5× damage. Walk onto each blue relic to unlock the portal. A fall costs 2 HP. Side islands hold optional 500-gold diamonds. The best successful haul stays in this browser.
 
+## Time trials
+
+The clock starts at the first gate, stops while paused and ends at the final Tavern door. Each gate shows your cumulative time and the difference from the same split in your fastest completed run on this browser. The timer uses elapsed real time, including stage loads after the first gate. Pause and choose Restart (or press R while paused) for another attempt.
+
+Keep moving to accelerate from 8.35 to 10.5 units per second in about 1.28 seconds. A dash gives full momentum immediately. Land with downward velocity above 5 units per second to shave 0.32 seconds off the dash recovery. You can skip landings by delaying your second jump. Walk slightly past an edge and the game still accepts a first jump for 115 ms.
+
+## The house menu
+
+Walk to one of the two bottles on the Tavern casks to take a single House Pour. Stay on the carpet to skip both.
+
+- Black Bile on the left dims the light on the first floor and doubles gold pickups and bat rewards on depths 1–3.
+- Fermented Rage on the right adds 2 damage to each hit on depth 1.
+- Ghostraffe waits on the first side island at depth 2. This long-necked spectral melee weapon replaces the sword for the run. It deals 5.5 base damage every 0.44 seconds. Face your opponent for the extended reach.
+
+The crypt contains blood, skulls and brief combat splatter.
+
 ## Adaptation
 
 Based on [Cask & Catacomb](https://github.com/ziemniaki/cask-and-catacomb/tree/5eebd7b) including original HUD images. The 3D game preserves 12 starting HP, Iron Sword damage 3 and 0.30 s cooldown, 1.05 s base dash cooldown, 4 HP bats worth 7 gold and the three stacking tower rewards.
