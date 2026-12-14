@@ -2,7 +2,7 @@
 
 [Play in your browser](https://ziemniaki.github.io/cask-and-catacomb-3d/)
 
-A single-player, third-person platform adventure. Start at the Tavern, greet Marmalade and Cinder, then follow the floating coins across ten depths. Steal the Clockwork Astral Reliquary and escape through the Royal Portal, the Last Crossing and the Tavern for 5,000 gold.
+A single-player, third-person platform adventure. Start at the Tavern, greet Marmalade and Cinder, then follow the compass across ten depths. Steal the Clockwork Astral Reliquary and escape through the Royal Portal, the Last Crossing and the Tavern for 5,000 gold.
 
 | Action | Keyboard | Touch |
 | --- | --- | --- |
@@ -12,9 +12,30 @@ A single-player, third-person platform adventure. Start at the Tavern, greet Mar
 | Dash | Shift or K | Dash |
 | Pause | Escape | II |
 
-Use your shadow to judge landings. Red floors mark incoming attacks. Jump clear or dash through them, then close in during recovery for 1.5× damage. Walk onto each blue relic to unlock the portal. A fall costs 2 HP. Side islands hold optional 500-gold diamonds. The best successful haul stays in this browser.
+Use your shadow to judge landings. Red floors mark incoming attacks. Jump clear or dash through them, then close in during recovery for 1.5× damage. Walk onto each blue relic to unlock the portal. A fall costs 2 HP. Side passages hold optional 500-gold diamonds. The best successful haul stays in this browser.
+
+## The twelve routes
+
+The compass tracks a path to the next objective. Kill enemies with a floating ward, collect brass keys, then take the relic after duels. Each floor has its own layout. Crossed boards with a glowing orange seal break when struck. Spike-topped masonry blocks movement and attacks even when the camera lowers the wall for visibility.
+
+- The Ossuary introduces the ward and a shortcut through the centre. The Smuggler’s Vault and Crown Vaults hide keys behind turns.
+- The Belfry, Red Gallery and Orrery each have a different approach to the duel. Jump between moving lifts, avoid the rotating bars and use the outer walkways.
+- Barrel Rot and the Astral Engine mix poison and ranged attacks. Take the high path through the Shadow Steps. The Reliquary requires both wardens and the key.
+- On the way home, the Royal Portal and Last Crossing reward skipping landings with the double jump.
+
+## Combat
+
+Hold Slash or tap for individual strikes. The Iron Sword cuts twice for 3 damage, then brings down a 6-damage overhead strike. Start an attack during a dash for 3 extra damage. Finish a regular enemy with a heavy or dash attack to refresh the dash. The Ice Hammer in the east passages of depths 5 and 8 replaces the current weapon. Its 8.5-damage slam takes 0.64 seconds per cycle and freezes surviving ordinary ground foes for 1.55 seconds.
+
+| Enemy | HP | Gold | Tactic |
+| --- | --- | --- | --- |
+| Skeleton | 7 | 12 | Step off its sight line or start a swing within 115 ms before contact to deflect the shot and recover your dash. |
+| Zombie | 9 | 10 | Step aside during the wind-up. A heavy attack can interrupt its lunge. |
+| Sludge | 8 | 11 | Leave the pool and finish the two smaller blobs. Jump or dash to avoid the poison. |
 
 ## Time trials
+
+The maze campaign uses a separate personal best for time and gold. Earlier records remain in browser storage.
 
 The clock starts at the first gate, stops while paused and ends at the final Tavern door. Each gate shows your cumulative time and the difference from the same split in your fastest completed run on this browser. The timer uses elapsed real time, including stage loads after the first gate. Pause and choose Restart (or press R while paused) for another attempt.
 
@@ -24,15 +45,15 @@ Keep moving to accelerate from 8.35 to 10.5 units per second in about 1.28 secon
 
 Walk to one of the two bottles on the Tavern casks to take a single House Pour. Stay on the carpet to skip both.
 
-- Black Bile on the left dims the light on the first floor and doubles gold pickups and bat rewards on depths 1–3.
+- Black Bile on the left dims the light on the first floor and doubles gold pickups and enemy rewards on depths 1–3.
 - Fermented Rage on the right adds 2 damage to each hit on depth 1.
-- Ghostraffe waits on the first side island at depth 2. This long-necked spectral melee weapon replaces the sword for the run. It deals 5.5 base damage every 0.44 seconds. Face your opponent for the extended reach.
+- Ghostraffe waits on the western side of the Smuggler’s Vault at depth 2. This long-necked spectral melee weapon replaces the sword until you collect another weapon. It deals 5.5 base damage every 0.44 seconds. Face your opponent for the extended reach.
 
 The crypt contains blood, skulls and brief combat splatter.
 
 ## Adaptation
 
-Based on [Cask & Catacomb](https://github.com/ziemniaki/cask-and-catacomb/tree/5eebd7b) including original HUD images. The 3D game preserves 12 starting HP, Iron Sword damage 3 and 0.30 s cooldown, 1.05 s base dash cooldown, 4 HP bats worth 7 gold and the three stacking tower rewards.
+Based on [Cask & Catacomb](https://github.com/ziemniaki/cask-and-catacomb/tree/5eebd7b) including original HUD images. The 3D game preserves 12 starting HP, Iron Sword opening hit of 3 and 0.30 s cooldown, 1.05 s base dash cooldown, 4 HP bats worth 7 gold and the three stacking tower rewards.
 
 | Depth | Duel | Reward |
 | --- | --- | --- |

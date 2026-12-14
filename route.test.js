@@ -1,59 +1,56 @@
 start();
 function check(cond) {
-  if (!cond) throw Error("Failed at " + level);
+  if (!cond) throw Error("Failed at " + level + " " + mode + " " + p.toArray());
+}
+function advance(t, stop) {
+  for (let i = 0; i < t; i++) {
+    if (stop?.() || mode !== "play") return;
+    step(0.01);
+  }
+}
+function go(dst, n) {
+  let from = floor;
+  let leap =
+    from &&
+    (dst.y > from.y + 0.02 || gapAt(from, dst) > max(from.d, from.w) / 2 + 1);
+  for (let i = 0; i < 330 && mode === "play" && level === n; i++) {
+    let xx = dst.x - p.x,
+      zz = dst.z - p.z,
+      dist = hypot(xx, zz);
+    if (dist < 0.54 && floor) break;
+    joyX = xx / max(1.75, dist);
+    joyZ = zz / max(1.75, dist);
+    if (leap && floor && i === 5) action("jump");
+    if (leap && !floor && vy < 0.1 && jumps === 1 && dist > 2.25)
+      action("jump");
+    step(0.01);
+  }
+  joyX = joyZ = 0;
 }
 for (let n = 0; n < 14; n++) {
   check(level === n);
   held = true;
   display();
-  for (let q of platforms) {
-    if (q.w === 3.8) continue;
-    if (q === floor) continue;
-    let t = 0,
-      j = false,
-      from = floor;
-    while (floor !== q && t < 2.8) {
-      let xx = q.x - p.x,
-        zz = q.z - p.z,
-        dist = hypot(xx, zz);
-      joyX = xx / max(1, dist);
-      joyZ = zz / max(1, dist);
-      if (!j && (!inside(from, p.x + joyX * 0.8, p.z + joyZ * 0.8) || !floor)) {
-        action("jump");
-        j = true;
-      }
-      if (j && vy < 0 && jumps === 1) action("jump");
-      step(0.01);
-      t += 0.01;
-      if (level !== n || mode !== "play") break;
-    }
-    if (level !== n || mode === "won") break;
-    check(floor === q);
-  }
-  joyX = joyZ = 0;
-  if (level !== n || mode === "won") continue;
-  if (enemies.some((e) => e.boss)) {
-    check(locked());
-    let b = enemies.find((e) => e.boss);
-    held = true;
-    for (let i = 0; i < 1200 && enemies.includes(b); i++) {
-      joyX = clamp(b.a.position.x - p.x, -1, 1);
-      joyZ = clamp(b.a.position.z - p.z, -1, 1);
-      step(0.01);
-    }
-    held = false;
-    check(!enemies.includes(b));
-  }
-  for (let i = 0; i < 350 && level === n && mode === "play"; i++) {
-    let target =
-      loot.find((l) => l.kind === "vault" || l.kind === "gift")?.a.position ||
+  for (let q of platforms) check(pathTo(p, q));
+  for (let cycle = 0; cycle < 16 && level === n && mode === "play"; cycle++) {
+    const enemy = enemies.find((e) => e.ward || e.boss);
+    const target =
+      enemy?.a.position ||
+      loot.find((l) => ["gift", "key", "vault"].includes(l.kind))?.a.position ||
       door.position;
-    joyX = clamp(target.x - p.x, -1, 1);
-    joyZ = clamp(target.z - p.z, -1, 1);
-    step(0.01);
+    const route = pathTo(p, target);
+    if (!route) console.log("missing", n, target);
+    check(route);
+    for (let q of route) {
+      if (level !== n || mode !== "play") break;
+      go(q, n);
+    }
+    if (level === n && mode === "play") go(target, n);
+    if (level === n && enemy && enemies.includes(enemy))
+      advance(80, () => !enemies.includes(enemy));
   }
-  console.log(n, health, mode, relics);
-  joyX = joyZ = 0;
+  console.log(n, health, mode, relics, p.toArray());
+  check(level === n + 1 || mode === "won");
 }
 check(mode === "won");
 console.log(mode, goldCount);
@@ -110,3 +107,68 @@ joyZ = -1;
 for (let i = 0; i < 100; i++) step(0.01);
 check(boost > 0.7 && vz < -9);
 console.log("Both pours, Ghostraffe, double jump, sprint and resets passed");
+// Isolated mechanics. Fixtures below are independent of the continuous run.
+joyZ = joyX = 0;
+held = false;
+load(1);
+let seal = blocks.find((b) => b.seal);
+p.set(seal.x, 0, seal.z + 3);
+check(!clearRay(p, { x: seal.x, z: seal.z - 3 }));
+let countBefore = blocks.length;
+attackQueue = 0.17;
+step(0.01);
+check(blocks.length === countBefore);
+advance(11);
+check(blocks.length === countBefore - 1);
+respawn();
+check(!blocks.includes(seal));
+function fixture(kind) {
+  load(0);
+  health = 12;
+  immune = 0;
+  neck = hammer = false;
+  return spawnFoe(floor, kind, false, 0, -2);
+}
+let zed = fixture("z");
+advance(120);
+check(health === 10);
+let archer = fixture("s");
+archer.a.position.z = -3.3;
+advance(180);
+check(health === 11);
+archer = fixture("s");
+archer.a.position.z = -3.3;
+advance(160, () => missiles.length > 0);
+check(missiles.length === 1);
+dc = 1;
+advance(55, () => gap(missiles[0].a.position) < 1.12);
+attackQueue = 0.17;
+advance(8);
+check(health === 12 && dc <= 0 && missiles.length === 0);
+let blob = fixture("p");
+hammer = true;
+attackQueue = 0.17;
+advance(25);
+check(
+  !enemies.includes(blob) &&
+    enemies.filter((e) => e.kind === "mini").length === 2 &&
+    hazards.length === 1,
+);
+zed = fixture("z");
+hammer = true;
+attackQueue = 0.17;
+advance(25);
+check(zed.hp === 0.5 && zed.freeze > 1);
+zed = fixture("z");
+attackQueue = 0.17;
+advance(12);
+check(zed.hp === 6);
+load(5);
+let prize = loot.find((l) => l.kind === "hammer");
+p.copy(prize.q);
+step(0.01);
+step(0.01);
+check(hammer && glacier.visible && !ghost.visible && !hero.blade.visible);
+console.log(
+  "Seal collision, zombie lunge, skeleton shot and parry, poison split and Ice Hammer passed",
+);
