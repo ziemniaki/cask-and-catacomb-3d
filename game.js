@@ -4,7 +4,7 @@ const T = THREE,
   pi = Math.PI,
   { sin, cos, abs, hypot, min, max } = Math,
   clamp = (n, a, b) => max(a, min(b, n));
-const renderer = new T.WebGLRenderer({ antialias: true }),
+const renderer = createRenderer(),
   scene = new T.Scene(),
   camera = new T.PerspectiveCamera(54, 1, 0.08, 180);
 document.body.prepend(renderer.domElement);
@@ -1257,3 +1257,169 @@ function frame(now) {
 }
 load(0);
 requestAnimationFrame(frame);
+
+// Keep the same scene graph and physics on browsers without WebGL.
+function createRenderer() {
+  try {
+    return new T.WebGLRenderer({ antialias: true });
+  } catch {
+    const canvas = document.createElement("canvas"),
+      ctx = canvas.getContext("2d", { alpha: false });
+    let w,
+      h,
+      img,
+      pixels,
+      zbuf,
+      cache = new Map();
+    const m = new T.Matrix4(),
+      mv = new T.Matrix4(),
+      inst = new T.Matrix4();
+    let projected = new Float32Array(4096);
+    const pack = (r, g, b) =>
+      0xff000000 | min(255, r) | (min(255, g) << 8) | (min(255, b) << 16);
+    function draw(o, matrix, f) {
+      mv.multiplyMatrices(camera.matrixWorldInverse, matrix);
+      const e = mv.elements,
+        geo = o.geometry,
+        mat = o.material;
+      const depth = -e[14],
+        size = matrix.getMaxScaleOnAxis();
+      if (
+        depth + size < 0.1 ||
+        depth - size > 44 ||
+        abs(e[12]) > (depth * w) / (2 * f) + size * 1.6 ||
+        abs(e[13]) > (depth * h) / (2 * f) + size * 1.6
+      )
+        return;
+      let color = cache.get(mat.color.getHex());
+      if (!color) {
+        color = mat.color.clone().convertLinearToSRGB().multiplyScalar(255);
+        cache.set(mat.color.getHex(), color);
+      }
+      const v = geo.attributes.position.array,
+        idx = geo.index?.array;
+      if (v.length > projected.length) projected = new Float32Array(v.length);
+      const a = projected;
+      for (let j = 0; j < v.length; j += 3) {
+        let x = v[j],
+          y = v[j + 1],
+          z = v[j + 2],
+          iz = 1 / (depth - x * e[2] - y * e[6] - z * e[10]);
+        a[j] = w * 0.5 + (x * e[0] + y * e[4] + z * e[8] + e[12]) * iz * f;
+        a[j + 1] = h * 0.5 - (x * e[1] + y * e[5] + z * e[9] + e[13]) * iz * f;
+        a[j + 2] = iz;
+      }
+      const fog = clamp((depth - 10) * 0.021, 0, 0.78);
+      for (let i = 0, n = idx ? idx.length : v.length / 3; i < n; i += 3) {
+        let u = idx ? idx[i] * 3 : i * 3,
+          b = idx ? idx[i + 1] * 3 : u + 3,
+          c = idx ? idx[i + 2] * 3 : b + 3;
+        let x = a[u],
+          y = a[u + 1],
+          z = a[u + 2],
+          x1 = a[b],
+          y1 = a[b + 1],
+          z1 = a[b + 2],
+          x2 = a[c],
+          y2 = a[c + 1],
+          z2 = a[c + 2];
+        if (z < 0 || z1 < 0 || z2 < 0 || max(z, z1, z2) > 12) continue;
+        let bx = x1 - x,
+          by = y1 - y,
+          cx = x2 - x,
+          cy = y2 - y,
+          area = cx * by - cy * bx;
+        if (area < 0.08) continue;
+        let left = max(0, Math.ceil(min(x, x1, x2))),
+          right = min(w - 1, Math.floor(max(x, x1, x2))),
+          top = max(0, Math.ceil(min(y, y1, y2))),
+          bottom = min(h - 1, Math.floor(max(y, y1, y2)));
+        if (left > right || top > bottom) continue;
+        let normal = geo.attributes.normal.array,
+          nx = normal[u],
+          ny = normal[u + 1],
+          nz = normal[u + 2];
+        let l = mat.isMeshBasicMaterial
+          ? 1
+          : 0.76 +
+            (0.34 *
+              (ny * matrix.elements[5] +
+                nx * matrix.elements[1] +
+                nz * matrix.elements[9] -
+                0.5 *
+                  (nx * matrix.elements[0] +
+                    ny * matrix.elements[4] +
+                    nz * matrix.elements[8]))) /
+              size;
+        let k = l * (1 - fog),
+          rgb = pack(
+            color.r * k + fog * 194,
+            color.g * k + fog * 127,
+            color.b * k + fog * 151,
+          );
+        let dz1 = (z1 - z) / area,
+          dz2 = (z2 - z) / area;
+        for (let row = top; row <= bottom; row++) {
+          let t = (row - y) * cx - (left - x) * cy,
+            s = (left - x) * by - (row - y) * bx;
+          for (
+            let col = left, j = row * w + left;
+            col <= right;
+            col++, j++, t -= cy, s += by
+          ) {
+            if (t < -0.001 || s < -0.001 || t + s > area + 0.001) continue;
+            let d = z + t * dz1 + s * dz2;
+            if (d > zbuf[j]) {
+              zbuf[j] = d;
+              pixels[j] = rgb;
+            }
+          }
+        }
+      }
+    }
+    return {
+      domElement: canvas,
+      setPixelRatio() {},
+      setSize(x, y) {
+        let scale = min(1, Math.sqrt(235000 / (x * y)));
+        w = canvas.width = Math.round(x * scale);
+        h = canvas.height = Math.round(y * scale);
+        img = ctx.createImageData(w, h);
+        pixels = new Uint32Array(img.data.buffer);
+        zbuf = new Float32Array(w * h);
+      },
+      render(scene, camera) {
+        scene.updateMatrixWorld();
+        camera.updateMatrixWorld();
+        zbuf.fill(0);
+        let top = sky.material.uniforms.top.value,
+          edge = sky.material.uniforms.edge.value;
+        for (let i = 0; i < h; i++) {
+          let t = min(1, (i / h) * 1.8),
+            r = max(0, i / h - 0.55);
+          pixels.fill(
+            pack(
+              255 * (top.x * (1 - t) + edge.x * t) - r * 210,
+              255 * (top.y * (1 - t) + edge.y * t) - r * 165,
+              255 * (top.z * (1 - t) + edge.z * t),
+            ),
+            i * w,
+            (i + 1) * w,
+          );
+        }
+        let f = (camera.projectionMatrix.elements[5] * h) / 2;
+        scene.traverseVisible((o) => {
+          if (!o.isMesh || o === sky) return;
+          if (o.isInstancedMesh) {
+            for (let j = 0; j < o.count; j++) {
+              o.getMatrixAt(j, inst);
+              m.multiplyMatrices(o.matrixWorld, inst);
+              draw(o, m, f);
+            }
+          } else draw(o, o.matrixWorld, f);
+        });
+        ctx.putImageData(img, 0, 0);
+      },
+    };
+  }
+}

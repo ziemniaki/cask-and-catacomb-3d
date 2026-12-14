@@ -28,7 +28,7 @@ The original optional tower becomes three compulsory encounters. Each relic also
 
 ## Development
 
-Open index.html in a WebGL browser or serve this directory with python3 -m http.server. No build step or external runtime requests. GitHub Pages serves main at the root. Three.js r160 is vendored under the MIT license (THREE-LICENSE.txt).
+Open index.html in a modern browser or serve this directory with python3 -m http.server. WebGL is preferred. A lower-resolution CPU renderer takes over if WebGL fails to initialize. No build step or external runtime requests. GitHub Pages serves main at the root. Three.js r160 is vendored under the MIT license (THREE-LICENSE.txt).
 
 Run **node test.cjs** from this directory. The test drives the actual simulation through all stages without teleporting the character, verifies the bounty and relics, then checks dash, pause, death and replay. It uses a stub renderer. Check rendering and multi-touch separately on a browser.
 
