@@ -48,6 +48,7 @@ for (let n = 0; n < 14; n++) {
     if (level === n && mode === "play") go(target, n);
     if (level === n && enemy && enemies.includes(enemy))
       advance(80, () => !enemies.includes(enemy));
+    if (level === n && hitStop > 0) advance(Math.ceil(hitStop * 100) + 2);
   }
   console.log(n, health, mode, relics, p.toArray());
   check(level === n + 1 || mode === "won");
@@ -171,4 +172,37 @@ step(0.01);
 check(hammer && glacier.visible && !ghost.visible && !hero.blade.visible);
 console.log(
   "Seal collision, zombie lunge, skeleton shot and parry, poison split and Ice Hammer passed",
+);
+zed = fixture("z");
+zed.a.position.z = 2.3;
+attackQueue = 0.17;
+advance(26);
+check(zed.hp === 9);
+zed = fixture("z");
+action("heavy");
+advance(4);
+check(zed.hp === 9 && pending.spin);
+advance(50);
+check(zed.hp === 2);
+zed = fixture("z");
+action("jump");
+advance(18);
+action("heavy");
+advance(1);
+check(plunge);
+advance(25);
+check(
+  !plunge && floor && !enemies.includes(zed) && dc <= 0 && corpses.length === 1,
+);
+advance(55);
+check(!corpses.length);
+blob = fixture("p");
+hammer = true;
+attackQueue = 0.17;
+advance(58);
+check(
+  enemies.length === 2 && enemies.every((e) => e.kind === "mini" && e.hp === 2),
+);
+console.log(
+  "Rear miss, heavy timing, plunge, cleanup and single-hit split passed",
 );

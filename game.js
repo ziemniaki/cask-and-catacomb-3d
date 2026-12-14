@@ -33,31 +33,83 @@ scene.add(rim);
 const torch = new T.PointLight(0xff713b, 16, 8),
   glow = new T.PointLight(0xff3316, 29, 9);
 scene.add(torch, glow);
-// Grain in world coordinates keeps the stone coarse even at close range.
-function weather(mat) {
-  mat.onBeforeCompile = (shader) => {
-    shader.vertexShader =
-      "varying vec3 stone;\n" +
-      shader.vertexShader.replace(
-        "#include <project_vertex>",
-        `#include <project_vertex>
- vec4 surface=vec4(transformed,1.);
- #ifdef USE_INSTANCING
- surface=instanceMatrix*surface;
- #endif
- stone=(modelMatrix*surface).xyz;`,
-      );
-    shader.fragmentShader =
-      "varying vec3 stone;\n" +
-      shader.fragmentShader.replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
- vec3 q=floor(stone*22.);float grain=fract(sin(dot(mod(q,117.),vec3(3.43,7.53,1.79)))*131.08);
- diffuseColor.rgb*=.71+grain*.39+.09*sin(stone.x*8.+stone.y*17.+stone.z*3.);`,
-      );
-  };
+// One generated atlas, split once into mipmapped 256px maps at load time.
+// The software renderer reads the same pixels for perspective-correct UVs.
+const surfaces = [
+  [0x686668, 0x797473, 0x646369],
+  [0x262429, 0x1d1d25, 0x514c4c, 0x373439, 0x494442, 0x5c544e, 0x202028],
+  [0x510c14, 0x660e16, 0x360911, 0x9b1424],
+  [0x777779, 0x343542, 0x455462, 0x454451, 0x49617a],
+];
+const skins = new Map(),
+  swatches = [];
+function finishMaterial(c, lit) {
+  if (!lit) return new T.MeshBasicMaterial({ color: c });
+  const id = surfaces.findIndex((set) => set.includes(c));
+  if (id < 0) return new T.MeshLambertMaterial({ color: c, flatShading: true });
+  const mat = new T.MeshPhongMaterial({
+    color: c,
+    flatShading: true,
+    specular: id === 3 ? 0xb7c9dc : 0x151515,
+    shininess: id === 3 ? 21 : 8,
+  });
+  skins.set(c, mat);
+  skin(mat, c, id);
   return mat;
 }
+function skin(mat, c, id) {
+  if (!swatches[id]) return;
+  mat.map = swatches[id].map;
+  mat.color.setHex(
+    id === 0
+      ? c === 0x797473
+        ? 0xffffff
+        : 0xe9e5e9
+      : id === 1
+        ? c === 0x1d1d25
+          ? 0x878893
+          : 0xcac5c7
+        : id === 2
+          ? 0xffefe0
+          : 0xe1e6f4,
+  );
+  mat.userData.pixels = swatches[id].pixels;
+  mat.needsUpdate = true;
+}
+if (typeof Image !== "undefined" && location.protocol !== "file:") {
+  const atlas = new Image();
+  atlas.onload = () => {
+    for (let i = 0; i < 4; i++) {
+      let cn = document.createElement("canvas");
+      cn.width = cn.height = 256;
+      let cx = cn.getContext("2d"),
+        size = atlas.width / 2;
+      cx.drawImage(
+        atlas,
+        (i % 2) * size + 3,
+        Math.floor(i / 2) * size + 3,
+        size - 6,
+        size - 6,
+        0,
+        0,
+        256,
+        256,
+      );
+      const map = new T.CanvasTexture(cn);
+      map.colorSpace = T.SRGBColorSpace;
+      map.anisotropy = 2;
+      swatches.push({ map, pixels: cx.getImageData(0, 0, 256, 256).data });
+    }
+    for (let [c, m] of skins)
+      skin(
+        m,
+        c,
+        surfaces.findIndex((set) => set.includes(c)),
+      );
+  };
+  atlas.src = "vault.jpg";
+}
+
 const gold = 0xb79454,
   light = 0xffe69f,
   ink = 0x16151b,
@@ -79,20 +131,7 @@ function group(parent, x = 0, y = 0, z = 0) {
 }
 function mesh(g, shape, c, x, y, z, w = 1, h = w, d = w, lit = true) {
   let key = c + "_" + lit;
-  if (!mats.has(key))
-    mats.set(
-      key,
-      lit
-        ? ([
-            0x686668, 0x797473, 0x646369, 0x510c14, 0x494442, 0x514c4c,
-            0x624234, 0x543a31, 0x644032, 0x1d1d25, 0x373439,
-          ].includes(c)
-            ? weather
-            : (m) => m)(
-            new T.MeshLambertMaterial({ color: c, flatShading: true }),
-          )
-        : new T.MeshBasicMaterial({ color: c }),
-    );
+  if (!mats.has(key)) mats.set(key, finishMaterial(c, lit));
   let a = new T.Mesh(shape, mats.get(key));
   a.position.set(x, y, z);
   a.scale.set(w, h, d);
@@ -137,8 +176,37 @@ function knight(parent, color = red, metal = steel) {
   const mail = 0x343542,
     bone = 0xb6ab91,
     leather = 0x352428;
-  cyl(body, mail, 0, 0.36, 0, 0.55, 0.69, 0.36);
-  ball(body, metal, 0, 0.53, 0.06, 0.69, 0.53, 0.4);
+  mesh(
+    body,
+    new T.CylinderGeometry(0.358, 0.219, 0.72, 9),
+    0x455462,
+    0,
+    0.383,
+    0,
+    1,
+    1,
+    0.71,
+  );
+  for (let s of [-1, 1]) {
+    let armouring = box(
+      body,
+      0x454451,
+      s * 0.194,
+      0.484,
+      0.154,
+      0.354,
+      0.443,
+      0.152,
+    );
+    armouring.rotation.z = -s * 0.18;
+    armouring.rotation.y = s * 0.37;
+    box(body, gold, s * 0.171, 0.281, 0.221, 0.324, 0.028, 0.057).rotation.z =
+      s * 0.16;
+    box(body, leather, s * 0.133, 0.47, -0.194, 0.093, 0.55, 0.067).rotation.z =
+      s * 0.44;
+  }
+  mesh(body, gem, gold, 0, 0.53, 0.269, 0.11, 0.34, 0.052);
+
   cyl(body, leather, 0, 0.1, 0, 0.62, 0.18, 0.47);
   box(body, gold, 0, 0.11, 0.25, 0.13, 0.12, 0.04);
   for (let i = 0; i < 5; i++)
@@ -174,11 +242,13 @@ function knight(parent, color = red, metal = steel) {
       s * 0.19;
     box(head, mail, s * 0.115, 0.182, 0.21, 0.33, 0.104, 0.21).rotation.z =
       -s * 0.48;
-    let hip = group(a, s * 0.148, 0.92),
+    let hip = group(a, s * 0.142, 0.92),
       knee = group(hip, 0, -0.435),
       foot = group(knee, 0, -0.37);
     cyl(hip, 0x2c2630, 0, -0.2, 0, 0.236, 0.46, 0.255);
-    ball(knee, steel, 0, 0, 0.047, 0.225, 0.245, 0.21);
+    mesh(knee, gem, steel, 0, 0, 0.112, 0.275, 0.357, 0.19);
+    box(knee, 0x455462, 0, -0.196, 0.08, 0.168, 0.285, 0.092);
+
     cyl(knee, 0x29232a, 0, -0.205, 0, 0.19, 0.37, 0.22);
     for (let j = 0; j < 2; j++)
       cyl(knee, leather, 0, -0.11 - j * 0.16, 0, 0.205, 0.048, 0.23);
@@ -197,6 +267,10 @@ function knight(parent, color = red, metal = steel) {
         0.237,
         0.395,
       );
+    box(shoulder, steel, s * 0.09, -0.03, 0, 0.27, 0.25, 0.404).rotation.z =
+      s * 0.28;
+    box(shoulder, gold, s * 0.112, -0.167, 0, 0.27, 0.042, 0.402).rotation.z =
+      s * 0.28;
     cyl(shoulder, ink, 0, -0.236, 0, 0.19, 0.29);
     cyl(elbow, leather, 0, -0.148, 0, 0.18, 0.35);
     cyl(elbow, steel, 0, -0.272, 0, 0.19, 0.09);
@@ -206,6 +280,20 @@ function knight(parent, color = red, metal = steel) {
     limbs.push({ hip, knee, foot, shoulder, elbow, hand, s });
   }
   let blade = group(limbs[0].hand);
+  for (let side of [-1, 1]) {
+    mesh(blade, gem, 0xf5ebca, side * 0.084, 0.054, 1.017, 0.094, 0.069, 1.649);
+    mesh(
+      blade,
+      gem,
+      gold,
+      side * 0.232,
+      0,
+      0.372,
+      0.16,
+      0.12,
+      0.346,
+    ).rotation.y = -side * 0.93;
+  }
   cyl(blade, leather, 0, 0, 0, 0.105, 0.62).rotation.x = pi / 2;
   mesh(blade, gem, gold, 0, 0, -0.331, 0.21, 0.21, 0.23);
   box(blade, 0x514539, 0, 0, 0.29, 0.88, 0.133, 0.121);
@@ -232,18 +320,20 @@ function knight(parent, color = red, metal = steel) {
   blade.rotation.y = -0.42;
   blade.rotation.x = 0.16;
   cyl(body, color, 0, 0.77, 0, 0.747, 0.216, 0.613);
-  for (let s of [-1, 1]) {
-    let joint = group(body, s * 0.107, 0.765, -0.224);
-    for (let i = 0; i < 5; i++) {
-      let panel = group(joint);
-      box(panel, color, 0, -0.164, 0, 0.36 - 0.04 * i, 0.36, 0.061);
-      if (i === 2) box(panel, gold, 0, -0.22, -0.036, 0.15, 0.022, 0.021);
-      panel.rotation.z = s * 0.085;
-      tails.push(panel);
-      joint = group(panel, 0, -0.307, 0);
+  if (parent !== scene)
+    for (let s of [-1, 1]) {
+      let joint = group(body, s * 0.107, 0.765, -0.224);
+      for (let i = 0; i < 5; i++) {
+        let panel = group(joint);
+        box(panel, color, 0, -0.164, 0, 0.36 - 0.04 * i, 0.36, 0.061);
+        if (i === 2) box(panel, gold, 0, -0.22, -0.036, 0.15, 0.022, 0.021);
+        panel.rotation.z = s * 0.085;
+        tails.push(panel);
+        joint = group(panel, 0, -0.307, 0);
+      }
     }
-  }
   if (parent === scene) {
+    head.scale.set(0.8, 0.83, 0.8);
     batch(head);
     for (let l of limbs) batch(l.foot);
   }
@@ -257,18 +347,28 @@ function pose(dt, preview = false) {
   let pace = preview ? 0 : min(1, hypot(vx, vz) / 9),
     air = !preview && !floor,
     burst = !preview && dash > 0;
-  stride += dt * (5 + pace * 12);
+  let previous = stride;
+  stride += dt * (2 + pace * 14.75);
+  if (
+    !air &&
+    !preview &&
+    pace > 0.35 &&
+    Math.floor(previous / pi) !== Math.floor(stride / pi)
+  ) {
+    noiseSweep(930, 183, 0.084, 0.085 * pace);
+    tone(83, 36, 0.117, "sine", pace * 0.085);
+  }
   landing = max(0, landing - dt * 6);
   lean += ((burst ? 1.09 : air ? 0.45 : pace * 0.36) - lean) * min(1, dt * 19);
   bank +=
     ((preview ? -0.11 : clamp(-vx * 0.031, -0.28, 0.28)) - bank) *
     min(1, dt * 10);
   let bounce =
-    0.075 * abs(sin(stride)) * pace + 0.022 * sin(time * 3.3) - 0.19 * landing;
+    0.095 * abs(cos(stride)) * pace + 0.022 * sin(time * 3.3) - 0.19 * landing;
   hero.body.position.y = 0.91 + bounce;
   hero.body.rotation.set(
     lean + 0.17 * landing + 0.065,
-    0.16 * cos(stride) * pace,
+    0.245 * sin(stride) * pace,
     bank,
   );
   hero.head.rotation.set(
@@ -291,6 +391,7 @@ function pose(dt, preview = false) {
     l.knee.rotation.x =
       0.25 + (air ? 0.76 : flex * 1.16 * pace) + landing * 0.93;
     l.foot.rotation.x = -0.15 - pace * 0.12;
+    l.shoulder.rotation.y = 0;
     l.shoulder.rotation.x = burst
       ? 0.92
       : air
@@ -301,6 +402,7 @@ function pose(dt, preview = false) {
   }
   let swing = preview ? 0 : max(0, attack) / swingDuration;
   weaponPose(swing, preview, pace);
+  drape(pace, air, burst);
   hero.tails.forEach((v, i) => {
     let j = i % 5;
     v.rotation.x =
@@ -621,129 +723,356 @@ function maul(g) {
 const glacier = group(hero.limbs[0].hand);
 maul(glacier);
 glacier.visible = false;
-const arc = group(scene);
-const ribbons = [];
-for (let i = 0; i < 12; i++) {
-  let a = mesh(
-    arc,
-    gem,
-    i < 3 ? 0xffefcf : i < 7 ? 0xd08946 : 0x863224,
-    0,
-    0,
-    0,
-    1,
-    1,
-    1,
-    false,
-  );
-  ribbons.push(a);
-}
-arc.visible = false;
-function weaponPose(swing, preview, pace) {
-  const progress = 1 - swing,
-    reverse = chain === 2 ? -1 : 1,
-    smash = hammer || chain === 3;
-  let thrust = sin(progress * pi);
-  let arm = hero.limbs[0],
-    blade = hero.blade;
-  if (swing > 0) {
-    hero.body.rotation.y += reverse * (progress - 0.52) * 1.25;
-    arm.shoulder.rotation.x = -1.24 - 0.43 * thrust;
-    arm.shoulder.rotation.z = -0.42 + 0.48 * thrust;
-    arm.elbow.rotation.x = -0.14;
+// Two-sided stitched mantle. The shoulder edge stays pinned to the cuirass.
+const fabric = new T.PlaneGeometry(1, 1, 8, 9);
+const cloak = mesh(hero.body, fabric, 0x9b1424, 0, 0.745, -0.221);
+cloak.material.side = T.DoubleSide;
+cloak.frustumCulled = false;
+function drape(pace, air, burst) {
+  const v = fabric.attributes.position;
+  const spread = 0.56 + pace * 0.18;
+  for (let row = 0; row <= 9; row++) {
+    let t = row / 9,
+      angle =
+        (0.27 + pace * 0.68 + (air ? 0.22 : 0) + sin(time * 5 - t * 3) * 0.1) *
+        t;
+    for (let j = 0; j <= 8; j++) {
+      let u = j / 4 - 1,
+        phase = time * (5 + pace * 6) - t * 5 + u * 0.88;
+      const len =
+        t * (1.46 - 0.18 * u * u - (row === 9 && j % 3 === 0 ? 0.12 : 0));
+      let x =
+        u * (0.335 + (spread - 0.335) * sin(t * pi * 0.73)) +
+        t * t * (sin(phase) * 0.108 + bank * 0.95);
+      let y = -len * cos(angle) + sin(phase) * t * 0.065;
+      let z =
+        -len * sin(angle) -
+        0.075 -
+        0.045 * cos(u * 10 + t * 3) -
+        0.072 * (1 - u * u);
+      v.setXYZ(row * 9 + j, x, y, z);
+    }
   }
-  blade.rotation.order = "YXZ";
-  blade.rotation.set(
-    swing
-      ? 1.38 + (smash ? (progress - 0.52) * 2.1 : 0)
-      : preview
-        ? -0.39
-        : pace * 1.52 + 0.08,
-    swing ? (smash ? -0.06 : reverse * (progress - 0.5) * 2.34) : -0.59,
-    0.29,
-  );
-  glacier.rotation.copy(blade.rotation);
-  ghost.rotation.set(swing ? 2.89 : 0.74, swing ? 0 : -0.3, 0);
-  arc.visible = swing > 0.13 && swing < 0.94 && !neck;
-  if (!arc.visible) return;
-  arc.position.copy(p);
-  arc.position.y += 1.02;
-  arc.rotation.y = hero.a.rotation.y;
-  ribbons.forEach((v, i) => {
-    let t = (progress - 0.5) * 3.9 - i * 0.122,
-      r = 2.24 - 0.02 * i;
-    v.position.set(
-      smash ? -0.24 : reverse * sin(t) * r,
-      smash ? -0.91 * sin(t) : 0.42 * cos(t + 1),
-      cos(t) * r,
-    );
-    v.scale.set(0.42, 0.113 * (1 - i / 13), 0.082);
-    v.rotation.set(0, reverse * t, smash ? -1.5 : 0.04);
-  });
+  v.needsUpdate = true;
+  fabric.computeVertexNormals();
 }
-function slash() {
-  chain = chainTime > 0 ? (chain % 3) + 1 : 1;
-  chainTime = 0.71;
-  let finisher = chain === 3 && !neck && !hammer,
-    heavy = hammer || finisher,
+// The strike, the hit volume and the streak share one hilt-to-tip segment.
+const arc = group(scene),
+  trail = [],
+  forward = new T.Vector3(0, 0, 1);
+let pending = null,
+  focus = null,
+  heavyQueue = 0,
+  riposte = 0,
+  plunge = false,
+  pulse = 0,
+  kick = 0,
+  footBeat = 0;
+const corpses = [],
+  waves = [];
+const smooth = (t) => {
+  t = clamp(t, 0, 1);
+  return t * t * (3 - 2 * t);
+};
+for (let i = 0; i < 9; i++) {
+  let edge = mesh(arc, cube, 0xffffff, 0, 0, 0, 1, 1, 1, false);
+  edge.material = new T.MeshBasicMaterial({
+    transparent: true,
+    opacity: 0.8,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+  });
+  edge.visible = false;
+  trail.push(edge);
+}
+const glint = new T.PointLight(0xffc98d, 0, 4);
+scene.add(glint);
+function trailStep(move, base, tip) {
+  let a = move.prev;
+  if (a) {
+    const edge = trail.pop();
+    trail.unshift(edge);
+    const delta = tip.clone().sub(a);
+    const length = delta.length();
+    if (length > 0.005) {
+      edge.position.copy(a).lerp(tip, 0.5);
+      edge.quaternion.setFromUnitVectors(forward, delta.normalize());
+      edge.scale.set(0.071, move.heavy ? 0.19 : 0.115, length + 0.046);
+      edge.material.color.setHex(
+        move.hammer
+          ? 0x58ddff
+          : move.counter
+            ? 0xff3311
+            : move.neck
+              ? 0x77ffcd
+              : 0xffdfa1,
+      );
+      edge.life = 0.094;
+      edge.visible = true;
+      arc.visible = true;
+    }
+  }
+  move.prev = tip.clone();
+}
+function weaponPose(swing, preview, pace) {
+  let right = hero.limbs[0],
+    left = hero.limbs[1],
+    blade = hero.blade;
+  const move = pending;
+  if (!move || preview || swing <= 0) {
+    blade.rotation.order = "YXZ";
+    blade.rotation.set(preview ? -0.4 : pace * 1.35 + 0.14, -0.69, 0.13);
+    glacier.rotation.copy(blade.rotation);
+    ghost.scale.y = 0.74;
+    ghost.rotation.set(0.74, -0.3, 0);
+    if (plunge && !preview) {
+      hero.body.rotation.x = 0.24;
+      right.shoulder.rotation.set(-1.23, -0.27, -0.28);
+      left.shoulder.rotation.set(0.73, 0, 0.94);
+      right.elbow.rotation.x = -0.16;
+      blade.rotation.set(2.84, 0, 0);
+      glacier.rotation.copy(blade.rotation);
+      ghost.rotation.set(2.84 + pi / 2, 0, 0);
+    }
+    return;
+  }
+  const t = 1 - swing,
+    wind = move.wind,
+    cut = move.cut;
+  const draw = smooth(t / wind),
+    strike = smooth((t - wind) / (cut - wind)),
+    recover = smooth((t - cut) / (1 - cut));
+  const weight = 1 - recover,
+    side = move.side;
+  const overhead = move.vertical;
+  const sweep = (strike - 0.5) * 2;
+  const yaw = overhead
+    ? -0.045
+    : move.neck
+      ? 0.04
+      : side * sweep * (move.spin ? 2.45 : 1.55);
+  const pitch = overhead
+    ? -1.28 + strike * 2.15
+    : move.neck
+      ? 0.01
+      : side * 0.41 * sweep;
+  const twist = overhead ? -0.19 : side * sweep * 0.69;
+  hero.body.rotation.y += twist * weight;
+  hero.body.rotation.x +=
+    (overhead ? -0.38 * draw + 0.94 * strike : 0.16 * draw) * weight;
+  hero.body.position.y -= weight * (move.heavy ? 0.21 : 0.092) * strike;
+  hero.head.rotation.y -= twist * 0.72 * weight;
+  hero.head.rotation.x -= 0.28 * strike * weight;
+  right.shoulder.rotation.set(
+    -1.39 + (overhead ? -0.98 * draw + 1.33 * strike : 0.17 * sweep),
+    -0.17,
+    -0.41 + twist * 0.46,
+  );
+  right.elbow.rotation.x = -0.26 - 0.55 * (1 - draw);
+  left.shoulder.rotation.x = overhead ? -1.35 : -0.21 - 0.7 * strike;
+  left.shoulder.rotation.z = overhead ? -0.39 : 0.49 + 0.46 * strike;
+  if (floor)
+    for (let l of hero.limbs) {
+      l.hip.rotation.x += weight * (l.s * side * 0.31 - 0.18);
+      l.knee.rotation.x += weight * 0.37;
+    }
+  // Cancel parent rotations to aim the blade from the moving wrist in actor space.
+  hero.a.updateMatrixWorld(true);
+  const hand = right.hand;
+  const dir = new T.Vector3(
+    sin(yaw) * cos(pitch),
+    -sin(pitch),
+    cos(yaw) * cos(pitch),
+  );
+  const desired = new T.Quaternion().setFromUnitVectors(forward, dir);
+  desired.premultiply(hero.a.getWorldQuaternion(new T.Quaternion()));
+  desired.premultiply(hand.getWorldQuaternion(new T.Quaternion()).invert());
+  const rest = new T.Quaternion().setFromEuler(
+    new T.Euler(0.1, -0.68, 0.22, "YXZ"),
+  );
+  blade.quaternion.copy(rest).slerp(desired, smooth(t / 0.08) * weight);
+  glacier.quaternion.copy(blade.quaternion);
+  ghost.quaternion
+    .copy(blade.quaternion)
+    .multiply(
+      new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), pi / 2),
+    );
+  if (move.neck) ghost.scale.y = 0.74 + 1.77 * sin(strike * pi);
+}
+function slam(q) {
+  p.y = q.y;
+  let m = {
+    finisher: true,
+    heavy: true,
+    special: true,
+    hammer,
+    neck: false,
+    hit: new Set(),
+  };
+  for (let e of enemies.slice())
+    if (gap(e.a.position) < 3.58)
+      contact(
+        m,
+        p.clone().add(new T.Vector3(0, 1, 0)),
+        e.a.position.clone().add(new T.Vector3(0, 1, 0)),
+      );
+  ring(p, hammer ? 0x87ddff : 0xffb345, 3.8);
+  shock = 0.18;
+  landing = 1;
+  dc = 0;
+  blood(p, 13, 0x937557);
+  noiseSweep(620, 72, 0.38, 0.49);
+  tone(151, 24, 0.43, "sine", 0.38);
+}
+function slash(special = false) {
+  const counter = riposte > 0,
     burst = dash > 0;
+  chain = special ? 0 : chainTime > 0 ? (chain % 3) + 1 : 1;
+  chainTime = 0.69;
+  const finisher = chain === 3 && !neck && !hammer;
+  const spin = special && !hammer && !neck && !plunge;
+  const heavy = hammer || finisher || special || counter;
+  const vertical = !spin && (hammer || finisher || plunge);
   attack = swingDuration =
-    (hammer ? 0.64 : neck ? 0.44 : finisher ? 0.41 : 0.3) *
-    (relics === 3 ? 0.88 : 1);
+    (burst
+      ? 0.235
+      : special
+        ? hammer
+          ? 0.68
+          : 0.49
+        : hammer
+          ? 0.56
+          : neck
+            ? 0.385
+            : finisher
+              ? 0.36
+              : 0.265) * (relics === 3 ? 0.88 : 1);
+  let score = -Infinity;
   focus = null;
   for (let e of enemies) {
     let b = e.a.position,
-      d = gap(b);
+      d = gap(b),
+      dot = ((b.x - p.x) * lastX + (b.z - p.z) * lastZ) / (d || 1);
     if (
-      d < 3.1 &&
-      abs(b.y - p.y) < 1.9 &&
-      clearRay(p, b) &&
-      (!focus || d < gap(focus))
+      d > (neck ? 6.2 : 3.72) ||
+      abs(b.y - p.y) > 2.1 ||
+      !clearRay(p, b) ||
+      (dot < -0.45 && d > 1.16)
     )
+      continue;
+    let rank = dot * 1.56 - d;
+    if (rank > score) {
       focus = b;
+      score = rank;
+    }
   }
+  const side = chain === 2 ? -1 : 1;
+  let aim =
+    focus && gap(focus) > 0.18
+      ? Math.atan2(focus.x - p.x, focus.z - p.z)
+      : Math.atan2(lastX, lastZ);
   pending = {
-    delay: burst
-      ? 0.015
-      : hammer
-        ? 0.19
-        : neck
-          ? 0.1
-          : finisher
-            ? 0.127
-            : 0.074,
+    special,
+    vertical,
     finisher,
     heavy,
     burst,
     neck,
     hammer,
+    spin,
+    counter,
+    aim,
+    side,
+    hit: new Set(),
+    wind: burst ? 0.04 : heavy ? 0.18 : 0.09,
+    cut: burst ? 0.53 : heavy ? 0.59 : 0.51,
   };
-  tone(heavy ? 190 : 420, 52, 0.21, "triangle", 0.13);
+  if (counter) riposte = 0;
+  if (special) heavyQueue = 0;
+  attackQueue = 0;
+  noiseSweep(heavy ? 420 : 940, heavy ? 177 : 340, heavy ? 0.33 : 0.18, 0.14);
+  tone(heavy ? 128 : 251, 42, 0.16, "triangle", 0.11);
 }
-let pending = null,
-  focus = null;
-function contact({ finisher, heavy, burst, neck, hammer }) {
-  let reach = neck ? 5.7 : heavy ? 3.12 : 2.61;
-  for (let w of blocks.slice()) {
-    if (w.seal && inside(w, p.x, p.z, 1.33)) dropWall(w);
+function traceStrike() {
+  let m = pending;
+  if (!m) return;
+  let t = 1 - attack / swingDuration;
+  if (t > 1) {
+    pending = focus = null;
+    return;
   }
+  if (t < m.wind || t > m.cut + 0.045) return;
+  const hand = hero.limbs[0].hand;
+  const weapon = m.hammer ? glacier : m.neck ? ghost : hero.blade;
+  let base = hand.getWorldPosition(new T.Vector3()),
+    tip = weapon.localToWorld(
+      m.neck
+        ? new T.Vector3(0, 1.91, 0)
+        : new T.Vector3(0, 0, m.hammer ? 2.01 : 2.16),
+    );
+  const prev = m.prev || tip;
+  const steps = min(9, Math.ceil(prev.distanceTo(tip) / 0.32) + 1);
+  for (let i = 1; i <= steps; i++) {
+    const point = prev.clone().lerp(tip, i / steps);
+    contact(m, base, point);
+  }
+  trailStep(m, base, tip);
+  if (
+    (m.vertical || m.spin) &&
+    !m.impacted &&
+    t > (m.wind + m.cut) * 0.5 &&
+    floor
+  ) {
+    m.impacted = true;
+    ring(p, m.hammer ? 0x8febff : 0xf9aa55, m.special ? 3.7 : 2.55);
+    tone(87, 28, 0.32, "triangle", 0.22);
+    shock = max(shock, 0.092);
+  }
+}
+function contact(m, base, point) {
+  const { heavy, hammer, burst, finisher, neck } = m;
+  for (let w of blocks.slice()) {
+    if (
+      w.seal &&
+      inside(w, p.x, p.z, 1.45) &&
+      !clearRay(base, point) &&
+      inside(w, point.x, point.z, 0.4)
+    )
+      dropWall(w);
+  }
+  const shaft = new T.Line3(base, point),
+    nearest = new T.Vector3();
   for (let e of enemies.slice()) {
+    if (m.hit.has(e)) continue;
     let b = e.a.position,
       d = gap(b);
-    if (d > reach || abs(b.y - p.y) > 2.02 || !clearRay(p, b)) continue;
-    if (
-      neck &&
-      d > 2.43 &&
-      (b.x - p.x) * lastX + (b.z - p.z) * lastZ < 0.83 * d
-    )
-      continue;
+    if (d > 6.5 || !clearRay(p, b)) continue;
+    // Upright capsule with reach forgiveness at the hilt for tightly packed foes.
+    let center = b.clone();
+    center.y += e.slime ? 0.63 : 1.04;
+    shaft.closestPointToPoint(center, true, nearest);
+    let distance = hypot(
+      center.x - nearest.x,
+      center.z - nearest.z,
+      max(0, abs(center.y - nearest.y) - 0.58),
+    );
+    const radius =
+      (e.boss ? 1.09 : e.slime ? 0.89 : 0.72) +
+      (hammer ? 0.39 : burst ? 0.21 : 0);
+    if (distance > radius && !(d < 1.12 && abs(b.y - p.y) < 1.36)) continue;
+    m.hit.add(e);
     let dmg =
       (hammer ? 8.5 : neck ? 5.5 : finisher ? 6 : 3) +
+      (m.special ? 4 : 0) +
+      (m.counter ? 6 : 0) +
       (level > 10 ? 1 : 0) +
       (level === 1 && pour === 2 ? 2 : 0) +
       (burst ? 3 : 0);
     e.hp -= dmg * (e.boss && e.cd < 0 ? 1.5 : 1);
-    e.flash = 0.153;
+    e.flash = heavy ? 0.23 : 0.155;
+    let x = (b.x - p.x) / (d || 1),
+      z = (b.z - p.z) / (d || 1);
+    e.recoil = { x, z, speed: heavy ? 15 : burst ? 10 : 4.7 };
     if (e.kind) {
       if (hammer) e.freeze = 1.55;
       if (e.warn && (heavy || burst || e.hp <= 0 || e.kind === "s")) {
@@ -752,22 +1081,13 @@ function contact({ finisher, heavy, burst, neck, hammer }) {
         e.wind = 0;
         e.cd = 0.5;
       }
-      let x = (b.x - p.x) / (d || 1),
-        z = (b.z - p.z) / (d || 1);
-      for (let i = 0; i < (heavy ? 6 : 2); i++)
-        walkFoe(e, b.x + x * 0.14, b.z + z * 0.14);
     }
-    let kill = e.hp <= 0;
-    shock = max(shock, kill ? 0.155 : heavy ? 0.12 : 0.061);
-    hitStop = max(hitStop, kill ? 0.046 : 0.022);
-    blood(b, kill ? 19 : 5, e.slime ? 0x9acf37 : e.kind === "s" ? 0xc5b99c : 0);
-    blood(b, 4, hammer ? 0x8be4ff : 0xffbc68);
-    tone(heavy ? 109 : 183, 33, 0.25, "triangle", 0.26);
-    tone(e.slime ? 344 : 825, 151, 0.088, "sawtooth", 0.041);
+    const kill = e.hp <= 0;
+    impact(e, b, heavy, kill, m);
     if (!kill) continue;
     enemies.splice(enemies.indexOf(e), 1);
-    world.remove(e.a);
     if (e.mark) world.remove(e.mark);
+
     if (e.boss) {
       pickup(e.q, "gift", b.x - e.q.x, b.z - e.q.z);
       for (let i = 0; i < e.boss; i++)
@@ -782,6 +1102,7 @@ function contact({ finisher, heavy, burst, neck, hammer }) {
         bile(b);
         for (let s of [-1, 1]) {
           let mini = spawnFoe(e.q, "mini", false, b.x, b.z);
+          m.hit.add(mini);
           walkFoe(mini, b.x + s * 0.7, b.z);
         }
       }
@@ -1086,19 +1407,7 @@ function wall(x, z, seal) {
   const q = { a, x, z, w: tile, d: tile, seal };
   blocks.push(q);
   box(a, 0x262429, 0, 1.98, 0, tile, 4, tile);
-  for (let row = 0; row < 6; row++) {
-    for (let i = 0; i < 3; i++)
-      box(
-        a,
-        [0x494442, 0x373439, 0x514c4c][(row + i) % 3],
-        (i - 1) * 1.46,
-        0.34 + row * 0.65,
-        2.2,
-        1.439,
-        0.63,
-        0.1,
-      );
-  }
+
   for (let y of [0.23, 3.8, 4.14]) box(a, 0x5c544e, 0, y, 0, 4.48, 0.21, 4.48);
   for (let s of [-1, 1]) {
     box(a, 0x292628, s * 1.88, 1.8, 2.22, 0.28, 3.6, 0.22);
@@ -1527,13 +1836,21 @@ function spawnFoe(q, kind, ward = false, x = q.x, z = q.z) {
 }
 function walkFoe(e, x, z) {
   let b = e.a.position;
+  if (blocks.some((q) => inside(q, x, z, 0.36))) return;
+  const support = (xx, zz) =>
+    platforms.find((q) => abs(q.y - b.y) < 0.2 && inside(q, xx, zz, 0.001));
+  const ground = support(x, z);
   if (
-    !platforms.some((q) => inside(q, x, z, -0.19)) ||
-    blocks.some((q) => inside(q, x, z, 0.36))
-  )
-    return;
-  let ground = platforms.find((q) => inside(q, x, z, 0));
-  if (ground && abs(ground.y - b.y) < 0.2) b.set(x, ground.y, z);
+    ground &&
+    (inside(ground, x, z, -0.19) ||
+      (support(x + 0.19, z) &&
+        support(x - 0.19, z) &&
+        support(x, z + 0.19) &&
+        support(x, z - 0.19)))
+  ) {
+    b.set(x, ground.y, z);
+    e.q = ground;
+  }
 }
 function bile(b) {
   let a = group(world, b.x, b.y + 0.032, b.z);
@@ -1650,6 +1967,9 @@ function dangers(dt) {
       if (attack > 0 && swingDuration - attack < 0.115) {
         tone(1150, 600, 0.19);
         dc = 0;
+        riposte = 0.76;
+        shock = 0.075;
+        ring(p, 0xffdb8a, 1.52);
         blood(b, 5, light);
       } else hurt(1);
       m.life = 0;
@@ -1662,6 +1982,7 @@ function dangers(dt) {
 }
 
 function load(n) {
+  corpses.length = waves.length = 0;
   blocks = [];
   missiles = [];
   hazards = [];
@@ -1809,7 +2130,11 @@ function respawn() {
   boost = 0;
   landing = 0;
   pending = null;
-  chain = chainTime = attackQueue = 0;
+  chain = chainTime = attackQueue = heavyQueue = pulse = riposte = kick = 0;
+  glint.intensity = 0;
+  plunge = false;
+  focus = null;
+  for (let edge of trail) edge.visible = false;
   poison = 0;
   arc.visible = false;
   floor = checkpoint;
@@ -1834,6 +2159,7 @@ function say(t) {
   $("toast").textContent = t;
 }
 let audio,
+  master,
   muted = false,
   beat = 0,
   next = 0;
@@ -1847,7 +2173,7 @@ function tone(f, to, d = 0.18, type = "sine", v = 0.08) {
   o.frequency.exponentialRampToValueAtTime(to, t + d);
   g.gain.setValueAtTime(v, t);
   g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-  o.connect(g).connect(audio.destination);
+  o.connect(g).connect(master);
   o.start();
   o.stop(t + d);
 }
@@ -1965,12 +2291,113 @@ function blood(pos, count, tint = 0) {
     splats.push({ a, vel, life: 1.55, y: pos.y + 0.028 });
   }
 }
+let noiseBuf;
+function noiseSweep(from, to, duration, volume) {
+  if (!audio || muted) return;
+  if (!noiseBuf) {
+    noiseBuf = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+    let a = noiseBuf.getChannelData(0);
+    for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
+  }
+  const src = audio.createBufferSource(),
+    filter = audio.createBiquadFilter(),
+    gain = audio.createGain(),
+    t = audio.currentTime;
+  src.buffer = noiseBuf;
+  filter.type = "bandpass";
+  filter.Q.value = 0.85;
+  filter.frequency.setValueAtTime(from, t);
+  filter.frequency.exponentialRampToValueAtTime(to, t + duration);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.linearRampToValueAtTime(volume, t + 0.008);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+  src.connect(filter).connect(gain).connect(master);
+  src.start(t, 0.27);
+  src.stop(t + duration);
+}
+function ring(pos, c, radius) {
+  const a = mesh(world, hoop, c, pos.x, pos.y + 0.099, pos.z, 1, 1, 1, false);
+  a.rotation.x = pi / 2;
+  waves.push({ a, radius, life: 0.21 });
+}
+function impact(e, b, heavy, kill, m) {
+  const hard = heavy || kill;
+  shock = max(shock, kill ? 0.18 : heavy ? 0.129 : 0.058);
+  hitStop = max(hitStop, kill ? 0.066 : heavy ? 0.054 : 0.032);
+  kick = hard ? 1 : 0.49;
+  pulse = hard ? 0.123 : 0.081;
+  glint.position.copy(b);
+  glint.position.y += 1.17;
+  glint.color.setHex(m.hammer ? 0x69edff : 0xffb665);
+  blood(b, kill ? 17 : 5, e.slime ? 0x9acf37 : e.kind === "s" ? 0xc5b99c : 0);
+  blood(b, hard ? 9 : 4, m.hammer ? 0x8be4ff : 0xffbc68);
+  noiseSweep(
+    e.slime ? 580 : 3600,
+    hard ? 110 : 260,
+    hard ? 0.29 : 0.158,
+    hard ? 0.47 : 0.31,
+  );
+  tone(hard ? 121 : 192, 32, hard ? 0.33 : 0.17, "sine", 0.32);
+  if (!e.slime) {
+    tone(1260, 1045, 0.23, "sine", 0.052);
+    tone(2411, 2341, 0.135, "sine", 0.033);
+  }
+  if (kill) {
+    corpses.push({ a: e.a, dir: e.recoil, life: 0.43, base: b.y, heavy });
+    dc = max(0, dc - 0.28);
+  }
+}
+function aftermath(dt) {
+  pulse = max(0, pulse - dt);
+  glint.intensity = 240 * pulse;
+  kick *= Math.exp(-dt * 12);
+  riposte = max(0, riposte - dt);
+  for (let v of trail) {
+    if (!v.visible) continue;
+    v.life -= dt;
+    v.visible = v.life > 0;
+    v.material.opacity = 0.86 * max(0, v.life / 0.094);
+  }
+  for (let w of waves.slice()) {
+    w.life -= dt;
+    let f = max(0, w.life / 0.21),
+      s = (1 - f * f) * w.radius * 2;
+    w.a.scale.set(s, s, f * 0.27);
+    if (w.life <= 0) {
+      world.remove(w.a);
+      waves.splice(waves.indexOf(w), 1);
+    }
+  }
+  for (let v of corpses.slice()) {
+    v.life -= dt;
+    let t = clamp(1 - v.life / 0.43, 0, 1),
+      b = v.a.position;
+    let force = dt * (1 - t) * (v.heavy ? 12 : 6);
+    let x = b.x + v.dir.x * force,
+      z = b.z + v.dir.z * force;
+    if (!blocks.some((w) => inside(w, x, z, 0.27))) {
+      b.x = x;
+      b.z = z;
+    }
+    b.y = v.base + sin(t * pi) * (v.heavy ? 0.81 : 0.37) - t * t * 0.52;
+    v.a.rotation.x = -t * 2.25;
+    v.a.rotation.z = t * 0.94;
+    if (v.life <= 0) {
+      world.remove(v.a);
+      v.a.traverse((o) => {
+        if (o.isInstancedMesh) o.dispose();
+      });
+      corpses.splice(corpses.indexOf(v), 1);
+    }
+  }
+}
+
 function effects(dt) {
+  aftermath(dt);
   ghost.visible = neck;
   hero.blade.visible = !neck && !hammer;
   glacier.visible = hammer;
-  ghost.rotation.x = attack > 0 ? 1.54 : 0.42;
-  ghost.scale.y = attack > 0 ? 1.1 + 1.5 * sin((attack / 0.44) * pi) : 0.78;
+
   for (let i = splats.length - 1; i >= 0; i--) {
     let v = splats[i];
     v.life -= dt;
@@ -2126,6 +2553,7 @@ function step(dt) {
   stagger = max(0, stagger - dt);
   chainTime -= dt;
   attackQueue -= dt;
+  heavyQueue -= dt;
   time += dt;
   if (level) run += dt;
   effects(dt);
@@ -2156,7 +2584,7 @@ function step(dt) {
     lastX = x / len;
     lastZ = z / len;
   }
-  if (buffer > 0 && (grace > 0 || jumps < 2)) {
+  if (!plunge && buffer > 0 && (grace > 0 || jumps < 2)) {
     jumps = grace > 0 ? 1 : 2;
     grace = buffer = 0;
     vy = jumps === 1 ? 10 : 9;
@@ -2167,13 +2595,44 @@ function step(dt) {
   boost = clamp(boost + dt * (len > 0.84 ? 0.78 : -3.7), 0, 1);
   let speed =
     (8.35 + boost * 2.15) * (relics ? 1.08 : 1) * (relics === 3 ? 1.04 : 1);
-  if (dash > 0) {
+  if (plunge) {
+    vy = -22;
+    vx *= 0.86;
+    vz *= 0.86;
+  } else if (dash > 0) {
     vx = dx;
     vz = dz;
     vy = max(vy, 0);
   } else {
-    vx += ((speed * x) / max(1, len) - vx) * min(1, dt * 19);
-    vz += ((speed * z) / max(1, len) - vz) * min(1, dt * 19);
+    let accel = floor ? (len < 0.1 ? 44 : vx * x + vz * z < 0 ? 37 : 26) : 17;
+    let response = 1 - Math.exp(-dt * accel);
+    vx += ((speed * x) / max(1, len) - vx) * response;
+    vz += ((speed * z) / max(1, len) - vz) * response;
+  }
+  if (
+    pending &&
+    focus &&
+    attack > 0 &&
+    floor &&
+    dash <= 0 &&
+    len < 0.25 &&
+    gap(focus) > 1.67 &&
+    attack > swingDuration * 0.62
+  ) {
+    let strideStep = min(3.9, (gap(focus) - 1.67) * 14);
+    if (
+      platforms.some((q) =>
+        inside(
+          q,
+          p.x + sin(pending.aim) * 0.46,
+          p.z + cos(pending.aim) * 0.46,
+          0,
+        ),
+      )
+    ) {
+      vx = sin(pending.aim) * strideStep;
+      vz = cos(pending.aim) * strideStep;
+    }
   }
   if (poison > 0 && dash <= 0) {
     vx *= 0.915;
@@ -2195,6 +2654,10 @@ function step(dt) {
           landing = 1;
           dc = max(0, dc - 0.32);
           tone(90, 36, 0.12, "triangle", 0.09);
+        }
+        if (plunge) {
+          plunge = false;
+          slam(q);
         }
         p.y = q.y;
         vy = 0;
@@ -2219,23 +2682,40 @@ function step(dt) {
   }
   if (mode !== "play") return;
   if (
-    (attackQueue > 0 || held || keys.has("KeyJ") || keys.has("KeyX")) &&
-    attack <= 0
+    heavyQueue > 0 &&
+    (attack <= 0 || attack < swingDuration * 0.4) &&
+    !plunge
   ) {
-    attackQueue = 0;
+    heavyQueue = 0;
+    if (!floor && (jumps > 0 || vy < 0)) {
+      plunge = true;
+      attack = roll = 0;
+      pending = null;
+      vy = -22;
+      dash = 0;
+    } else slash(true);
+  } else if (
+    !plunge &&
+    (attackQueue > 0 || held || keys.has("KeyJ") || keys.has("KeyX")) &&
+    (attack <= 0 ||
+      (attackQueue > 0 && attack < swingDuration * 0.28 && !pending?.heavy))
+  )
     slash();
-  }
-  if (pending && (pending.delay -= dt) <= 0) {
-    contact(pending);
-    pending = null;
-  }
+
   dangers(dt);
   if (mode !== "play") return;
   for (let e of enemies) {
+    if (e.recoil && e.recoil.speed > 0.12 && e.kind) {
+      let r = e.recoil,
+        b = e.a.position;
+      walkFoe(e, b.x + r.x * r.speed * dt, b.z + r.z * r.speed * dt);
+      r.speed *= Math.exp(-dt * 12);
+    }
     duelStep(e, dt);
     e.flash -= dt;
     e.a.visible = true;
-    e.a.rotation.z = e.flash > 0 ? e.flash * 1.6 : 0;
+    e.a.rotation.x = e.flash > 0 ? -e.flash * 2.35 : 0;
+    e.a.rotation.z = e.flash > 0 ? e.flash * 1.3 : 0;
     if (e.kind) {
       e.core.rotation.z = e.freeze > 0 ? 0.23 : 0;
       e.ice.visible = e.freeze > 0;
@@ -2325,17 +2805,16 @@ function step(dt) {
     )
       hurt(1);
   }
-  let angle =
-    focus && attack > 0 && gap(focus) > 0.28 && gap(focus) < 3.55
-      ? Math.atan2(focus.x - p.x, focus.z - p.z)
-      : Math.atan2(lastX, lastZ);
-  hero.a.rotation.y +=
-    Math.atan2(sin(angle - hero.a.rotation.y), cos(angle - hero.a.rotation.y)) *
-    min(1, dt * 23);
+  let angle = pending && attack > 0 ? pending.aim : Math.atan2(lastX, lastZ);
+  let delta = Math.atan2(
+    sin(angle - hero.a.rotation.y),
+    cos(angle - hero.a.rotation.y),
+  );
+  hero.a.rotation.y += delta * (1 - Math.exp(-dt * (attack > 0 ? 59 : 29)));
   hero.a.visible = true;
   pose(dt);
   roll = max(0, roll - dt);
-  if (floor) roll = 0;
+  if (floor || attack > 0) roll = 0;
   const flip = roll ? 2 * pi * (1 - roll / 0.45) : 0;
   hero.a.rotation.order = "YXZ";
   hero.a.rotation.x = flip;
@@ -2347,13 +2826,14 @@ function step(dt) {
     -cos(hero.a.rotation.y) * sin(flip),
   );
 
+  traceStrike();
   camY += (max(checkpoint.y - 1, p.y) - camY) * min(1, dt * 5.4);
 }
 const touch = navigator.maxTouchPoints > 0;
 document.body.classList.toggle("touch", touch);
 $("guide").innerHTML = touch
-  ? "Left thumb to move • Tap jump twice to double jump<br>Hold slash to attack • Dash across wide gaps"
-  : "WASD / Arrows  ·  Move &nbsp; &nbsp; Space  ·  Double jump<br>J  ·  Hold to slash &nbsp; &nbsp; Shift  ·  Dash &nbsp; &nbsp; Esc  ·  Pause";
+  ? "Left thumb to move • Tap jump twice to double jump<br>Slash to cut • Heavy in air to plunge"
+  : "WASD / Arrows  ·  Move &nbsp; &nbsp; Space  ·  Double jump<br>J · Slash &nbsp; L · Heavy / plunge &nbsp; Shift · Dash &nbsp; Esc · Pause";
 function menu(state) {
   if (level && mode === "play") syncClock();
   mode = state;
@@ -2400,7 +2880,15 @@ function menu(state) {
 }
 function start() {
   if (mode === "play") return;
-  if (!audio && window.AudioContext) audio = new AudioContext();
+  if (!audio && window.AudioContext) {
+    audio = new AudioContext();
+    master = audio.createDynamicsCompressor();
+    master.threshold.value = -10;
+    master.ratio.value = 8;
+    master.attack.value = 0.003;
+    master.release.value = 0.13;
+    master.connect(audio.destination);
+  }
   audio?.resume();
   if (mode !== "pause") {
     pet = goldCount = relics = run = 0;
@@ -2444,9 +2932,16 @@ onblur = () => {
 };
 function action(k) {
   if (mode !== "play") return;
+  if (k === "heavy") heavyQueue = 0.23;
   if (k === "jump") buffer = 0.15;
   if (k === "dash" && dc <= 0) {
     let speed = 22 * (relics >= 2 ? 1.12 : 1);
+    if (attack > 0 && attack < swingDuration * 0.58) {
+      pending = focus = null;
+      attack = 0;
+      arc.visible = false;
+    }
+    plunge = false;
     dx = lastX * speed;
     dz = lastZ * speed;
     dash = 0.154;
@@ -2474,6 +2969,7 @@ onkeydown = (e) => {
     return;
   }
   if (k === "KeyJ" || k === "KeyX") attackQueue = 0.17;
+  if (k === "KeyL" || k === "KeyC") action("heavy");
   keys.add(k);
   if (k === "Space") action("jump");
   if (k.startsWith("Shift") || k === "KeyK") action("dash");
@@ -2503,7 +2999,7 @@ $("stick").onpointerdown = (e) => {
 };
 $("stick").onpointermove = stick;
 $("stick").onlostpointercapture = resetStick;
-for (let k of ["jump", "dash", "hit"]) {
+for (let k of ["jump", "dash", "hit", "heavy"]) {
   $(k).onpointerdown = (e) => {
     e.preventDefault();
     $(k).setPointerCapture(e.pointerId);
@@ -2525,7 +3021,7 @@ function display() {
     camera.position.set(offset, portrait ? 1.66 : 1.23, portrait ? 6.75 : 3.79);
     camera.lookAt(offset, portrait ? 2.34 : 1.23, 0);
   } else {
-    let d = portrait ? Math.min(14, 5.85 / camera.aspect) : 8.3;
+    let d = portrait ? Math.min(14, 5.85 / camera.aspect) : 7.95;
     const tight = level > 0 && level < 13 && !inside(goal, p.x, p.z, 0.8);
     camera.position.set(
       p.x * 0.89,
@@ -2575,6 +3071,7 @@ function display() {
     $("bearing").style.transform =
       "rotate(" + Math.atan2(target.x - p.x, p.z - target.z) + "rad)";
     $("bearing").style.color = task ? "#ff9866" : "#d4c095";
+    if (riposte > 0) hint = "Riposte";
     $("hint").hidden = !hint;
     $("wound").style.opacity = stagger * 2;
 
@@ -2593,8 +3090,9 @@ function display() {
   glow.position.copy(door.position);
   glow.position.y += 2;
   glow.position.z += 1;
-  const lens = mode === "menu" ? 48 : 54 + boost * 6 + (dash > 0 ? 5 : 0);
-  camera.fov += (lens - camera.fov) * 0.18;
+  const lens =
+    mode === "menu" ? 48 : 52 + boost * 6 + (dash > 0 ? 6 : 0) - kick * 5;
+  camera.fov += (lens - camera.fov) * 0.29;
   camera.updateProjectionMatrix();
   sky.position.copy(camera.position);
   dust.position.copy(camera.position);
@@ -2707,6 +3205,13 @@ function createRenderer() {
           cx = x2 - x,
           cy = y2 - y,
           area = cx * by - cy * bx;
+        if (area < -0.08 && mat.side === T.DoubleSide) {
+          [b, c] = [c, b];
+          [z1, z2] = [z2, z1];
+          [bx, cx] = [cx, bx];
+          [by, cy] = [cy, by];
+          area = -area;
+        }
         if (area < 0.08) continue;
         let left = max(0, Math.ceil(min(x, x1, x2))),
           right = min(w - 1, Math.floor(max(x, x1, x2))),
@@ -2749,7 +3254,35 @@ function createRenderer() {
             let d = z + t * dz1 + s * dz2;
             if (d > zbuf[j]) {
               zbuf[j] = d;
-              pixels[j] = rgb;
+              const tex = mat.userData.pixels;
+              if (tex && geo.attributes.uv) {
+                const uv = geo.attributes.uv.array,
+                  l = (u / 3) * 2,
+                  m = (b / 3) * 2,
+                  n = (c / 3) * 2;
+                const w1 = (t * z1) / (area * d),
+                  w2 = (s * z2) / (area * d),
+                  w0 = 1 - w1 - w2;
+                const tx = clamp(
+                  Math.floor(256 * (w0 * uv[l] + w1 * uv[m] + w2 * uv[n])),
+                  0,
+                  255,
+                );
+                const ty = clamp(
+                  Math.floor(
+                    256 *
+                      (1 - w0 * uv[l + 1] - w1 * uv[m + 1] - w2 * uv[n + 1]),
+                  ),
+                  0,
+                  255,
+                );
+                const at = 4 * (ty * 256 + tx);
+                pixels[j] = pack(
+                  tex[at] * k + fog * 26,
+                  tex[at + 1] * k + fog * 19,
+                  tex[at + 2] * k + fog * 25,
+                );
+              } else pixels[j] = rgb;
             }
           }
         }

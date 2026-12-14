@@ -9,7 +9,9 @@ A single-player, third-person platform adventure. Start at the Tavern, greet Mar
 | Move | WASD or arrows | Left stick |
 | Jump again in the air | Space twice | Tap Jump twice |
 | Swing the Iron Sword | Hold J or X | Hold Slash |
-| Dash | Shift or K | Dash |
+| Heavy attack / aerial plunge | L or C | Heavy |
+| Dash | Shift or K | Heavy attack / aerial plunge | L or C | Heavy |
+| Dash |
 | Pause | Escape | II |
 
 Use your shadow to judge landings. Red floors mark incoming attacks. Jump clear or dash through them, then close in during recovery for 1.5× damage. Walk onto each blue relic to unlock the portal. A fall costs 2 HP. Side passages hold optional 500-gold diamonds. The best successful haul stays in this browser.
@@ -25,7 +27,11 @@ The compass tracks a path to the next objective. Kill enemies with a floating wa
 
 ## Combat
 
-Hold Slash or tap for individual strikes. The Iron Sword cuts twice for 3 damage, then brings down a 6-damage overhead strike. Start an attack during a dash for 3 extra damage. Finish a regular enemy with a heavy or dash attack to refresh the dash. The Ice Hammer in the east passages of depths 5 and 8 replaces the current weapon. Its 8.5-damage slam takes 0.64 seconds per cycle and freezes surviving ordinary ground foes for 1.55 seconds.
+Face your target. The weapon sweeps from the hand to the tip and each swing can hit each foe once. Tap Slash for individual strikes or hold to chain. Tap again during the end of a light swing to shorten recovery. Dash out of recovery to reposition.
+
+Heavy adds 4 damage. With the sword it makes a wide sweep. Press Heavy in midair to plunge and hit nearby enemies on landing, refreshing the dash. Parry a skeleton shot to open a 0.76-second window for a riposte worth 6 extra damage.
+
+The Iron Sword cuts twice for 3 damage, then brings down a 6-damage overhead strike. Start an attack during a dash for 3 extra damage. Finish a regular enemy with a heavy or dash attack to refresh the dash. The Ice Hammer in the east passages of depths 5 and 8 replaces the current weapon. Its 8.5-damage slam takes 0.56 seconds per cycle and freezes surviving ordinary ground foes for 1.55 seconds.
 
 | Enemy | HP | Gold | Tactic |
 | --- | --- | --- | --- |
@@ -47,13 +53,13 @@ Walk to one of the two bottles on the Tavern casks to take a single House Pour. 
 
 - Black Bile on the left dims the light on the first floor and doubles gold pickups and enemy rewards on depths 1–3.
 - Fermented Rage on the right adds 2 damage to each hit on depth 1.
-- Ghostraffe waits on the western side of the Smuggler’s Vault at depth 2. This long-necked spectral melee weapon replaces the sword until you collect another weapon. It deals 5.5 base damage every 0.44 seconds. Face your opponent for the extended reach.
+- Ghostraffe waits on the western side of the Smuggler’s Vault at depth 2. This long-necked spectral melee weapon replaces the sword until you collect another weapon. It deals 5.5 base damage every 0.385 seconds. Face your opponent for the extended reach.
 
 The crypt contains blood, skulls and brief combat splatter.
 
 ## Adaptation
 
-Based on [Cask & Catacomb](https://github.com/ziemniaki/cask-and-catacomb/tree/5eebd7b) including original HUD images. The 3D game preserves 12 starting HP, Iron Sword opening hit of 3 and 0.30 s cooldown, 1.05 s base dash cooldown, 4 HP bats worth 7 gold and the three stacking tower rewards.
+Based on [Cask & Catacomb](https://github.com/ziemniaki/cask-and-catacomb/tree/5eebd7b) including original HUD images. The 3D game preserves 12 starting HP, Iron Sword opening hit of 3 and 0.265 s opening swing, 1.05 s base dash cooldown, 4 HP bats worth 7 gold and the three stacking tower rewards.
 
 | Depth | Duel | Reward |
 | --- | --- | --- |
@@ -65,7 +71,7 @@ The original optional tower becomes three compulsory encounters. Each relic also
 
 ## Development
 
-Open index.html in a modern browser or serve this directory with python3 -m http.server. WebGL is preferred. A lower-resolution CPU renderer takes over if WebGL fails to initialize. No build step or external runtime requests. GitHub Pages serves main at the root. Three.js r160 is vendored under the MIT license (THREE-LICENSE.txt).
+Serve this directory with `python3 -m http.server` and open http://localhost:8000. Opening the file directly skips the generated stone, cloth and steel textures in vault.jpg. WebGL is preferred. A lower-resolution CPU renderer takes over if WebGL fails to initialize. No build step or external runtime requests. GitHub Pages serves main at the root. Three.js r160 is vendored under the MIT license (THREE-LICENSE.txt).
 
 Run **node test.cjs** from this directory. The test drives the actual simulation through all stages without teleporting the character, verifies the bounty and relics, then checks dash, pause, death and replay. It uses a stub renderer. Check rendering and multi-touch separately on a browser.
 
