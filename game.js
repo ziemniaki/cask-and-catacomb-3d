@@ -2034,6 +2034,7 @@ function contact(m, base, point) {
     enemies.splice(enemies.indexOf(e), 1);
     if (e.mark) world.remove(e.mark);
 
+    if (e.seal) e.seal.visible = false;
     if (e.boss) {
       pickup(e.q, "gift", b.x - e.q.x, b.z - e.q.z);
       for (let i = 0; i < e.boss; i++)
@@ -2322,69 +2323,105 @@ function portal(q) {
 // Floor plans read from the entrance northwards. # is a climbable pier,
 // - is open shaft, / is a destructible seal, m is a ferry, t is a sweep.
 // Capital enemies carry the portcullis wards. K is the smuggler's key.
+// x leaves a clear running lane. r, k and a mark a Reaper, shield bearer and Ash Wraith.
 const plans = [
   [],
   [
-    "#.z.#",
-    "..#.c",
-    "s.#.U",
+    "#.c.#",
+    "....c",
+    ".z#.U",
     "##/.#",
     "..c..",
-    "s-.-z",
+    "#xxx#",
+    "xxcxx",
+    "xxxxx",
+    "xrx.x",
+    "xxxxx",
+    "-xxx#",
+    "s-.-.",
     "..#..",
     "#.B.#",
     ".h..#",
     ".---#",
-    "..Z.s",
+    "..Z..",
     "#...#",
   ],
   [
     "#...#",
-    "g.#.s",
+    "g.#..",
     "##.#.",
     "..p#.",
-    "z##/.",
+    ".##/.",
+    "xxxxx",
+    "-xxx-",
+    "-xkx-",
+    "-xxx-",
+    "xxxxx",
+    "xxcsx",
     "....c",
     "c--m-",
-    "U-..s",
+    "U-...",
     ".c#..",
     "..h..",
     ".###.",
-    "K#..z",
+    "K#...",
     ".#.##",
     "..s..",
   ],
-  ["#...#", "--m--", ".s..U", ".-#-.", "..h..", "c.-.c", "..B.."],
+  ["#...#", "--m--", "....U", ".-#-.", "..h.r", "c.-.c", "..B.."],
   [
-    "#.p.#",
-    ".##.#",
-    "..#..",
-    "#./#z",
+    "#...#",
+    "....#",
+    "..p..",
+    "#./#.",
+    "x...x",
+    "xxcxx",
+    "xxxxx",
+    "xxxxx",
+    "-xax-",
+    "-xxx-",
+    "xxxxx",
+    "xx.xx",
     "$.##.",
     "#..h.",
     "--.--",
-    "..P.s",
+    ".P...",
     ".#.#.",
   ],
   [
-    "s...#",
-    ".##.H",
-    "..z.#",
+    "....#",
+    ".#..H",
+    "..r.#",
     "..#..",
     "#.#.#",
-    "K.#.s",
+    "-xxx-",
+    "xx.xx",
+    "x---x",
+    "s---x",
+    "x---x",
+    "xx.xx",
+    "-xcx-",
+    "K.#..",
     "#.h/.",
     "$.#.#",
-    ".z...",
+    ".k...",
     "#.#.#",
     "..t..",
   ],
-  ["..z..", ".-#-.", "t-#-$", ".-#-.", "..h..", "#.t.#"],
+  [".....", ".-#-.", "t-#-$", ".-#-.", "..h.k", "#.t.#"],
   [
-    "#b..#",
+    "#...#",
     "--m--",
-    "$..--",
-    "#..s#",
+    "$r.--",
+    "#...#",
+    "-xxx-",
+    "-xxx-",
+    "xxcxx",
+    "xxxxx",
+    "xxxxx",
+    "xxaxx",
+    "xxxxx",
+    "-xxx-",
     "--.--",
     "--h..",
     "----.",
@@ -2394,51 +2431,94 @@ const plans = [
   ],
   [
     "#.t.#",
-    "..#.s",
-    "m-#-.",
+    "..#..",
+    "m-#.s",
     "..#t.",
-    "#p/##",
+    "#./##",
+    "-xxx-",
+    "xxxxx",
+    "xxcxx",
+    "xxxxx",
+    "xkx.x",
+    "xxxxx",
+    "-xxx-",
     ".#h..",
     "t##.H",
     "..S.#",
     "--m--",
     "#...#",
+    "-xxx-",
   ],
-  [".....", ".---.", "m-b-m", ".---.", "..h.."],
   [
-    "..Z..",
-    ".###.",
-    "s#K#p",
+    ".....",
+    ".---.",
+    "m-.-m",
+    ".---.",
+    "..h..",
+    "xxcxx",
+    "x---x",
+    "x---x",
+    "x---x",
+    "xx.xx",
+  ],
+  [
+    ".....",
     ".#.#.",
+    ".#K#.",
+    ".#r#.",
     "./h/.",
+    "-xxx-",
+    "xxxxx",
+    "xxcxx",
+    "xxZxx",
+    "xxxxx",
+    "xxxxx",
+    "x---x",
+    "x---x",
+    "xxaxx",
+    "xxxxx",
+    "-xxx-",
     "#.#.#",
-    "z.#.$",
+    "..#.$",
     ".###.",
     "..P..",
     "#.t.#",
     "..h..",
   ],
   [
-    "s.b..",
+    "..c..",
     "--m--",
     "..#..",
-    "p.#.s",
+    "....s",
+    "-xxx-",
+    "-xxx-",
+    "xxcxx",
+    "xxxxx",
+    "xxxxx",
+    "xxaxx",
+    "xxxxx",
+    "-xxx-",
     "#.h.#",
     "-.--$",
     "..t..",
     "--m.-",
-    "..z..",
+    "....r",
   ],
   [
-    "#.z.#",
-    ".t#t.",
+    "#...#",
+    "..#..",
     ".-#-.",
     "s.#..",
     "--m--",
     "#.h.#",
     "..#..",
+    "xxxxx",
+    "x---x",
+    "x---s",
+    "x---x",
+    "xxxxx",
     ".##/.",
-    "..z.p",
+    "..z..",
     "-.---",
     "..t..",
   ],
@@ -2710,30 +2790,30 @@ const contours = [
   [],
   // Ossuary: flat antechamber, climb the stained glass spine or skirt it,
   // cross a level nave, then choose the west bell or the east parapet.
-  "10001 00201 11313 22112 11111 11111 11211 21112 00002 00002 00001 10001",
+  "10001 00001 11313 22112 11111 11111 11111 11111 11111 11111 11111 11111 11211 21112 00002 00002 00001 10001",
   // Vault: the west quay rises toward Maren; east is a low ferry approach.
-  "10001 00200 22120 11120 12210 11100 21100 31100 21100 11100 12220 12000 02011 00000",
+  "10001 00200 22120 11120 12210 11100 11000 00000 00000 00000 11000 11100 21100 31100 21100 11100 12220 12000 02011 00000",
   // Belfry: launch over the aisle to Wick's choir, descend to the duel.
   "10001 00000 01123 01221 01111 00000 00000",
   // Barrel Rot: raised perimeter around a sunken, poisoned cistern.
-  "10001 11101 11201 20021 10221 10001 00000 00000 01010",
+  "10001 11101 11201 20021 10001 10001 10001 00000 00000 00000 00000 10001 10221 10001 00000 00000 01010",
   // Crown Vaults: two parallel galleries. Cross the spine at the hammer,
   // fall onto the key dais, then follow the low bypass out.
-  "00001 01201 01212 01211 21212 01211 21212 01212 00000 01010 00000",
+  "00001 01201 01212 01211 21212 01110 01110 01011 00001 00001 00011 00010 01211 21212 01212 00000 01010 00000",
   // Red Gallery: a ring around the central broken pier.
   "00000 10101 10201 10101 00000 10001",
   // Shadow Steps: southeast to northwest ascent, crest, long running drop.
-  "10001 11111 22222 32223 22222 22222 11111 11111 00000 00000",
+  "10001 11111 22222 32223 02220 01110 11111 11111 11111 11111 11111 02220 22222 22222 11111 11111 00000 00000",
   // Engine: ferry or sniper gallery, meet on the service deck above the gate.
-  "10001 00201 00201 00211 12122 12111 12211 00001 00000 10001",
+  "10001 00201 00201 00211 12122 01110 11111 11111 11111 11111 11111 01110 12111 12211 00001 00000 10001 00000",
   // Orrery: twin level balconies, sunken axis and landing court.
-  "00000 10001 10101 10001 00000",
+  "00000 10001 10101 10001 00000 00000 00000 00000 00000 00000",
   // Reliquary: outer moat, inner rampart, drop onto the enclosed key.
-  "00000 01110 02020 02020 00000 20202 00200 01110 00000 10001 00000",
+  "00000 01110 02020 02020 00000 00000 00000 00000 00000 00000 00000 00000 00000 00000 00000 00000 20202 00200 01110 00000 10001 00000",
   // Escape: one sprint to a high takeoff followed by descending skips.
-  "00000 11111 11211 11111 21112 11111 00000 00000 00000",
+  "00000 11111 11211 11111 01110 00000 00000 00000 00000 00000 00000 01110 21112 11111 00000 00000 00000",
   // Last Crossing: asymmetric approaches meet at the bell; flat runout.
-  "10001 00201 10201 10200 00000 10001 00200 01100 00000 00000 00000",
+  "10001 00201 10201 10200 00000 10001 00200 00000 00000 00000 00000 00000 01100 00000 00000 00000",
 ].map((row) => (row.length ? row.split(" ") : []));
 function elevation(n, i, j) {
   return Number(contours[n][i][j]) * 1.22;
@@ -2774,13 +2854,13 @@ let nets = [],
 // One-way hanging lofts above the aisle. Jump through the boards from
 // below and drop off either edge to rejoin the ordinary maze.
 const perches = {
-  1: [1.36, 9.52],
+  1: [1.36, 15.52],
   3: [0.58, 1.58],
-  4: [3.48, 6.53],
+  4: [3.48, 14.53],
   6: [1.35, 1.67],
   7: [3.55, 1.9],
   9: [1.45, 1.5],
-  11: [4, 6.7],
+  11: [4, 14.7],
   12: [2, 5.61],
 };
 function rafters(n) {
@@ -2824,17 +2904,17 @@ function rafters(n) {
 
 // Bells launch the runner through an elevated trail. No automatic bounce on contact.
 const bells = {
-  1: [8, 0],
-  2: [9, 0],
+  1: [14, 0],
+  2: [15, 0],
   3: [0, 2],
-  4: [5, 2],
+  4: [13, 2],
   5: [1, 3],
   6: [0, 0],
   7: [0, 2],
-  8: [7, 2],
+  8: [14, 1],
   9: [0, 0],
-  10: [8, 1],
-  11: [4, 3],
+  10: [19, 1],
+  11: [12, 3],
   12: [3, 3],
 };
 function bell(q) {
@@ -3506,6 +3586,21 @@ function buildDepth(n, duel) {
         }
       }
       if (ch === "b") enemy(q);
+      if (ch === "r" || ch === "k")
+        spawnFoe(q, ch === "r" ? "reaper" : "guard");
+      if (ch === "a") {
+        haunt(q);
+        place(
+          q.x,
+          q.y,
+          q.z + 10,
+          5,
+          "Ash Wraith • Listen for the whisper. Turn as it takes shape.",
+        );
+      }
+      if (ch === "x" && (j === 0 || j === 4) && rows[i - 1]?.[j] !== "x") {
+        lamp(group(stat, 0, q.y, 0), x + (j === 0 ? -1.65 : 1.65), z);
+      }
       if ("zspZSP".includes(ch))
         spawnFoe(q, ch.toLowerCase(), ch === ch.toUpperCase());
       if (ch === "." && rand() < 0.13)
@@ -3615,6 +3710,91 @@ function dropWall(w) {
   );
   blood(at, 19, 0xb09778);
 }
+function markWarden(e) {
+  const height = e.beast ? 3.46 : e.boss ? 3.38 : e.slime ? 1.83 : 2.55;
+  const seal = (e.seal = group(e.a, 0, height, 0));
+  seal.userData.baseHeight = height;
+  const circle = mesh(
+    e.a,
+    hoop,
+    0xffbc45,
+    0,
+    0.063,
+    0,
+    e.beast || e.boss ? 2.45 : 1.75,
+    e.beast || e.boss ? 2.45 : 1.75,
+    0.71,
+    false,
+  );
+  circle.rotation.x = pi / 2;
+  circle.material.fog = false;
+  const radiant = (shape, x, y, w, h, tint) => {
+    const part = mesh(seal, shape, tint, x, y, 0, w, h, w, false);
+    part.material.fog = false;
+  };
+  radiant(hoop, 0, 0, 1.08, 1.08, 0xffa029);
+  radiant(gem, 0, 0, 0.49, 0.79, 0xfff0a2);
+  for (let i of [-1, 0, 1])
+    radiant(gem, i * 0.34, 0.57, 0.17, i ? 0.47 : 0.76, 0xffbc45);
+  batch(seal);
+}
+const trackingPoint = new T.Vector3();
+function showWarden() {
+  const tag = $("warden");
+  const e =
+    mode === "play" && !sinking && enemies.find((v) => v.ward || v.boss);
+  if (!e) {
+    tag.hidden = true;
+    return;
+  }
+  const b = e.a.position,
+    d = gap(b);
+  e.seal.position.y = e.seal.userData.baseHeight + sin(time * 3.6) * 0.105;
+  e.seal.rotation.y = -e.a.rotation.y;
+  const name = e.boss
+    ? fights[e.boss - 1]
+    : e.beast
+      ? "Minotaur"
+      : e.slime
+        ? "Plague Warden"
+        : e.kind === "s"
+          ? "Bone Warden"
+          : "Grave Warden";
+  camera.updateMatrixWorld();
+  trackingPoint.copy(b);
+  trackingPoint.y += e.seal.position.y + 0.82;
+  trackingPoint.project(camera);
+  const inView =
+    trackingPoint.z < 1 &&
+    trackingPoint.z > 0 &&
+    abs(trackingPoint.x) < 0.92 &&
+    trackingPoint.y < 0.64 &&
+    trackingPoint.y > -0.6 &&
+    d < 21;
+  const closeBoss = e.boss && inside(goal, p.x, p.z, 0.25);
+  // The boss panel takes over on entering a duel.
+  tag.hidden = !!closeBoss;
+  if (tag.hidden) return;
+  const text = name + " · " + Math.ceil(d) + "m";
+  if (tag.dataset.last !== text) {
+    tag.dataset.last = text;
+    $("wardTitle").textContent = text;
+  }
+  $("wardLife").style.transform = "scaleX(" + clamp(e.hp / e.total, 0, 1) + ")";
+  tag.style.left = inView
+    ? clamp(((trackingPoint.x + 1) * innerWidth) / 2, 80, innerWidth - 80) +
+      "px"
+    : "50%";
+  tag.style.top = inView
+    ? ((1 - trackingPoint.y) * innerHeight) / 2 + "px"
+    : portrait
+      ? "14%"
+      : innerHeight < 500
+        ? "29%"
+        : "22%";
+  tag.hidden = !inView && notice > 0;
+}
+
 function objective() {
   let e = enemies.find((v) => v.ward);
   if (e)
@@ -3622,7 +3802,7 @@ function objective() {
       e.a.position,
       e.beast === "bull"
         ? "Break the Minotaur’s ward"
-        : "Break the ward · " + wardens,
+        : "Slay the crowned warden · " + wardens,
     ];
   let key = loot.find((l) => l.kind === "key");
   if (key) return [key.a.position, "Brass key"];
@@ -3754,8 +3934,7 @@ function spawnFoe(q, kind, ward = false, x = q.x, z = q.z) {
   }
   if (ward) {
     wardens++;
-    mesh(core, gem, 0xff7129, 0, 2.84, 0, 0.38, 0.72, 0.38, false);
-    mesh(core, hoop, gold, 0, 2.84, 0, 0.77);
+    markWarden(e);
   }
   cyl(
     a,
@@ -4078,6 +4257,7 @@ function lightField(root) {
 }
 
 function load(n) {
+  finishPhrase();
   lantern = rekindled = false;
   wicks = [];
   nets = [];
@@ -4153,6 +4333,7 @@ function load(n) {
     treasure({ x: -3.8, z: -3.1, y: 0 });
     if (duel) {
       enemy(end, n / 3);
+      markWarden(enemies.at(-1));
       end.save = true;
     }
     if (duel) {
@@ -4217,27 +4398,6 @@ function load(n) {
     );
   }
   crossingBeasts(n);
-  const patrols = {
-    1: ["reaper"],
-    2: ["guard", "reaper"],
-    3: ["reaper"],
-    4: ["guard"],
-    5: ["reaper", "guard"],
-    6: ["guard"],
-    7: ["reaper"],
-    8: ["guard"],
-    9: ["reaper"],
-    10: ["guard", "reaper"],
-    11: ["reaper"],
-    12: ["guard"],
-  };
-  for (let [i, kind] of (patrols[n] || []).entries()) {
-    const pads = platforms.filter(
-      (q) => q.ch === "." && !q.bell && q.z < -9 && abs(q.x) < 6,
-    );
-    const pad = pads[Math.floor(pads.length * (i ? 0.74 : 0.27))];
-    if (pad) spawnFoe(pad, kind);
-  }
   decorateRoom();
   rafters(n);
   landings = [...fixtures, ...lofts, ...platforms, ...nets];
@@ -4605,7 +4765,7 @@ let roll = 0,
   splits = [],
   splitText = "";
 try {
-  let saved = JSON.parse(localStorage.getItem("astral-clock-v8"));
+  let saved = JSON.parse(localStorage.getItem("astral-clock-v9"));
   if (saved) {
     best = saved.best;
     recordSplits = saved.recordSplits;
@@ -5578,7 +5738,199 @@ function effects(dt) {
     }
   }
 }
+// One MP3 sprite, 17 slots of 1.25s. Concert pitches are measured from
+// the recordings (the libraries label middle C as C3). The last slot
+// is a saturated, pitch-dropping variation of the orchestral bass drum.
+let orchestra = null,
+  bankRequest = null,
+  score = null;
+const keysHz = [131, 164.75, 232.75, 293.25, 415, 522.5, 657.5, 929, 1044.25];
+function prepareConsort() {
+  if (!audio || bankRequest || location.protocol === "file:") return;
+  bankRequest = fetch("consort.mp3?v=14")
+    .then((response) => {
+      if (!response.ok) throw Error(response.status);
+      return response.arrayBuffer();
+    })
+    .then((data) => audio.decodeAudioData(data))
+    .then((buffer) => {
+      if (buffer.duration < 21.1) throw Error("Short sample bank");
+      orchestra = buffer;
+    })
+    .catch(() => {
+      bankRequest = null;
+    }); // The previous synth score also works offline.
+}
+function finishPhrase() {
+  if (!score) return;
+  const t = audio.currentTime;
+  score.out.gain.setTargetAtTime(0, t, 0.016);
+  for (const source of score.active) source.stop(t + 0.085);
+  score = null;
+}
+function newScore(duel) {
+  finishPhrase();
+  const out = audio.createGain();
+  out.gain.value = duel ? 0.74 : 1;
+  out.connect(master);
+  // Single early reflection with no feedback, shared across the ensemble.
+  const echo = audio.createDelay(0.3),
+    wet = audio.createGain();
+  echo.delayTime.value = 0.117;
+  wet.gain.value = 0.126;
+  echo.connect(wet).connect(out);
+  score = {
+    out,
+    echo,
+    duel,
+    active: new Set(),
+    index: 0,
+    at: audio.currentTime + 0.015,
+    // This variation never changes gameplay randomness.
+    salt: Math.floor(Math.random() * 65536),
+  };
+}
+function soundNote(s, at, slot, rate, amp, len) {
+  if (s.active.size >= 36) return;
+  const src = audio.createBufferSource(),
+    gain = audio.createGain();
+  src.buffer = orchestra;
+  src.playbackRate.value = rate;
+  const duration = min(1.145 / rate, len),
+    end = at + duration;
+  gain.gain.setValueAtTime(0, at);
+  gain.gain.linearRampToValueAtTime(amp, at + 0.006);
+  gain.gain.setValueAtTime(
+    amp,
+    end - min(duration * 0.38, slot === 10 || slot === 11 ? 0.164 : 0.062),
+  );
+  gain.gain.exponentialRampToValueAtTime(0.0001, end);
+  src.connect(gain);
+  gain.connect(s.out);
+  if (slot < 12) gain.connect(s.echo);
+  s.active.add(src);
+  src.onended = () => s.active.delete(src);
+  src.start(at, slot * 1.25);
+  src.stop(end + 0.004);
+}
+const subjects = [
+  [0, 4, 2, 1, 0, -1, 0, 2, 4, 6, 5, 4, 3, 2, 1, -1],
+  [4, 3, 2, 1, 2, 0, -1, 1, 0, 2, 4, 5, 6, 4, 2, 1],
+  [0, 2, 4, 7, 6, 5, 3, 4, 2, 1, 0, 1, -1, 1, 2, 4],
+  [2, 0, 4, 2, 5, 3, 1, 2, 4, 3, 5, 4, 1, -1, 1, 0],
+];
+const minor = [0, 2, 3, 5, 7, 8, 11];
+function interval(d) {
+  return Math.floor(d / 7) * 12 + minor[((d % 7) + 7) % 7];
+}
+function scoreTick(s, depth, speed, healthRatio, play) {
+  const i = s.index++,
+    t = i % 16,
+    bar = Math.floor(i / 16),
+    fight = s.duel,
+    running = speed > 0.72 || depth > 10,
+    panic = fight && healthRatio < 0.42,
+    bpm = fight
+      ? 156 + fight * 14 + (panic ? 18 : 0)
+      : depth > 10
+        ? 138
+        : 92 + (depth % 4) * 4 + (running ? 14 : 0),
+    dt = 15 / bpm,
+    at = s.at;
+  s.at += dt;
+  // Sequence the subject over a descending ground. At the ends of
+  // phrases turn it upside down, answer in a higher voice or leave space.
+  const key = [0, 50, 48, 50, 43, 45, 46, 47, 45, 49, 50, 48, 50][depth],
+    ground = [0, -1, -2, -3, 0, 2, -3, -3][bar % 8],
+    phrase = (s.salt + depth + Math.floor(bar / 2) + 3 * fight) % 4,
+    motif = subjects[phrase],
+    inversion = bar % 4 === 2,
+    degree = ground + (inversion ? 4 - motif[t] : motif[t]),
+    upper = key + 12 + interval(degree),
+    bass = key - 12 + interval(ground),
+    cadence = bar % 4 === 3 && t >= 12;
+  const hz = (note) => 440 * 2 ** ((note - 69) / 12);
+  function keyNote(note, amp, duration, delay = 0) {
+    const pitch = hz(note);
+    let k = 0;
+    while (k < 8 && pitch * pitch > keysHz[k] * keysHz[k + 1]) k++;
+    play(s, at + delay, k, pitch / keysHz[k], amp, duration);
+    if (t % 4 === 0 && !delay)
+      play(s, at + duration, 9, 0.93 + 0.05 * phrase, 0.031, 0.13);
+  }
+  if (
+    !(cadence && !fight) &&
+    (fight || t % 2 === 0 || t === 7 || t === 15 || (running && t % 4 === 1))
+  ) {
+    const grace = (i + s.salt) % 13 === 0 && t !== 0;
+    if (grace) keyNote(upper + 2, 0.093, dt * 0.41);
+    keyNote(
+      upper,
+      (t % 4 === 0 ? 0.194 : 0.146) * (fight ? 0.89 : 1),
+      dt * (running || fight ? 1.32 : 1.88),
+      grace ? dt * 0.35 : 0,
+    );
+  }
+  if (t === 0 || t === 8 || (fight && t % 4 === 0)) {
+    const b = bass + (t === 8 ? 7 : 0);
+    play(s, at, 15, hz(b) / 65.75, 0.197, dt * 4.8);
+    keyNote(b + 12, 0.13, dt * 2.7, 0.009);
+  }
+  // A flute canon two beats behind the keyboard. In duels the answering
+  // voice slips by a semitone or a tritone, depending on the warden.
+  if (
+    (bar % 4 !== 0 || fight) &&
+    (t === 2 || t === 8 || t === 12 || (fight && t === 6))
+  ) {
+    const shift = fight ? [0, 1, 6, -1][fight] : 0;
+    const f = hz(key + 24 + interval(ground + motif[(t + 8) % 16]) + shift);
+    const hi = f > 740;
+    play(
+      s,
+      at,
+      hi ? 11 : 10,
+      f / (hi ? 1046.5 : 523.25),
+      fight ? 0.094 : 0.083,
+      dt * (fight ? 2.55 : 4.7),
+    );
+  }
+  if (t === 4 || t === 12 || (running && t % 4 === 2) || (fight && t % 2 === 1))
+    play(s, at, 12, 0.94 + 0.015 * (i % 9), t % 4 === 0 ? 0.173 : 0.096, 0.24);
+  if ((t === 7 || t === 15) && !cadence) play(s, at, 13, 1.08, 0.141, 0.32);
+  if (t === 0 || t === 11 || (t === 5 && running))
+    play(s, at, 14, t ? 0.99 : 0.83, 0.36, 0.78);
+  if (fight) {
+    if (t % 4 === 2 || (panic && t % 2 === 1))
+      keyNote(
+        upper + (fight === 1 ? -6 : fight === 2 ? 1 : -13),
+        0.089,
+        dt * 0.94,
+        0.008,
+      );
+    // Double-time kick trains with a missing downbeat every fourth bar.
+    if ((t % 2 === 0 || (panic && t >= 10)) && !(bar % 4 === 3 && t < 4))
+      play(s, at, 16, 1 + 0.03 * (t % 3), t % 4 === 0 ? 0.39 : 0.28, dt * 1.59);
+    if (t === 15 && bar % 2 === 1) play(s, at + dt * 0.5, 12, 1.3, 0.12, 0.1);
+  }
+}
+function conduct() {
+  const boss = enemies.find((e) => e.boss);
+  const duel = boss && inside(goal, p.x, p.z, 0.25) ? boss.boss : 0;
+  if (!score || duel !== score.duel) newScore(duel);
+  const now = audio.currentTime;
+  if (score.at < now) score.at = now + 0.007;
+  while (score.at < now + 0.119) {
+    if (!duel && score.index % 48 === 16 && level <= 3)
+      knell([146.83, 220, 293.66][level - 1] / 2);
+    scoreTick(score, level, boost, boss ? boss.hp / boss.total : 1, soundNote);
+  }
+}
+
 function music() {
+  if (level > 0 && level < 13 && orchestra) {
+    if (!muted) conduct();
+    return;
+  }
   if (time < next) return;
   if ([1, 2, 3].includes(level) && beat % 48 === 16)
     knell([146.83, 220, 293.66][level - 1] / 2);
@@ -5728,25 +6080,12 @@ function haunt(q, bull = false, ward = false) {
   else ashWraith(e);
   if (ward) {
     wardens++;
-    mesh(a, gem, 0xff7822, 0, 3.54, 0, 0.38, 0.65, 0.38, false);
+    markWarden(e);
   }
   enemies.push(e);
   return e;
 }
 function crossingBeasts(n) {
-  if ([4, 7, 10, 11].includes(n)) {
-    const q = platforms.find(
-      (q) => q.ch === "." && q.z < -13 && abs(q.x) <= 4.41,
-    );
-    haunt(q);
-    place(
-      0,
-      0,
-      -3.3,
-      3,
-      "Ash Wraith • Listen for the whisper. Turn as it takes shape.",
-    );
-  }
   if ([5, 8, 12].includes(n)) {
     haunt(goal, true, n === 8);
     // Low parapets give the bull a physical boundary to hit.
@@ -6406,7 +6745,7 @@ function step(dt) {
     } else if (l.kind === "heal") tone(270, 780, 0.31, "sine", 0.11);
     else if (l.kind === "coin") {
       ring(b, light, 0.4);
-      strikeSound("silver", 0.91 + 0.036 * ((goldCount / 10) % 5), 0.33);
+      strikeSound("silver", 0.91 + 0.036 * ((goldCount / 10) % 5), 0.095);
     } else tone(1250, 1190, 0.24, "sine", 0.032);
   }
   remember(dt);
@@ -6499,6 +6838,7 @@ $("guide").innerHTML = touch
   ? "Left thumb to move • Tap jump twice to double jump<br>Slash to cut • Heavy in air to plunge"
   : "WASD / Arrows  ·  Move &nbsp; &nbsp; Space  ·  Double jump<br>J · Slash &nbsp; L · Heavy / plunge &nbsp; Shift · Dash &nbsp; Esc · Pause";
 function menu(state) {
+  finishPhrase();
   if (level && mode === "play") syncClock();
   mode = state;
   $("retry").hidden = state !== "pause";
@@ -6508,7 +6848,7 @@ function menu(state) {
     recordSplits = splits.slice();
     try {
       localStorage.setItem(
-        "astral-clock-v8",
+        "astral-clock-v9",
         JSON.stringify({ best, recordSplits }),
       );
     } catch {}
@@ -6525,9 +6865,9 @@ function menu(state) {
   $("sub").textContent = names[level];
   let record = 0;
   try {
-    record = Number(localStorage.getItem("astral-best-v8")) || 0;
+    record = Number(localStorage.getItem("astral-best-v9")) || 0;
     if (won && goldCount > record)
-      localStorage.setItem("astral-best-v8", (record = goldCount));
+      localStorage.setItem("astral-best-v9", (record = goldCount));
   } catch {}
   $("story").innerHTML =
     (won
@@ -6561,6 +6901,7 @@ function start() {
     master.connect(audio.destination);
   }
   audio?.resume();
+  prepareConsort();
   if (mode !== "pause") {
     tabs = 0;
     pet = goldCount = relics = run = 0;
@@ -6599,6 +6940,7 @@ $("retry").onclick = () => {
 $("pause").onclick = () => menu("pause");
 $("sound").onclick = function () {
   muted = !muted;
+  if (muted) finishPhrase();
   this.textContent = muted ? "×" : "♫";
   this.blur();
 };
@@ -6752,7 +7094,8 @@ function display() {
   } else {
     follow();
     let e = enemies.find((v) => v.boss);
-    $("boss").hidden = !e || floor !== goal || notice > 0;
+    $("boss").hidden = !e || !inside(goal, p.x, p.z, 0.25);
+
     if (!$("boss").hidden) {
       let txt =
         fights[e.boss - 1] +
@@ -6764,7 +7107,7 @@ function display() {
           txt + '<meter max="' + e.total + '" value="' + e.hp + '"></meter>';
       }
     }
-    $("toast").hidden = notice <= 0;
+    $("toast").hidden = notice <= 0 || !$("boss").hidden;
     let [target, task] = objective();
     target = guide(target);
     let hint =
@@ -6875,6 +7218,7 @@ function display() {
   camera.fov =
     mode === "menu" ? 48 : 55 + clamp((0.94 - camera.aspect) * 30, 0, 17);
   camera.updateProjectionMatrix();
+  showWarden();
   sky.position.copy(camera.position);
   dust.position.copy(camera.position);
   dust.rotation.y = time * 0.024;

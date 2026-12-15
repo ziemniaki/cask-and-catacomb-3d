@@ -281,6 +281,15 @@
         width: 59px;
         height: 59px;
       }
+      #warden {
+        position:absolute; pointer-events:none; transform:translate(-50%,-100%);
+        padding:3px 12px 4px; background:linear-gradient(90deg,transparent,#160b06ed 13% 87%,transparent);
+        letter-spacing:.075em; font: bold clamp(10px,1.35vw,13px) Georgia,serif;
+        text-transform:uppercase; white-space:nowrap; color:#ffe5a0;
+        text-shadow:0 1px 3px #000,0 0 5px #5f2600;
+      }
+      #warden::before { content:"♛ "; color:#ffb840; }
+      #wardLife {display:block;height:3px;margin:2px 6px 0;background:#ffb337;transform-origin:left;}
       [hidden] {
         display: none !important;
       }
@@ -691,6 +700,7 @@
       <div id="boss" hidden></div>
       <div id="memory" hidden></div>
       <div id="toast" hidden></div>
+      <div id="warden" hidden><span id="wardTitle"></span><i id="wardLife"></i></div>
       <div id="bearing">▲</div>
       <div id="wound"></div>
       <div id="hint"></div>
@@ -723,6 +733,6 @@
     <script src="three.min.js"></script>
     <script src="actors.js?v=13"></script>
     <script src="props.js?v=8"></script>
-    <script src="game.js?v=13"></script>
+    <script src="game.js?v=14"></script>
   </body>
 </html>

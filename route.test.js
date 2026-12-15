@@ -794,3 +794,55 @@ for (const q of platforms.filter((q) => q.type === "pier")) {
   check(abs(tops[0] - q.y) < 0.001 && tops[0] - tops[1] > 0.02);
 }
 console.log("Vault pier caps are separated from the masonry");
+
+for (let n = 1; n <= 12; n++) {
+  load(n);
+  const nearby = enemies.filter((e) => !e.q.loft && e.a.position.z >= -20);
+  check(nearby.length <= 1);
+}
+load(1);
+notice = 0;
+display();
+check(
+  enemies.find((e) => e.ward)?.seal &&
+    !$("warden").hidden &&
+    $("wardTitle").textContent.includes("Grave Warden"),
+);
+console.log("Open approaches and warden tracking OK");
+function measureScore(duel, hpRatio, speed = 0) {
+  const s = { duel, salt: 2, index: 0, at: 0 },
+    voices = new Set();
+  for (let i = 0; i < 64; i++)
+    scoreTick(
+      s,
+      duel ? duel * 3 : 1,
+      speed,
+      hpRatio,
+      (_, at, k, rate, gain, dur) => {
+        check(
+          Number.isFinite(rate) &&
+            rate > 0 &&
+            gain > 0 &&
+            dur > 0 &&
+            Number.isFinite(at),
+        );
+        voices.add(k);
+      },
+    );
+  check(
+    [...voices].some((k) => k < 9) &&
+      voices.has(9) &&
+      (voices.has(10) || voices.has(11)),
+  );
+  check(
+    [12, 13, 14, 15].every((k) => voices.has(k)) && voices.has(16) === !!duel,
+  );
+  return s.at;
+}
+const calmTime = measureScore(0, 1);
+check(measureScore(0, 1, 1) < calmTime);
+for (let duel = 1; duel <= 3; duel++) {
+  const fullTime = measureScore(duel, 1);
+  check(fullTime < calmTime && measureScore(duel, 0.3) < fullTime);
+}
+console.log("Consort voices and duel acceleration OK");

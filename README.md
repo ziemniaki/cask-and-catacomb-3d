@@ -64,7 +64,7 @@ The compass tracks a path to the next objective. Kill enemies with a floating wa
 
 - In the Ossuary, double jump onto the stained-glass pier beyond the first zombie. Follow the gold edges across the spine or take the lower aisle. The Smuggler’s Vault has a raised western quay and a low ferry approach. The Smuggler’s Vault and Crown Vaults hide keys behind turns.
 - The Belfry, Red Gallery and Orrery each have a different approach to the duel. Jump between moving lifts, avoid the rotating bars and use the outer walkways.
-- Barrel Rot and the Astral Engine mix poison and ranged attacks. Take the high path through the Shadow Steps. The Reliquary requires both wardens and the key.
+- Barrel Rot and the Astral Engine mix poison and ranged attacks. Take the high path through the Shadow Steps. Look for a luminous gold crown and a ring at the warden’s feet. The nameplate tracks distance and health. The Reliquary requires both wardens and the key.
 - On the way home, the Royal Portal and Last Crossing reward skipping landings with the double jump.
 
 ## Combat
@@ -129,13 +129,15 @@ The original optional tower becomes three compulsory encounters. Each relic also
 
 ## Sound
 
-The score keeps the original tempo, bass, bells and Tavern phrase. A double-strung synthesized harpsichord picks out the melody and answers the dungeon bass, leaving every fourth bar free. Metal, bone, body impacts, loose silver and plucked strings use five cached mono buffers with short room reflections.
+The Tavern and Homecoming keep their original theme and synthesis. In the dungeon a Web Audio sequencer plays a local 299 kB sample bank. The previous synth score covers loading and remains available if decoding fails.
+
+A French harpsichord plays four related subjects over a pizzicato cello ground. Flute answers enter two beats later. Running adds tambourine subdivisions and faster keyboard figures. Each duel shifts the flute answer by a different interval and adds a distorted bass drum. Below 42% boss health the tempo rises another 18 BPM, reaching 216 BPM in the third duel. The scheduler looks ahead 119 ms and limits simultaneous sample sources to 36. Coin pickups sit about 11 dB lower than before.
 
 ## Development
 
 Serve this directory with `python3 -m http.server` and open http://localhost:8000. Opening the file directly skips the generated stone, cloth and steel textures in vault.jpg, the four floor materials in depths.jpg and the Tavern and crypt surfaces in chapel.jpg. WebGL is preferred. A lower-resolution CPU renderer takes over if WebGL fails to initialize. No build step or external runtime requests. GitHub Pages serves main at the root. Three.js r160 is vendored under the MIT license (THREE-LICENSE.txt).
 
-Run **node test.cjs** from this directory. The tests cover melee skeletons, the glaive, Vault tile separation, the six archer runs, airborne portal entry, locked gates, lanterns, the four new routes, all five broken bridges, pit recovery, the Tavern rescue, Wraith blinks, Minotaur stuns, column landings, mobile camera framing, all bell jumps, combat timing, projectile return, casks and vents. The campaign test drives the actual simulation through all stages without teleporting the character, verifies the bounty and relics, then checks dash, pause, death and replay. It uses a stub renderer. Check rendering and multi-touch separately on a browser.
+Run **node test.cjs** from this directory. The tests cover approach density, warden tracking, score instrumentation and tempo, melee skeletons, the glaive, Vault tile separation, the six archer runs, airborne portal entry, locked gates, lanterns, the four new routes, all five broken bridges, pit recovery, the Tavern rescue, Wraith blinks, Minotaur stuns, column landings, mobile camera framing, all bell jumps, combat timing, projectile return, casks and vents. The campaign test drives the actual simulation through all stages without teleporting the character, verifies the bounty and relics, then checks dash, pause, death and replay. It uses a stub renderer. Check rendering and multi-touch separately on a browser.
 
 World geometry, character rigs, level layout, encounters, physics, audio and input live in game.js. The responsive HUD is in index.html.
 
