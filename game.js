@@ -33,7 +33,7 @@ scene.add(rim);
 const torch = new T.PointLight(0xff713b, 16, 8),
   glow = new T.PointLight(0xff3316, 29, 9);
 scene.add(torch, glow);
-// Three generated atlases, split once into mipmapped 256px maps at load time.
+// Four generated atlases, split once into mipmapped 256px maps at load time.
 // The software renderer reads the same pixels for perspective-correct UVs.
 const surfaces = [
   [0x686668, 0x797473, 0x646369],
@@ -45,6 +45,11 @@ const districts = [-1, 0, 1, 0, 1, 2, 2, 3, 2, 3, 3, 1, 2, -1],
   paving = [0x97856d, 0x557252, 0x904933, 0x394467];
 surfaces.push(...paving.map((c) => [c]));
 surfaces.push([0x663827], [0xcf7635], [0x735e4e], [0x52654d]);
+const skullTone = 0xc4b491,
+  deadTone = 0x9b7661,
+  boneTone = 0xc7b68d,
+  ragTone = 0x785445;
+surfaces.push([skullTone], [deadTone], [boneTone], [ragTone]);
 const skins = new Map(),
   swatches = [];
 function finishMaterial(c, lit) {
@@ -78,6 +83,14 @@ function skin(mat, c, id) {
           : 0xe1e6f4,
   );
   mat.userData.pixels = swatches[id].pixels;
+  if (id >= 12) {
+    mat.color.setHex(id === 14 ? 0xd4cfc2 : 0xfff9ee);
+    mat.shininess = 2;
+    if (id <= 13) {
+      mat.emissiveMap = mat.map;
+      mat.emissive.setHex(0x95897b);
+    }
+  }
   if (id === 8) mat.color.setHex(0xad9281);
   if (id === 9) {
     mat.emissiveMap = mat.map;
@@ -90,6 +103,7 @@ if (typeof Image !== "undefined" && location.protocol !== "file:") {
     "vault.jpg",
     "depths.jpg",
     "chapel.jpg",
+    "dead.jpg",
   ].entries()) {
     const atlas = new Image();
     atlas.onload = () => {
@@ -385,21 +399,7 @@ function outfit(role, src) {
       b = src.rgb[i + 2],
       h = src.pos[i + 1] / 10000;
     let shade;
-    if (role === "s")
-      shade =
-        r > 245 && b < 75
-          ? [255, 67, 13]
-          : r > 195
-            ? [r * 0.96, g * 0.98, b * 0.91]
-            : [r * 0.56, g * 0.53, b * 0.53];
-    else if (role === "z")
-      shade =
-        h > 1.64 && r > 190
-          ? [r * 0.5, g * 0.79, b * 0.39]
-          : g > r
-            ? [71, 56, 35]
-            : [r * 0.48, g * 0.47, b * 0.44];
-    else if (g > r * 1.35) shade = [g * 0.35, g * 0.39, g * 0.49];
+    if (g > r * 1.35) shade = [g * 0.35, g * 0.39, g * 0.49];
     else if (h > 1.64 && r > 208) shade = [24, 17, 20];
     else if (r > g * 1.3)
       shade =
@@ -421,6 +421,108 @@ function outfit(role, src) {
   costumes.set(role, c);
   return c;
 }
+// A tapered jaw, hollow temples and brow. The front eight strips carry
+// the face map, the rear half uses the bone or burial cloth swatch.
+function deathMask(front) {
+  const xyz = [],
+    uv = [],
+    faces = [];
+  const rings = [
+    [1.617, 0.072, 0.062, 0.123],
+    [1.68, 0.125, 0.116, 0.088],
+    [1.742, 0.142, 0.149, 0.061],
+    [1.796, 0.184, 0.198, 0.032],
+    [1.864, 0.171, 0.172, 0.028],
+    [1.927, 0.198, 0.201, 0.012],
+    [2.023, 0.18, 0.193, -0.014],
+    [2.091, 0.124, 0.152, -0.024],
+    [2.127, 0.004, 0.004, -0.016],
+  ];
+  for (let [y, w, d, z] of rings) {
+    for (let j = 0; j <= 8; j++) {
+      const a = pi * (j / 8 - 0.5) + (front ? 0 : pi);
+      xyz.push(
+        w * sin(a),
+        y,
+        z + d * cos(a) + (front && j === 4 && y === 1.796 ? 0.028 : 0),
+      );
+      uv.push(0.5 + 0.496 * sin(a), clamp((y - 1.617) / 0.51, 0.005, 0.995));
+      let k = xyz.length / 3 - 1;
+      if (k >= 9 && j) faces.push(k - 10, k - 9, k, k - 10, k, k - 1);
+    }
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
+  geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  geo.setIndex(faces);
+  geo.computeVertexNormals();
+  return geo;
+}
+const faceShell = deathMask(true),
+  cranium = deathMask(false);
+function corpseMesh(src, geo, skeleton) {
+  const keep = [],
+    uv = [];
+  for (let i = 0; i < src.index.length; i += 3) {
+    const f = src.index.subarray(i, i + 3);
+    if (
+      !f.some(
+        (v) => src.joints[v * 3] === 14 || (skeleton && src.joints[v * 3] < 4),
+      )
+    )
+      keep.push(...f);
+  }
+  for (let i = 0; i < src.pos.length; i += 3) {
+    let x = src.pos[i] / 10000,
+      y = src.pos[i + 1] / 10000,
+      z = src.pos[i + 2] / 10000;
+    uv.push(
+      clamp(0.5 + 0.59 * x + 0.19 * z, 0.01, 0.99),
+      clamp(0.05 + y * 0.51, 0.01, 0.99),
+    );
+  }
+  geo.setIndex(keep);
+  geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  geo.userData.rig = true;
+}
+const ribLoop = new T.TorusGeometry(0.5, 0.041, 5, 16);
+function ribs(upper, lower, hips) {
+  cyl(upper, boneTone, 0, 1.49, -0.07, 0.092, 0.52);
+  cyl(lower, boneTone, 0, 1.14, -0.069, 0.091, 0.48);
+  for (let i = 0; i < 6; i++) {
+    const hoopBone = mesh(
+      upper,
+      ribLoop,
+      boneTone,
+      0,
+      1.535 - i * 0.062,
+      0,
+      0.5 - 0.026 * abs(i - 2),
+      0.365,
+      0.394,
+    );
+    hoopBone.rotation.x = pi / 2 - 0.22 - i * 0.031;
+  }
+  cyl(upper, boneTone, 0, 1.39, 0.161, 0.047, 0.31);
+  for (let side of [-1, 1]) {
+    cyl(upper, boneTone, side * 0.159, 1.55, 0, 0.063, 0.349).rotation.z =
+      side * 1.52;
+    ball(
+      hips,
+      boneTone,
+      0.129 * side,
+      0.937,
+      0,
+      0.213,
+      0.194,
+      0.235,
+    ).rotation.z = side * 0.51;
+  }
+  mesh(hips, hoop, boneTone, 0, 0.868, 0.01, 0.34, 0.23, 1.68).rotation.x =
+    0.74;
+  batch(upper);
+  batch(hips);
+}
 function actor(parent, role) {
   const src =
     role === "s"
@@ -430,20 +532,28 @@ function actor(parent, role) {
         : actors.rogue;
   const root = group(parent),
     geo = new T.BufferGeometry(),
-    cloth = outfit(role, src);
+    cloth = role === "hero" ? outfit(role, src) : null;
   geo.setIndex(new T.BufferAttribute(src.index, 1));
   geo.setAttribute(
     "position",
     new T.BufferAttribute(new Float32Array(src.pos.length), 3),
   );
-  geo.setAttribute("color", new T.BufferAttribute(cloth.tint, 3));
-  geo.userData.rgb = cloth.raw;
-  const surface = new T.MeshPhongMaterial({
-    vertexColors: true,
-    flatShading: true,
-    shininess: 16,
-    specular: 0x353236,
-  });
+  let surface;
+  if (role === "hero") {
+    geo.setAttribute("color", new T.BufferAttribute(cloth.tint, 3));
+    geo.userData.rgb = cloth.raw;
+    surface = new T.MeshPhongMaterial({
+      vertexColors: true,
+      flatShading: true,
+      shininess: 16,
+      specular: 0x353236,
+    });
+  } else {
+    corpseMesh(src, geo, role === "s");
+    const c = role === "s" ? boneTone : ragTone;
+    if (!mats.has(c + "_true")) mats.set(c + "_true", finishMaterial(c, true));
+    surface = mats.get(c + "_true");
+  }
   const skin = new T.Mesh(geo, surface);
   skin.frustumCulled = false;
   root.add(skin);
@@ -457,66 +567,68 @@ function actor(parent, role) {
     trim.push([node, bone * 12]);
     return node;
   }
-  // The head and chest fittings follow the same joints as the skin.
-  if (role === "s") {
+  if (role !== "hero") {
     const skull = anchor(14),
-      rib = anchor(3);
-    // Tarnished funerary sun and a broken diadem.
-    mesh(skull, hoop, 0xe29d4e, 0, 1.93, -0.185, 0.79, 0.79, 0.91, false);
-    cyl(skull, 0x765030, 0, 1.995, 0, 0.417, 0.108, 0.445);
-    for (let i = -2; i <= 2; i++) {
-      const t = i * 0.61;
-      tip(
-        skull,
-        0xc99454,
-        0.21 * sin(t),
-        2.08,
-        0.18 * cos(t),
-        0.086,
-        i === 0 ? 0.34 : 0.17,
-        0.083,
-      ).rotation.z = -t * 0.32;
-      mesh(
-        skull,
-        gem,
-        0xffcb71,
-        0.42 * sin(t),
-        1.93 + 0.42 * cos(t),
-        -0.18,
-        0.055,
-        0.17,
-        0.055,
-        false,
-      ).rotation.z = -t;
+      bare = role === "s";
+    const jaw = group(skull, 0, 1.85, 0);
+    jaw.rotation.x = bare ? -0.32 : -0.43;
+    cyl(
+      skull,
+      bare ? boneTone : ragTone,
+      0,
+      1.575,
+      -0.034,
+      bare ? 0.094 : 0.192,
+      0.322,
+    );
+    for (const side of [-1, 1]) {
+      const fingers = anchor(side > 0 ? 7 : 12);
+      for (let j = 0; j < 4; j++) {
+        const finger = cyl(
+          fingers,
+          bare ? boneTone : ragTone,
+          side * 0.764,
+          1.487 + j * 0.016,
+          (j - 1.5) * 0.035,
+          0.023,
+          0.174 - 0.024 * abs(j - 1.5),
+        );
+        finger.rotation.z = side * 1.28;
+        finger.rotation.y = (j - 1.5) * 0.104;
+      }
+      batch(fingers);
     }
-    for (let side of [-1, 1]) {
-      mesh(
-        skull,
-        gem,
-        0x85eefe,
-        side * 0.075,
-        1.855,
-        0.202,
-        0.084,
-        0.053,
-        0.054,
-        false,
-      );
-      mesh(rib, gem, 0x1e4751, side * 0.234, 1.49, 0, 0.33, 0.23, 0.49);
+    mesh(jaw, faceShell, bare ? skullTone : deadTone, 0, -1.85, 0);
+    mesh(jaw, cranium, bare ? boneTone : ragTone, 0, -1.85, 0);
+    if (bare) ribs(anchor(3), anchor(2), anchor(1));
+    else {
+      const arm = anchor(3);
+      cyl(arm, ragTone, 0, 1.604, 0.01, 0.238, 0.295);
+      for (let j = -2; j <= 2; j++) {
+        mesh(
+          arm,
+          gem,
+          ragTone,
+          j * 0.085,
+          1.181,
+          0.198 - abs(j) * 0.027,
+          0.158,
+          0.51 + 0.083 * sin(j * 4),
+          0.072,
+        ).rotation.z = j * 0.092;
+      }
+      batch(arm);
     }
-    batch(skull);
-    batch(rib);
-  }
-  if (role !== "s") {
+  } else {
     const mask = anchor(14);
     for (const side of [-1, 1]) {
       mesh(
         mask,
         gem,
-        role === "z" ? 0xf26c21 : 0xffb74f,
+        0xffb74f,
         side * 0.063,
         1.846,
-        role === "z" ? 0.211 : 0.19,
+        0.19,
         0.089,
         0.023,
         0.042,
@@ -564,71 +676,6 @@ function actor(parent, role) {
       cyl(scabbard, 0x512623, 0, 0.596, 0, 0.066, 0.26);
       mesh(scabbard, gem, gold, 0, 0.743, 0, 0.097, 0.128, 0.097);
       box(scabbard, gold, 0, 0.463, 0, 0.26, 0.045, 0.072);
-    } else {
-      let chest = anchor(3);
-      // A candle bearer with wax running down one shoulder.
-      ball(chest, 0x421722, -0.292, 1.459, 0, 0.42, 0.31, 0.52);
-      cyl(chest, 0x88724f, -0.328, 1.601, 0, 0.417, 0.065);
-      for (let i = -1; i <= 1; i++) {
-        const h = i === 0 ? 0.58 : i === 1 ? 0.26 : 0.39;
-        cyl(
-          chest,
-          0xd4b681,
-          -0.334 + 0.083 * i,
-          1.625 + h / 2,
-          0.117 * i,
-          0.112,
-          h,
-        );
-        mesh(
-          chest,
-          gem,
-          0xff9023,
-          -0.334 + 0.083 * i,
-          1.671 + h,
-          0.117 * i,
-          0.106,
-          0.207,
-          0.092,
-          false,
-        );
-        mesh(
-          chest,
-          gem,
-          0x941b14,
-          0.25 + i * 0.06,
-          1.23,
-          0.048 * i,
-          0.14,
-          0.53,
-          0.27,
-        ).rotation.z = 0.22;
-      }
-      ball(mask, 0x4d1117, 0, 1.739, 0.197, 0.219, 0.108, 0.07);
-      for (let i = -2; i <= 2; i++)
-        tip(
-          mask,
-          0xe5ca89,
-          0.038 * i,
-          1.773,
-          0.233,
-          0.035,
-          0.064,
-          0.033,
-        ).rotation.z = pi;
-
-      for (let i = 0; i < 4; i++)
-        mesh(
-          chest,
-          gem,
-          i % 2 ? 0x54080b : 0x831519,
-          -0.115 + i * 0.059,
-          1.36,
-          0.264,
-          0.051,
-          0.23,
-          0.053,
-        ).rotation.z = -0.5;
     }
   }
   function sample(key, f, blend = 1, legs = false) {
@@ -693,6 +740,7 @@ function actor(parent, role) {
   return { root, skin, sample, deform, socket };
 }
 function releaseActor(o) {
+  if (o.geometry?.userData.rig) o.geometry.dispose();
   if (o.material !== propPaint && o.geometry?.userData.rgb) {
     o.geometry.dispose();
     o.material.dispose();
@@ -930,10 +978,9 @@ function altar(g, x, y, z, r) {
 function bones(g, x, y, z) {
   let a = group(g, x, y, z);
   a.rotation.y = rand() * 2 - 1;
-  ball(a, 0xb1a082, 0, 0.205, 0, 0.41, 0.42, 0.394);
-  for (let s of [-1, 1])
-    ball(a, 0x130c0c, s * 0.084, 0.2, 0.17, 0.133, 0.137, 0.072);
-  box(a, 0xb8a38b, 0, 0.076, 0.134, 0.193, 0.105, 0.139);
+  a.rotation.x = -0.24;
+  mesh(a, faceShell, skullTone, 0, -1.34, 0, 0.83);
+  mesh(a, cranium, boneTone, 0, -1.34, 0, 0.83);
 }
 function stain(g, x, y, z, r) {
   for (let i = 0; i < 12; i++) {
@@ -1056,7 +1103,7 @@ function nave() {
       );
   }
   for (let q of platforms) {
-    if (q.type === "move" || q.type === "crypt") continue;
+    if (q.type === "move" || q.type === "crypt" || q.type === "pier") continue;
     if (q !== platforms[0])
       box(
         stat,
@@ -1793,7 +1840,7 @@ function portal(q) {
   mesh(disk, gem, 0xffefb7, 0, 0.48, 0.16, 0.28, 0.69, 0.1, false);
   door.userData = { gate, disk };
 }
-// Floor plans read from the entrance northwards. # is solid masonry,
+// Floor plans read from the entrance northwards. # is a climbable pier,
 // - is open shaft, / is a destructible seal, m is a ferry, t is a sweep.
 // Capital enemies carry the portcullis wards. K is the smuggler's key.
 const plans = [
@@ -1993,7 +2040,7 @@ function wall(x, z, seal) {
   for (let y of [0.23, 3.8, 4.14]) box(a, 0x5c544e, 0, y, 0, 4.48, 0.21, 4.48);
   for (let s of [-1, 1]) {
     box(a, 0x292628, s * 1.88, 1.8, 2.22, 0.28, 3.6, 0.22);
-    tip(a, ink, s * 1.88, 4.53, 1.84, 0.32, 0.94);
+    if (seal) tip(a, ink, s * 1.88, 4.53, 1.84, 0.32, 0.94);
   }
   if (seal) {
     for (let side of [-1, 1, 0.5, 1.5]) {
@@ -2041,6 +2088,13 @@ function wall(x, z, seal) {
     box(a, 0x99805b, 0, 2.72, 2.36, 0.1, 1.83, 0.07);
     box(a, 0x99805b, 0, 3.1, 2.36, 0.84, 0.1, 0.07);
   }
+  if (!seal) {
+    box(a, paving[districts[level]], 0, 4.19, 0, tile, 0.11, tile);
+    for (const side of [-1, 1]) {
+      box(a, 0xce995a, 0, 4.24, 2.14 * side, 4.4, 0.046, 0.09, false);
+      box(a, 0xce995a, 2.14 * side, 4.24, 0, 0.09, 0.046, 4.4, false);
+    }
+  }
   batch(a);
 }
 function clearRay(a, b) {
@@ -2059,7 +2113,14 @@ function clearRay(a, b) {
       lo = max(lo, min(u, t));
       hi = min(hi, max(u, t));
     }
-    if (lo <= hi) return false;
+    if (lo <= hi) {
+      if (!w.seal) {
+        const y = a.y ?? 0,
+          dy = (b.y ?? 0) - y;
+        if (min(y + dy * lo, y + dy * hi) + 0.07 >= w.y) continue;
+      }
+      return false;
+    }
   }
   return true;
 }
@@ -2134,7 +2195,10 @@ function linkMap() {
         continue;
       a.edges.push({
         to: b,
-        cost: (max(x, z) > 1 ? 2.45 : 1) + (b.ch === "/" ? 1.1 : 0),
+        cost:
+          (b.ch === "#" ? 1.9 : 0) +
+          (max(x, z) > 1 ? 2.45 : 1) +
+          (b.ch === "/" ? 1.1 : 0),
       });
     }
   }
@@ -2149,32 +2213,39 @@ function guide(target) {
   }
   return waypoint || target;
 }
-// Heights in half-storeys, ordered from the entrance. The flanks split
-// from the central lane so a player can trade a climb for a plunge attack.
-const rises = [
+// Each digit is one normal jump (1.22 m). Match plans cell for cell,
+// including the pier crowns. A dash in the plan uses this as its bank height.
+const contours = [
   [],
-  [0, 0, 1, 1, 2, 3, 3, 2, 1, 2, 1, 0],
-  [0, 1, 2, 2, 1, 0, 1, 2, 2, 1, 2, 3, 2, 1],
-  [0, 1, 2, 3, 2, 1, 0],
-  [0, 1, 2, 3, 3, 2, 1, 1, 0],
-  [0, 1, 2, 3, 3, 2, 1, 0, 1, 1, 0],
-  [0, 1, 2, 3, 2, 1],
-  [0, 1, 2, 3, 4, 3, 2, 2, 1, 0],
-  [0, 1, 1, 2, 3, 2, 1, 0, 1, 0],
-  [0, 1, 2, 2, 1],
-  [0, 1, 2, 3, 2, 1, 1, 2, 2, 1, 0],
-  [0, 1, 2, 3, 2, 1, 2, 2, 1],
-  [0, 1, 2, 2, 3, 2, 1, 0, 1, 1, 0],
-];
-function elevation(n, i, j, ch) {
-  const h = rises[n][i];
-  if (ch === "U") return [0, 3.55, 4.6, 4.85][n];
-  if (ch === "c" && n === 2 && j === 0 && i === 6) return 2.64;
-  if (ch === "c" && n === 1 && j === 4) return 1.55;
-  // Raised firing galleries, sunken aisles and a level run into each gate.
-  const flank = (j === 0 || j === 4) && i > 0 && i < plans[n].length - 1;
-  const bank = flank ? ((j === 0) === (n % 2 === 0) ? 1.21 : -0.68) : 0;
-  return Math.max(0, h * 1.28 + bank);
+  // Ossuary: flat antechamber, climb the stained glass spine or skirt it,
+  // cross a level nave, then choose the west bell or the east parapet.
+  "10001 00201 11313 22112 11111 11111 11211 21112 00002 00002 00001 10001",
+  // Vault: the west quay rises toward Maren; east is a low ferry approach.
+  "10001 00200 22120 11120 12210 11100 21100 31100 21100 11100 12220 12000 02011 00000",
+  // Belfry: launch over the aisle to Wick's choir, descend to the duel.
+  "10001 00000 01123 01221 01111 00000 00000",
+  // Barrel Rot: raised perimeter around a sunken, poisoned cistern.
+  "10001 11101 11201 20021 10221 10001 00000 00000 01010",
+  // Crown Vaults: two parallel galleries. Cross the spine at the hammer,
+  // fall onto the key dais, then follow the low bypass out.
+  "00001 01201 01212 01211 21212 01211 21212 01212 00000 01010 00000",
+  // Red Gallery: a ring around the central broken pier.
+  "00000 10101 10201 10101 00000 10001",
+  // Shadow Steps: southeast to northwest ascent, crest, long running drop.
+  "10001 11111 22222 32223 22222 22222 11111 11111 00000 00000",
+  // Engine: ferry or sniper gallery, meet on the service deck above the gate.
+  "10001 00201 00201 00211 12122 12111 12211 00001 00000 10001",
+  // Orrery: twin level balconies, sunken axis and landing court.
+  "00000 10001 10101 10001 00000",
+  // Reliquary: outer moat, inner rampart, drop onto the enclosed key.
+  "00000 01110 02020 02020 00000 20202 00200 01110 00000 10001 00000",
+  // Escape: one sprint to a high takeoff followed by descending skips.
+  "00000 11111 11211 11111 21112 11111 00000 00000 00000",
+  // Last Crossing: asymmetric approaches meet at the bell; flat runout.
+  "10001 00201 10201 10200 00000 10001 00200 01100 00000 00000 00000",
+].map((row) => (row.length ? row.split(" ") : []));
+function elevation(n, i, j) {
+  return Number(contours[n][i][j]) * 1.22;
 }
 // Net decks are excluded from the compass graph. Each catches one broken
 // span and launches from anywhere on its surface, even on an edge landing.
@@ -2182,7 +2253,7 @@ function netDeck(n, i, j, x, z) {
   const row = plans[n][i];
   if (row.includes("m") && Math.abs(row.indexOf("m") - j) <= 1) return;
   if (row[j - 1] === "-" && row[j + 1] === "-" && j !== 2) return;
-  const y = Math.max(-1.85, rises[n][i] * 1.28 - 2.36);
+  const y = Math.max(-1.85, elevation(n, i, j) - 2.36);
   const a = group(stat, x, y, z);
   const q = { x, y, z, w: 4.34, d: 4.34, net: true, a };
   nets.push(q);
@@ -2470,9 +2541,12 @@ function buildDepth(n, duel) {
       if (ch === "#") {
         wall(x, z, false);
         const w = blocks.at(-1);
-        w.base = Math.max(0, height - 0.45);
-        w.a.position.y = w.base;
-        box(stat, 0x262429, x, (w.base - 2) / 2, z, tile, w.base + 2, tile);
+        // A visible cap and the collision plane share the same height.
+        const crown = max(1.22, height);
+        Object.assign(w, { base: x, y: crown, ch: "#", type: "pier" });
+        w.a.scale.y = crown / 4.245;
+        platforms.push(w);
+        if ((i + j) % 3 === 0 || (n === 1 && j === 2)) pickup(w, "coin");
         continue;
       }
       let q = platform(x, height, z, tile, tile, ch === "m" ? "move" : "crypt");
@@ -2533,14 +2607,14 @@ function buildDepth(n, duel) {
 // between adjacent blocks. Lifts use the same sweep as a dash.
 function solids(visit) {
   for (const w of fixtures) if (p.y < w.top - 0.06) visit(w, 0.19);
-  for (const w of blocks) visit(w, 0.32);
+  for (const w of blocks) if (w.seal || w.y > p.y + 0.06) visit(w, 0.32);
   if (p.y > -2.05)
     for (const q of platforms) if (q.y > p.y + 0.06) visit(q, 0.115);
 }
 function solidAt(x, z) {
   return (
     fixtures.some((w) => p.y < w.top - 0.06 && inside(w, x, z, 0.19)) ||
-    blocks.some((w) => inside(w, x, z, 0.32)) ||
+    blocks.some((w) => (w.seal || w.y > p.y + 0.06) && inside(w, x, z, 0.32)) ||
     (p.y > -2.05 &&
       platforms.some((q) => q.y > p.y + 0.06 && inside(q, x, z, 0.115)))
   );
@@ -2653,7 +2727,7 @@ function spawnFoe(q, kind, ward = false, x = q.x, z = q.z) {
       let t = (pi * i) / 4;
       ball(
         core,
-        i % 2 ? 0x749d31 : 0x436622,
+        i % 2 ? 0x536324 : 0x304020,
         0.68 * cos(t),
         0.27,
         0.65 * sin(t),
@@ -2674,8 +2748,10 @@ function spawnFoe(q, kind, ward = false, x = q.x, z = q.z) {
           false,
         );
     }
-    ball(core, 0xb8ed47, 0, 0.59, 0.731, 0.49, 0.21, 0.08, false);
-    box(core, ink, 0, 0.59, 0.78, 0.062, 0.17, 0.041);
+    const swallowed = group(core, 0, 0.692, 0.674);
+    swallowed.rotation.set(-0.42, 0, -0.22);
+    mesh(swallowed, faceShell, skullTone, 0, -2.36, 0, 1.28);
+    mesh(swallowed, cranium, boneTone, 0, -2.36, 0, 1.28);
     // The jaw and swallowed bones stretch with the bladder.
     if (kind === "p") {
       ball(core, 0x1a100f, 0, 0.353, 0.771, 0.97, 0.34, 0.19);
@@ -2718,13 +2794,15 @@ function spawnFoe(q, kind, ward = false, x = q.x, z = q.z) {
   } else {
     e.model = actor(a, kind);
     if (kind === "z") {
-      e.model.root.scale.set(1.19, 1.04, 1.19);
+      e.model.root.scale.set(0.98, 1.095, 0.92);
       e.model.root.rotation.x = 0.24;
     } else {
       e.bow = group(e.model.root);
-      mesh(e.bow, hoop, 0x906039, 0, 0, 0.12, 0.43, 1.13, 0.97).rotation.x =
-        0.23;
-      box(e.bow, light, 0, 0, 0.16, 0.026, 0.03, 0.69);
+      for (const side of [-1, 1]) {
+        cyl(e.bow, oak, 0, side * 0.28, -0.038, 0.052, 0.63).rotation.x =
+          -side * 0.36;
+        cyl(e.bow, 0x92806c, 0, side * 0.294, -0.164, 0.012, 0.59);
+      }
     }
   }
   if (ward) {
@@ -2978,7 +3056,7 @@ function dangers(dt) {
     b.z += m.z * dt * 10;
     b.y += (m.slope || 0) * dt * 10;
     if (
-      blocks.some((w) => inside(w, b.x, b.z, 0)) ||
+      blocks.some((w) => (w.seal || b.y < w.y) && inside(w, b.x, b.z, 0)) ||
       platforms.some((q) => q.y > b.y && inside(q, b.x, b.z, 0))
     )
       m.life = 0;
@@ -3006,7 +3084,10 @@ function dangers(dt) {
       } else hurt(1);
       m.life = 0;
     }
-    if (m.life <= 0 || blocks.some((w) => inside(w, b.x, b.z))) {
+    if (
+      m.life <= 0 ||
+      blocks.some((w) => (w.seal || b.y < w.y) && inside(w, b.x, b.z))
+    ) {
       world.remove(m.a);
       missiles.splice(missiles.indexOf(m), 1);
     }
@@ -3203,6 +3284,86 @@ function catchLip(x, z) {
     return;
   }
 }
+// Keep the screen axes aligned with the stick. The camera follows the
+// takeoff plane for a normal jump; only a high vault pulls the boom up.
+const view = {
+  x: 0,
+  z: 0,
+  ground: 0,
+  lead: 0,
+  ahead: 0,
+  high: 0,
+  wide: 0,
+  peekX: 0,
+  peekZ: 0,
+  panX: 0,
+  panZ: 0,
+};
+function resetView() {
+  Object.assign(view, {
+    x: p.x,
+    z: p.z,
+    ground: p.y,
+    lead: 0,
+    ahead: 0,
+    high: 0,
+    wide: 0,
+    peekX: 0,
+    peekZ: 0,
+    panX: 0,
+    panZ: 0,
+    id: null,
+  });
+  camY = p.y;
+}
+function track(dt) {
+  const v = view;
+  const smooth = (x, y, k) => x + (y - x) * (1 - Math.exp(-k * dt));
+  const side = clamp(vx / 9, -1, 1),
+    north = clamp(-vz / 9, -1, 1);
+  v.x = clamp(smooth(v.x, p.x, 20), p.x - 0.56, p.x + 0.56);
+  v.z = clamp(smooth(v.z, p.z, 20), p.z - 0.68, p.z + 0.68);
+  v.lead = smooth(v.lead, side * (portrait ? 1.18 : 1.75), 5.4);
+  v.ahead = smooth(v.ahead, north * (north < 0 ? 3.9 : 1.42), 6.4);
+  if (floor) v.ground = floor.y;
+  const plane = clamp(v.ground, p.y - 1.42, p.y + 1.15);
+  camY = clamp(smooth(camY, max(-2, plane), 6.2), p.y - 2.22, p.y + 2.06);
+  const pad = platforms.find((q) => q.bell);
+  const lift = pad
+    ? clamp((8 - gap(pad)) / 4, 0, 1) * clamp((pad.y + 5 - p.y) / 4, 0, 1)
+    : 0;
+  let rise = 0;
+  if (abs(side) + abs(north) > 0.25) {
+    const x = p.x + side * 4.15,
+      z = p.z - north * 4.15;
+    const next = platforms.find((q) => inside(q, x, z, 0));
+    if (next) rise = clamp((next.y - v.ground) * 0.25, -0.54, 0.59);
+  }
+  v.high = smooth(v.high, rise + lift * 1.04, 5);
+  v.wide = smooth(
+    v.wide,
+    max(
+      lift,
+      clamp(abs(p.y - v.ground) * 0.25, 0, 1),
+      floor === goal ? 0.6 : 0,
+    ),
+    4,
+  );
+  v.panX = smooth(v.panX, v.peekX, v.id == null ? 5 : 15);
+  v.panZ = smooth(v.panZ, v.peekZ, v.id == null ? 5 : 15);
+}
+function follow() {
+  const v = view,
+    thin = clamp((0.9 - camera.aspect) / 0.46, 0, 1);
+  const d = 9.1 + thin * 2.08 + v.wide * 2.05;
+  const x = v.x + v.lead + v.panX,
+    z = v.z - v.ahead + v.panZ;
+  const r = touch ? 0.12 : 1;
+  camera.position.set(x, camY + d * 0.72, z + d * 0.68);
+  camera.lookAt(x, camY + 0.76 + v.high, z - 1.97 - 0.53 * thin);
+  camera.position.x += shock * sin(time * 130) * r;
+  camera.position.y += shock * cos(time * 144) * 0.68 * r;
+}
 function respawn() {
   caughtLip = false;
   roll = 0;
@@ -3226,7 +3387,7 @@ function respawn() {
   vx = vz = vy = dash = dc = attack = buffer = jumps = 0;
   grace = 0.12;
   immune = 1;
-  camY = p.y;
+  resetView();
   lastX = 0;
   lastZ = -1;
 }
@@ -3272,7 +3433,7 @@ let roll = 0,
   splits = [],
   splitText = "";
 try {
-  let saved = JSON.parse(localStorage.getItem("astral-clock-v4"));
+  let saved = JSON.parse(localStorage.getItem("astral-clock-v5"));
   if (saved) {
     best = saved.best;
     recordSplits = saved.recordSplits;
@@ -3447,6 +3608,14 @@ function pane(x, y, z, w, h, angle = 0) {
 function keepClear(x, z, w, d, top) {
   fixtures.push({ x, z, w, d, top, y: top });
 }
+function footPier(x, z, top) {
+  const a = prop("pillar_decorated", x, -0.75, z, 1.04);
+  a.scale.y = (top + 0.75) / 4;
+  box(stat, 0x514c4c, x, top - 0.065, z, 1.38, 0.13, 1.38);
+  box(stat, 0xc7995a, x, top - 0.14, z, 1.41, 0.054, 1.41, false);
+  keepClear(x, z, 1.38, 1.38, top);
+  fixtures.at(-1).pier = true;
+}
 function taproom(home) {
   // The two wings connect to the galleries on either side of the old bridge.
   for (let s of [-1, 1]) {
@@ -3457,7 +3626,7 @@ function taproom(home) {
       for (let j = 0; j < 3; j++)
         pickup(platforms.at(-2), "coin", 0, 1.25 - j * 1.25);
     for (let z of [3.7, -3.84, -8.2])
-      prop("pillar_decorated", s * 9.41, -0.14, z, 0.94);
+      footPier(s * 9.41, z, z > 0 ? 1.33 : z > -5 ? 2.45 : 3.47);
     prop("banner_patternA_red", s * 8.46, 2, -4.55, 1.14, -s * 0.44);
     pane(s * 6.28, 1.5, -12.55, 4.37, 5.5, -s * 0.27);
     candles(s * 4.29, 0, -0.7);
@@ -3741,7 +3910,7 @@ function decorateRoom() {
   // Distinct thresholds punctuate the route and foreshadow the next district.
   for (const s of [-1, 1]) {
     const x = s * 5.79;
-    prop("pillar_decorated", x, -0.45, -3.29, 1.13);
+    footPier(x, -3.29, 1.38);
     prop("banner_patternA_red", x, 1.59, -2.35, 0.84);
     candles(s * 4.36, 0, -2.62, 0.92);
     if (districts[level] === 0) {
@@ -3775,8 +3944,8 @@ function decorateRoom() {
     for (let s of [-1, 1]) {
       for (let j = 0; j < 3; j++) {
         let z = -23.8 - j * 4.4;
-        prop("pillar_decorated", s * 6.59, -1, z, 1.02);
-        candles(s * 6.08, 0, z + 0.75, 0.68);
+        footPier(s * 6.59, z, j === 1 ? 3.9 : 2.55);
+        candles(s * 6.08, 1.22, z + 0.75, 0.68);
       }
       pane(8.93, 2.14, -17.5, 4.06, 5.32);
     }
@@ -4517,7 +4686,7 @@ function step(dt) {
   );
 
   traceStrike();
-  camY += (max(-2, p.y) - camY) * min(1, dt * 5.4);
+  track(dt);
 }
 const touch = navigator.maxTouchPoints > 0;
 document.body.classList.toggle("touch", touch);
@@ -4533,7 +4702,7 @@ function menu(state) {
     recordSplits = splits.slice();
     try {
       localStorage.setItem(
-        "astral-clock-v4",
+        "astral-clock-v5",
         JSON.stringify({ best, recordSplits }),
       );
     } catch {}
@@ -4550,9 +4719,9 @@ function menu(state) {
   $("sub").textContent = names[level];
   let record = 0;
   try {
-    record = Number(localStorage.getItem("astral-best-v4")) || 0;
+    record = Number(localStorage.getItem("astral-best-v5")) || 0;
     if (won && goldCount > record)
-      localStorage.setItem("astral-best-v4", (record = goldCount));
+      localStorage.setItem("astral-best-v5", (record = goldCount));
   } catch {}
   $("story").innerHTML =
     (won
@@ -4728,6 +4897,34 @@ for (let k of ["jump", "dash", "hit", "heavy"]) {
   };
   if (k === "hit") $(k).onlostpointercapture = () => (held = false);
 }
+// A spare finger can scout a side aisle while the stick stays live.
+const viewport = $("ui");
+viewport.onpointerdown = (e) => {
+  if (
+    !touch ||
+    mode !== "play" ||
+    view.id != null ||
+    e.target.closest("#pad,button")
+  )
+    return;
+  view.id = e.pointerId;
+  view.startX = e.clientX;
+  view.startZ = e.clientY;
+  viewport.setPointerCapture(view.id);
+};
+viewport.onpointermove = (e) => {
+  if (e.pointerId !== view.id) return;
+  view.peekX = clamp(((view.startX - e.clientX) / innerWidth) * 8, -2.16, 2.16);
+  view.peekZ = clamp(((view.startZ - e.clientY) / innerHeight) * 10, -1.47, 3);
+};
+viewport.onlostpointercapture =
+  viewport.onpointerup =
+  viewport.onpointercancel =
+    (e) => {
+      if (e.pointerId !== view.id) return;
+      view.id = null;
+      view.peekX = view.peekZ = 0;
+    };
 oncontextmenu = (e) => e.preventDefault();
 function display() {
   scene.fog.density = portrait ? 0.029 : 0.036;
@@ -4741,29 +4938,7 @@ function display() {
     camera.position.set(offset, portrait ? 1.66 : 1.23, portrait ? 6.75 : 3.79);
     camera.lookAt(offset, portrait ? 2.34 : 1.23, 0);
   } else {
-    const pad = platforms.find((q) => q.bell);
-    const lift =
-      pad && !portrait
-        ? clamp((8 - gap(pad)) / 5, 0, 1) * clamp((pad.y + 5 - p.y) / 4, 0, 1)
-        : 0;
-    let d =
-      lift * 2.35 +
-      (portrait ? Math.min(14, 5.85 / camera.aspect) : 7.52) +
-      boost * 0.46 -
-      kick * 0.34;
-    const tight = level > 0 && level < 13 && !inside(goal, p.x, p.z, 0.8);
-    camera.position.set(
-      p.x * 0.89,
-      camY + d * (tight ? 0.87 : 0.78),
-      p.z + d * (tight ? 0.68 : 0.77),
-    );
-    camera.lookAt(
-      p.x * 0.85,
-      camY + 0.47 + lift * 1.35,
-      p.z - (portrait ? 3.7 : 2.55) + vz * 0.041,
-    );
-    camera.position.x += shock * sin(time * 130);
-    camera.position.y += shock * cos(time * 144) * 0.68;
+    follow();
     let e = enemies.find((v) => v.boss);
     $("boss").hidden = !e || floor !== goal || notice > 0;
     if (!$("boss").hidden) {
@@ -4794,8 +4969,8 @@ function display() {
                 : "Return to the Tavern"
               : e
                 ? "Defeat " + fights[e.boss - 1]
-                : rises[level]
-                  ? "Jump the rising stones"
+                : contours[level]?.length
+                  ? "Gold rims • Jump onto the stonework"
                   : level === 1
                     ? "Strike the boarded seal"
                     : level === 2
@@ -4833,17 +5008,38 @@ function display() {
   }
   for (const l of loot) if (l.q.loft) l.a.visible = l.q.a.visible;
   for (const e of enemies) if (e.q.loft) e.a.visible = e.q.a.visible;
-  for (let w of blocks)
-    w.a.scale.y = w.z > p.z + 0.4 && abs(w.x - p.x) < 3.7 ? 0.235 : 1;
+  for (let w of blocks) {
+    const height = w.seal ? 4.245 : w.y;
+    const dz = w.z - p.z,
+      dx = w.x - p.x;
+    // Only shorten foreground stonework intersecting the line of sight.
+    // Keep the entire crown when standing on it or approaching its lip.
+    const hide =
+      dz > tile / 2 &&
+      dz < camera.position.z - p.z + tile / 2 &&
+      abs(
+        dx -
+          (camera.position.x - p.x) *
+            clamp((dz - 2) / max(0.1, camera.position.z - p.z), 0, 1),
+      ) < 2.66;
+    const ray =
+      p.y +
+      0.15 +
+      max(0, dz - 2.2) *
+        max(0.36, (camera.position.y - p.y) / max(1, camera.position.z - p.z));
+    w.a.scale.y = hide
+      ? clamp((ray - w.a.position.y) / 4.245, 0.025, height / 4.245)
+      : height / 4.245;
+  }
+
   torch.position.set(p.x - 1.6, p.y + 2.55, p.z + 1.6);
   torch.intensity =
     (level === 1 && pour === 1 ? 6 : 15) + sin(time * 17) + sin(time * 9);
   glow.position.copy(door.position);
   glow.position.y += 2;
   glow.position.z += 1;
-  const lens =
-    mode === "menu" ? 48 : 52 + boost * 6 + (dash > 0 ? 6 : 0) - kick * 5;
-  camera.fov += (lens - camera.fov) * 0.29;
+  camera.fov =
+    mode === "menu" ? 48 : 55 + clamp((0.94 - camera.aspect) * 30, 0, 17);
   camera.updateProjectionMatrix();
   sky.position.copy(camera.position);
   dust.position.copy(camera.position);

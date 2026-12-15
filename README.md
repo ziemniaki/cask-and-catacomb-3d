@@ -15,13 +15,17 @@ A single-player, third-person platform adventure. Start at the Tavern, greet Mar
 
 Use your shadow to judge landings. Red floors mark incoming attacks. Jump clear or dash through them, then close in during recovery for 1.5× damage. Walk onto each blue relic to unlock the portal. A fall into the abyss costs 2 HP. Landing on a lower deck is free. Side passages hold optional 500-gold diamonds. The best successful haul stays in this browser.
 
+## Looking around on a phone
+
+Drag across the open play area with a spare finger to look around. Release to centre the camera. The movement stick stays aligned with the screen. The camera follows the takeoff floor through short jumps, opens up for bell launches and looks toward the next landing. Sprint and dash keep the same field of view.
+
 ## Above and below the crypt
 
 Every depth has terraces. Keep steering into a ledge when you come up just short. The explorer can kick up once per flight to save a near miss. A gold double chevron marks a lower sling deck. Jump anywhere on it to spring back up, then steer or dash to a new landing.
 
 Jump forward from the round bell seal and follow the coins. Wick’s wings restore a spent air jump and dash. In the Ossuary, Last Belfry, Barrel Rot, Red Gallery, Shadow Steps, Orrery, Royal Portal and Last Crossing, you can land on a suspended platform. Turn toward the bat and jump across for another diamond, or drop back into the maze and use Heavy to plunge.
 
-Skeletons can shoot up and down the galleries. Watch the red line while they draw. Candle-bearing zombies can follow you across neighbouring steps. Strike as they land. A swelling blob is about to spill poison. Red bottles restore 2 HP and winged blue relics reward a duel.
+Skeletons can shoot up and down the galleries. Watch the red line while they draw. Zombies can follow you across neighbouring steps. Strike as they land. A swelling blob is about to spill poison. Red bottles restore 2 HP and winged blue relics reward a duel.
 
 ## Three empty chairs
 
@@ -31,9 +35,9 @@ One blue tankard waits on a high route in each of the first three depths. Each p
 
 ## The twelve routes
 
-The compass tracks a path to the next objective. Kill enemies with a floating ward, collect brass keys, then take the relic after duels. Each floor has its own layout. Crossed boards with a glowing orange seal break when struck. Spike-topped masonry blocks movement and attacks even when the camera lowers the wall for visibility.
+The compass tracks a path to the next objective. Kill enemies with a floating ward, collect brass keys, then take the relic after duels. Each floor has its own layout. Crossed boards with a glowing orange seal break when struck. Jump onto the gold-edged masonry. Its sides block passage below the rim. You can cross the top or drop into the next aisle. The orange boarded seals still require a strike to break them.
 
-- The Ossuary introduces the ward and a shortcut through the centre. The Smuggler’s Vault and Crown Vaults hide keys behind turns.
+- In the Ossuary, double jump onto the stained-glass pier beyond the first zombie. Follow the gold edges across the spine or take the lower aisle. The Smuggler’s Vault has a raised western quay and a low ferry approach. The Smuggler’s Vault and Crown Vaults hide keys behind turns.
 - The Belfry, Red Gallery and Orrery each have a different approach to the duel. Jump between moving lifts, avoid the rotating bars and use the outer walkways.
 - Barrel Rot and the Astral Engine mix poison and ranged attacks. Take the high path through the Shadow Steps. The Reliquary requires both wardens and the key.
 - On the way home, the Royal Portal and Last Crossing reward skipping landings with the double jump.
@@ -62,7 +66,7 @@ The Iron Sword cuts twice for 3 damage, then brings down a 6-damage overhead str
 
 ## Time trials
 
-The vertical routes use a separate personal best for time and gold. Earlier records remain in browser storage.
+The new column routes use a separate personal best for time and gold. Earlier records remain in browser storage.
 
 The clock starts at the first gate, stops while paused and ends at the final Tavern door. Each gate shows your cumulative time and the difference from the same split in your fastest completed run on this browser. The timer uses elapsed real time, including stage loads after the first gate. Pause and choose Restart (or press R while paused) for another attempt.
 
@@ -94,7 +98,7 @@ The original optional tower becomes three compulsory encounters. Each relic also
 
 Serve this directory with `python3 -m http.server` and open http://localhost:8000. Opening the file directly skips the generated stone, cloth and steel textures in vault.jpg, the four floor materials in depths.jpg and the Tavern and crypt surfaces in chapel.jpg. WebGL is preferred. A lower-resolution CPU renderer takes over if WebGL fails to initialize. No build step or external runtime requests. GitHub Pages serves main at the root. Three.js r160 is vendored under the MIT license (THREE-LICENSE.txt).
 
-Run **node test.cjs** from this directory. The tests cover all bell jumps, combat timing, projectile return, casks and vents. The campaign test drives the actual simulation through all stages without teleporting the character, verifies the bounty and relics, then checks dash, pause, death and replay. It uses a stub renderer. Check rendering and multi-touch separately on a browser.
+Run **node test.cjs** from this directory. The tests cover column landings, mobile camera framing, all bell jumps, combat timing, projectile return, casks and vents. The campaign test drives the actual simulation through all stages without teleporting the character, verifies the bounty and relics, then checks dash, pause, death and replay. It uses a stub renderer. Check rendering and multi-touch separately on a browser.
 
 World geometry, character rigs, level layout, encounters, physics, audio and input live in game.js. The responsive HUD is in index.html.
 

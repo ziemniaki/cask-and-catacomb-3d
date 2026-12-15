@@ -468,3 +468,84 @@ action("jump");
 step(0.01);
 check(vy > 8);
 console.log("Terrace pursuit and airborne wing recharge passed");
+// Sweep an adjacent approach, land on each pier, and verify a stationary
+// player stays there. The cap must be both a floor and clear at foot height.
+let summits = 0;
+for (let n = 0; n <= 13; n++) {
+  load(n);
+  if (n && n !== 13)
+    check(
+      contours[n].length === plans[n].length &&
+        contours[n].every((r) => /^[0-3]{5}$/.test(r)),
+    );
+  for (let cap of landings.filter((q) => q.pier || q.type === "pier")) {
+    const approach = [...platforms, ...fixtures.filter((f) => f.pier)]
+      .filter(
+        (q) =>
+          q !== cap &&
+          q.type !== "move" &&
+          q.ch !== "/" &&
+          q.y <= cap.y &&
+          cap.y - q.y <= 2.65 &&
+          gapAt(q, cap) < 6.25,
+      )
+      .sort((a, b) => gapAt(a, cap) - gapAt(b, cap));
+    let landed = false;
+    for (const src of approach) {
+      respawn();
+      floor = src;
+      p.set(src.x, src.y, src.z);
+      immune = 5;
+      go(cap, n);
+      advance(8);
+      if (floor === cap && !solidAt(p.x, p.z) && abs(p.y - cap.y) < 0.001) {
+        landed = true;
+        break;
+      }
+    }
+    if (!landed)
+      console.log("missed cap", n, cap.x, cap.y, cap.z, approach.length);
+    check(landed);
+    summits++;
+  }
+}
+console.log("Column approaches and stable landings", summits);
+// Project head and feet through the real camera across a bell jump, a dash
+// and a direction reversal. No viewport change may alter the control axes.
+for (const [width, height] of [
+  [390, 844],
+  [844, 390],
+  [768, 1024],
+  [1366, 768],
+]) {
+  innerWidth = width;
+  innerHeight = height;
+  resize();
+  load(3);
+  floor = platforms.find((q) => q.bell);
+  p.set(floor.x, floor.y, floor.z);
+  resetView();
+  joyZ = -1;
+  action("jump");
+  let fov;
+  for (let k = 0; k < 170; k++) {
+    if (k === 75) action("dash");
+    if (k === 106) joyZ = 1;
+    step(0.01);
+    if (k % 4) continue;
+    display();
+    camera.updateMatrixWorld();
+    if (!k) fov = camera.fov;
+    check(camera.fov === fov);
+    for (let h of [0, 2.1]) {
+      const screen = p.clone();
+      screen.y += h;
+      screen.project(camera);
+      if (Math.abs(screen.x) > 0.8 || Math.abs(screen.y) > 0.82)
+        console.log(width, height, k, screen.toArray());
+      check(Math.abs(screen.x) < 0.8 && Math.abs(screen.y) < 0.82);
+    }
+  }
+  joyZ = 0;
+}
+console.log("Phone, tablet and desktop framing passed");

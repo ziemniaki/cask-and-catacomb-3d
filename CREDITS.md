@@ -27,3 +27,10 @@ To rebuild props.js with the dependencies above, place pack-props.mjs in the gam
 ```sh
 node pack-props.mjs /path/to/addons/kaykit_dungeon_remastered/Assets/gltf
 ```
+
+## Undead textures and level design references
+
+The four original AI-generated tiles in dead.jpg depict skull and zombie faces, bone and torn burial linen. The runtime projects these onto the articulated heads and bodies of the undead. The KayKit animation sources above still drive the poses.
+
+- [The Level Design Book, Verticality](https://book.leveldesignbook.com/process/layout/flow/verticality) informed the use of distinct elevations to orient the player.
+- [Mark Haigh-Hutchinson, Fundamentals of Real-Time Camera Design](https://media.gdcvault.com/gdc05/slides/GD_Haigh-Hutchinson_FundamentalsReal-TimeCameraDesign2.pdf) informed the treatment of jumps and obstructed views.
