@@ -620,3 +620,81 @@ check(
 for (let i = 0; i < 32; i++) duelStep(spectre, 0.01);
 check(spectre.state === "hunt" && spectre.a.scale.x === 1 && spectre.cd > 1.8);
 console.log("Ash Wraith flank and materialization passed");
+
+function gateDash(n, side, y) {
+  load(n);
+  joyX = 0;
+  joyZ = -1;
+  floor = y ? null : goal;
+  p.copy(door.position);
+  p.z += 2.43;
+  p.x = side;
+  p.y = y;
+  action("dash");
+  advance(15, () => level !== n);
+  joyZ = 0;
+}
+gateDash(0, 0, 1.94);
+check(level === 1);
+gateDash(0, 0, 0);
+check(level === 1);
+gateDash(0, 2.21, 1.35);
+check(level === 0);
+gateDash(0, 0, 5.3);
+check(level === 0);
+gateDash(3, 0, 1.94);
+check(level === 3 && locked());
+gateDash(2, 0, 1.94);
+check(level === 2 && locked());
+gateDash(1, 0, 1.94);
+check(level === 1 && locked());
+load(1);
+wardens = 0;
+enemies = [];
+loot = [];
+floor = null;
+p.copy(door.position);
+p.z += 2.44;
+p.y = 2.1;
+joyZ = -1;
+action("dash");
+advance(15, () => level === 2);
+joyZ = 0;
+check(level === 2);
+console.log(
+  "Air and ground portal dashes, misses, boss, key and ward locks passed",
+);
+for (let n = 1; n <= 12; n++) {
+  load(n);
+  check(!lantern);
+  const l = loot.find((l) => l.kind === "lantern");
+  p.set(l.a.position.x, l.q.y, l.a.position.z);
+  floor = l.q;
+  advance(2);
+  display();
+  check(lantern && torch.distance === 15 && beltLight.visible);
+  if (annexes[n]) {
+    const rooms = platforms.filter((q) => q.annex);
+    check(
+      rooms.filter((q) => q.save).length === 2 &&
+        Math.max(...rooms.map((q) => q.y)) >= 2,
+    );
+  }
+  if ([3, 6, 9].includes(n)) check(goal.w * goal.d > 300);
+}
+respawn();
+action("jump");
+step(0.01);
+action("dash");
+advance(17);
+check(dc > 0);
+action("jump");
+step(0.01);
+check(rekindled && dc <= 0);
+action("dash");
+step(0.01);
+check(dash > 0);
+load(0);
+display();
+check(!lantern && torch.distance < 8 && !beltLight.visible);
+console.log("All lanterns, dash recharge, annexes and arenas passed");

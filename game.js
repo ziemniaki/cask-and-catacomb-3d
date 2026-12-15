@@ -26,7 +26,8 @@ onresize = resize;
 resize();
 const sun = new T.DirectionalLight(0xa7c8e3, 2.26);
 sun.position.set(-6, 10, 5);
-scene.add(sun, new T.HemisphereLight(0x97a3b6, 0x4c262d, 1.22));
+const vaultLight = new T.HemisphereLight(0x97a3b6, 0x4c262d, 1.22);
+scene.add(sun, vaultLight);
 const rim = new T.DirectionalLight(0xff4834, 2.65);
 rim.position.set(3, 3, -7);
 scene.add(rim);
@@ -91,6 +92,14 @@ surfaces.push(
 surfaces[29].push(0xb79454, 0xb36a2d);
 surfaces[30].push(0x624234, 0x543a31, 0x644032, 0x65311c);
 surfaces[31].push(0x92111a, 0x781223);
+const city = 0xbc5923,
+  falls = 0x519595,
+  dial = 0xa85c24,
+  crest = 0x821524;
+const inlay = 0x9c6639,
+  carpet = 0x491321;
+surfaces.push([city], [falls], [dial], [crest], [inlay], [carpet]);
+let beltLight;
 const skins = new Map(),
   swatches = [];
 function finishMaterial(c, lit) {
@@ -108,6 +117,8 @@ function finishMaterial(c, lit) {
   return mat;
 }
 function skin(mat, c, id) {
+  const inset = id >= 36;
+  if (inset) id -= 2;
   if (!swatches[id]) return;
   mat.map = swatches[id].map;
   mat.color.setHex(
@@ -145,6 +156,20 @@ function skin(mat, c, id) {
       );
     }
   }
+  if (id >= 32) {
+    mat.color.setHex(0x858585);
+    mat.emissiveMap = mat.map;
+    mat.emissive.setHex(id === 35 ? 0xb59983 : 0xfff9ef);
+  }
+  if (inset) {
+    mat.color.setHex(0x9a8b79);
+    mat.emissive.setHex(0x654d3c);
+  }
+  if (id === 5 || id === 7) {
+    // Slick sluice stone catches the same flame as the player.
+    mat.specular.setHex(id === 5 ? 0x688483 : 0x545372);
+    mat.shininess = 14;
+  }
   if (id === 8) mat.color.setHex(0xad9281);
   if (id === 9) {
     mat.emissiveMap = mat.map;
@@ -159,6 +184,7 @@ if (typeof Image !== "undefined" && location.protocol !== "file:") {
     "chapel.jpg",
     "dead.jpg",
     "underworld.jpg",
+    "city.jpg",
   ].entries()) {
     const atlas = new Image();
     atlas.onload = () => {
@@ -183,7 +209,7 @@ if (typeof Image !== "undefined" && location.protocol !== "file:") {
         const map = new T.CanvasTexture(cn);
         map.colorSpace = T.SRGBColorSpace;
         map.anisotropy = 2;
-        swatches[slot * 4 + i] = {
+        swatches[(slot === 5 ? 32 : slot * 4) + i] = {
           map,
           pixels: cx.getImageData(0, 0, res, res).data,
         };
@@ -756,6 +782,10 @@ function actor(parent, role) {
           0.031,
         ).rotation.z = -0.65;
       }
+      box(harness, crest, 0.015, 1.315, -0.216, 0.446, 0.559, 0.062);
+      beltLight = group(harness, -0.33, 1.01, -0.21);
+      lanternModel(beltLight, 0.69);
+      beltLight.visible = false;
       const scabbard = group(harness, 0.026, 1.33, -0.246);
       scabbard.rotation.z = -0.71;
       cyl(scabbard, 0x33262b, 0, -0.076, 0, 0.088, 1.06, 0.067);
@@ -1119,6 +1149,7 @@ function rand() {
   return seed / 2147483647;
 }
 function lamp(g, x, z) {
+  if (g !== door) lightPool(x, 1.78 + g.position.y, z, 0xff8124, 22, 10);
   cyl(g, ink, x, 0.74, z, 0.095, 1.5);
   for (let y of [1.18, 1.48]) cyl(g, gold, x, y, z, 0.31, 0.065);
   for (let s of [-1, 1]) tip(g, ink, x + s * 0.123, 1.56, z, 0.108, 0.54);
@@ -1224,7 +1255,7 @@ function nave() {
       box(win, ink, 0, 6, 0.12, 3, 0.26, 0.23);
       if (j % 2 === 0) {
         let banner = group(stat, x - s * 1.48, 2, z + 4);
-        box(banner, 0x660e16, 0, 0, 0, 1.49, 6, 0.092);
+        box(banner, crest, 0, 0, 0, 1.49, 6, 0.092);
         mesh(banner, gem, gold, 0, 0.2, 0.063, 0.52, 2.92, 0.08);
       }
       if (j % 2 === 1) {
@@ -1256,7 +1287,7 @@ function nave() {
       }
     }
   }
-  const far = goal.z - 6;
+  const far = goal.z - goal.d / 2 - 1.9;
   for (let s of [-1, 1])
     for (let i = 0; i < 11; i++) {
       let z = 4 - i * 7;
@@ -1281,7 +1312,7 @@ function nave() {
     }
   box(stat, 0x202028, 0, -12, far - 1, 36, 56, 1.5);
   arch(stat, 0, -3, far, 4.55, 9);
-  altar(stat, 0, 7, far + 0.5, 8.45);
+  if (level === 1 || level === 6) altar(stat, 0, 7, far + 0.5, 8.45);
   for (let s of [-1, 1]) {
     arch(stat, s * 7.7, -5, far, 2.25, 10);
     for (let i = 0; i < 5; i++)
@@ -1634,6 +1665,7 @@ function contact(m, base, point) {
       world.remove(a);
       casks.splice(casks.indexOf(a), 1);
       a.traverse((o) => {
+        if (o.isSprite) o.material.dispose();
         releaseActor(o);
         if (o.isInstancedMesh) o.dispose();
       });
@@ -2758,11 +2790,15 @@ function scenery() {
   if (district < 0) return;
   const hue = [0xf5c591, 0xacc454, 0xff5726, 0x9cccff][district];
   rim.color.setHex(hue);
-  if (district === 1) scene.fog.color.setHex(0x26301f);
-  if (district === 3) scene.fog.color.setHex(0x161935);
+
   let length = 12 - goal.z;
   for (let s of [-1, 1])
     for (let j = 0; j < length / 8; j++) {
+      if (
+        annexes[level] &&
+        -5 - j * 8 < goal.z + goal.d / 2 + annexes[level].length * tile + 3
+      )
+        continue;
       const a = group(stat, s * 11.9, 0, -5 - j * 8);
       if (district === 1) {
         for (let i = 0; i < 6; i++)
@@ -2956,6 +2992,124 @@ function brokenCrossing(n, edge) {
   }
   return edge;
 }
+// Heights in half-storeys. Blank rows are open water or shafts, not corridors.
+const annexes = {
+  2: ["00000", "0---1", "----2", "0---2", "00002", "--0-1", "--0-0", "--000"],
+  5: [
+    "-000-",
+    "-1---",
+    "-----",
+    "-222-",
+    "---3-",
+    "-----",
+    "---4-",
+    "-444-",
+    "-3---",
+    "-222-",
+    "---1-",
+    "--00-",
+  ],
+  7: [
+    "--00-",
+    "--1--",
+    "-----",
+    "-22--",
+    "-3---",
+    "-----",
+    "-444-",
+    "---5-",
+    "---5-",
+    "-----",
+    "--44-",
+    "--3--",
+    "-22--",
+    "-100-",
+  ],
+  10: [
+    "00000",
+    "1---0",
+    "2---0",
+    "3---0",
+    "-----",
+    "3---0",
+    "22210",
+    "--1--",
+    "--0--",
+  ],
+};
+const accounts = {
+  2: [
+    "The Drowned Quay",
+    "The ferryman took the children up first. His boat came back full of keys.",
+  ],
+  5: [
+    "The Hanging Mint",
+    "The king melted the bells for coin. At noon, the purses rang.",
+  ],
+  7: [
+    "The Widow’s Stair",
+    "She lit one lamp for every ship. See how far the stairs go.",
+  ],
+  10: [
+    "The Procession",
+    "They carried the sun down the left aisle. Its shadow took the right.",
+  ],
+};
+function annex(n, edge) {
+  const rows = annexes[n];
+  if (!rows) return edge;
+  for (let i = 0; i < rows.length; i++) {
+    const z = edge - (i + 0.5) * tile;
+    for (let j = 0; j < 5; j++) {
+      if (rows[i][j] === "-") continue;
+      let y = Number(rows[i][j]) * 1.08,
+        x = (j - 2) * tile;
+      const q = platform(x, y, z, tile, tile, "crypt");
+      q.annex = true;
+      q.crossing = true;
+      const high = n === 5 ? 7 : n === 7 ? 6 : n === 2 ? 4 : 6;
+      if (j === 2 && (i === 0 || i === high)) {
+        q.save = true;
+        if (i === high) place(x, y, z, 3.7, accounts[n][1]);
+        if (i === high) pickup(q, "heal", 0, -1);
+      }
+      if (i === high && j === 2) {
+        for (let side of [-1, 1])
+          lamp(group(stat, 0, y, 0), x + side * 1.94, z - 1.6);
+      } else if (
+        (n === 2 && j === 4 && i === 3) ||
+        (n === 10 && j === 0 && i === 5) ||
+        (n === 7 && i === 8) ||
+        (n === 5 && i === 6)
+      )
+        pickup(q, "diamond");
+      else if (i && (rows[i - 1][j] === "-" || i % 3 === 0)) pickup(q, "coin");
+      if (
+        (n === 5 && i === 7 && j === 1) ||
+        (n === 2 && i === 4 && j === 4) ||
+        (n === 10 && i === 6 && j === 4) ||
+        (n === 7 && i === 10 && j === 2)
+      )
+        spawnFoe(q, "s");
+      if (y > 0) {
+        box(
+          stat,
+          n === 5 ? brass : ivy,
+          x,
+          y - 2.25,
+          z + 2.18,
+          4.24,
+          4.2,
+          0.06,
+        );
+        for (let s of [-1, 1])
+          cyl(stat, 0x514c4c, x + 2 * s, y - 4, z + 2, 0.36, 7.92);
+      }
+    }
+  }
+  return edge - rows.length * tile;
+}
+
 function buildDepth(n, duel) {
   let rows = plans[n];
   for (let i = 0; i < rows.length; i++)
@@ -3030,9 +3184,23 @@ function buildDepth(n, duel) {
       if (ch === "." && rand() < 0.09) pickup(q, "coin");
       if (ch === "m") pickup(q, "coin");
     }
-  const edge = brokenCrossing(n, -4 - rows.length * tile);
-  const d = duel ? 14 : [5, 8, 12].includes(n) ? 15 : 9;
-  return platform(0, 0, edge - d / 2, duel ? 14 : 13.2, d);
+  const edge = annex(n, brokenCrossing(n, -4 - rows.length * tile));
+  const d = duel
+    ? n === 6
+      ? 26
+      : n === 9
+        ? 21
+        : 17
+    : [5, 8, 12].includes(n)
+      ? 15
+      : 9;
+  return platform(
+    0,
+    0,
+    edge - d / 2,
+    duel ? (n === 6 ? 15 : n === 9 ? 20 : 18) : 13.2,
+    d,
+  );
 }
 // Sweep one component at a time. Never eject toward the interior seam
 // between adjacent blocks. Lifts use the same sweep as a dash.
@@ -3532,6 +3700,8 @@ function dangers(dt) {
 }
 
 function load(n) {
+  lantern = rekindled = false;
+  wicks = [];
   nets = [];
   lofts = [];
   places = [];
@@ -3551,6 +3721,7 @@ function load(n) {
   hitStop = 0;
   if (world) {
     world.traverse((o) => {
+      if (o.isSprite) o.material.dispose();
       releaseActor(o);
       if (o.isInstancedMesh) o.dispose();
       if (o.geometry?.type === "CircleGeometry") o.geometry.dispose();
@@ -3579,7 +3750,7 @@ function load(n) {
     n >= 4 && n <= 6 ? 0x3e100c : n >= 7 && n < 13 ? 0x11232a : 0x1d1922,
     0.036,
   );
-  torch.color.setHex(n >= 7 && n < 13 ? 0x80e4ff : 0xff713b);
+
   let duel = [3, 6, 9].includes(n),
     start = platform(0, 0, 0, 10, 8);
   if (n === 0 || n === 13) {
@@ -3607,7 +3778,7 @@ function load(n) {
       end.save = true;
     }
     if (duel) {
-      let emblem = group(stat, 0, end.y + 6, end.z - 6);
+      let emblem = group(stat, 0, end.y + 6, end.z - end.d / 2);
       if (n === 3) {
         cyl(emblem, gold, 0, 0, 0, 2.1, 2.2);
         cyl(emblem, oak, 0, -1.05, 0, 2.55, 0.19);
@@ -3632,8 +3803,8 @@ function load(n) {
       lamp(stat, s * (end.w / 2 - 0.6), end.z + end.d / 2 - 0.7);
       if (duel)
         for (let i = 0; i < 3; i++) {
-          let x = s * 7.1,
-            z = end.z + 2 - i * 4;
+          let x = s * (end.w / 2 + 0.24),
+            z = end.z + (1 - i) * end.d * 0.36;
           cyl(stat, gold, x, end.y + 2.25, z, 0.1, 4.5);
           box(
             stat,
@@ -3649,7 +3820,8 @@ function load(n) {
         }
     }
     portal(end);
-    door.position.z = end.z - (duel ? 4.6 : end.d === 15 ? 5.7 : 1.75);
+    door.position.z =
+      end.z - (duel ? end.d / 2 - 2.2 : end.d === 15 ? 5.7 : 1.75);
   }
   crossingBeasts(n);
   decorateRoom();
@@ -3657,10 +3829,10 @@ function load(n) {
   landings = [...fixtures, ...lofts, ...platforms, ...nets];
   navigationAt = -1;
   linkMap();
-  rim.color.setHex(0xff4834);
   nave();
   scenery();
   depths();
+  illumination(n);
   batch(stat);
   checkpoint = start;
   respawn();
@@ -3786,7 +3958,7 @@ function track(dt) {
       lift,
       clamp(abs(p.y - v.ground) * 0.25, 0, 1),
       floor === goal
-        ? goal.d === 15
+        ? goal.d >= 15
           ? 1
           : 0.6
         : floor?.bank || floor?.crossing
@@ -3892,7 +4064,7 @@ let roll = 0,
   splits = [],
   splitText = "";
 try {
-  let saved = JSON.parse(localStorage.getItem("astral-clock-v6"));
+  let saved = JSON.parse(localStorage.getItem("astral-clock-v7"));
   if (saved) {
     best = saved.best;
     recordSplits = saved.recordSplits;
@@ -4021,15 +4193,249 @@ function candles(x, y, z, size = 0.62) {
       false,
     );
 }
+// Key, backlight, air, reflected light. The carried flame stays warm.
+const dusk = [
+  [0xffc28a, 0xff682f, 0x331c19, 0xec9375],
+  [0xe3c1a0, 0xff812a, 0x291e24, 0xab9cb6],
+  [0x82bdc8, 0x37efe1, 0x122931, 0x71a1b5],
+  [0xd4b0ce, 0xffb03f, 0x38212b, 0xad8faa],
+  [0xb2bf80, 0xe3f973, 0x262b17, 0x9ca570],
+  [0xffac69, 0xff4b1f, 0x411e12, 0xda8058],
+  [0xfc8b84, 0xff3026, 0x3c1419, 0xc65866],
+  [0x91a0dd, 0x9b7aff, 0x1d1b3c, 0x798dc3],
+  [0xf8c590, 0x62dae1, 0x2d1f24, 0xbd907c],
+  [0x9ea8ee, 0x54f3ff, 0x151938, 0x768ad6],
+  [0xd6bddf, 0xffcf61, 0x2b2034, 0xba9aa8],
+  [0x78bda4, 0x6fffba, 0x112f28, 0x83a59c],
+  [0xf9996a, 0xff481c, 0x421715, 0xd4664f],
+  [0xffd798, 0xff9827, 0x42241b, 0xffb681],
+];
+const horizons = [
+  city,
+  crest,
+  falls,
+  city,
+  falls,
+  dial,
+  crest,
+  falls,
+  dial,
+  dial,
+  city,
+  falls,
+  city,
+  city,
+];
+let lantern = false,
+  rekindled = false,
+  wicks = [],
+  haloMap;
+function haze(x, y, z, color, size, owner) {
+  if (!renderer.isWebGLRenderer) return;
+  if (!haloMap) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const ctx = c.getContext("2d"),
+      grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    for (let [r, a] of [
+      [0, 1],
+      [0.12, 0.52],
+      [0.36, 0.18],
+      [0.72, 0.038],
+      [1, 0],
+    ])
+      grad.addColorStop(r, "rgba(255,255,255," + a + ")");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 64, 64);
+    haloMap = new T.CanvasTexture(c);
+  }
+  const m = new T.SpriteMaterial({
+    map: haloMap,
+    color,
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    fog: false,
+  });
+  const light = new T.Sprite(m);
+  light.position.set(x, y, z);
+  world.add(light);
+  motion.push((t) => {
+    const d = abs(p.z - z);
+    light.visible = d < 26 && (!owner || owner.parent !== null);
+    if (!light.visible) return;
+    m.opacity = clamp(1 - d / 26, 0, 0.81) * (0.83 + 0.08 * sin(t * 9 + x));
+    light.scale.setScalar(size * (1 + 0.043 * sin(t * 12 + z)));
+  });
+}
+function illumination(n) {
+  const [key, back, air, fill] = dusk[n];
+  sun.color.setHex(key);
+  sun.intensity = n === 0 ? 1.69 : 1.41;
+  vaultLight.color.setHex(fill);
+  vaultLight.intensity = 0.93;
+  rim.color.setHex(back);
+  rim.intensity = 2.16;
+  scene.fog.color.setHex(air);
+  torch.color.setHex(0xffa456);
+  const far = goal.z - goal.d / 2 - 1.9;
+  const size = [3, 6, 9].includes(n) ? 18 : 14;
+  box(stat, horizons[n], 0, size * 0.38, far + 0.36, size, size, 0.09);
+  for (let side of [-1, 1]) {
+    box(stat, crest, side * (size / 2 + 0.92), 4, far + 0.59, 1.65, 7, 0.14);
+    haze(side * 2, 1.75, door.position.z, 0xff7c23, 4);
+  }
+  if (n === 9 || n === 8 || n === 5) {
+    const hands = group(world, 0, size * 0.38, far + 0.58);
+    box(hands, brass, 0, size * 0.19, 0, 0.21, size * 0.39, 0.18);
+    box(hands, 0xffdb77, size * 0.12, 0, 0, size * 0.26, 0.16, 0.22, false);
+    motion.push((t) => (hands.rotation.z = (-Math.floor(t * 2) * pi) / 60));
+  }
+  if (!n || n === 13) return;
+  // Keep every combat decal below the telegraphs at y=.052.
+  if (n === 9) {
+    box(stat, inlay, 0, 0.009, goal.z, 13, 0.017, 13);
+    for (let j = 0; j < 12; j++) {
+      let a = (j * pi) / 6;
+      mesh(
+        stat,
+        gem,
+        0xffcd6b,
+        7.66 * sin(a),
+        0.018,
+        goal.z + 7.66 * cos(a),
+        0.21,
+        0.02,
+        0.71,
+        false,
+      ).rotation.y = a;
+    }
+  } else if (n === 6) {
+    box(stat, carpet, 0, 0.011, goal.z, 6, 0.02, 16);
+    for (let s of [-1, 1])
+      box(stat, brass, s * 3.1, 0.012, goal.z, 0.14, 0.02, goal.d);
+  } else if (n === 3) {
+    for (let s of [-1, 1]) {
+      box(stat, carpet, s * 5.25, 0.011, goal.z, 3.3, 0.02, 11);
+      for (let j of [-1, 1]) {
+        let x = s * 8.15,
+          z = goal.z + j * 5;
+        cyl(stat, brass, x, 4.2, z, 1.52, 1.78);
+        cyl(stat, brass, x, 3.32, z, 2.1, 0.24);
+        ball(stat, gold, x, 3, z, 0.6);
+        cyl(stat, ink, x, 9, z, 0.135, 8);
+        haze(x, 3, z, 0xffb33e, 4);
+      }
+    }
+  }
+  // The city's seal marks the route of the procession.
+  if (accounts[n])
+    for (let q of platforms) {
+      if (q.annex && q.save)
+        box(
+          stat,
+          n === 5 ? inlay : carpet,
+          q.x,
+          q.y + 0.01,
+          q.z,
+          3.25,
+          0.018,
+          3.25,
+        );
+    }
+
+  const room = platforms.filter((q) => q.annex);
+  if (room.length) {
+    // A vista on the side of the stair the player faces on approach.
+    for (let s of [-1, 1]) {
+      const z = room[Math.floor(room.length * (s < 0 ? 0.36 : 0.68))].z;
+      box(
+        stat,
+        n === 10 ? crest : horizons[n],
+        s * 11.54,
+        5.1,
+        z,
+        13,
+        13,
+        0.1,
+      ).rotation.y = (-s * pi) / 2;
+      for (let k of [-1, 1])
+        cyl(stat, brass, s * 11.36, 5, z + k * 6.57, 0.45, 14);
+    }
+  }
+  const wick = platforms.find((q) => q.ch === "h") || platforms[0];
+  pickup(wick, "lantern", wick.x > 0 ? -0.99 : 0.99, 0.74);
+  const item = loot.at(-1);
+  item.a.clear();
+  lanternModel(item.a, 1.58);
+  haze(item.a.position.x, wick.y + 1, item.a.position.z, 0xffac30, 3.8, item.a);
+}
+function lanternModel(a, scale) {
+  a.scale.setScalar(scale);
+  cyl(a, 0xffce68, 0, 0, 0, 0.265, 0.36, 0.265, false);
+  for (let i of [-1, 1]) {
+    cyl(a, brass, 0, i * 0.197, 0, 0.355, 0.072);
+    for (let j of [-1, 1]) cyl(a, ink, i * 0.105, 0, j * 0.105, 0.036, 0.39);
+  }
+  tip(a, brass, 0, 0.31, 0, 0.39, 0.2);
+  mesh(a, hoop, brass, 0, 0.45, 0, 0.19, 0.225, 0.1);
+  batch(a);
+}
+function firelight() {
+  beltLight.visible = lantern;
+  torch.position.set(p.x - 0.86, p.y + 2.18, p.z + 1.04);
+  torch.distance = lantern ? 15 : 7.6;
+  torch.intensity =
+    (level === 1 && pour === 1 ? 6 : 14) +
+    (lantern ? 22 : 0) +
+    sin(time * 17) * 0.56 +
+    sin(time * 9) * 0.81;
+  // Share one local light across candle banks. Blend nearby flames so
+  // crossing the centre of a symmetrical landing doesn't flip the shadows.
+  let weight = 0,
+    x = 0,
+    y = 0,
+    z = 0,
+    power = 0,
+    radius = 0;
+  glow.color.setRGB(0, 0, 0);
+  for (let w of wicks) {
+    const d = (p.x - w.x) ** 2 + (p.z - w.z) ** 2 + (p.y + 1.6 - w.y) ** 2;
+    if (d >= w.r * w.r) continue;
+    const k = (1 - d / (w.r * w.r)) ** 2 / (2 + d);
+    weight += k;
+    x += w.x * k;
+    y += w.y * k;
+    z += w.z * k;
+    power += w.strength * k;
+    radius += w.r * k;
+    glow.color.r += k * w.tint.r;
+    glow.color.g += k * w.tint.g;
+    glow.color.b += k * w.tint.b;
+  }
+  const k = clamp(1 - gap(door.position) / 12, 0, 1) ** 2;
+  weight += k;
+  x += door.position.x * k;
+  y += 2 * k;
+  z += (door.position.z + 1) * k;
+  glow.color.r += k;
+  glow.color.g += 0.15 * k;
+  glow.color.b += 0.016 * k;
+  if (weight === 0) {
+    glow.intensity = 0;
+    return;
+  }
+  glow.position.set(x / weight, y / weight, z / weight);
+  glow.color.multiplyScalar(1 / weight);
+  glow.distance = (radius + 11 * k) / weight;
+  glow.intensity =
+    ((power + 32 * k) / weight) *
+    (0.94 + 0.08 * sin(time * 9) + 0.06 * sin(time * 17)) *
+    min(1, weight * 52);
+}
 function lightPool(x, y, z, c, strength, r) {
-  const lamp = new T.PointLight(c, strength, r);
-  lamp.position.set(x, y, z);
-  world.add(lamp);
-  motion.push(
-    (t) =>
-      (lamp.intensity =
-        strength * (0.94 + 0.08 * sin(t * 9 + x) + 0.06 * sin(t * 17))),
-  );
+  wicks.push({ x, y, z, tint: new T.Color(c), strength, r });
+  haze(x, y, z, c, 4);
 }
 function blaze(x, y, z, w) {
   const flame = group(world, x, y, z);
@@ -4375,7 +4781,7 @@ function decorateRoom() {
     candles(s * 4.36, 0, -2.62, 0.92);
     if (districts[level] === 0) {
       prop("rubble_half", s * 7.58, -1.49, -1.42, 0.95, s * 0.43);
-      pane(s * 4.72, 0.34, goal.z - 3.9, 3.17, 5.47);
+      pane(s * 4.72, 0.34, goal.z - goal.d / 2 + 0.3, 3.17, 5.47);
     } else if (districts[level] === 1) {
       prop("barrel_small_stack", x + s * 0.74, -0.54, -2.26, 1.09, s * 0.31);
       prop("box_stacked", s * 8, -1.54, -1.15, 0.87);
@@ -4592,6 +4998,7 @@ function aftermath(dt) {
     if (v.life <= 0) {
       world.remove(v.a);
       v.a.traverse((o) => {
+        if (o.isSprite) o.material.dispose();
         releaseActor(o);
         if (o.isInstancedMesh) o.dispose();
       });
@@ -5022,11 +5429,15 @@ function duelStep(e, dt) {
   let speed = boss === 2 ? 3.9 : 2;
   if (e.cd > 0.74) {
     let side = boss === 2 ? sin(time * 5) : 0;
-    b.x = clamp(b.x + dt * speed * ((p.x - b.x) / (dist + 0.1) + side), -6, 6);
+    b.x = clamp(
+      b.x + dt * speed * ((p.x - b.x) / (dist + 0.1) + side),
+      -q.w / 2 + 1,
+      q.w / 2 - 1,
+    );
     b.z = clamp(
       b.z + (dt * speed * (p.z - b.z)) / (dist + 0.1),
-      q.z - 5.8,
-      q.z + 5.8,
+      q.z - q.d / 2 + 1,
+      q.z + q.d / 2 - 1,
     );
     a.rotation.y = Math.atan2(p.x - b.x, p.z - b.z);
   } else if (e.cd > 0) {
@@ -5091,6 +5502,20 @@ let joyX = 0,
   joyZ = 0,
   held = false,
   pet = 0;
+// Sweep the foot position against the opening, including airborne dashes.
+function throughGate(x, y, z) {
+  const a = door.position;
+  if (floor === goal && gap(a) < 1.54) return true;
+  const t = clamp((a.z - z) / (p.z - z || 1e-8), 0, 1);
+  const side = abs(x + t * (p.x - x) - a.x),
+    h = y + t * (p.y - y) - a.y;
+  return (
+    abs(z + t * (p.z - z) - a.z) < 0.43 &&
+    side < 1.53 &&
+    h >= -0.08 &&
+    h < 4.4 - side * 0.88
+  );
+}
 function locked() {
   return (
     wardens > 0 ||
@@ -5155,7 +5580,15 @@ function step(dt) {
       tone(383, 363, 0.82, "sine", 0.26);
       tone(765, 741, 0.54);
     }
-    if (jumps === 2) roll = 0.45;
+    if (jumps === 2) {
+      roll = 0.45;
+      if (lantern && dc > 0 && !rekindled) {
+        dc = 0;
+        rekindled = true;
+        ring(p, 0xffb83b, 1.25);
+        tone(410, 890, 0.16, "triangle", 0.047);
+      }
+    }
     floor = null;
     tone(jumps === 1 ? 121 : 190, 53, 0.16, "triangle");
   }
@@ -5230,6 +5663,8 @@ function step(dt) {
     vz *= 0.915;
   }
   pushOut();
+  const startX = p.x,
+    startZ = p.z;
   moveAlong("x", vx * dt);
   moveAlong("z", vz * dt);
   // Bound runaway aerial dashes to the masonry enclosing the shaft.
@@ -5266,6 +5701,7 @@ function step(dt) {
         jumps = 0;
         grace = 0.115;
         floor = q;
+        rekindled = false;
         caughtLip = false;
         if (q.save && q !== checkpoint) {
           checkpoint = q;
@@ -5349,7 +5785,13 @@ function step(dt) {
       continue;
     world.remove(l.a);
     loot.splice(loot.indexOf(l), 1);
-    if (l.kind === "wing") {
+    if (l.kind === "lantern") {
+      lantern = true;
+      dc = 0;
+      ring(b, 0xffbd56, 2);
+      say("Lantern • Double jump to relight your dash");
+      knell(330);
+    } else if (l.kind === "wing") {
       jumps = min(jumps, 1);
       dc = 0;
       say("Wick’s wings • Dash and air jump restored");
@@ -5419,7 +5861,7 @@ function step(dt) {
         hud();
       }
     }
-  if (floor === goal && !locked() && gap(door.position) < 1.54) {
+  if (throughGate(startX, old, startZ) && !locked()) {
     tone(146, 36, 1.43, "triangle", 0.19);
     if (level === 13) {
       goldCount += 5000 + (tabs === 7 ? 1000 : 0);
@@ -5491,7 +5933,7 @@ function menu(state) {
     recordSplits = splits.slice();
     try {
       localStorage.setItem(
-        "astral-clock-v6",
+        "astral-clock-v7",
         JSON.stringify({ best, recordSplits }),
       );
     } catch {}
@@ -5508,9 +5950,9 @@ function menu(state) {
   $("sub").textContent = names[level];
   let record = 0;
   try {
-    record = Number(localStorage.getItem("astral-best-v6")) || 0;
+    record = Number(localStorage.getItem("astral-best-v7")) || 0;
     if (won && goldCount > record)
-      localStorage.setItem("astral-best-v6", (record = goldCount));
+      localStorage.setItem("astral-best-v7", (record = goldCount));
   } catch {}
   $("story").innerHTML =
     (won
@@ -5774,7 +6216,9 @@ function display() {
     if (tempo > 0 && streak >= 2)
       hint = streak + " hits" + (rush > 0 ? "  •  Blood rush" : "");
     if (riposte > 0) hint = "Riposte  •  Slash";
-    if (floor?.crossing || floor?.bank) hint = "Follow the coins • Double jump";
+    if (floor?.annex) hint = accounts[level][0];
+    else if (floor?.crossing || floor?.bank)
+      hint = "Follow the coins • Double jump";
     else if (floor?.loft) hint = "Drop and plunge • Heavy";
     else if (floor?.net) hint = "Jump • Sling back up";
     else if (floor?.bell && gap(floor) < 1.64)
@@ -5803,8 +6247,15 @@ function display() {
     // Cut away overhead decking as the camera passes underneath.
     q.a.visible = p.y > q.y - 2.28 || q.z < p.z - 5.3;
   }
-  for (const l of loot) if (l.q.loft) l.a.visible = l.q.a.visible;
-  for (const e of enemies) if (e.q.loft) e.a.visible = e.q.a.visible;
+  // Keep the simulation running beyond the fog, skip rendering distant actors.
+  const sight = portrait ? 54 : 44;
+  door.visible = abs(door.position.z - p.z) < sight;
+  for (const l of loot)
+    l.a.visible =
+      abs(l.a.position.z - p.z) < sight && (!l.q.loft || l.q.a.visible);
+  for (const e of enemies)
+    e.a.visible =
+      abs(e.a.position.z - p.z) < sight && (!e.q.loft || e.q.a.visible);
   for (let w of blocks) {
     const height = w.seal ? 4.245 : w.y;
     const dz = w.z - p.z,
@@ -5829,12 +6280,7 @@ function display() {
       : height / 4.245;
   }
 
-  torch.position.set(p.x - 1.6, p.y + 2.55, p.z + 1.6);
-  torch.intensity =
-    (level === 1 && pour === 1 ? 6 : 15) + sin(time * 17) + sin(time * 9);
-  glow.position.copy(door.position);
-  glow.position.y += 2;
-  glow.position.z += 1;
+  firelight();
   camera.fov =
     mode === "menu" ? 48 : 55 + clamp((0.94 - camera.aspect) * 30, 0, 17);
   camera.updateProjectionMatrix();
@@ -5972,6 +6418,19 @@ function createRenderer() {
         a[j + 2] = iz;
       }
       const fog = clamp((depth - 10) * 0.021, 0, 0.78);
+      // One lighting sample per object for the software renderer.
+      const m = matrix.elements,
+        dx = m[12] - p.x,
+        dz = m[14] - p.z,
+        dy = m[13] - p.y;
+      const warm = mat.isMeshBasicMaterial
+        ? 0
+        : clamp(1 - (dx * dx + dz * dz + dy * dy) / (lantern ? 170 : 55), 0, 1);
+      const tint = sun.color;
+      const kr = 0.76 + 0.24 * tint.r + 0.34 * warm,
+        kg = 0.76 + 0.24 * tint.g + 0.15 * warm,
+        kb = 0.76 + 0.24 * tint.b;
+
       for (let i = 0, n = idx ? idx.length : v.length / 3; i < n; i += 3) {
         let u = idx ? idx[i] * 3 : i * 3,
           b = idx ? idx[i + 1] * 3 : u + 3,
@@ -6073,9 +6532,9 @@ function createRenderer() {
                 );
                 const at = 4 * (ty * res + tx);
                 pixels[j] = pack(
-                  tex[at] * k + fog * 26,
-                  tex[at + 1] * k + fog * 19,
-                  tex[at + 2] * k + fog * 25,
+                  tex[at] * k * kr + fog * 26,
+                  tex[at + 1] * k * kg + fog * 19,
+                  tex[at + 2] * k * kb + fog * 25,
                 );
               } else pixels[j] = rgb;
             }

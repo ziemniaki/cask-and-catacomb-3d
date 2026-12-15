@@ -40,3 +40,7 @@ The four original AI-generated tiles in dead.jpg depict skull and zombie faces, 
 The original [enemy roster](https://github.com/ziemniaki/cask-and-catacomb/blob/5eebd7b3246f7c19cabbd0f7e4cd6543c29af114/src/content.js) and [combat logic](https://github.com/ziemniaki/cask-and-catacomb/blob/5eebd7b3246f7c19cabbd0f7e4cd6543c29af114/src/combat.js) inform the Ash Wraith’s flank attack and the Minotaur’s charge and wall stun.
 
 The AI-generated atlas `underworld.jpg` supplies sixteen tiles sampled at 128 × 128 for the pits, animals, creatures, clothing and architecture. The game builds and animates the new creatures in code.
+
+## The city above
+
+The AI-generated texture atlas `city.jpg` supplies the riverside city, the aqueduct, the astronomical dial and the cat-and-keys heraldry. Each tile loads at 256 × 256. The carpet, clock inlay and embroidered back panel share those textures. The game draws the lamp halos and builds the lanterns and clock hands in code.

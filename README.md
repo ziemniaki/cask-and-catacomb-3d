@@ -15,6 +15,19 @@ A single-player, third-person platform adventure. Start at the Tavern, greet Mar
 
 Use your shadow to judge landings. Red floors mark incoming attacks. Jump clear or dash through them, then close in during recovery for 1.5× damage. Walk onto each blue relic to unlock the portal. A fall into a dungeon pit costs 2 HP. Landing on a lower deck is free. Side passages hold optional 500-gold diamonds. The best successful haul stays in this browser.
 
+## Lamplighters and lost districts
+
+Look beside the healing checkpoints for a brass lantern. It stays lit until you leave the depth, including after a fall. It extends your light from 7.6 to 15 world units. Jump, dash, then jump again to recharge your dash once before landing. An unlocked portal accepts a dash through its opening even in midair.
+
+| Depth | Route |
+| --- | --- |
+| 2 · The Drowned Quay | Cross the broken western dock or climb the eastern quay for a diamond. |
+| 5 · The Hanging Mint | Turn across the furnace on raised galleries. The clock marks the highest landing. |
+| 7 · The Widow’s Stair | Beyond the broken bridge, climb five steps above the ghosts, cross at the top and descend toward the gate. |
+| 10 · The Procession | Take the elevated western aisle for treasure or run the lower eastern aisle under skeleton fire. |
+
+Each district has an entrance checkpoint and another on the central landing. Three larger duel spaces keep the bells, royal carpet and astronomical clock in view during combat. The Red Gallery is the long arena. The Starless Orrery gives you the most lateral space.
+
 ## Broken bridges
 
 Follow the coins over the bone pit in the Ossuary. Jump near the lip and save your second jump for the crest. In Barrel Rot, wait for the skeleton to fire before committing to the turn. Shadow Steps adds a rising zigzag. On the return journey, line up with the ferry at the Royal Portal and watch the volleys over the lava at the Last Crossing.
@@ -76,7 +89,7 @@ Only the Minotaur at depth 8 carries a ward. You can run past the other two.
 
 ## Time trials
 
-The new bridge routes use a separate personal best for time and gold. Earlier records remain in browser storage.
+The expanded routes use a separate personal best for time and gold. Earlier records remain in browser storage.
 
 The clock starts at the first gate, stops while paused and ends at the final Tavern door. Each gate shows your cumulative time and the difference from the same split in your fastest completed run on this browser. The timer uses elapsed real time, including stage loads after the first gate. Pause and choose Restart (or press R while paused) for another attempt.
 
@@ -108,7 +121,7 @@ The original optional tower becomes three compulsory encounters. Each relic also
 
 Serve this directory with `python3 -m http.server` and open http://localhost:8000. Opening the file directly skips the generated stone, cloth and steel textures in vault.jpg, the four floor materials in depths.jpg and the Tavern and crypt surfaces in chapel.jpg. WebGL is preferred. A lower-resolution CPU renderer takes over if WebGL fails to initialize. No build step or external runtime requests. GitHub Pages serves main at the root. Three.js r160 is vendored under the MIT license (THREE-LICENSE.txt).
 
-Run **node test.cjs** from this directory. The tests cover all five broken bridges, pit recovery, the Tavern rescue, Wraith blinks, Minotaur stuns, column landings, mobile camera framing, all bell jumps, combat timing, projectile return, casks and vents. The campaign test drives the actual simulation through all stages without teleporting the character, verifies the bounty and relics, then checks dash, pause, death and replay. It uses a stub renderer. Check rendering and multi-touch separately on a browser.
+Run **node test.cjs** from this directory. The tests cover airborne portal entry, locked gates, lanterns, the four new routes, all five broken bridges, pit recovery, the Tavern rescue, Wraith blinks, Minotaur stuns, column landings, mobile camera framing, all bell jumps, combat timing, projectile return, casks and vents. The campaign test drives the actual simulation through all stages without teleporting the character, verifies the bounty and relics, then checks dash, pause, death and replay. It uses a stub renderer. Check rendering and multi-touch separately on a browser.
 
 World geometry, character rigs, level layout, encounters, physics, audio and input live in game.js. The responsive HUD is in index.html.
 
