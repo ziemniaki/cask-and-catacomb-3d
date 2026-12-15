@@ -13,7 +13,15 @@ A single-player, third-person platform adventure. Start at the Tavern, greet Mar
 | Dash | Shift or K | Dash |
 | Pause | Escape | II |
 
-Use your shadow to judge landings. Red floors mark incoming attacks. Jump clear or dash through them, then close in during recovery for 1.5× damage. Walk onto each blue relic to unlock the portal. A fall costs 2 HP. Side passages hold optional 500-gold diamonds. The best successful haul stays in this browser.
+Use your shadow to judge landings. Red floors mark incoming attacks. Jump clear or dash through them, then close in during recovery for 1.5× damage. Walk onto each blue relic to unlock the portal. A fall into the abyss costs 2 HP. Landing on a lower deck is free. Side passages hold optional 500-gold diamonds. The best successful haul stays in this browser.
+
+## Above and below the crypt
+
+Every depth has terraces. Keep steering into a ledge when you come up just short. The explorer can kick up once per flight to save a near miss. A gold double chevron marks a lower sling deck. Jump anywhere on it to spring back up, then steer or dash to a new landing.
+
+Jump forward from the round bell seal and follow the coins. Wick’s wings restore a spent air jump and dash. In the Ossuary, Last Belfry, Barrel Rot, Red Gallery, Shadow Steps, Orrery, Royal Portal and Last Crossing, you can land on a suspended platform. Turn toward the bat and jump across for another diamond, or drop back into the maze and use Heavy to plunge.
+
+Skeletons can shoot up and down the galleries. Watch the red line while they draw. Candle-bearing zombies can follow you across neighbouring steps. Strike as they land. A swelling blob is about to spill poison. Red bottles restore 2 HP and winged blue relics reward a duel.
 
 ## Three empty chairs
 
@@ -54,7 +62,7 @@ The Iron Sword cuts twice for 3 damage, then brings down a 6-damage overhead str
 
 ## Time trials
 
-The extended opening uses a separate personal best for time and gold. Earlier records remain in browser storage.
+The vertical routes use a separate personal best for time and gold. Earlier records remain in browser storage.
 
 The clock starts at the first gate, stops while paused and ends at the final Tavern door. Each gate shows your cumulative time and the difference from the same split in your fastest completed run on this browser. The timer uses elapsed real time, including stage loads after the first gate. Pause and choose Restart (or press R while paused) for another attempt.
 

@@ -113,7 +113,7 @@ joyZ = joyX = 0;
 held = false;
 load(1);
 let seal = blocks.find((b) => b.seal);
-p.set(seal.x, 0, seal.z + 3);
+p.set(seal.x, seal.a.position.y, seal.z + 3);
 check(!clearRay(p, { x: seal.x, z: seal.z - 3 }));
 let countBefore = blocks.length;
 attackQueue = 0.17;
@@ -275,7 +275,7 @@ for (let running of [false, true]) {
 console.log("12 bell jumps from rest and at sprint speed passed");
 load(1);
 let keg = casks[0];
-p.set(keg.position.x, 0, keg.position.z + 2);
+p.set(keg.position.x, keg.position.y, keg.position.z + 2);
 let prior = goldCount;
 attackQueue = 0.17;
 dc = 1;
@@ -388,3 +388,83 @@ for (const x of [-6.65, -5.85]) {
   check(floor === landing);
 }
 console.log("West gallery via the kegs passed");
+let decks = 0,
+  ledges = 0;
+for (let n = 1; n <= 12; n++) {
+  load(n);
+  const pad = platforms.find((q) => q.bell);
+  const wing = loot.find((l) => l.kind === "wing");
+  floor = pad;
+  p.set(pad.x, pad.y, pad.z);
+  joyZ = -1;
+  action("jump");
+  step(0.01);
+  advance(145, () => !!floor);
+  joyZ = 0;
+  console.log("loft", n, !!floor?.loft, p.toArray(), !loot.includes(wing));
+  check(!loot.includes(wing));
+  if (lofts.length) {
+    check(floor === lofts[0]);
+    held = true;
+    go(lofts[1], n);
+    held = false;
+    check(floor === lofts[1]);
+    ledges += 2;
+  }
+  for (const net of nets) {
+    respawn();
+    p.set(net.x, net.y + 2.7, net.z);
+    floor = null;
+    vy = -3;
+    const oldHP = health;
+    advance(80, () => !!floor);
+    check(floor === net && health === oldHP && !solidAt(p.x, p.z));
+    action("jump");
+    step(0.01);
+    check(vy > 16);
+    advance(70);
+    check(p.y > net.y + 5);
+    decks++;
+  }
+}
+console.log("Tested recovery decks and upper landings", decks, ledges);
+load(1);
+let lip = platforms.find((q) => q.ch === "s");
+p.set(lip.x - 0.5, lip.y - 0.39, lip.z + lip.d / 2 + 0.129);
+floor = null;
+vy = -6;
+jumps = 2;
+joyZ = -1;
+step(0.01);
+check(vy > 5 && caughtLip);
+advance(50, () => !!floor);
+check(floor === lip && !caughtLip);
+joyZ = 0;
+console.log("Late catch on an elevated firing gallery passed");
+load(1);
+let low = platforms.find((q) => q.x === -4.4 && abs(q.z + 10.6) < 0.01);
+floor = platforms.find((q) => q.x === low.x && abs(q.z + 15) < 0.01);
+p.set(floor.x, floor.y, floor.z);
+const climber = spawnFoe(low, "z", false, low.x, low.z - 1.8);
+climber.cd = 0;
+foeStep(climber, 0.01);
+check(climber.hop);
+for (let i = 0; i < 45; i++) foeStep(climber, 0.01);
+check(
+  !climber.hop &&
+    climber.q === floor &&
+    climber.a.position.y === floor.y &&
+    climber.cd > 0,
+);
+load(3);
+const feather = loot.find((l) => l.kind === "wing");
+floor = null;
+jumps = 2;
+dc = 1.5;
+p.set(feather.a.position.x, feather.q.y + 0.59, feather.a.position.z);
+step(0.01);
+check(!loot.includes(feather) && jumps === 1 && dc <= 0);
+action("jump");
+step(0.01);
+check(vy > 8);
+console.log("Terrace pursuit and airborne wing recharge passed");

@@ -457,6 +457,56 @@ function actor(parent, role) {
     trim.push([node, bone * 12]);
     return node;
   }
+  // The head and chest fittings follow the same joints as the skin.
+  if (role === "s") {
+    const skull = anchor(14),
+      rib = anchor(3);
+    // Tarnished funerary sun and a broken diadem.
+    mesh(skull, hoop, 0xe29d4e, 0, 1.93, -0.185, 0.79, 0.79, 0.91, false);
+    cyl(skull, 0x765030, 0, 1.995, 0, 0.417, 0.108, 0.445);
+    for (let i = -2; i <= 2; i++) {
+      const t = i * 0.61;
+      tip(
+        skull,
+        0xc99454,
+        0.21 * sin(t),
+        2.08,
+        0.18 * cos(t),
+        0.086,
+        i === 0 ? 0.34 : 0.17,
+        0.083,
+      ).rotation.z = -t * 0.32;
+      mesh(
+        skull,
+        gem,
+        0xffcb71,
+        0.42 * sin(t),
+        1.93 + 0.42 * cos(t),
+        -0.18,
+        0.055,
+        0.17,
+        0.055,
+        false,
+      ).rotation.z = -t;
+    }
+    for (let side of [-1, 1]) {
+      mesh(
+        skull,
+        gem,
+        0x85eefe,
+        side * 0.075,
+        1.855,
+        0.202,
+        0.084,
+        0.053,
+        0.054,
+        false,
+      );
+      mesh(rib, gem, 0x1e4751, side * 0.234, 1.49, 0, 0.33, 0.23, 0.49);
+    }
+    batch(skull);
+    batch(rib);
+  }
   if (role !== "s") {
     const mask = anchor(14);
     for (const side of [-1, 1]) {
@@ -474,6 +524,14 @@ function actor(parent, role) {
       ).rotation.z = side * 0.19;
     }
     if (role === "hero") {
+      // Two crooked stitched points and a stolen cat bell on one side.
+      for (let side of [-1, 1]) {
+        const ear = group(mask, side * 0.138, 2.025, -0.03);
+        ear.rotation.z = -side * (side > 0 ? 0.48 : 0.23);
+        tip(ear, 0x302937, 0, 0.072, 0, 0.194, side > 0 ? 0.26 : 0.34, 0.16);
+        tip(ear, 0x913329, 0, 0.067, 0.039, 0.127, 0.212, 0.088);
+      }
+      mesh(mask, hoop, gold, 0.225, 2.064, -0.037, 0.092, 0.129, 0.15, false);
       let harness = anchor(3);
       for (let side of [-1, 1]) {
         box(
@@ -508,6 +566,57 @@ function actor(parent, role) {
       box(scabbard, gold, 0, 0.463, 0, 0.26, 0.045, 0.072);
     } else {
       let chest = anchor(3);
+      // A candle bearer with wax running down one shoulder.
+      ball(chest, 0x421722, -0.292, 1.459, 0, 0.42, 0.31, 0.52);
+      cyl(chest, 0x88724f, -0.328, 1.601, 0, 0.417, 0.065);
+      for (let i = -1; i <= 1; i++) {
+        const h = i === 0 ? 0.58 : i === 1 ? 0.26 : 0.39;
+        cyl(
+          chest,
+          0xd4b681,
+          -0.334 + 0.083 * i,
+          1.625 + h / 2,
+          0.117 * i,
+          0.112,
+          h,
+        );
+        mesh(
+          chest,
+          gem,
+          0xff9023,
+          -0.334 + 0.083 * i,
+          1.671 + h,
+          0.117 * i,
+          0.106,
+          0.207,
+          0.092,
+          false,
+        );
+        mesh(
+          chest,
+          gem,
+          0x941b14,
+          0.25 + i * 0.06,
+          1.23,
+          0.048 * i,
+          0.14,
+          0.53,
+          0.27,
+        ).rotation.z = 0.22;
+      }
+      ball(mask, 0x4d1117, 0, 1.739, 0.197, 0.219, 0.108, 0.07);
+      for (let i = -2; i <= 2; i++)
+        tip(
+          mask,
+          0xe5ca89,
+          0.038 * i,
+          1.773,
+          0.233,
+          0.035,
+          0.064,
+          0.033,
+        ).rotation.z = pi;
+
       for (let i = 0; i < 4; i++)
         mesh(
           chest,
@@ -600,7 +709,11 @@ function runner() {
   cyl(body, 0x781223, 0, 0.024, 0, 0.441, 0.112, 0.456);
   for (let side of [-1, 1])
     mesh(body, gem, gold, side * 0.143, 0.043, 0.15, 0.08, 0.118, 0.043);
-  return { a, model, hand, body, blade };
+  const charm = group(body, -0.249, 0, -0.158);
+  mesh(charm, hoop, gold, 0, -0.067, 0, 0.07, 0.17, 0.09);
+  ball(charm, 0xe1a13e, 0, -0.169, 0, 0.154, 0.142, 0.154, false);
+  cyl(charm, ink, 0, -0.197, 0, 0.142, 0.018);
+  return { a, model, hand, body, blade, charm };
 }
 let stride = 0,
   landing = 0,
@@ -663,6 +776,12 @@ function pose(dt, preview = false) {
     m.sample("flinch", (0.33 - stagger) * 4, 0.35);
   m.socket(hero.hand, 0);
   m.socket(hero.body, 2);
+  hero.charm.rotation.set(
+    0.21 + pace * 1.1 + 0.19 * sin(time * 4),
+    0,
+    -0.39 + 0.32 * sin(stride * 1.8) - bank,
+  );
+
   m.root.rotation.set(
     (burst ? 0.2 : 0.115 * pace) + landing * 0.18,
     pace < 0.18 && !move ? 0.13 * sin(time * 1.92) : 0,
@@ -1535,17 +1654,78 @@ function platform(x, y, z, w, d, type = "stone") {
 function pickup(q, kind = "coin", dx = 0, dz = 0) {
   let a = group(world, q.x + dx, q.y + 0.85, q.z + dz);
   if (kind === "diamond") {
-    mesh(a, gem, 0x83aab3, 0, 0, 0, 0.73, 1.02, 0.73);
-    mesh(a, gem, 0xc0fbff, 0, 0.16, 0.12, 0.43, 0.58, 0.47, false);
+    // A long-cut sapphire held in an open gilt claw.
+    mesh(a, gem, 0x1f698f, 0, 0, 0, 0.79, 1.28, 0.79);
+    mesh(a, gem, 0x91f7ff, 0, 0.126, 0, 0.68, 1.02, 0.68, false).rotation.y =
+      pi / 4;
+    for (let i = 0; i < 4; i++) {
+      let arm = group(a);
+      arm.rotation.y = (i * pi) / 2;
+      tip(arm, gold, 0.295, -0.283, 0, 0.145, 0.69, 0.156).rotation.z = -0.49;
+    }
+    cyl(a, gold, 0, -0.51, 0, 0.34, 0.106);
+    mesh(a, hoop, 0xe4b879, 0, 0, 0, 1.01, 1.55, 0.53);
   } else if (kind === "coin") {
-    cyl(a, gold, 0, 0, 0, 0.49, 0.116, 0.49, false).rotation.x = pi / 2;
-    for (let s of [-1, 1])
-      mesh(a, gem, light, 0, 0, s * 0.09, 0.21, 0.36, 0.08, false);
-  } else {
-    let color = kind === "heal" ? 0xff3851 : 0x46ffff;
-    mesh(a, gem, color, 0, 0, 0, 0.77, 1.36, 0.77, false);
-    for (let s of [-1, 1])
-      mesh(a, hoop, gold, 0, 0, 0, 1.36).rotation.y = s * 0.75;
+    cyl(a, 0xffb33e, 0, 0, 0, 0.584, 0.118, 0.584, false).rotation.x = pi / 2;
+    for (let side of [-1, 1]) {
+      cyl(
+        a,
+        0x914318,
+        0,
+        0,
+        0.062 * side,
+        0.462,
+        0.02,
+        0.462,
+        false,
+      ).rotation.x = pi / 2;
+      mesh(a, gem, 0xffec99, 0, 0, 0.086 * side, 0.237, 0.41, 0.084, false);
+      mesh(a, hoop, 0xffd975, 0, 0, 0.075 * side, 0.495, 0.495, 0.57, false);
+    }
+  } else if (kind === "wing") {
+    mesh(a, hoop, 0xe4b879, 0, 0, 0, 0.66, 0.66, 1, false);
+    mesh(a, gem, 0xffdb66, 0, 0, 0, 0.291, 0.72, 0.24, false);
+    for (let side of [-1, 1])
+      for (let i = 0; i < 4; i++)
+        mesh(
+          a,
+          gem,
+          i % 2 ? 0xa9d2d3 : 0xfff2d5,
+          side * (0.43 + 0.06 * i),
+          -0.15 + i * 0.126,
+          0,
+          0.133,
+          0.45 + 0.12 * i,
+          0.145,
+          false,
+        ).rotation.z = side * (-1.72 + 0.28 * i);
+  } else if (kind === "heal") {
+    ball(a, 0x960c22, 0, -0.086, 0, 0.771, 0.762, 0.76);
+    ball(a, 0xff3048, 0, -0.153, 0, 0.742, 0.529, 0.737, false);
+    cyl(a, 0x995b39, 0, 0.34, 0, 0.23, 0.41);
+    for (let y of [0.22, 0.419, -0.372]) cyl(a, gold, 0, y, 0, 0.379, 0.078);
+    for (let side of [-1, 1]) {
+      box(a, light, 0, -0.091, side * 0.389, 0.075, 0.344, 0.024, false);
+      box(a, light, 0, -0.061, side * 0.389, 0.255, 0.075, 0.024, false);
+    }
+  } else if (kind === "gift") {
+    mesh(a, gem, 0x7affff, 0, 0, 0, 0.66, 1.34, 0.66, false);
+    for (let s of [-1, 1]) {
+      mesh(a, hoop, gold, 0, 0, 0, 1.22, 1.48, 1).rotation.y = s * 0.75;
+      for (let k = 0; k < 3; k++)
+        mesh(
+          a,
+          gem,
+          0xffdfa1,
+          s * (0.57 + k * 0.123),
+          0.26 - k * 0.19,
+          0,
+          0.21,
+          0.78 - k * 0.11,
+          0.14,
+          false,
+        ).rotation.z = -s * 0.85;
+    }
   }
   loot.push({ a, q, kind, dx });
 }
@@ -1969,14 +2149,116 @@ function guide(target) {
   }
   return waypoint || target;
 }
-const rises = {
-  3: [0, 1.3, 2.4, 1.2, 0, 1.1, 0],
-  6: [0, 0.9, 1.9, 1, 0, 0],
-  7: [0, 1.35, 2.45, 2.45, 1.3, 0, 0, 1.3, 1.3, 0],
-  9: [0, 1.45, 2.3, 1.35, 0],
-  11: [0, 1.5, 1.5, 1.5, 0, 0, 1.25, 2.2, 1.1],
-  12: [0, 0.8, 1.6, 1.6, 2.45, 1.2, 0, 0, 0, 1.4, 0],
+// Heights in half-storeys, ordered from the entrance. The flanks split
+// from the central lane so a player can trade a climb for a plunge attack.
+const rises = [
+  [],
+  [0, 0, 1, 1, 2, 3, 3, 2, 1, 2, 1, 0],
+  [0, 1, 2, 2, 1, 0, 1, 2, 2, 1, 2, 3, 2, 1],
+  [0, 1, 2, 3, 2, 1, 0],
+  [0, 1, 2, 3, 3, 2, 1, 1, 0],
+  [0, 1, 2, 3, 3, 2, 1, 0, 1, 1, 0],
+  [0, 1, 2, 3, 2, 1],
+  [0, 1, 2, 3, 4, 3, 2, 2, 1, 0],
+  [0, 1, 1, 2, 3, 2, 1, 0, 1, 0],
+  [0, 1, 2, 2, 1],
+  [0, 1, 2, 3, 2, 1, 1, 2, 2, 1, 0],
+  [0, 1, 2, 3, 2, 1, 2, 2, 1],
+  [0, 1, 2, 2, 3, 2, 1, 0, 1, 1, 0],
+];
+function elevation(n, i, j, ch) {
+  const h = rises[n][i];
+  if (ch === "U") return [0, 3.55, 4.6, 4.85][n];
+  if (ch === "c" && n === 2 && j === 0 && i === 6) return 2.64;
+  if (ch === "c" && n === 1 && j === 4) return 1.55;
+  // Raised firing galleries, sunken aisles and a level run into each gate.
+  const flank = (j === 0 || j === 4) && i > 0 && i < plans[n].length - 1;
+  const bank = flank ? ((j === 0) === (n % 2 === 0) ? 1.21 : -0.68) : 0;
+  return Math.max(0, h * 1.28 + bank);
+}
+// Net decks are excluded from the compass graph. Each catches one broken
+// span and launches from anywhere on its surface, even on an edge landing.
+function netDeck(n, i, j, x, z) {
+  const row = plans[n][i];
+  if (row.includes("m") && Math.abs(row.indexOf("m") - j) <= 1) return;
+  if (row[j - 1] === "-" && row[j + 1] === "-" && j !== 2) return;
+  const y = Math.max(-1.85, rises[n][i] * 1.28 - 2.36);
+  const a = group(stat, x, y, z);
+  const q = { x, y, z, w: 4.34, d: 4.34, net: true, a };
+  nets.push(q);
+  box(a, timber, 0, -0.17, 0, 4.34, 0.34, 4.34);
+  for (let s of [-1, 1]) {
+    box(a, oak, 1.94 * s, -0.28, 0, 0.36, 0.65, 4.37);
+    box(a, gold, 0, -0.15, 2.14 * s, 4.35, 0.17, 0.1);
+    for (let t of [-1, 1]) cyl(a, ink, 1.98 * s, 1.32, t * 1.98, 0.058, 3.25);
+    for (let k = 0; k < 2; k++)
+      box(
+        a,
+        0xf5bd68,
+        0.43 * s,
+        0.027,
+        0.47 - k * 0.89,
+        0.14,
+        0.05,
+        1.22,
+        false,
+      ).rotation.y = s * 0.78;
+  }
+  mesh(a, hoop, 0xe39c49, 0, 0.03, 0, 3.12, 3.12, 1, false).rotation.x = pi / 2;
+  pickup(q, "coin");
+}
+let nets = [],
+  lofts = [];
+// One-way hanging lofts above the aisle. Jump through the boards from
+// below and drop off either edge to rejoin the ordinary maze.
+const perches = {
+  1: [1.36, 9.52],
+  3: [0.58, 1.58],
+  4: [3.48, 6.53],
+  6: [1.35, 1.67],
+  7: [3.55, 1.9],
+  9: [1.45, 1.5],
+  11: [4, 6.7],
+  12: [2, 5.61],
 };
+function rafters(n) {
+  const pad = platforms.find((q) => q.bell);
+  if (!pad) return;
+  const side = perches[n];
+  if (!side) {
+    pickup(pad, "wing", 0, -7.42);
+    loot.at(-1).lift = 3.82;
+    return;
+  }
+  const [j, i] = side;
+  const first = pad.y + 3.99;
+  for (let k = 0; k < 2; k++) {
+    const x = k ? (j - 2) * tile : pad.x,
+      y = first + k * 1.52,
+      z = k ? -4 - (i + 0.5) * tile : pad.z - 6.46;
+    const a = group(world, x, y, z),
+      q = { x, y, z, w: 3.88, d: 4.15, loft: true, a };
+    lofts.push(q);
+    for (let h = -2; h <= 2; h++)
+      box(a, timber, 0, -0.139, h * 0.826, 3.88, 0.278, 0.799);
+    for (let s of [-1, 1]) {
+      box(a, oak, s * 1.68, -0.31, 0, 0.32, 0.45, 4.27);
+      box(a, 0xd18d37, 0, -0.125, s * 2.08, 3.9, 0.13, 0.06, false);
+      for (let t of [-1, 1]) {
+        cyl(a, 0x3a3031, 1.82 * s, 3.75, t * 1.93, 0.066, 8.35);
+        cyl(a, gold, 1.82 * s, 0.1, t * 1.93, 0.173, 0.314);
+      }
+    }
+    batch(a);
+    if (k) {
+      enemy(q);
+      pickup(q, "diamond", 0, -1.15);
+    } else {
+      pickup(q, "wing", j > 2 ? 0.59 : -0.59);
+      loot.at(-1).lift = 0.1;
+    }
+  }
+}
 
 // Bells launch the runner through an elevated trail. No automatic bounce on contact.
 const bells = {
@@ -2180,25 +2462,20 @@ function buildDepth(n, duel) {
       const ch = rows[i][j],
         x = (j - 2) * tile,
         z = -4 - (i + 0.5) * tile;
-      if (ch === "-") continue;
-      if (ch === "#") {
-        wall(x, z, false);
+      if (ch === "-") {
+        netDeck(n, i, j, x, z);
         continue;
       }
-      let q = platform(
-        x,
-        ch === "U"
-          ? n === 3
-            ? 3.73
-            : 2.31
-          : ch === "c" && ((n === 1 && j === 4) || (n === 2 && j === 0))
-            ? 1.13
-            : rises[n]?.[i] || 0,
-        z,
-        tile,
-        tile,
-        ch === "m" ? "move" : "crypt",
-      );
+      const height = elevation(n, i, j, ch);
+      if (ch === "#") {
+        wall(x, z, false);
+        const w = blocks.at(-1);
+        w.base = Math.max(0, height - 0.45);
+        w.a.position.y = w.base;
+        box(stat, 0x262429, x, (w.base - 2) / 2, z, tile, w.base + 2, tile);
+        continue;
+      }
+      let q = platform(x, height, z, tile, tile, ch === "m" ? "move" : "crypt");
       q.ch = ch;
       const [row, col] = bells[n];
       if (i === row && j === col) bell(q);
@@ -2209,7 +2486,10 @@ function buildDepth(n, duel) {
       )
         vent(q);
       else if (ch === "." && (i * 5 + j + n) % 8 === 0) treasure(q);
-      if (ch === "/") wall(x, z, true);
+      if (ch === "/") {
+        wall(x, z, true);
+        blocks.at(-1).a.position.y = q.y;
+      }
       if (ch === "t") sweep(q);
       if (ch === "h") {
         q.save = true;
@@ -2254,14 +2534,14 @@ function buildDepth(n, duel) {
 function solids(visit) {
   for (const w of fixtures) if (p.y < w.top - 0.06) visit(w, 0.19);
   for (const w of blocks) visit(w, 0.32);
-  if (p.y > -0.6)
+  if (p.y > -2.05)
     for (const q of platforms) if (q.y > p.y + 0.06) visit(q, 0.115);
 }
 function solidAt(x, z) {
   return (
     fixtures.some((w) => p.y < w.top - 0.06 && inside(w, x, z, 0.19)) ||
     blocks.some((w) => inside(w, x, z, 0.32)) ||
-    (p.y > -0.6 &&
+    (p.y > -2.05 &&
       platforms.some((q) => q.y > p.y + 0.06 && inside(q, x, z, 0.115)))
   );
 }
@@ -2325,7 +2605,7 @@ function dropWall(w) {
   tone(93, 26, 0.42, "triangle", 0.24);
   const at = new T.Vector3(
     clamp(p.x, w.x - 2.2, w.x + 2.2),
-    0,
+    w.a.position.y,
     clamp(p.z, w.z - 2.2, w.z + 2.2),
   );
   blood(at, 19, 0xb09778);
@@ -2396,7 +2676,45 @@ function spawnFoe(q, kind, ward = false, x = q.x, z = q.z) {
     }
     ball(core, 0xb8ed47, 0, 0.59, 0.731, 0.49, 0.21, 0.08, false);
     box(core, ink, 0, 0.59, 0.78, 0.062, 0.17, 0.041);
-    if (kind === "mini") a.scale.setScalar(0.54);
+    // The jaw and swallowed bones stretch with the bladder.
+    if (kind === "p") {
+      ball(core, 0x1a100f, 0, 0.353, 0.771, 0.97, 0.34, 0.19);
+      for (let j = -4; j <= 4; j++) {
+        tip(
+          core,
+          0xdec99d,
+          j * 0.093,
+          0.46 - j * j * 0.004,
+          0.875 - j * j * 0.003,
+          0.082,
+          0.099 + (j % 2 === 0 ? 0.086 : 0),
+          0.08,
+        ).rotation.z = pi;
+        tip(
+          core,
+          0xb7af75,
+          j * 0.092,
+          0.25 + j * j * 0.002,
+          0.858 - j * j * 0.002,
+          0.071,
+          0.12,
+          0.067,
+        );
+      }
+      for (let side of [-1, 1]) {
+        tip(
+          core,
+          0xa9a470,
+          side * 0.39,
+          1,
+          -0.095,
+          0.121,
+          0.81,
+          0.132,
+        ).rotation.z = -side * 0.64;
+        ball(core, 0x99a87c, side * 0.65, 1.31, -0.095, 0.224, 0.151, 0.145);
+      }
+    } else a.scale.setScalar(0.54);
   } else {
     e.model = actor(a, kind);
     if (kind === "z") {
@@ -2431,7 +2749,33 @@ function spawnFoe(q, kind, ward = false, x = q.x, z = q.z) {
   enemies.push(e);
   return e;
 }
+// Commit to one neighbouring terrace. Do not follow a runner over a void,
+// through a corner, or onto a moving support. Landing has a recovery beat.
+function climbAfter(e) {
+  if (
+    !floor ||
+    floor.type !== "crypt" ||
+    e.q.type !== "crypt" ||
+    e.kind !== "z" ||
+    e.cd > 0.32
+  )
+    return false;
+  const b = e.a.position,
+    h = floor.y - b.y;
+  if (abs(h) < 0.21 || h > 1.55 || h < -2.6) return false;
+  if (abs(floor.x - e.q.x) + abs(floor.z - e.q.z) > tile + 0.02) return false;
+  const end = new T.Vector3(
+    clamp(b.x, floor.x - 1.42, floor.x + 1.42),
+    floor.y,
+    clamp(b.z, floor.z - 1.42, floor.z + 1.42),
+  );
+  if (hypot(end.x - b.x, end.z - b.z) > 1.65 || !clearRay(b, end)) return false;
+  e.hop = { start: b.clone(), end, target: floor, t: 0 };
+  e.cd = 0.81;
+  return true;
+}
 function walkFoe(e, x, z) {
+  if (e.hop) return;
   let b = e.a.position;
   if (blocks.some((q) => inside(q, x, z, 0.36))) return;
   const support = (xx, zz) =>
@@ -2474,8 +2818,22 @@ function foeStep(e, dt) {
   e.cd -= dt;
   if (e.freeze > 0 || (e.flash > 0.065 && e.wind <= 0)) return;
   e.phase += dt * (e.slime ? 6 : 4);
+  if (e.hop) {
+    const hop = e.hop,
+      t = (hop.t = min(1, hop.t + dt / 0.43));
+    b.copy(hop.start).lerp(hop.end, t);
+    b.y += sin(t * pi) * 1.02;
+    if (t === 1) {
+      e.q = hop.target;
+      e.hop = null;
+      e.cd = 0.38;
+    }
+    return;
+  }
   if (e.slime) {
-    e.core.scale.y = 0.94 + 0.15 * sin(e.phase);
+    const swell = e.wind > 0 ? 1 - e.wind / 0.36 : 0;
+    e.core.scale.y = 0.94 + 0.15 * sin(e.phase) + swell * 0.48;
+    e.core.scale.x = e.core.scale.z = 1 - 0.065 * sin(e.phase) + 0.13 * swell;
     e.core.position.y = max(0, sin(e.phase)) * 0.39;
   } else {
     e.core.position.y = 0.045 * sin(e.phase * 2);
@@ -2511,10 +2869,19 @@ function foeStep(e, dt) {
       e.warn = null;
       if (e.kind === "s") {
         let a = group(world, b.x, b.y + 0.95, b.z);
+        a.rotation.order = "YXZ";
+        a.rotation.x = -Math.atan(e.slope || 0);
         a.rotation.y = Math.atan2(e.ax, e.az);
         box(a, 0xffc186, 0, 0, 0, 0.101, 0.101, 0.9, false);
         mesh(a, gem, 0xff3d17, 0, 0, 0.43, 0.22, 0.21, 0.34, false);
-        missiles.push({ source: e, a, x: e.ax, z: e.az, life: 1.55 });
+        missiles.push({
+          source: e,
+          a,
+          x: e.ax,
+          z: e.az,
+          slope: e.slope || 0,
+          life: 1.55,
+        });
         tone(480, 104, 0.14);
       } else if (e.slime) bile(b);
       else {
@@ -2534,15 +2901,23 @@ function foeStep(e, dt) {
   if (d > 0.67 || speed < 0)
     walkFoe(e, b.x + x * dt * speed, b.z + z * dt * speed);
   if (e.kind === "mini") {
-    if (d < 0.89 && p.y < b.y + 0.85) hurt(1);
+    if (d < 0.89 && abs(p.y - b.y) < 0.85) hurt(1);
     return;
   }
+  if (climbAfter(e)) return;
+  if (e.kind !== "s" && abs(p.y - b.y) > 1.18) return;
   if (e.cd <= 0 && d < (e.kind === "s" ? 13 : 3.24)) {
+    e.slope = clamp((p.y - b.y) / max(1, d), -0.85, 0.85);
     e.ax = x;
     e.az = z;
     e.wind = e.kind === "s" ? 0.58 : 0.36;
     let m = (e.warn = group(world, b.x, b.y + 0.076, b.z));
     m.rotation.y = e.a.rotation.y;
+    if (e.kind === "s") {
+      m.rotation.order = "YXZ";
+      m.rotation.x = -Math.atan(e.slope);
+      m.scale.z = Math.hypot(1, e.slope);
+    }
     if (e.slime) cyl(m, 0x759e22, 0, 0, 0, 2.61, 0.024, 2.61, false);
     else
       box(
@@ -2588,6 +2963,7 @@ function dangers(dt) {
     ) {
       b.x += ((t.x - b.x) / d) * dt * 21;
       b.z += ((t.z - b.z) / d) * dt * 21;
+      b.y += (t.y + 0.95 - b.y) * min(1, (dt * 21) / d);
     } else {
       if (d <= 0.48 && enemies.includes(m.source))
         contact({ reflected: m.source, hit: new Set(), heavy: true }, b, t);
@@ -2600,7 +2976,12 @@ function dangers(dt) {
     m.life -= dt;
     b.x += m.x * dt * 10;
     b.z += m.z * dt * 10;
-    if (blocks.some((w) => inside(w, b.x, b.z, 0))) m.life = 0;
+    b.y += (m.slope || 0) * dt * 10;
+    if (
+      blocks.some((w) => inside(w, b.x, b.z, 0)) ||
+      platforms.some((q) => q.y > b.y && inside(q, b.x, b.z, 0))
+    )
+      m.life = 0;
     else if (gap(b) < 0.76 && abs(p.y + 0.92 - b.y) < 1) {
       perfect();
       if (
@@ -2633,6 +3014,8 @@ function dangers(dt) {
 }
 
 function load(n) {
+  nets = [];
+  lofts = [];
   places = [];
   motion = [];
   fixtures = [];
@@ -2750,7 +3133,8 @@ function load(n) {
     door.position.z = end.z - (duel ? 4.6 : 1.75);
   }
   decorateRoom();
-  landings = [...fixtures, ...platforms];
+  rafters(n);
+  landings = [...fixtures, ...lofts, ...platforms, ...nets];
   navigationAt = -1;
   linkMap();
   rim.color.setHex(0xff4834);
@@ -2786,7 +3170,41 @@ let vx = 0,
   camY = 0,
   lastX = 0,
   lastZ = -1;
+let caughtLip = false;
+// Catch a near miss once per flight. The kick changes vertical speed
+// only, so the ordinary wall sweep still decides where the runner lands.
+function catchLip(x, z) {
+  if (
+    floor ||
+    caughtLip ||
+    plunge ||
+    vy >= -1 ||
+    dash > 0 ||
+    !level ||
+    level === 13
+  )
+    return;
+  for (const q of platforms) {
+    if (
+      q.y <= p.y + 0.04 ||
+      q.y > p.y + 0.54 ||
+      (q.ch === "/" && blocks.some((w) => w.seal && w.x === q.x && w.z === q.z))
+    )
+      continue;
+    if (
+      !inside(q, p.x, p.z, 0.23) ||
+      !inside(q, p.x + x * 0.47, p.z + z * 0.47, -0.025)
+    )
+      continue;
+    caughtLip = true;
+    vy = 5.96;
+    landing = 0.62;
+    tone(170, 340, 0.086, "triangle", 0.047);
+    return;
+  }
+}
 function respawn() {
+  caughtLip = false;
   roll = 0;
   rush = streak = tempo = 0;
   hero.a.position.set(0, 0, 0);
@@ -2854,7 +3272,7 @@ let roll = 0,
   splits = [],
   splitText = "";
 try {
-  let saved = JSON.parse(localStorage.getItem("astral-clock-v3"));
+  let saved = JSON.parse(localStorage.getItem("astral-clock-v4"));
   if (saved) {
     best = saved.best;
     recordSplits = saved.recordSplits;
@@ -3433,7 +3851,7 @@ const ghost = group(hero.hand);
 giraffe(ghost);
 ghost.visible = false;
 function blood(pos, count, tint = 0) {
-  if (pos.y < checkpoint.y - 2) return;
+  if (pos.y < -2.1) return;
   for (let i = 0; i < count && splats.length < 50; i++) {
     let a = mesh(
       world,
@@ -3778,8 +4196,8 @@ function step(dt) {
     jumps = grace > 0 ? 1 : 2;
     grace = buffer = 0;
     vy = jumps === 1 ? 10 : 9;
-    if (floor?.bell && gap(floor) < 1.64) {
-      vy = 15;
+    if (floor?.net || (floor?.bell && gap(floor) < 1.64)) {
+      vy = floor.net ? 17 : 15;
       dc = 0;
       ring(p, light, 2.6);
       tone(383, 363, 0.82, "sine", 0.26);
@@ -3862,6 +4280,7 @@ function step(dt) {
   pushOut();
   moveAlong("x", vx * dt);
   moveAlong("z", vz * dt);
+  catchLip(x, z);
   let old = p.y;
   vy -= 26 * dt;
   p.y += vy * dt;
@@ -3888,6 +4307,7 @@ function step(dt) {
         jumps = 0;
         grace = 0.115;
         floor = q;
+        caughtLip = false;
         if (q.save && q !== checkpoint) {
           checkpoint = q;
           say("Checkpoint • " + names[level]);
@@ -3897,7 +4317,7 @@ function step(dt) {
     }
   shadow.visible = !!below;
   if (below) shadow.position.set(p.x, below.y + 0.081, p.z);
-  if (p.y < checkpoint.y - 6) {
+  if (p.y < -5.3) {
     immune = dash = 0;
     hurt(2);
     respawn();
@@ -3956,12 +4376,29 @@ function step(dt) {
     b.x = l.q.x + l.dx;
     b.y = l.q.y + (l.lift || 0) + 0.92 + 0.14 * sin(time * 4 + b.z);
     l.a.rotation.y = time * 2.6;
+    if (
+      l.kind === "wing" ||
+      l.kind === "coin" ||
+      l.kind === "heal" ||
+      l.kind === "key" ||
+      l.kind === "tab"
+    )
+      l.a.rotation.y = 0.72 * sin(time * 3.3 + b.z);
+    if (l.kind === "coin") l.a.rotation.z = 0.24 * sin(time * 4 + b.x);
+    if (l.kind === "diamond") l.a.rotation.x = 0.18 * sin(time * 3);
     if (l.kind === "vault" && (wardens || loot.some((v) => v.kind === "key")))
       continue;
-    if (gap(b) > 0.94 || abs(p.y + 0.79 - b.y) > 1.58) continue;
+    if (gap(b) > 0.94 || p.y < l.q.y - 0.18 || abs(p.y + 0.79 - b.y) > 1.58)
+      continue;
     world.remove(l.a);
     loot.splice(loot.indexOf(l), 1);
-    if (l.kind === "tab") {
+    if (l.kind === "wing") {
+      jumps = min(jumps, 1);
+      dc = 0;
+      say("Wick’s wings • Dash and air jump restored");
+      ring(b, 0xfff3bc, 1.21);
+      tone(460, 1240, 0.32, "triangle", 0.09);
+    } else if (l.kind === "tab") {
       world.remove(l.ring);
       tabs |= 1 << l.id;
       goldCount += 150;
@@ -3982,14 +4419,21 @@ function step(dt) {
       say("Reliquary stolen • Run for the Tavern!");
     } else if (l.kind === "heal") {
       health = min(level > 10 ? 13 : 12, health + 2);
-      say("Heart crystal • +2 HP");
+      say("Blood cordial • +2 HP");
     } else if (l.kind === "neck") {
       neck = true;
       hammer = false;
       say("Ghostraffe • Mind the low ceilings.");
     } else goldCount += (l.kind === "diamond" ? 500 : 10) * mult();
     hud();
-    tone(1250, 1190, 0.24, "sine", 0.032);
+    if (l.kind === "diamond" || l.kind === "gift") {
+      ring(b, 0x82eafc, 1.23);
+      knell(523.25);
+    } else if (l.kind === "heal") tone(270, 780, 0.31, "sine", 0.11);
+    else if (l.kind === "coin") {
+      ring(b, light, 0.4);
+      tone(880 * 2 ** (((goldCount / 10) % 5) / 12), 1390, 0.13, "sine", 0.055);
+    } else tone(1250, 1190, 0.24, "sine", 0.032);
   }
   remember(dt);
   if (
@@ -4073,7 +4517,7 @@ function step(dt) {
   );
 
   traceStrike();
-  camY += (max(checkpoint.y - 1, p.y) - camY) * min(1, dt * 5.4);
+  camY += (max(-2, p.y) - camY) * min(1, dt * 5.4);
 }
 const touch = navigator.maxTouchPoints > 0;
 document.body.classList.toggle("touch", touch);
@@ -4089,7 +4533,7 @@ function menu(state) {
     recordSplits = splits.slice();
     try {
       localStorage.setItem(
-        "astral-clock-v3",
+        "astral-clock-v4",
         JSON.stringify({ best, recordSplits }),
       );
     } catch {}
@@ -4106,9 +4550,9 @@ function menu(state) {
   $("sub").textContent = names[level];
   let record = 0;
   try {
-    record = Number(localStorage.getItem("astral-best-v3")) || 0;
+    record = Number(localStorage.getItem("astral-best-v4")) || 0;
     if (won && goldCount > record)
-      localStorage.setItem("astral-best-v3", (record = goldCount));
+      localStorage.setItem("astral-best-v4", (record = goldCount));
   } catch {}
   $("story").innerHTML =
     (won
@@ -4288,7 +4732,7 @@ oncontextmenu = (e) => e.preventDefault();
 function display() {
   scene.fog.density = portrait ? 0.029 : 0.036;
   for (const animate of motion) animate(time);
-  $("memory").hidden = mode !== "play" || whisper <= 0;
+  $("memory").hidden = mode !== "play" || whisper <= 0 || !!floor?.bell;
   if (mode === "menu") {
     shadow.position.set(0, 0.08, 0);
     hero.a.rotation.y = -0.44 + 0.09 * sin(time);
@@ -4297,7 +4741,13 @@ function display() {
     camera.position.set(offset, portrait ? 1.66 : 1.23, portrait ? 6.75 : 3.79);
     camera.lookAt(offset, portrait ? 2.34 : 1.23, 0);
   } else {
+    const pad = platforms.find((q) => q.bell);
+    const lift =
+      pad && !portrait
+        ? clamp((8 - gap(pad)) / 5, 0, 1) * clamp((pad.y + 5 - p.y) / 4, 0, 1)
+        : 0;
     let d =
+      lift * 2.35 +
       (portrait ? Math.min(14, 5.85 / camera.aspect) : 7.52) +
       boost * 0.46 -
       kick * 0.34;
@@ -4309,7 +4759,7 @@ function display() {
     );
     camera.lookAt(
       p.x * 0.85,
-      camY + 0.47,
+      camY + 0.47 + lift * 1.35,
       p.z - (portrait ? 3.7 : 2.55) + vz * 0.041,
     );
     camera.position.x += shock * sin(time * 130);
@@ -4359,7 +4809,12 @@ function display() {
     if (tempo > 0 && streak >= 2)
       hint = streak + " hits" + (rush > 0 ? "  •  Blood rush" : "");
     if (riposte > 0) hint = "Riposte  •  Slash";
-    if (floor?.bell && gap(floor) < 1.64) hint = "Jump on the bell seal";
+    if (floor?.loft) hint = "Drop and plunge • Heavy";
+    else if (floor?.net) hint = "Jump • Sling back up";
+    else if (floor?.bell && gap(floor) < 1.64)
+      hint = lofts.length
+        ? "Jump forward • Reach the rafters"
+        : "Jump forward • Follow the wings";
     if (blocks.some((w) => w.seal && inside(w, p.x, p.z, 1.36)))
       hint = "Slash the boarded wall";
     $("hint").hidden = !hint;
@@ -4372,6 +4827,12 @@ function display() {
       (pour === 1 ? " · Black Bile" : pour === 2 ? " · Rage" : "");
     $("dash").style.opacity = dc > 0 ? 0.4 : 1;
   }
+  for (const q of lofts) {
+    // Cut away overhead decking as the camera passes underneath.
+    q.a.visible = p.y > q.y - 2.28 || q.z < p.z - 5.3;
+  }
+  for (const l of loot) if (l.q.loft) l.a.visible = l.q.a.visible;
+  for (const e of enemies) if (e.q.loft) e.a.visible = e.q.a.visible;
   for (let w of blocks)
     w.a.scale.y = w.z > p.z + 0.4 && abs(w.x - p.x) < 3.7 ? 0.235 : 1;
   torch.position.set(p.x - 1.6, p.y + 2.55, p.z + 1.6);
