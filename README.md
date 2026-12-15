@@ -84,3 +84,9 @@ Serve this directory with `python3 -m http.server` and open http://localhost:800
 Run **node test.cjs** from this directory. The tests cover all bell jumps, combat timing, projectile return, casks and vents. The campaign test drives the actual simulation through all stages without teleporting the character, verifies the bounty and relics, then checks dash, pause, death and replay. It uses a stub renderer. Check rendering and multi-touch separately on a browser.
 
 World geometry, character rigs, level layout, encounters, physics, audio and input live in game.js. The responsive HUD is in index.html.
+
+## The hooded explorer
+
+The explorer, skeleton and zombie use the local animation pack in [actors.js](actors.js). See [character sources and rebuild steps](CREDITS.md). A normal strike slows forward movement briefly at close range. Sidestep or dash to pass a foe. Turn during recovery to aim the next swing.
+
+The player slides along walls, including during dashes and ferry travel. Pause and choose **Return to checkpoint** to return to the last landing with current health, loot and floor progress.

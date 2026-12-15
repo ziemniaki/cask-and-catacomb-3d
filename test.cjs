@@ -3,6 +3,7 @@ const fs = require("fs"),
   vm = require("vm"),
   THREE = require("./three.min.js");
 let ctx = {
+  atob,
   THREE: {
     ...THREE,
     WebGLRenderer: class {
@@ -36,6 +37,9 @@ let ctx = {
   console,
 };
 vm.runInNewContext(
-  fs.readFileSync("game.js", "utf8") + fs.readFileSync("route.test.js", "utf8"),
+  "'use strict';" +
+    fs.readFileSync("actors.js", "utf8") +
+    fs.readFileSync("game.js", "utf8") +
+    fs.readFileSync("route.test.js", "utf8"),
   ctx,
 );

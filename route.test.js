@@ -294,3 +294,56 @@ for (let depth of [2, 5]) {
   check(health === (depth === 2 ? 11 : 10));
 }
 console.log("Cask rewards, poison vents and furnace vents passed");
+// Regression for repeated corrections between internal faces in the Ossuary.
+load(1);
+p.set(-6.8, 0, -19.4);
+check(solidAt(p.x, p.z));
+pushOut();
+check(!solidAt(p.x, p.z) && platforms.some((q) => inside(q, p.x, p.z)));
+let free = p.clone();
+pushOut();
+check(p.equals(free));
+for (let n = 1; n <= 12; n++) {
+  load(n);
+  for (const w of blocks) {
+    p.set(w.x, 0, w.z);
+    pushOut();
+    check(!solidAt(p.x, p.z));
+    for (let axis of ["x", "z"])
+      for (let sign of [-1, 1]) {
+        const side = axis === "x" ? "z" : "x";
+        p.set(w.x, 0, w.z);
+        p[axis] += sign * (tile / 2 + 0.64);
+        if (solidAt(p.x, p.z)) continue;
+        const from = p[axis];
+        moveAlong(axis, -sign * 8);
+        check(
+          !solidAt(p.x, p.z) && Math.abs(p[axis] - w[axis]) >= tile / 2 + 0.32,
+        );
+        moveAlong(side, 0.45);
+        check(!solidAt(p.x, p.z) && Math.abs(p[side] - w[side]) > 0.44);
+        moveAlong(axis, sign * 0.5);
+        check(
+          !solidAt(p.x, p.z) &&
+            Math.abs(p[axis] - w[axis]) > Math.abs(from - w[axis]),
+        );
+      }
+  }
+}
+console.log(
+  "Wall seam recovery, sweep, slide and release passed on all depths",
+);
+load(1);
+const pocket = goldCount,
+  hpBefore = health;
+p.set(-6.8, 0, -19.4);
+menu("pause");
+$("recover").onclick();
+check(
+  mode === "play" &&
+    floor === checkpoint &&
+    health === hpBefore &&
+    pocket === goldCount &&
+    !solidAt(p.x, p.z),
+);
+console.log("Checkpoint recovery kept loot and health");
