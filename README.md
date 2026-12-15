@@ -13,7 +13,13 @@ A single-player, third-person platform adventure. Start at the Tavern, greet Mar
 | Dash | Shift or K | Dash |
 | Pause | Escape | II |
 
-Use your shadow to judge landings. Red floors mark incoming attacks. Jump clear or dash through them, then close in during recovery for 1.5× damage. Walk onto each blue relic to unlock the portal. A fall into the abyss costs 2 HP. Landing on a lower deck is free. Side passages hold optional 500-gold diamonds. The best successful haul stays in this browser.
+Use your shadow to judge landings. Red floors mark incoming attacks. Jump clear or dash through them, then close in during recovery for 1.5× damage. Walk onto each blue relic to unlock the portal. A fall into a dungeon pit costs 2 HP. Landing on a lower deck is free. Side passages hold optional 500-gold diamonds. The best successful haul stays in this browser.
+
+## Broken bridges
+
+Follow the coins over the bone pit in the Ossuary. Jump near the lip and save your second jump for the crest. In Barrel Rot, wait for the skeleton to fire before committing to the turn. Shadow Steps adds a rising zigzag. On the return journey, line up with the ferry at the Royal Portal and watch the volleys over the lava at the Last Crossing.
+
+Each of the five crossings saves your progress on the bank. If you miss a landing, the bones, bile, fire or ghosts below catch you and send you back to your checkpoint if you survive. In the Tavern, Marmalade fishes you out of the cellar for free.
 
 ## Looking around on a phone
 
@@ -55,6 +61,10 @@ The Iron Sword cuts twice for 3 damage, then brings down a 6-damage overhead str
 | Skeleton | 7 | 12 | Step off its sight line or start a swing within 115 ms before contact to deflect the shot and recover your dash. |
 | Zombie | 9 | 10 | Step aside during the wind-up. A heavy attack can interrupt its lunge. |
 | Sludge | 8 | 11 | Leave the pool and finish the two smaller blobs. Jump or dash to avoid the poison. |
+| Ash Wraith | 15 | 29 | Watch your flank. It takes 0.3 seconds to materialize after a blink. Turn and strike before it rakes you. |
+| Minotaur | 34 | 50 | Lure it toward masonry. Dodge sideways once the red lane locks. A wall collision gives you 1.5 seconds of double damage. |
+
+Only the Minotaur at depth 8 carries a ward. You can run past the other two.
 
 ## Chaining combat and traversal
 
@@ -66,7 +76,7 @@ The Iron Sword cuts twice for 3 damage, then brings down a 6-damage overhead str
 
 ## Time trials
 
-The new column routes use a separate personal best for time and gold. Earlier records remain in browser storage.
+The new bridge routes use a separate personal best for time and gold. Earlier records remain in browser storage.
 
 The clock starts at the first gate, stops while paused and ends at the final Tavern door. Each gate shows your cumulative time and the difference from the same split in your fastest completed run on this browser. The timer uses elapsed real time, including stage loads after the first gate. Pause and choose Restart (or press R while paused) for another attempt.
 
@@ -98,7 +108,7 @@ The original optional tower becomes three compulsory encounters. Each relic also
 
 Serve this directory with `python3 -m http.server` and open http://localhost:8000. Opening the file directly skips the generated stone, cloth and steel textures in vault.jpg, the four floor materials in depths.jpg and the Tavern and crypt surfaces in chapel.jpg. WebGL is preferred. A lower-resolution CPU renderer takes over if WebGL fails to initialize. No build step or external runtime requests. GitHub Pages serves main at the root. Three.js r160 is vendored under the MIT license (THREE-LICENSE.txt).
 
-Run **node test.cjs** from this directory. The tests cover column landings, mobile camera framing, all bell jumps, combat timing, projectile return, casks and vents. The campaign test drives the actual simulation through all stages without teleporting the character, verifies the bounty and relics, then checks dash, pause, death and replay. It uses a stub renderer. Check rendering and multi-touch separately on a browser.
+Run **node test.cjs** from this directory. The tests cover all five broken bridges, pit recovery, the Tavern rescue, Wraith blinks, Minotaur stuns, column landings, mobile camera framing, all bell jumps, combat timing, projectile return, casks and vents. The campaign test drives the actual simulation through all stages without teleporting the character, verifies the bounty and relics, then checks dash, pause, death and replay. It uses a stub renderer. Check rendering and multi-touch separately on a browser.
 
 World geometry, character rigs, level layout, encounters, physics, audio and input live in game.js. The responsive HUD is in index.html.
 

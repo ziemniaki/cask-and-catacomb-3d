@@ -34,3 +34,9 @@ The four original AI-generated tiles in dead.jpg depict skull and zombie faces, 
 
 - [The Level Design Book, Verticality](https://book.leveldesignbook.com/process/layout/flow/verticality) informed the use of distinct elevations to orient the player.
 - [Mark Haigh-Hutchinson, Fundamentals of Real-Time Camera Design](https://media.gdcvault.com/gdc05/slides/GD_Haigh-Hutchinson_FundamentalsReal-TimeCameraDesign2.pdf) informed the treatment of jumps and obstructed views.
+
+## The underworld
+
+The original [enemy roster](https://github.com/ziemniaki/cask-and-catacomb/blob/5eebd7b3246f7c19cabbd0f7e4cd6543c29af114/src/content.js) and [combat logic](https://github.com/ziemniaki/cask-and-catacomb/blob/5eebd7b3246f7c19cabbd0f7e4cd6543c29af114/src/combat.js) inform the Ash Wraith’s flank attack and the Minotaur’s charge and wall stun.
+
+The AI-generated atlas `underworld.jpg` supplies sixteen tiles sampled at 128 × 128 for the pits, animals, creatures, clothing and architecture. The game builds and animates the new creatures in code.

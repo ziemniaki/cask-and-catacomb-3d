@@ -64,12 +64,13 @@ check(dash > 0 && dc > 1);
 menu("pause");
 start();
 check(dash > 0);
+load(1);
 p.y = -10;
-step(0.01);
+advance(50);
 check(health === 10 && p.y === 0);
 health = 1;
 p.y = -10;
-step(0.01);
+advance(50);
 check(mode === "lost");
 start();
 check(level === 0 && health === 12 && mode === "play");
@@ -549,3 +550,73 @@ for (const [width, height] of [
   joyZ = 0;
 }
 console.log("Phone, tablet and desktop framing passed");
+// Take a genuine missed jump at the first new span in each district.
+for (const [n, k] of [
+  [1, 0],
+  [4, 1],
+  [7, 3],
+  [11, 1],
+  [12, 2],
+]) {
+  load(n);
+  health = 12;
+  const bank = platforms.find((q) => q.bank && q.x === 0);
+  check(bank.save && pitKind === k);
+  floor = bank;
+  p.set(0, bank.y, bank.z);
+  step(0.01);
+  check(checkpoint === bank);
+  const pos = bank.z - tile;
+  check(!landings.some((q) => inside(q, 0, pos, 0.08)));
+  floor = null;
+  p.z = pos;
+  vy = -3;
+  advance(80, () => sinking > 0);
+  check(sinking > 0 && health === 12 && !shadow.visible);
+  advance(55);
+  check(!sinking && floor === bank && health === 10);
+  check(enemies.some((e) => e.kind === "s" && e.q.crossing));
+}
+load(0);
+let cellarHP = health;
+p.set(6, -4, 5);
+advance(50);
+check(health === cellarHP && floor === checkpoint);
+console.log(
+  "Five bridge hazards, room checkpoints and safe cellar rescue passed",
+);
+load(8);
+health = 12;
+const bull = enemies.find((e) => e.beast === "bull");
+check(bull.hp === 34 && bull.coins === 50 && bull.ward);
+floor = goal;
+p.set(0, 0, goal.z + 4);
+advance(46);
+check(bull.state === "lower" && bull.mark);
+const heading = bull.ax;
+p.x = 3.5;
+advance(55);
+check(bull.state === "charge" && !bull.mark && bull.ax === heading);
+advance(90, () => bull.state === "stunned");
+check(bull.state === "stunned" && bull.timer === 1.5 && health === 12);
+p.copy(bull.a.position);
+p.z -= 1.1;
+contact({ hit: new Set(), radial: true }, p, bull.a.position);
+check(bull.hp === 28);
+console.log("Minotaur charge lock, dodge, wall stun and double damage passed");
+load(4);
+const spectre = enemies.find((e) => e.beast === "ash");
+check(spectre.hp === 15 && spectre.coins === 29);
+p.set(0, 0, 0);
+floor = platforms[0];
+spectre.a.position.set(0, 0, -5);
+spectre.cd = 0;
+duelStep(spectre, 0.01);
+check(
+  spectre.state === "forming" &&
+    spectre.timer === 0.3 &&
+    abs(spectre.a.position.x) > 2,
+);
+for (let i = 0; i < 32; i++) duelStep(spectre, 0.01);
+check(spectre.state === "hunt" && spectre.a.scale.x === 1 && spectre.cd > 1.8);
+console.log("Ash Wraith flank and materialization passed");
