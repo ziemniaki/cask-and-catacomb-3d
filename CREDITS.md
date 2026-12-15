@@ -44,3 +44,7 @@ The AI-generated atlas `underworld.jpg` supplies sixteen tiles sampled at 128 ×
 ## The city above
 
 The AI-generated texture atlas `city.jpg` supplies the riverside city, the aqueduct, the astronomical dial and the cat-and-keys heraldry. Each tile loads at 256 × 256. The carpet, clock inlay and embroidered back panel share those textures. The game draws the lamp halos and builds the lanterns and clock hands in code.
+
+## The king’s mint
+
+The generated atlas `mint.jpg` supplies the crowned skull coin, wet quay slate, dock boards and shield. `crown.jpg` uses its first tile for the gold counter. The new melee poses come from the KayKit assets credited above. The game synthesizes the harpsichord and impact samples locally.

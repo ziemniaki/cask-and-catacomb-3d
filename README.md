@@ -8,12 +8,18 @@ A single-player, third-person platform adventure. Start at the Tavern, greet Mar
 | --- | --- | --- |
 | Move | WASD or arrows | Left stick |
 | Jump again in the air | Space twice | Tap Jump twice |
-| Swing the Iron Sword | Hold J or X | Hold Slash |
+| Attack | Hold J or X | Hold Slash |
 | Heavy attack / aerial plunge | L or C | Heavy |
 | Dash | Shift or K | Dash |
 | Pause | Escape | II |
 
 Use your shadow to judge landings. Red floors mark incoming attacks. Jump clear or dash through them, then close in during recovery for 1.5× damage. Walk onto each blue relic to unlock the portal. A fall into a dungeon pit costs 2 HP. Landing on a lower deck is free. Side passages hold optional 500-gold diamonds. The best successful haul stays in this browser.
+
+## The archer runs
+
+Follow the skull coins along the Bell Road, Vesper’s Viaduct, the Scalding Mile, Furnace Draft, the Flood Gates and the King’s Flight. These runs at depths 1, 3, 6, 8, 11 and 12 add 25 gaps. Take a running start along the brass strips. You can deflect a shot or dash between volleys. Jump sideways to raid an archer’s perch for a diamond. The start and midpoint of each run are checkpoints.
+
+Darkness spreads outward from the explorer. Lanterns bring the next span and distant archers into view. The Smuggler’s Vault has wet blue slate and timber quays. The coins carry the dead king’s profile.
 
 ## Lamplighters and lost districts
 
@@ -67,11 +73,15 @@ Face your target. The weapon sweeps from the hand to the tip and each swing can 
 
 Heavy adds 4 damage. With the sword it makes a wide sweep. Press Heavy in midair to plunge and hit nearby enemies on landing, refreshing the dash. Parry a skeleton shot to open a 0.76-second window for a riposte worth 6 extra damage.
 
+A Grave Glaive stands to the right of the entrance at depths 1, 4 and 9. Take it to trade attack speed for reach. The combination opens with a long thrust, then a sweep, then a spinning finisher for 4, 4 and 7 base damage. Weapon pickups replace the weapon in hand.
+
 The Iron Sword cuts twice for 3 damage, then brings down a 6-damage overhead strike. Start an attack during a dash for 3 extra damage. Finish a regular enemy with a heavy or dash attack to refresh the dash. The Ice Hammer in the east passages of depths 5 and 8 replaces the current weapon. Its 8.5-damage slam takes 0.56 seconds per cycle and freezes surviving ordinary ground foes for 1.55 seconds.
 
 | Enemy | HP | Gold | Tactic |
 | --- | --- | --- | --- |
-| Skeleton | 7 | 12 | Step off its sight line or start a swing within 115 ms before contact to deflect the shot and recover your dash. |
+| Skeleton archer | 7 | 12 | Step off its sight line or start a swing within 115 ms before contact to deflect the shot and recover your dash. |
+| Reaper | 8 | 17 | Sidestep the approach, then jump the wide slash or interrupt it. |
+| Shield bearer | 13 | 24 | Frontal light hits deal 1 damage. Flank, break guard with Heavy or dash past the thrust and strike during recovery. |
 | Zombie | 9 | 10 | Step aside during the wind-up. A heavy attack can interrupt its lunge. |
 | Sludge | 8 | 11 | Leave the pool and finish the two smaller blobs. Jump or dash to avoid the poison. |
 | Ash Wraith | 15 | 29 | Watch your flank. It takes 0.3 seconds to materialize after a blink. Turn and strike before it rakes you. |
@@ -117,11 +127,15 @@ Based on [Cask & Catacomb](https://github.com/ziemniaki/cask-and-catacomb/tree/5
 
 The original optional tower becomes three compulsory encounters. Each relic also restores up to four HP. The Reliquary fills 13 HP and adds one sword damage. Routes are authored, with moving platforms and rotating hazards. Combat and progression are separate from the original game's saves and rankings.
 
+## Sound
+
+The score keeps the original tempo, bass, bells and Tavern phrase. A double-strung synthesized harpsichord picks out the melody and answers the dungeon bass, leaving every fourth bar free. Metal, bone, body impacts, loose silver and plucked strings use five cached mono buffers with short room reflections.
+
 ## Development
 
 Serve this directory with `python3 -m http.server` and open http://localhost:8000. Opening the file directly skips the generated stone, cloth and steel textures in vault.jpg, the four floor materials in depths.jpg and the Tavern and crypt surfaces in chapel.jpg. WebGL is preferred. A lower-resolution CPU renderer takes over if WebGL fails to initialize. No build step or external runtime requests. GitHub Pages serves main at the root. Three.js r160 is vendored under the MIT license (THREE-LICENSE.txt).
 
-Run **node test.cjs** from this directory. The tests cover airborne portal entry, locked gates, lanterns, the four new routes, all five broken bridges, pit recovery, the Tavern rescue, Wraith blinks, Minotaur stuns, column landings, mobile camera framing, all bell jumps, combat timing, projectile return, casks and vents. The campaign test drives the actual simulation through all stages without teleporting the character, verifies the bounty and relics, then checks dash, pause, death and replay. It uses a stub renderer. Check rendering and multi-touch separately on a browser.
+Run **node test.cjs** from this directory. The tests cover melee skeletons, the glaive, Vault tile separation, the six archer runs, airborne portal entry, locked gates, lanterns, the four new routes, all five broken bridges, pit recovery, the Tavern rescue, Wraith blinks, Minotaur stuns, column landings, mobile camera framing, all bell jumps, combat timing, projectile return, casks and vents. The campaign test drives the actual simulation through all stages without teleporting the character, verifies the bounty and relics, then checks dash, pause, death and replay. It uses a stub renderer. Check rendering and multi-touch separately on a browser.
 
 World geometry, character rigs, level layout, encounters, physics, audio and input live in game.js. The responsive HUD is in index.html.
 

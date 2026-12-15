@@ -698,3 +698,99 @@ load(0);
 display();
 check(!lantern && torch.distance < 8 && !beltLight.visible);
 console.log("All lanterns, dash recharge, annexes and arenas passed");
+for (const [kind, cost] of [
+  ["reaper", 2],
+  ["guard", 3],
+]) {
+  const rival = fixture(kind);
+  rival.cd = 0;
+  step(0.01);
+  check(rival.warn && rival.wind > 0);
+  display();
+  advance(90);
+  check(health === 12 - cost && rival.recovery > 0);
+  const miss = fixture(kind);
+  miss.cd = 0;
+  step(0.01);
+  p.x = 3.55;
+  advance(90);
+  check(health === 12);
+}
+const sentryTest = fixture("guard");
+function straightHit(e, heavy) {
+  const point = e.a.position.clone();
+  point.y++;
+  contact({ hit: new Set(), heavy, aim: pi }, new T.Vector3(0, 1, 0), point);
+}
+straightHit(sentryTest, false);
+check(sentryTest.hp === 12);
+straightHit(sentryTest, true);
+check(sentryTest.hp === 9 && sentryTest.recovery > 0);
+advance(28);
+check(sentryTest.a.position.z < -2.72);
+console.log("Melee skeleton attacks, evasion, shield and knockback passed");
+load(1);
+const poleItem = loot.find((l) => l.kind === "glaive");
+p.copy(poleItem.a.position);
+p.y = 0;
+advance(2);
+check(glaive && pole.visible && !hero.blade.visible);
+const farTarget = fixture("z");
+farTarget.a.position.z = -3.7;
+farTarget.freeze = 5;
+attackQueue = 0.17;
+advance(18);
+check(pending.glaive && pending.thrust && farTarget.hp === 5);
+advance(20);
+attackQueue = 0.17;
+step(0.01);
+check(pending.glaive && !pending.thrust);
+advance(39);
+attackQueue = 0.17;
+step(0.01);
+check(pending.spin && pending.finisher);
+menu("pause");
+$("retry").onclick();
+check(!glaive && !pole.visible);
+console.log("Glaive pickup, long thrust, sweep, spin and restart passed");
+for (let n of Object.keys(runs)) {
+  load(+n);
+  const road = platforms.filter((q) => q.runway);
+  check(
+    road.filter((q) => q.save).length === 2 &&
+      enemies.some((e) => e.kind === "s" && e.q.runway),
+  );
+  const bank = road.find((q) => q.save);
+  p.set(bank.x, bank.y, bank.z);
+  floor = bank;
+  health = 12;
+  advance(2);
+  check(checkpoint === bank);
+  p.z -= tile * 2;
+  floor = null;
+  p.y = -3.5;
+  vy = -10;
+  advance(70);
+  check(health === 10 && floor === bank);
+}
+console.log("Six archer runs, drops and checkpoint returns passed");
+// Confirm a single visible cap across each Vault pier. Compare the rendered
+// instance transforms, including the scale applied to the pier parent.
+load(2);
+world.updateMatrixWorld(true);
+for (const q of platforms.filter((q) => q.type === "pier")) {
+  let tops = [];
+  q.a.traverse((o) => {
+    if (!o.isInstancedMesh || o.geometry !== cube) return;
+    for (let i = 0; i < o.count; i++) {
+      let m = new T.Matrix4();
+      o.getMatrixAt(i, m);
+      m.premultiply(o.matrixWorld);
+      const e = m.elements;
+      if (abs(e[0]) > 4 && abs(e[10]) > 4) tops.push(e[13] + abs(e[5]) / 2);
+    }
+  });
+  tops.sort((a, b) => b - a);
+  check(abs(tops[0] - q.y) < 0.001 && tops[0] - tops[1] > 0.02);
+}
+console.log("Vault pier caps are separated from the masonry");

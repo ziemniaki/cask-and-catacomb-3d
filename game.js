@@ -100,6 +100,11 @@ const inlay = 0x9c6639,
   carpet = 0x491321;
 surfaces.push([city], [falls], [dial], [crest], [inlay], [carpet]);
 let beltLight;
+const crown = 0xdb9a32,
+  quay = 0x284944,
+  plank = 0x493a2b,
+  escutcheon = 0x6a7446;
+surfaces.push([crown], [quay], [plank], [escutcheon]);
 const skins = new Map(),
   swatches = [];
 function finishMaterial(c, lit) {
@@ -117,7 +122,10 @@ function finishMaterial(c, lit) {
   return mat;
 }
 function skin(mat, c, id) {
-  const inset = id >= 36;
+  // The carpet and clock inlay reuse tiles 34 and 35. New texture
+  // ids after these two material aliases start at atlas offset 36.
+  const inset = id === 36 || id === 37;
+  if (id >= 38) id -= 2;
   if (inset) id -= 2;
   if (!swatches[id]) return;
   mat.map = swatches[id].map;
@@ -156,7 +164,19 @@ function skin(mat, c, id) {
       );
     }
   }
-  if (id >= 32) {
+  if (id === 36 || id === 39) {
+    mat.emissiveMap = mat.map;
+    mat.emissive.setHex(id === 36 ? 0xffdc89 : 0x938974);
+    mat.shininess = 19;
+    mat.specular.setHex(0xd8bc80);
+  }
+  if (id === 37 || id === 38) {
+    mat.specular.setHex(0x899e99);
+    mat.shininess = 12;
+    mat.emissiveMap = mat.map;
+    mat.emissive.setHex(0x486465);
+  }
+  if (id >= 32 && id < 36) {
     mat.color.setHex(0x858585);
     mat.emissiveMap = mat.map;
     mat.emissive.setHex(id === 35 ? 0xb59983 : 0xfff9ef);
@@ -185,6 +205,7 @@ if (typeof Image !== "undefined" && location.protocol !== "file:") {
     "dead.jpg",
     "underworld.jpg",
     "city.jpg",
+    "mint.jpg",
   ].entries()) {
     const atlas = new Image();
     atlas.onload = () => {
@@ -209,7 +230,7 @@ if (typeof Image !== "undefined" && location.protocol !== "file:") {
         const map = new T.CanvasTexture(cn);
         map.colorSpace = T.SRGBColorSpace;
         map.anisotropy = 2;
-        swatches[(slot === 5 ? 32 : slot * 4) + i] = {
+        swatches[(slot >= 5 ? 32 + 4 * (slot - 5) : slot * 4) + i] = {
           map,
           pixels: cx.getImageData(0, 0, res, res).data,
         };
@@ -249,6 +270,7 @@ function mesh(g, shape, c, x, y, z, w = 1, h = w, d = w, lit = true) {
   let key = c + "_" + lit;
   if (!mats.has(key)) mats.set(key, finishMaterial(c, lit));
   let a = new T.Mesh(shape, mats.get(key));
+  a.material.onBeforeCompile = radialFog;
   a.position.set(x, y, z);
   a.scale.set(w, h, d);
   g.add(a);
@@ -259,7 +281,7 @@ const box = (g, ...p) => mesh(g, cube, ...p),
   cyl = (g, ...p) => mesh(g, tube, ...p),
   tip = (g, ...p) => mesh(g, cone, ...p);
 // Batch stationary props by geometry and surface.
-function batch(g) {
+function batch(g, split = false) {
   let bins = new Map();
   g.updateWorldMatrix(true, true);
   let inv = g.matrixWorld.clone().invert();
@@ -270,16 +292,30 @@ function batch(g) {
     bins.get(k).push(o);
   });
   g.clear();
-  for (let items of bins.values()) {
-    let a = new T.InstancedMesh(
-      items[0].geometry,
-      items[0].material,
-      items.length,
-    );
-    items.forEach((v, i) =>
-      a.setMatrixAt(i, new T.Matrix4().multiplyMatrices(inv, v.matrixWorld)),
-    );
-    g.add(a);
+  // Split large scenery batches along the hall so invisible reaches
+  // don't send their entire geometry through the mobile vertex shader.
+  for (let bin of bins.values()) {
+    const sections = new Map();
+    for (let o of bin) {
+      const section =
+        split && bin.length >= 16
+          ? Math.floor((o.matrixWorld.elements[14] + 12) / 28)
+          : null;
+      if (!sections.has(section)) sections.set(section, []);
+      sections.get(section).push(o);
+    }
+    for (let [section, items] of sections) {
+      let a = new T.InstancedMesh(
+        items[0].geometry,
+        items[0].material,
+        items.length,
+      );
+      items.forEach((v, i) =>
+        a.setMatrixAt(i, new T.Matrix4().multiplyMatrices(inv, v.matrixWorld)),
+      );
+      if (section !== null) a.userData.sliceZ = section * 28 + 2;
+      g.add(a);
+    }
   }
 }
 // Armoured wardens use a separate heavy rig.
@@ -909,15 +945,23 @@ function pose(dt, preview = false) {
   let runPhase = (stride / (2 * pi)) % 1;
   const idle = (time * 0.64) % 1;
   if (move && t < 1) {
-    let clip = move.spin
-      ? "spin"
-      : move.vertical
-        ? "chop"
-        : move.neck || move.burst
-          ? "stab"
-          : move.side > 0
-            ? "cut"
-            : "back";
+    let clip = move.glaive
+      ? move.spin
+        ? "spin"
+        : move.thrust
+          ? "lance"
+          : "sweep"
+      : move.finisher
+        ? "vault"
+        : move.spin
+          ? "spin"
+          : move.vertical
+            ? "chop"
+            : move.neck || move.burst
+              ? "stab"
+              : move.side > 0
+                ? "cut"
+                : "back";
     let a = move.wind,
       b = move.cut;
     let phase =
@@ -993,6 +1037,13 @@ function weaponPose(move, t, pace, preview) {
       : move.neck
         ? 0.085
         : move.side * 0.34 * sweep + 0.08;
+    if (move.thrust) {
+      yaw = 0.12 - 0.24 * f;
+      pitch = 0.12 - 0.23 * f;
+    } else if (!move.vertical && !move.neck && !move.spin) {
+      pitch = move.side === 1 ? -0.54 + 0.86 * f : 0.55 - 1.11 * f;
+      yaw = move.side * sweep * (move.glaive ? 1.81 : 1.55);
+    }
     const q = new T.Quaternion().setFromEuler(
       new T.Euler(pitch, yaw, 0.35 * sweep, "YXZ"),
     );
@@ -1002,6 +1053,10 @@ function weaponPose(move, t, pace, preview) {
     );
     if (move.neck) ghost.scale.y = 0.74 + 1.77 * sin(f * pi);
   } else if (plunge && !preview) blade.rotation.set(1.48, 0.2, 0);
+  pole.quaternion.copy(blade.quaternion);
+  pole.position.z = move?.thrust
+    ? 0.49 * sin(pi * smooth((t - move.wind) / (move.cut - move.wind)))
+    : 0;
   glacier.quaternion.copy(blade.quaternion);
   ghost.quaternion
     .copy(blade.quaternion)
@@ -1423,6 +1478,148 @@ function maul(g) {
   }
   mesh(g, gem, 0x63c7e9, 0, 0, 1.86, 0.51, 0.51, 0.69, false);
 }
+function longblade(a) {
+  cyl(a, oak, 0, 0, 0.92, 0.087, 3.54).rotation.x = pi / 2;
+  for (let z of [-0.84, -0.59, 0.23, 1.92, 2.38, 2.51])
+    cyl(a, brass, 0, 0, z, 0.15, 0.13).rotation.x = pi / 2;
+  mesh(a, gem, steel, 0, 0, -0.96, 0.21, 0.21, 0.43);
+  mesh(a, gem, steel, 0.067, 0, 2.93, 0.48, 0.12, 1.22).rotation.y = 0.17;
+  mesh(a, gem, brass, -0.126, 0, 2.66, 0.25, 0.13, 0.68).rotation.y = -0.63;
+  box(a, hide, 0.07, 0, 2.36, 0.42, 0.055, 0.128).rotation.y = -0.49;
+  batch(a);
+}
+const pole = group(hero.hand);
+longblade(pole);
+pole.visible = false;
+let glaive = false;
+function sentry(e) {
+  const guard = e.kind === "guard";
+  e.melee = true;
+  e.lunge = 0;
+  e.stance = guard ? 0.62 : 0.32;
+  e.recovery = 0;
+  const a = (e.arm = group(e.model.root));
+  if (guard) {
+    cyl(a, oak, 0, 0, 0.66, 0.073, 3).rotation.x = pi / 2;
+    mesh(a, gem, steel, 0, 0, 2.39, 0.24, 0.093, 0.88);
+    cyl(a, brass, 0, 0, 2.03, 0.14, 0.133).rotation.x = pi / 2;
+    const buckler = (e.shield = group(e.model.root));
+    box(buckler, brass, 0, 0, 0.1, 0.91, 1.24, 0.155);
+    box(buckler, escutcheon, 0, 0, 0.19, 0.83, 1.16, 0.045);
+    mesh(buckler, gem, brass, 0, -0.62, 0.11, 0.86, 0.54, 0.11);
+    batch(buckler);
+  } else {
+    cyl(a, hide, 0, 0, 0, 0.098, 0.53).rotation.x = pi / 2;
+    box(a, brass, 0, 0, 0.21, 0.55, 0.073, 0.092);
+    mesh(a, gem, steel, 0, 0, 0.95, 0.227, 0.072, 1.81).rotation.y = -0.12;
+    box(a, steel, -0.06, 0, 0.69, 0.172, 0.051, 0.96).rotation.y = -0.12;
+    mesh(a, gem, brass, 0, 0, -0.27, 0.14, 0.14, 0.21);
+  }
+  batch(a);
+}
+function bladeAI(e, dt, b, d, seen) {
+  const guard = e.kind === "guard";
+  e.recovery = max(0, e.recovery - dt);
+  if (e.wind > 0) {
+    e.wind -= dt;
+    if (e.wind <= 0) {
+      world.remove(e.warn);
+      e.warn = null;
+      e.lunge = guard ? 0.2 : 0.24;
+      e.spent = false;
+      noiseSweep(guard ? 1300 : 2050, 230, 0.22, 0.115);
+    }
+    return;
+  }
+  if (e.lunge > 0) {
+    e.lunge -= dt;
+    const step = guard ? 3.5 : 5.8;
+    walkFoe(e, b.x + e.ax * step * dt, b.z + e.az * step * dt);
+    const along = (p.x - b.x) * e.ax + (p.z - b.z) * e.az,
+      across = (p.x - b.x) * e.az - (p.z - b.z) * e.ax;
+    if (
+      !e.spent &&
+      seen &&
+      abs(p.y - b.y) < 1.17 &&
+      along > -0.18 &&
+      (guard ? abs(across) < 0.55 && along < 2.94 : d < 2.16)
+    ) {
+      e.spent = true;
+      perfect();
+      hurt(guard ? 3 : 2);
+    }
+    if (e.lunge <= 0) {
+      e.cd = guard ? 1.39 : 0.95;
+      e.recovery = guard ? 0.91 : 0.49;
+    }
+    return;
+  }
+  if (e.recovery > 0 || !seen) return;
+  let x = (p.x - b.x) / (d || 1),
+    z = (p.z - b.z) / (d || 1);
+  e.a.rotation.y = Math.atan2(x, z);
+  const pace = guard ? 1.54 : 3.58,
+    side = guard ? 0 : 1.55 * sin(e.phase * 1.1);
+  if (d > (guard ? 2.54 : 1.43))
+    walkFoe(
+      e,
+      b.x + (x * pace + z * side) * dt,
+      b.z + (z * pace - x * side) * dt,
+    );
+  if (
+    climbAfter(e) ||
+    abs(b.y - p.y) > 1.16 ||
+    e.cd > 0 ||
+    d > (guard ? 3.56 : 2.86)
+  )
+    return;
+  e.ax = x;
+  e.az = z;
+  e.wind = e.stance;
+  const m = (e.warn = group(world, b.x, b.y + 0.065, b.z));
+  m.rotation.y = e.a.rotation.y;
+  if (guard) box(m, 0xde4821, 0, 0, 1.81, 1.1, 0.035, 3.62, false);
+  else
+    for (let j = -4; j <= 4; j++) {
+      const arc = group(m);
+      arc.rotation.y = j * 0.302;
+      box(arc, 0xb12b1c, 0, 0, 1.43, 0.42, 0.026, 2.8, false);
+    }
+}
+function bladePose(e, m) {
+  const guard = e.kind === "guard",
+    dur = guard ? 0.2 : 0.24;
+  const wind = e.wind > 0 ? 1 - e.wind / e.stance : 0,
+    cut = e.lunge > 0 ? 1 - e.lunge / dur : 0;
+  const recover = clamp(e.recovery / 0.33, 0, 1);
+  if (e.flash <= 0 && e.freeze <= 0) {
+    if (e.wind > 0 || e.lunge > 0 || recover)
+      m.sample(
+        guard ? "pierce" : "reap",
+        e.wind > 0
+          ? 0.34 * wind
+          : e.lunge > 0
+            ? 0.34 + 0.36 * cut
+            : 1 - 0.3 * recover,
+      );
+    else
+      m.sample(gap(e.a.position) < 12 ? "walk" : "idle", (e.phase * 0.28) % 1);
+  }
+  m.socket(e.arm, 0);
+  const arc = e.wind > 0 ? -wind : e.lunge > 0 ? 2 * cut - 1 : recover;
+  e.arm.rotation.set(
+    guard ? -0.08 : -0.39 + 0.35 * arc,
+    guard ? 0.05 : 1.43 * arc,
+    0.11,
+    "YXZ",
+  );
+  if (guard) {
+    m.socket(e.shield, 3);
+    e.shield.rotation.y = 0.33 + wind * 0.82 + recover;
+    e.shield.rotation.z = 0.14 + 0.74 * recover;
+  }
+}
+
 const glacier = group(hero.hand);
 maul(glacier);
 glacier.visible = false;
@@ -1507,6 +1704,7 @@ function trailStep(move, base, tip) {
 function slam(q) {
   p.y = q.y;
   let m = {
+    glaive,
     radial: true,
     finisher: true,
     heavy: true,
@@ -1536,23 +1734,31 @@ function slash(special = false) {
   chain = special ? 0 : chainTime > 0 ? (chain % 3) + 1 : 1;
   chainTime = 0.69;
   const finisher = chain === 3 && !neck && !hammer;
-  const spin = special && !hammer && !neck && !plunge;
+  const spin = (special || (finisher && glaive)) && !hammer && !neck && !plunge;
   const heavy = hammer || finisher || special || counter;
   const vertical = !spin && (hammer || finisher || plunge);
   attack = swingDuration =
-    (burst
-      ? 0.235
-      : special
-        ? hammer
-          ? 0.68
-          : 0.49
-        : hammer
-          ? 0.56
-          : neck
-            ? 0.385
-            : finisher
-              ? 0.36
-              : 0.265) *
+    (glaive
+      ? burst
+        ? 0.26
+        : special
+          ? 0.62
+          : finisher
+            ? 0.51
+            : 0.356
+      : burst
+        ? 0.235
+        : special
+          ? hammer
+            ? 0.68
+            : 0.49
+          : hammer
+            ? 0.56
+            : neck
+              ? 0.385
+              : finisher
+                ? 0.36
+                : 0.265) *
     (rush > 0 ? 0.83 : 1) *
     (relics === 3 ? 0.88 : 1);
   let score = -Infinity;
@@ -1562,7 +1768,7 @@ function slash(special = false) {
       d = gap(b),
       dot = ((b.x - p.x) * lastX + (b.z - p.z) * lastZ) / (d || 1);
     if (
-      d > (neck ? 6.2 : 3.72) ||
+      d > (neck ? 6.2 : glaive ? 4.95 : 3.72) ||
       abs(b.y - p.y) > 2.1 ||
       !clearRay(p, b) ||
       (dot < (d > 1.38 ? 0.3 : -0.07) && d > 0.08)
@@ -1580,6 +1786,13 @@ function slash(special = false) {
       ? Math.atan2(focus.x - p.x, focus.z - p.z)
       : Math.atan2(lastX, lastZ);
   pending = {
+    glaive,
+    thrust:
+      !spin &&
+      !hammer &&
+      !neck &&
+      !vertical &&
+      (burst || counter || (glaive && chain === 1)),
     special,
     vertical,
     finisher,
@@ -1598,8 +1811,9 @@ function slash(special = false) {
   if (counter) riposte = 0;
   if (special) heavyQueue = 0;
   attackQueue = 0;
-  noiseSweep(heavy ? 420 : 940, heavy ? 177 : 340, heavy ? 0.33 : 0.18, 0.14);
-  tone(heavy ? 128 : 251, 42, 0.16, "triangle", 0.11);
+  noiseSweep(heavy ? 1170 : 2120, heavy ? 124 : 241, heavy ? 0.39 : 0.21, 0.24);
+  noiseSweep(heavy ? 440 : 780, 82, heavy ? 0.31 : 0.155, 0.21);
+  strikeSound("iron", heavy ? 0.58 : 0.83 + 0.06 * chain, 0.065);
 }
 function traceStrike() {
   let m = pending;
@@ -1611,12 +1825,18 @@ function traceStrike() {
   }
   if (t < m.wind || t > m.cut + 0.045) return;
   const hand = hero.hand;
-  const weapon = m.hammer ? glacier : m.neck ? ghost : hero.blade;
+  const weapon = m.glaive
+    ? pole
+    : m.hammer
+      ? glacier
+      : m.neck
+        ? ghost
+        : hero.blade;
   let base = hand.getWorldPosition(new T.Vector3()),
     tip = weapon.localToWorld(
       m.neck
         ? new T.Vector3(0, 1.91, 0)
-        : new T.Vector3(0, 0, m.hammer ? 2.01 : 2.16),
+        : new T.Vector3(0, 0, m.glaive ? 3.5 : m.hammer ? 2.01 : 2.16),
     );
   const prev = m.prev || tip;
   const steps = min(9, Math.ceil(prev.distanceTo(tip) / 0.32) + 1);
@@ -1732,7 +1952,17 @@ function contact(m, base, point) {
       continue;
     m.hit.add(e);
     let dmg =
-      (hammer ? 8.5 : neck ? 5.5 : finisher ? 6 : 3) +
+      (m.glaive
+        ? finisher
+          ? 7
+          : 4
+        : hammer
+          ? 8.5
+          : neck
+            ? 5.5
+            : finisher
+              ? 6
+              : 3) +
       (m.special ? 4 : 0) +
       (m.counter ? 6 : 0) +
       (level > 10 ? 1 : 0) +
@@ -1754,19 +1984,44 @@ function contact(m, base, point) {
       dc = 0;
       ring(p, 0xf0cd88, 1.29);
     }
+    const blocked =
+      e.kind === "guard" &&
+      !heavy &&
+      !burst &&
+      !m.reflected &&
+      e.recovery <= 0 &&
+      e.lunge <= 0 &&
+      (p.x - b.x) * sin(e.a.rotation.y) + (p.z - b.z) * cos(e.a.rotation.y) >
+        0.36 * d;
+    if (blocked) {
+      dmg = 1;
+      say("Shield • Heavy or flank");
+    }
     if (e.beast && hammer) e.freeze = 0.7;
     if (e.beast === "bull" && e.state === "stunned") dmg *= 2;
     e.hp -= dmg * (e.boss && e.cd < 0 ? 1.5 : 1);
-    e.flash = heavy ? 0.23 : 0.155;
+    e.flash = blocked ? 0.025 : heavy ? 0.23 : 0.155;
     let x = (b.x - p.x) / (d || 1),
       z = (b.z - p.z) / (d || 1);
-    e.recoil = { x, z, speed: heavy ? 15 : burst ? 10 : 4.7 };
+    e.recoil = {
+      x,
+      z,
+      speed: blocked ? 1 : heavy ? 22 : burst ? 17 : m.glaive ? 10 : 6.4,
+    };
     if (e.kind) {
-      if (heavy || burst) e.lunge = 0;
+      if (heavy || burst || (e.melee && !blocked)) e.lunge = 0;
+      if (e.melee && !blocked) {
+        e.recovery = heavy ? 0.64 : 0.23;
+        e.cd = max(e.cd, e.recovery + 0.1);
+      }
+      if (blocked && e.wind > 0) e.recoil.speed = 0;
       if (hammer) e.freeze = 1.55;
       if (e.warn && !heavy && !burst && e.hp > 0 && e.kind === "z")
         e.recoil.speed = 0;
-      if (e.warn && (heavy || burst || e.hp <= 0 || e.kind === "s")) {
+      if (
+        e.warn &&
+        (heavy || burst || e.hp <= 0 || e.kind === "s" || (e.melee && !blocked))
+      ) {
         world.remove(e.warn);
         e.warn = null;
         e.wind = 0;
@@ -1774,7 +2029,7 @@ function contact(m, base, point) {
       }
     }
     const kill = e.hp <= 0;
-    impact(e, b, heavy, kill, m);
+    impact(e, b, heavy, kill, m, blocked);
     if (!kill) continue;
     enemies.splice(enemies.indexOf(e), 1);
     if (e.mark) world.remove(e.mark);
@@ -1870,7 +2125,7 @@ function platform(x, y, z, w, d, type = "stone") {
         d * 0.41,
       );
   }
-  box(a, wood ? gold : 0x817460, 0, -0.31, 0, w + 0.09, 0.12, d + 0.09);
+  box(a, wood ? gold : 0x817460, 0, -0.31, 0, w - 0.014, 0.12, d - 0.014);
   if (level === 0 || level === 13) {
     let cols = Math.ceil(w / 4.5),
       rows = Math.ceil(d / 4.5);
@@ -1897,7 +2152,14 @@ function platform(x, y, z, w, d, type = "stone") {
         const mark =
           surface !== 0 ||
           (Math.round(x / 4.4) + Math.round(z / 4.4) + i + j) % 3 === 0;
-        let c = mark ? paving[surface] : 0x797473;
+        let c =
+          level === 2
+            ? type === "crypt" && (Math.abs(x) > 6 || q.annex || z < -65)
+              ? plank
+              : quay
+            : mark
+              ? paving[surface]
+              : 0x797473;
         const slab = box(
           a,
           c,
@@ -1908,7 +2170,8 @@ function platform(x, y, z, w, d, type = "stone") {
           0.22,
           d / rows - 0.026,
         );
-        slab.rotation.y = ((i + j + Math.round(z / tile)) % 2) * pi;
+        if (level !== 2)
+          slab.rotation.y = ((i + j + Math.round(z / tile)) % 2) * pi;
       }
     return q;
   }
@@ -1953,22 +2216,7 @@ function pickup(q, kind = "coin", dx = 0, dz = 0) {
     cyl(a, gold, 0, -0.51, 0, 0.34, 0.106);
     mesh(a, hoop, 0xe4b879, 0, 0, 0, 1.01, 1.55, 0.53);
   } else if (kind === "coin") {
-    cyl(a, 0xffb33e, 0, 0, 0, 0.584, 0.118, 0.584, false).rotation.x = pi / 2;
-    for (let side of [-1, 1]) {
-      cyl(
-        a,
-        0x914318,
-        0,
-        0,
-        0.062 * side,
-        0.462,
-        0.02,
-        0.462,
-        false,
-      ).rotation.x = pi / 2;
-      mesh(a, gem, 0xffec99, 0, 0, 0.086 * side, 0.237, 0.41, 0.084, false);
-      mesh(a, hoop, 0xffd975, 0, 0, 0.075 * side, 0.495, 0.495, 0.57, false);
-    }
+    cyl(a, crown, 0, 0, 0, 0.71, 0.084, 0.71).rotation.x = pi / 2;
   } else if (kind === "wing") {
     mesh(a, hoop, 0xe4b879, 0, 0, 0, 0.66, 0.66, 1, false);
     mesh(a, gem, 0xffdb66, 0, 0, 0, 0.291, 0.72, 0.24, false);
@@ -2207,7 +2455,7 @@ function perfect() {
   riposte = 0.76;
   hitStop = 0.04;
   ring(p, 0xffdfa1, 2);
-  tone(528, 1584, 0.24);
+  strikeSound("iron", 1.49, 0.43);
 }
 function hitChain() {
   streak = tempo > 0 ? streak + 1 : 1;
@@ -2217,7 +2465,8 @@ function hitChain() {
     dc = 0;
     boost = 1;
     ring(p, 0xdf3022, 2.1);
-    tone(136, 654, 0.23);
+    strikeSound("jack", 0.667, 0.16);
+    strikeSound("iron", 0.63, 0.22, 0.033);
   }
 }
 let blocks = [],
@@ -2268,7 +2517,9 @@ function wall(x, z, seal) {
       );
     }
 
-  for (let y of [0.23, 3.8, 4.14]) box(a, 0x5c544e, 0, y, 0, 4.48, 0.21, 4.48);
+  // Keep the coping below the cap even after rescaling a low pier.
+  for (let y of [0.23, 3.8, seal ? 4.14 : 4.03])
+    box(a, 0x5c544e, 0, y, 0, 4.39, 0.21, 4.39);
   for (let s of [-1, 1]) {
     box(a, 0x292628, s * 1.88, 1.8, 2.22, 0.28, 3.6, 0.22);
     if (seal) tip(a, ink, s * 1.88, 4.53, 1.84, 0.32, 0.94);
@@ -2320,7 +2571,16 @@ function wall(x, z, seal) {
     box(a, 0x99805b, 0, 3.1, 2.36, 0.84, 0.1, 0.07);
   }
   if (!seal) {
-    box(a, paving[districts[level]], 0, 4.19, 0, tile, 0.11, tile);
+    box(
+      a,
+      level === 2 ? quay : paving[districts[level]],
+      0,
+      4.19,
+      0,
+      tile,
+      0.11,
+      tile,
+    );
     for (const side of [-1, 1]) {
       box(a, 0xce995a, 0, 4.24, 2.14 * side, 4.4, 0.046, 0.09, false);
       box(a, 0xce995a, 2.14 * side, 4.24, 0, 0.09, 0.046, 4.4, false);
@@ -2688,9 +2948,9 @@ function depths() {
         x * 8,
         pitY,
         12 - j * 8,
-        8.005,
+        8,
         1,
-        8.005,
+        8,
       );
       a.rotation.y = ((x + j) % 2) * pi;
     }
@@ -3110,6 +3370,75 @@ function annex(n, edge) {
   return edge - rows.length * tile;
 }
 
+// Two-tile run-ups let the runner reach sprint speed. Single-tile gaps
+// always have a straight takeoff. Side galleries give archers a crossfire.
+const runs = {
+  1: ["The Bell Road", [0, 0, 0]],
+  3: ["Vesper’s Viaduct", [0, -1, -1, 0]],
+  6: ["The Scalding Mile", [0, 1, 1, 0, -1, 0]],
+  8: ["Furnace Draft", [0, -1, 0, 1, 0]],
+  11: ["The Flood Gates", [0, 1, 0, -1, -1, 0]],
+  12: ["The King’s Flight", [0, -1, -1, 0, 1, 1, 0]],
+};
+function gauntlet(n, edge) {
+  if (!runs[n]) return edge;
+  const [name, lanes] = runs[n];
+  let prev = 0;
+  for (let i = 0; i < lanes.length; i++) {
+    const j = lanes[i],
+      last = i === lanes.length - 1;
+    const y = (n === 8 || n === 12) && i % 3 === 1 ? 1.08 : 0;
+    for (let col = Math.min(j, prev); col <= Math.max(j, prev); col++) {
+      for (let step = 0; step < 2; step++) {
+        let q = platform(
+          col * tile,
+          y,
+          edge - (step + 0.5) * tile,
+          tile,
+          tile,
+          "crypt",
+        );
+        q.runway = name;
+        q.crossing = true;
+        if (step === 0 && col === prev) {
+          if (!i || i === Math.floor(lanes.length / 2)) {
+            q.save = true;
+            if (!i) place(q.x, q.y, q.z, 3, name + " • Run between volleys");
+            else if (n !== 1) pickup(q, "heal", 0.6, 0);
+          }
+          if (i) pickup(q, "coin", 0, 1.3);
+        }
+        if (step === 1 && col === j && !last) {
+          for (let k = 0; k < 3; k++) {
+            pickup(q, "coin", 0, -1.7 - k * 1.35);
+            loot.at(-1).lift = [0.38, 1.38, 1.78][k];
+          }
+          for (let s of [-1, 1])
+            box(stat, brass, q.x + s * 1.97, y + 0.025, q.z, 0.117, 0.05, tile);
+        }
+      }
+    }
+    if ((i % 2 === 1 || (n === 8 && i === 2)) && (!last || n === 3)) {
+      let side = i % 4 === 1 ? -1 : 1;
+      if (prev || j) side = -Math.sign(prev || j);
+      const post = platform(
+        side * (prev === j && j ? 1 : 2) * tile,
+        y + 1.08,
+        edge - tile / 2,
+        tile,
+        tile,
+        "crypt",
+      );
+      post.runway = name;
+      spawnFoe(post, "s");
+      pickup(post, "diamond", 0, -1.4);
+    }
+    prev = j;
+    edge -= tile * (last ? 2 : 3);
+  }
+  return edge;
+}
+
 function buildDepth(n, duel) {
   let rows = plans[n];
   for (let i = 0; i < rows.length; i++)
@@ -3184,7 +3513,10 @@ function buildDepth(n, duel) {
       if (ch === "." && rand() < 0.09) pickup(q, "coin");
       if (ch === "m") pickup(q, "coin");
     }
-  const edge = annex(n, brokenCrossing(n, -4 - rows.length * tile));
+  const edge = gauntlet(
+    n,
+    annex(n, brokenCrossing(n, -4 - rows.length * tile)),
+  );
   const d = duel
     ? n === 6
       ? 26
@@ -3303,7 +3635,14 @@ function objective() {
   if (enemies.some((e) => e.boss)) return [goal, ""];
   return [door.position, ""];
 }
-const foeStats = { s: [7, 12], z: [9, 10], p: [8, 11], mini: [2, 0] };
+const foeStats = {
+  guard: [13, 24],
+  reaper: [8, 17],
+  s: [7, 12],
+  z: [9, 10],
+  p: [8, 11],
+  mini: [2, 0],
+};
 function spawnFoe(q, kind, ward = false, x = q.x, z = q.z) {
   const a = group(world, x, q.y, z),
     core = group(a);
@@ -3397,16 +3736,19 @@ function spawnFoe(q, kind, ward = false, x = q.x, z = q.z) {
       }
     } else a.scale.setScalar(0.54);
   } else {
-    e.model = actor(a, kind);
+    e.model = actor(a, kind === "guard" || kind === "reaper" ? "s" : kind);
     if (kind === "z") {
       e.model.root.scale.set(0.98, 1.095, 0.92);
       e.model.root.rotation.x = 0.24;
     } else {
-      e.bow = group(e.model.root);
-      for (const side of [-1, 1]) {
-        cyl(e.bow, oak, 0, side * 0.28, -0.038, 0.052, 0.63).rotation.x =
-          -side * 0.36;
-        cyl(e.bow, 0x92806c, 0, side * 0.294, -0.164, 0.012, 0.59);
+      if (kind !== "s") sentry(e);
+      else {
+        e.bow = group(e.model.root);
+        for (const side of [-1, 1]) {
+          cyl(e.bow, oak, 0, side * 0.28, -0.038, 0.052, 0.63).rotation.x =
+            -side * 0.36;
+          cyl(e.bow, 0x92806c, 0, side * 0.294, -0.164, 0.012, 0.59);
+        }
       }
     }
   }
@@ -3439,7 +3781,7 @@ function climbAfter(e) {
     !floor ||
     floor.type !== "crypt" ||
     e.q.type !== "crypt" ||
-    e.kind !== "z" ||
+    (e.kind !== "z" && !e.melee) ||
     e.cd > 0.32
   )
     return false;
@@ -3522,6 +3864,7 @@ function foeStep(e, dt) {
     e.core.position.y = 0.045 * sin(e.phase * 2);
   }
 
+  if (e.melee) return bladeAI(e, dt, b, d, seen);
   if (e.lunge > 0) {
     e.lunge -= dt;
     walkFoe(e, b.x + e.ax * dt * 9, b.z + e.az * dt * 9);
@@ -3565,7 +3908,8 @@ function foeStep(e, dt) {
           slope: e.slope || 0,
           life: 1.55,
         });
-        tone(480, 104, 0.14);
+        strikeSound("bone", 1.52, 0.109);
+        noiseSweep(1800, 390, 0.17, 0.17);
       } else if (e.slime) bile(b);
       else {
         e.lunge = 0.168;
@@ -3673,7 +4017,7 @@ function dangers(dt) {
         pending &&
         m.x * sin(pending.aim) + m.z * cos(pending.aim) < 0
       ) {
-        tone(1150, 600, 0.19);
+        strikeSound("iron", 1.24, 0.39);
         dc = 0;
         riposte = 0.76;
         shock = 0.075;
@@ -3697,6 +4041,40 @@ function dangers(dt) {
       missiles.splice(missiles.indexOf(m), 1);
     }
   }
+}
+
+// Interpolate a view-space displacement, not a scalar per vertex. A big
+// pit quad must still be bright underfoot when its corners are in darkness.
+const originLight = { value: new T.Vector3() };
+function radialFog(shader) {
+  shader.uniforms.runnerWorld = originLight;
+  shader.vertexShader =
+    "uniform vec3 runnerWorld;\nvarying vec3 radiusFromRunner;\n" +
+    shader.vertexShader.replace(
+      "#include <fog_vertex>",
+      `
+  #include <fog_vertex>
+  radiusFromRunner=mvPosition.xyz-(viewMatrix*vec4(runnerWorld,1.)).xyz;
+  `,
+    );
+  shader.fragmentShader =
+    "varying vec3 radiusFromRunner;\n" +
+    shader.fragmentShader.replace(
+      "#include <fog_fragment>",
+      `
+  #ifdef USE_FOG
+  float r=max(0., length(radiusFromRunner)-2.5);
+  float veil=exp(-fogDensity*fogDensity*r*r);
+  gl_FragColor.rgb=mix(fogColor*.19,gl_FragColor.rgb,veil);
+  #endif
+  `,
+    );
+}
+function lightField(root) {
+  root.traverse((o) => {
+    if (o.isMesh && o.material.fog && !o.material.isShaderMaterial)
+      o.material.onBeforeCompile = radialFog;
+  });
 }
 
 function load(n) {
@@ -3823,7 +4201,43 @@ function load(n) {
     door.position.z =
       end.z - (duel ? end.d / 2 - 2.2 : end.d === 15 ? 5.7 : 1.75);
   }
+  if ([1, 4, 9].includes(n)) {
+    pickup(start, "glaive", 3.12, -1.92);
+    const stand = loot.at(-1).a;
+    const haft = group(stand, 0, -0.04, 0);
+    longblade(haft);
+    haft.rotation.x = -1.24;
+    haft.scale.setScalar(0.68);
+    place(
+      0,
+      0,
+      0,
+      1.6,
+      "Grave Glaive on the right • Take it or keep your weapon",
+    );
+  }
   crossingBeasts(n);
+  const patrols = {
+    1: ["reaper"],
+    2: ["guard", "reaper"],
+    3: ["reaper"],
+    4: ["guard"],
+    5: ["reaper", "guard"],
+    6: ["guard"],
+    7: ["reaper"],
+    8: ["guard"],
+    9: ["reaper"],
+    10: ["guard", "reaper"],
+    11: ["reaper"],
+    12: ["guard"],
+  };
+  for (let [i, kind] of (patrols[n] || []).entries()) {
+    const pads = platforms.filter(
+      (q) => q.ch === "." && !q.bell && q.z < -9 && abs(q.x) < 6,
+    );
+    const pad = pads[Math.floor(pads.length * (i ? 0.74 : 0.27))];
+    if (pad) spawnFoe(pad, kind);
+  }
   decorateRoom();
   rafters(n);
   landings = [...fixtures, ...lofts, ...platforms, ...nets];
@@ -3833,7 +4247,8 @@ function load(n) {
   scenery();
   depths();
   illumination(n);
-  batch(stat);
+  batch(stat, true);
+  lightField(scene);
   checkpoint = start;
   respawn();
   $("place").innerHTML =
@@ -4038,6 +4453,132 @@ let audio,
   muted = false,
   beat = 0,
   next = 0;
+// Short, deterministic mono samples. Resonators, release noise and the
+// first reflections are printed once, never synthesized per hit or voice.
+const timbres = new Map();
+function struckSample(id) {
+  if (timbres.has(id)) return timbres.get(id);
+  const rate = 24000,
+    keys = id === "jack",
+    len = keys ? 1.84 : 0.83;
+  const buf = audio.createBuffer(1, Math.floor(rate * len), rate),
+    a = buf.getChannelData(0);
+  let seed = 127;
+  const random = () =>
+    (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2147483648 - 1;
+  function mode(f, v, seconds, start = 0) {
+    const u = Math.exp(-1 / (seconds * rate)),
+      c = 2 * u * cos((2 * pi * f) / rate);
+    let x = 0,
+      y = v * sin((2 * pi * f) / rate);
+    for (
+      let i = Math.round(rate * start),
+        end = min(a.length, i + Math.ceil(rate * seconds * 7));
+      i < end;
+      i++
+    ) {
+      a[i] += y;
+      const z = c * y - u * u * x;
+      x = y;
+      y = z;
+    }
+  }
+  function grit(start, dur, volume, k) {
+    let x = 0,
+      y = 0;
+    for (let i = 0; i < rate * dur; i++) {
+      x += (random() - x) * k;
+      y += (x - y) * k * 0.21;
+      a[Math.floor(start * rate) + i] +=
+        (x - y) * volume * (1 - i / (rate * dur)) ** 3;
+    }
+  }
+  if (keys) {
+    // Two slightly detuned eight-foot strings. The quill plucks at
+    // one-eighth of the speaking length, suppressing every eighth partial.
+    for (let h = 1; h <= 18; h++) {
+      const v = (0.38 * sin((pi * h) / 8)) / h ** 0.87;
+      const f = 220 * h * (1 + 0.000018 * h * h);
+      mode(f, v, 0.54 / (1 + 0.24 * h));
+      mode(f * 1.003, v * 0.54, 0.39 / (1 + 0.22 * h), 0.004);
+    }
+    grit(0, 0.026, 0.29, 0.85);
+    mode(493, 0.064, 0.03);
+    grit(0.52, 0.039, 0.043, 0.47);
+    mode(141, 0.031, 0.034, 0.522);
+  } else if (id === "silver") {
+    for (let [t, k, g] of [
+      [0, 1, 1],
+      [0.039, 0.81, 0.65],
+      [0.102, 1.14, 0.28],
+    ]) {
+      grit(t, 0.029, 0.68 * g, 0.73);
+      for (const [f, v, d] of [
+        [583, 0.14, 0.024],
+        [1464, 0.25, 0.085],
+        [2317, 0.17, 0.13],
+        [3791, 0.11, 0.061],
+        [5718, 0.065, 0.037],
+      ])
+        mode(f * k, v * g, d, t);
+    }
+    grit(0.073, 0.22, 0.46, 0.138);
+  } else if (id === "iron") {
+    grit(0, 0.084, 0.78, 0.85);
+    for (const [f, v, d] of [
+      [135, 0.36, 0.069],
+      [385, 0.21, 0.057],
+      [691, 0.18, 0.176],
+      [1133, 0.12, 0.13],
+      [1997, 0.13, 0.19],
+      [3477, 0.079, 0.13],
+      [4510, 0.052, 0.082],
+    ])
+      mode(f, v, d);
+    grit(0.029, 0.17, 0.51, 0.32);
+  } else if (id === "bone") {
+    for (const [t, f, v] of [
+      [0, 376, 1],
+      [0.021, 620, 0.7],
+      [0.063, 309, 0.61],
+      [0.12, 815, 0.31],
+    ]) {
+      mode(f, 0.48 * v, 0.022, t);
+      mode(f * 2.83, 0.24 * v, 0.013, t);
+      grit(t, 0.061, v, 0.6);
+    }
+  } else {
+    grit(0, 0.13, 1.47, 0.31);
+    grit(0.041, 0.27, 1.32, 0.08);
+    mode(79, 0.56, 0.091);
+    mode(116, 0.38, 0.037);
+    mode(212, 0.31, 0.033, 0.011);
+  }
+  let peak = 0.001;
+  for (let i = 0; i < a.length; i++) {
+    if (i > 1417) a[i] += 0.15 * a[i - 1417];
+    if (i > 2357) a[i] += 0.105 * a[i - 2357];
+    a[i] *= min(1, (a.length - i) / 1700);
+    peak = max(peak, abs(a[i]));
+  }
+  for (let i = 0; i < a.length; i++) a[i] /= peak;
+  timbres.set(id, buf);
+  return buf;
+}
+function strikeSound(id, rate, level, delay = 0) {
+  if (!audio || muted) return;
+  const s = audio.createBufferSource(),
+    g = audio.createGain();
+  s.buffer = struckSample(id);
+  s.playbackRate.value = rate;
+  g.gain.value = level;
+  s.connect(g).connect(master);
+  s.start(audio.currentTime + delay);
+}
+function quill(f, v) {
+  strikeSound("jack", f / 220, v);
+}
+
 function tone(f, to, d = 0.18, type = "sine", v = 0.08) {
   if (!audio || muted) return;
   let o = audio.createOscillator(),
@@ -4064,7 +4605,7 @@ let roll = 0,
   splits = [],
   splitText = "";
 try {
-  let saved = JSON.parse(localStorage.getItem("astral-clock-v7"));
+  let saved = JSON.parse(localStorage.getItem("astral-clock-v8"));
   if (saved) {
     best = saved.best;
     recordSplits = saved.recordSplits;
@@ -4261,10 +4802,12 @@ function haze(x, y, z, color, size, owner) {
   light.position.set(x, y, z);
   world.add(light);
   motion.push((t) => {
-    const d = abs(p.z - z);
+    const d = hypot(p.z - z, p.x - x);
     light.visible = d < 26 && (!owner || owner.parent !== null);
     if (!light.visible) return;
-    m.opacity = clamp(1 - d / 26, 0, 0.81) * (0.83 + 0.08 * sin(t * 9 + x));
+    m.opacity =
+      clamp(1 - d / (lantern ? 24 : 16), 0, 0.81) *
+      (0.83 + 0.08 * sin(t * 9 + x));
     light.scale.setScalar(size * (1 + 0.043 * sin(t * 12 + z)));
   });
 }
@@ -4933,7 +5476,7 @@ function ring(pos, c, radius) {
   a.rotation.x = pi / 2;
   waves.push({ a, radius, life: 0.21 });
 }
-function impact(e, b, heavy, kill, m) {
+function impact(e, b, heavy, kill, m, blocked) {
   const hard = heavy || kill;
   shock = max(shock, kill ? 0.18 : heavy ? 0.129 : 0.058);
   hitStop = max(hitStop, kill ? 0.066 : heavy ? 0.054 : 0.032);
@@ -4942,19 +5485,24 @@ function impact(e, b, heavy, kill, m) {
   glint.position.copy(b);
   glint.position.y += 1.17;
   glint.color.setHex(m.hammer ? 0x69edff : 0xffb665);
-  blood(b, kill ? 17 : 5, e.slime ? 0x9acf37 : e.kind === "s" ? 0xc5b99c : 0);
-  blood(b, hard ? 9 : 4, m.hammer ? 0x8be4ff : 0xffbc68);
-  noiseSweep(
-    e.slime ? 580 : 3600,
-    hard ? 110 : 260,
-    hard ? 0.29 : 0.158,
-    hard ? 0.47 : 0.31,
+  blood(
+    b,
+    kill ? 17 : 5,
+    e.slime ? 0x9acf37 : e.kind === "s" || e.melee ? 0xc5b99c : 0,
   );
-  tone(hard ? 121 : 192, 32, hard ? 0.33 : 0.17, "sine", 0.32);
-  if (!e.slime) {
-    tone(1260, 1045, 0.23, "sine", 0.052);
-    tone(2411, 2341, 0.135, "sine", 0.033);
-  }
+  blood(b, hard ? 9 : 4, m.hammer ? 0x8be4ff : 0xffbc68);
+  const rate = (hard ? 0.81 : 1.04) + 0.075 * sin(time * 31);
+  strikeSound("body", rate, blocked ? 0.14 : hard ? 0.65 : 0.47);
+  if (e.kind === "s" || e.melee)
+    strikeSound("bone", rate, kill ? 0.54 : 0.34, 0.013);
+  if (!e.slime)
+    strikeSound(
+      "iron",
+      rate * (blocked ? 1.31 : 0.93),
+      blocked ? 0.55 : e.boss ? 0.42 : 0.24,
+      0.003,
+    );
+  if (e.slime || e.kind === "z") noiseSweep(1660, 145, 0.23, 0.33);
   if (kill) {
     corpses.push({ a: e.a, dir: e.recoil, life: 0.43, base: b.y, heavy });
     dc = max(0, dc - 0.28);
@@ -5010,7 +5558,8 @@ function aftermath(dt) {
 function effects(dt) {
   aftermath(dt);
   ghost.visible = neck;
-  hero.blade.visible = !neck && !hammer;
+  hero.blade.visible = !neck && !hammer && !glaive;
+  pole.visible = glaive;
   glacier.visible = hammer;
 
   for (let i = splats.length - 1; i >= 0; i--) {
@@ -5040,12 +5589,24 @@ function music() {
       let f = phrase[(beat / 4) % 8];
       tone(f, f * 0.996, 1.28, "triangle", 0.085);
       tone(2.003 * f, 2 * f, 0.72, "sine", 0.049);
+      quill(f, 0.146);
+      if (beat % 16 === 8) strikeSound("jack", (f * 1.5) / 220, 0.075, 0.158);
     }
     if (beat % 16 === 0) tone(73.42, 73.11, 3.2, "sine", 0.16);
     beat++;
     return;
   }
   const root = [36.71, 36.71, 38.89, 34.65][Math.floor(beat / 16) % 4];
+  // Sparse broken chords answer the existing bass. Leave every
+  // fourth bar empty so the percussion and metallic overtones emerge.
+  if (beat % 64 < 48) {
+    const note = { 0: 4, 3: 6, 7: 8, 10: 4.8, 14: 6 }[beat % 16];
+    if (note)
+      quill(
+        root * note * (level > 10 && beat % 16 === 14 ? 2 : 1),
+        beat % 16 === 0 ? 0.104 : 0.082,
+      );
+  }
   if (beat % 8 === 0) {
     tone(root * 2, root * 2, 3.8, "triangle", 0.124);
     tone(root * 3.012, root * 3, 3.34, "sine", 0.056);
@@ -5067,7 +5628,8 @@ function hurt(d) {
   blood(p, 10);
   health = max(0, health - d);
   immune = 1.28;
-  tone(173, 43, 0.35, "sawtooth");
+  strikeSound("body", 0.74, 0.74);
+  strikeSound("bone", 0.63, 0.31, 0.026);
   hud();
   if (!health) menu("lost");
 }
@@ -5776,8 +6338,9 @@ function step(dt) {
       l.kind === "key" ||
       l.kind === "tab"
     )
-      l.a.rotation.y = 0.72 * sin(time * 3.3 + b.z);
-    if (l.kind === "coin") l.a.rotation.z = 0.24 * sin(time * 4 + b.x);
+      l.a.rotation.y =
+        (l.kind === "coin" ? 1.17 : 0.72) * sin(time * 2.52 + b.z);
+    if (l.kind === "coin") l.a.rotation.x = -0.36 + 0.14 * sin(time * 3 + b.x);
     if (l.kind === "diamond") l.a.rotation.x = 0.18 * sin(time * 3);
     if (l.kind === "vault" && (wardens || loot.some((v) => v.kind === "key")))
       continue;
@@ -5786,6 +6349,9 @@ function step(dt) {
     world.remove(l.a);
     loot.splice(loot.indexOf(l), 1);
     if (l.kind === "lantern") {
+      l.a.traverse((o) => {
+        if (o.isInstancedMesh) o.dispose();
+      });
       lantern = true;
       dc = 0;
       ring(b, 0xffbd56, 2);
@@ -5806,7 +6372,15 @@ function step(dt) {
       knell([146.83, 220, 293.66][l.id]);
     } else if (l.kind === "key") {
       say("Brass key • Seal released");
+    } else if (l.kind === "glaive") {
+      l.a.traverse((o) => {
+        if (o.isInstancedMesh) o.dispose();
+      });
+      glaive = true;
+      hammer = neck = false;
+      say("Grave Glaive • Thrust, sweep, spin");
     } else if (l.kind === "hammer") {
+      glaive = false;
       hammer = true;
       neck = false;
       say("Ice Hammer • Frost on impact");
@@ -5820,6 +6394,7 @@ function step(dt) {
       health = min(level > 10 ? 13 : 12, health + 2);
       say("Blood cordial • +2 HP");
     } else if (l.kind === "neck") {
+      glaive = false;
       neck = true;
       hammer = false;
       say("Ghostraffe • Mind the low ceilings.");
@@ -5831,7 +6406,7 @@ function step(dt) {
     } else if (l.kind === "heal") tone(270, 780, 0.31, "sine", 0.11);
     else if (l.kind === "coin") {
       ring(b, light, 0.4);
-      tone(880 * 2 ** (((goldCount / 10) % 5) / 12), 1390, 0.13, "sine", 0.055);
+      strikeSound("silver", 0.91 + 0.036 * ((goldCount / 10) % 5), 0.33);
     } else tone(1250, 1190, 0.24, "sine", 0.032);
   }
   remember(dt);
@@ -5933,7 +6508,7 @@ function menu(state) {
     recordSplits = splits.slice();
     try {
       localStorage.setItem(
-        "astral-clock-v7",
+        "astral-clock-v8",
         JSON.stringify({ best, recordSplits }),
       );
     } catch {}
@@ -5950,9 +6525,9 @@ function menu(state) {
   $("sub").textContent = names[level];
   let record = 0;
   try {
-    record = Number(localStorage.getItem("astral-best-v7")) || 0;
+    record = Number(localStorage.getItem("astral-best-v8")) || 0;
     if (won && goldCount > record)
-      localStorage.setItem("astral-best-v7", (record = goldCount));
+      localStorage.setItem("astral-best-v8", (record = goldCount));
   } catch {}
   $("story").innerHTML =
     (won
@@ -5993,6 +6568,8 @@ function start() {
     hero.blade.visible = true;
     arc.visible = false;
     neck = false;
+    glaive = false;
+    pole.visible = false;
     hammer = false;
     glacier.visible = false;
     pour = 0;
@@ -6159,7 +6736,10 @@ viewport.onlostpointercapture =
     };
 oncontextmenu = (e) => e.preventDefault();
 function display() {
-  scene.fog.density = portrait ? 0.029 : 0.036;
+  originLight.value.copy(p);
+  originLight.value.y += 0.9;
+  scene.fog.density =
+    level === 0 || level === 13 ? 0.056 : lantern ? 0.061 : 0.096;
   for (const animate of motion) animate(time);
   $("memory").hidden = mode !== "play" || whisper <= 0 || !!floor?.bell;
   if (mode === "menu") {
@@ -6216,7 +6796,8 @@ function display() {
     if (tempo > 0 && streak >= 2)
       hint = streak + " hits" + (rush > 0 ? "  •  Blood rush" : "");
     if (riposte > 0) hint = "Riposte  •  Slash";
-    if (floor?.annex) hint = accounts[level][0];
+    if (floor?.runway) hint = floor.runway + " • Keep running";
+    else if (floor?.annex) hint = accounts[level][0];
     else if (floor?.crossing || floor?.bank)
       hint = "Follow the coins • Double jump";
     else if (floor?.loft) hint = "Drop and plunge • Heavy";
@@ -6239,7 +6820,13 @@ function display() {
     if ($("hint").textContent !== hint) $("hint").textContent = hint;
     $("clock").textContent = clock(run) + (best ? "  /  " + clock(best) : "");
     $("gear").textContent =
-      (hammer ? "Ice Hammer" : neck ? "Ghostraffe" : "Iron Sword") +
+      (glaive
+        ? "Grave Glaive"
+        : hammer
+          ? "Ice Hammer"
+          : neck
+            ? "Ghostraffe"
+            : "Iron Sword") +
       (pour === 1 ? " · Black Bile" : pour === 2 ? " · Rage" : "");
     $("dash").style.opacity = dc > 0 ? 0.4 : 1;
   }
@@ -6248,7 +6835,11 @@ function display() {
     q.a.visible = p.y > q.y - 2.28 || q.z < p.z - 5.3;
   }
   // Keep the simulation running beyond the fog, skip rendering distant actors.
-  const sight = portrait ? 54 : 44;
+  const sight = lantern ? 44 : 32;
+  for (const a of stat.children) {
+    const z = a.userData.sliceZ;
+    if (z != null) a.visible = z < p.z + 32 && z > p.z - sight - 21;
+  }
   door.visible = abs(door.position.z - p.z) < sight;
   for (const l of loot)
     l.a.visible =
@@ -6313,7 +6904,7 @@ function display() {
     if (e.freeze <= 0) {
       if (e.flash > 0)
         m.sample(
-          e.kind === "s" ? "hit" : "flinch",
+          e.kind === "s" || e.melee ? "hit" : "flinch",
           clamp(1 - e.flash * 4.5, 0, 1),
         );
       else if (e.kind === "s") {
@@ -6330,7 +6921,7 @@ function display() {
             (e.phase * 0.22) % 1,
           );
         m.socket(e.bow, 0);
-      } else {
+      } else if (!e.melee) {
         m.sample("walk", (e.phase * 0.23) % 1);
         m.sample(
           "claw",
@@ -6344,6 +6935,7 @@ function display() {
         m.root.rotation.x = e.lunge > 0 ? 0.46 : e.wind > 0 ? 0.1 : 0.22;
       }
     }
+    if (e.melee) bladePose(e, m);
     m.deform();
   }
   renderer.render(scene, camera);
@@ -6417,12 +7009,14 @@ function createRenderer() {
         a[j + 1] = h * 0.5 - (x * e[1] + y * e[5] + z * e[9] + e[13]) * iz * f;
         a[j + 2] = iz;
       }
-      const fog = clamp((depth - 10) * 0.021, 0, 0.78);
+
       // One lighting sample per object for the software renderer.
       const m = matrix.elements,
         dx = m[12] - p.x,
         dz = m[14] - p.z,
         dy = m[13] - p.y;
+      const r = Math.max(0, Math.hypot(dx, dz, dy - 0.9) - 2.5);
+      const fog = 1 - Math.exp(-((r * scene.fog.density) ** 2));
       const warm = mat.isMeshBasicMaterial
         ? 0
         : clamp(1 - (dx * dx + dz * dz + dy * dy) / (lantern ? 170 : 55), 0, 1);
@@ -6481,16 +7075,16 @@ function createRenderer() {
               size;
         let k = l * (1 - fog),
           rgb = pack(
-            color.r * k + fog * 26,
-            color.g * k + fog * 19,
-            color.b * k + fog * 25,
+            color.r * k + fog * 9,
+            color.g * k + fog * 6,
+            color.b * k + fog * 10,
           );
         if (geo.userData.rgb) {
           let c = geo.userData.rgb;
           rgb = pack(
-            c[u] * k + fog * 26,
-            c[u + 1] * k + fog * 19,
-            c[u + 2] * k + fog * 25,
+            c[u] * k + fog * 9,
+            c[u + 1] * k + fog * 6,
+            c[u + 2] * k + fog * 10,
           );
         }
         let dz1 = (z1 - z) / area,
@@ -6532,9 +7126,9 @@ function createRenderer() {
                 );
                 const at = 4 * (ty * res + tx);
                 pixels[j] = pack(
-                  tex[at] * k * kr + fog * 26,
-                  tex[at + 1] * k * kg + fog * 19,
-                  tex[at + 2] * k * kb + fog * 25,
+                  tex[at] * k * kr + fog * 9,
+                  tex[at + 1] * k * kg + fog * 6,
+                  tex[at + 2] * k * kb + fog * 10,
                 );
               } else pixels[j] = rgb;
             }

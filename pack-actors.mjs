@@ -146,6 +146,9 @@ for (const [id, file] of [
       : id === "rogue"
         ? {
             guard: "2H_Melee_Idle",
+            lance: "2H_Melee_Attack_Stab",
+            sweep: "2H_Melee_Attack_Slice",
+            vault: "2H_Melee_Attack_Chop",
             idle: "Idle",
             sprint: "Running_B",
             jump: "Jump_Idle",
@@ -161,6 +164,8 @@ for (const [id, file] of [
           }
         : {
             walk: "Walking_D_Skeletons",
+            reap: "1H_Melee_Attack_Slice_Horizontal",
+            pierce: "1H_Melee_Attack_Stab",
             shoot: "1H_Ranged_Shooting",
             hit: "Hit_B",
             idle: "Idle_Combat",
