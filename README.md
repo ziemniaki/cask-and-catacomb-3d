@@ -15,6 +15,10 @@ A single-player, third-person platform adventure. Start at the Tavern, greet Mar
 
 Use your shadow to judge landings. Red floors mark incoming attacks. Jump clear or dash through them, then close in during recovery for 1.5× damage. Walk onto each blue relic to unlock the portal. A fall into a dungeon pit costs 2 HP. Landing on a lower deck is free. Side passages hold optional 500-gold diamonds. The best successful haul stays in this browser.
 
+## The iron teeth
+
+A pressure grate flashes for 440 ms before the spikes rise. Keep running, jump or dash. In Barrel Rot, the Shadow Steps and the Royal Portal, a giant Pallbearer carries a coffin through the court. Its warning circle contracts, then a shockwave travels outwards. Jump over it and strike during recovery for double damage. You can also lure the giant onto a grate to interrupt the slam and stun it. The giant is optional.
+
 ## The archer runs
 
 Follow the skull coins along the Bell Road, Vesper’s Viaduct, the Scalding Mile, Furnace Draft, the Flood Gates and the King’s Flight. These runs at depths 1, 3, 6, 8, 11 and 12 add 25 gaps. Take a running start along the brass strips. You can deflect a shot or dash between volleys. Jump sideways to raid an archer’s perch for a diamond. The start and midpoint of each run are checkpoints.
@@ -131,7 +135,11 @@ The original optional tower becomes three compulsory encounters. Each relic also
 
 The Tavern and Homecoming keep their original theme and synthesis. In the dungeon a Web Audio sequencer plays a local 299 kB sample bank. The previous synth score covers loading and remains available if decoding fails.
 
-A French harpsichord plays four related subjects over a pizzicato cello ground. Flute answers enter two beats later. Running adds tambourine subdivisions and faster keyboard figures. Each duel shifts the flute answer by a different interval and adds a distorted bass drum. Below 42% boss health the tempo rises another 18 BPM, reaching 216 BPM in the third duel. The scheduler looks ahead 119 ms and limits simultaneous sample sources to 36. Coin pickups sit about 11 dB lower than before.
+[Open the Choir Loft](https://ziemniaki.github.io/cask-and-catacomb-3d/?music) to audition the 12 floor movements and three duels. Switch the action while the music plays. New variation reseeds the sequencer at the next section. This uses the same scheduler as the game.
+
+Each movement defines its own scale, metre, ground, lead and answering phrases, bass and percussion. The Ossuary starts with a Phrygian lament. The Smuggler’s Vault rocks in 6/8. The Astral Engine cycles five bass degrees against seven upper steps. The Last Crossing transforms the opening lament into a Dorian sprint. Every two bars the ensemble can move between a solo, a duet, a bass variation or interlocking parts. The sequencer varies the direction, ornaments and scale degrees of the phrases. Running adds subdivisions and a hit streak brings the voices together.
+
+The three duels use distinct drum breaks and dissonant responses. At less than 42% boss health, the sequencer tightens the kicks and accelerates by 18 BPM. A 119 ms lookahead and a 36-source cap bound the scheduler. Separate cached vocal sounds cover the explorer’s gasp, death, monster groans and slime collapse. Skeletons fall in a staggered clatter.
 
 ## Development
 

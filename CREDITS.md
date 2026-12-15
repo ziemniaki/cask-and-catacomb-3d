@@ -53,7 +53,7 @@ The generated atlas `mint.jpg` supplies the crowned skull coin, wet quay slate, 
 
 `consort.mp3` contains edited recordings by Versilian Studios, released under CC0.
 
-- [Versilian Community Sample Library](https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e) — French harpsichord (Harpsi2 Normal, main mic, round robin 1, C2, E2, A♯2, D3, G♯3, C4, E4, A♯4, C5 and C4 release), Tamb1 hit and shake, BDrumNew hit.
+- [Versilian Community Sample Library](https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e) — Flemish harpsichord (HarpsiRH Far round robin 1, Low C2, E2, A♯2, D3, G♯3, C4, E4, A♯4, C5 and High C♯3, E3, D4, G♯4, C5, E5, A♯5, C6), French Harpsi2 C4 main mic release, Tamb1 hit and shake, BDrumNew hit.
 - [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e) — LDFlute non-vibrato sustains C4 and C5 and Cello Section pizzicato C1.
 
-The edits include trimming, fades, mono conversion, gain matching and resampling. A second version of the drum combines saturation with a descending synthesized pitch. The game sequences individual notes at runtime.
+The edits include trimming, fades, mono conversion, gain matching and resampling. The keyboard combines the low and high stops at octave spacing with a 4 ms offset and a brighter attack. A second version of the drum combines saturation with a descending synthesized pitch. The game sequences individual notes at runtime.

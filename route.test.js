@@ -809,13 +809,59 @@ check(
     $("wardTitle").textContent.includes("Grave Warden"),
 );
 console.log("Open approaches and warden tracking OK");
-function measureScore(duel, hpRatio, speed = 0) {
-  const s = { duel, salt: 2, index: 0, at: 0 },
-    voices = new Set();
-  for (let i = 0; i < 64; i++)
+for (const n of [4, 7, 11]) {
+  load(n);
+  const giant = enemies.find((e) => e.porter);
+  check(giant && plates.length >= 3);
+  const plate = plates[0],
+    q = plate.q;
+  p.set(q.x, q.y, q.z);
+  floor = q;
+  immune = dash = 0;
+  health = 12;
+  springPlates(0.1);
+  check(plate.lamp.visible && health === 12);
+  springPlates(0.36);
+  check(health === 11 && plate.rack.scale.y > 1);
+  p.y += 1.3;
+  immune = 0;
+  springPlates(0.1);
+  check(health === 11);
+  floor = null;
+  p.z += 7;
+  springPlates(2);
+  springPlates(0.01);
+  giant.a.position.set(q.x, q.y, q.z);
+  giant.q = q;
+  springPlates(0.01);
+  springPlates(0.46);
+  check(giant.freeze > 1 && giant.exposed > 2);
+  giant.freeze = giant.cd = giant.exposed = 0;
+  const b = giant.a.position;
+  p.copy(b);
+  p.z += 3;
+  porterStep(giant, 0.01, b, 3, true);
+  check(giant.wind > 1 && giant.mark.visible);
+  porterStep(giant, 1.14, b, 3, true);
+  check(giant.wave > 0);
+  if (n !== 4) p.y += 1.2;
+  porterStep(giant, 0.375, b, 3, true);
+  check(health === (n === 4 ? 9 : 11));
+  porterStep(giant, 0.4, b, 3, true);
+  check(!giant.mark.visible && giant.exposed > 1);
+}
+console.log("Plate warning, spike damage, porter stun, wave and jump passed");
+function measureScore(id, hpRatio, speed = 0, salt = 2, surge = false) {
+  const duel = Math.max(0, id - 12),
+    s = { duel, salt, index: 0, at: 0, surge },
+    voices = new Set(),
+    events = [];
+  const N = movements[id][5].length;
+  check(movements[id].slice(5).every((part) => part.length === N));
+  for (let i = 0; i < 16 * N; i++) {
     scoreTick(
       s,
-      duel ? duel * 3 : 1,
+      duel ? duel * 3 : id,
       speed,
       hpRatio,
       (_, at, k, rate, gain, dur) => {
@@ -824,25 +870,34 @@ function measureScore(duel, hpRatio, speed = 0) {
             rate > 0 &&
             gain > 0 &&
             dur > 0 &&
-            Number.isFinite(at),
+            Number.isFinite(at) &&
+            k >= 0 &&
+            k <= 16,
         );
         voices.add(k);
+        events.push([i, k, rate]);
       },
     );
+  }
   check(
     [...voices].some((k) => k < 9) &&
-      voices.has(9) &&
-      (voices.has(10) || voices.has(11)),
+      (voices.has(10) || voices.has(11)) &&
+      voices.has(15) &&
+      voices.has(16) === !!duel,
   );
-  check(
-    [12, 13, 14, 15].every((k) => voices.has(k)) && voices.has(16) === !!duel,
-  );
-  return s.at;
+  return { duration: s.at, pattern: JSON.stringify(events) };
 }
-const calmTime = measureScore(0, 1);
-check(measureScore(0, 1, 1) < calmTime);
-for (let duel = 1; duel <= 3; duel++) {
-  const fullTime = measureScore(duel, 1);
-  check(fullTime < calmTime && measureScore(duel, 0.3) < fullTime);
+const scores = new Set();
+for (let id = 1; id <= 15; id++) {
+  const { duration, pattern } = measureScore(id, 1);
+  scores.add(pattern);
+  check(pattern !== measureScore(id, 1, 0, 391).pattern);
+  if (id <= 12) {
+    check(measureScore(id, 1, 1).duration < duration);
+    check(pattern !== measureScore(id, 1, 0, 2, true).pattern);
+  } else check(measureScore(id, 0.3).duration < duration);
 }
-console.log("Consort voices and duel acceleration OK");
+check(scores.size === 15);
+console.log(
+  "15 movements, instrumentation, procedural variation, combat and tempo passed",
+);

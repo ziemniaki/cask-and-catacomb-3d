@@ -282,14 +282,38 @@
         height: 59px;
       }
       #warden {
-        position:absolute; pointer-events:none; transform:translate(-50%,-100%);
-        padding:3px 12px 4px; background:linear-gradient(90deg,transparent,#160b06ed 13% 87%,transparent);
-        letter-spacing:.075em; font: bold clamp(10px,1.35vw,13px) Georgia,serif;
-        text-transform:uppercase; white-space:nowrap; color:#ffe5a0;
-        text-shadow:0 1px 3px #000,0 0 5px #5f2600;
+        position: absolute;
+        pointer-events: none;
+        transform: translate(-50%, -100%);
+        padding: 3px 12px 4px;
+        background: linear-gradient(
+          90deg,
+          transparent,
+          #160b06ed 13% 87%,
+          transparent
+        );
+        letter-spacing: 0.075em;
+        font:
+          bold clamp(10px, 1.35vw, 13px) Georgia,
+          serif;
+        text-transform: uppercase;
+        white-space: nowrap;
+        color: #ffe5a0;
+        text-shadow:
+          0 1px 3px #000,
+          0 0 5px #5f2600;
       }
-      #warden::before { content:"♛ "; color:#ffb840; }
-      #wardLife {display:block;height:3px;margin:2px 6px 0;background:#ffb337;transform-origin:left;}
+      #warden::before {
+        content: "♛ ";
+        color: #ffb840;
+      }
+      #wardLife {
+        display: block;
+        height: 3px;
+        margin: 2px 6px 0;
+        background: #ffb337;
+        transform-origin: left;
+      }
       [hidden] {
         display: none !important;
       }
@@ -681,6 +705,74 @@
           padding: 5px 10px;
         }
       }
+      #loft {
+        position: fixed;
+        inset: 0;
+        z-index: 90;
+        overflow: auto;
+        touch-action: pan-y;
+        background:
+          radial-gradient(ellipse at 50% 30%, #2b1d17cc, #090607f7 80%),
+          url(underworld.jpg) center/cover;
+        padding: max(20px, env(safe-area-inset-top)) 18px 35px;
+      }
+      #loft article {
+        margin: min(10vh, 70px) auto 0;
+        max-width: 430px;
+        text-align: center;
+        border-block: 3px double #95643b;
+        padding: 24px 6px;
+      }
+      #loft h2 {
+        font:
+          normal clamp(30px, 8vw, 46px) Georgia,
+          serif;
+        margin: 12px auto 23px;
+        color: #ffe0a2;
+      }
+      #loft small {
+        color: #dcac6a;
+        font:
+          bold 11px Georgia,
+          serif;
+        letter-spacing: 3px;
+      }
+      #loft select,
+      #loft button {
+        display: block;
+        position: static;
+        width: 100%;
+        margin: 8px 0;
+        padding: 12px 9px;
+        border: 1px solid #795433;
+        border-radius: 0;
+        color: #ffebc4;
+        background: #170f0b;
+        font:
+          17px Georgia,
+          serif;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #loft button {
+        background: #53221c;
+        border-color: #bb8051;
+      }
+      #loft section {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 18px;
+      }
+      #loft a,
+      #loft p {
+        color: #e2c38f;
+        font:
+          15px Georgia,
+          serif;
+      }
+      #loft a {
+        text-underline-offset: 4px;
+      }
     </style>
   </head>
   <body>
@@ -693,14 +785,20 @@
           ><span id="hp"></span>
         </div>
         <div>
-          <img alt="Gold" style="border-radius:50%;object-fit:cover;object-position:0 0" src="crown.jpg" /><span id="cash"></span> <b id="gifts"></b>
+          <img
+            alt="Gold"
+            style="border-radius: 50%; object-fit: cover; object-position: 0 0"
+            src="crown.jpg"
+          /><span id="cash"></span> <b id="gifts"></b>
         </div>
       </div>
       <div id="place"></div>
       <div id="boss" hidden></div>
       <div id="memory" hidden></div>
       <div id="toast" hidden></div>
-      <div id="warden" hidden><span id="wardTitle"></span><i id="wardLife"></i></div>
+      <div id="warden" hidden>
+        <span id="wardTitle"></span><i id="wardLife"></i>
+      </div>
       <div id="bearing">▲</div>
       <div id="wound"></div>
       <div id="hint"></div>
@@ -730,9 +828,23 @@
       ><button id="full" aria-label="Fullscreen">⛶</button
       ><button id="pause" aria-label="Pause" hidden>Ⅱ</button>
     </div>
+    <main id="loft" hidden>
+      <article>
+        <small>CASK &amp; CATACOMB</small>
+        <h2>The Choir Loft</h2>
+        <select id="movement" aria-label="Movement"></select>
+        <p id="programme"></p>
+        <select id="colour" aria-label="Action"></select>
+        <section>
+          <button id="listen">Play</button>
+          <button id="vary">New variation</button>
+        </section>
+        <a href="./">Enter the Tavern</a>
+      </article>
+    </main>
     <script src="three.min.js"></script>
     <script src="actors.js?v=13"></script>
     <script src="props.js?v=8"></script>
-    <script src="game.js?v=14"></script>
+    <script src="game.js?v=15"></script>
   </body>
 </html>
