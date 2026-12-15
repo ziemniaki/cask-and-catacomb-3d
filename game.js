@@ -33,7 +33,7 @@ scene.add(rim);
 const torch = new T.PointLight(0xff713b, 16, 8),
   glow = new T.PointLight(0xff3316, 29, 9);
 scene.add(torch, glow);
-// Two generated atlases, split once into mipmapped 256px maps at load time.
+// Three generated atlases, split once into mipmapped 256px maps at load time.
 // The software renderer reads the same pixels for perspective-correct UVs.
 const surfaces = [
   [0x686668, 0x797473, 0x646369],
@@ -44,6 +44,7 @@ const surfaces = [
 const districts = [-1, 0, 1, 0, 1, 2, 2, 3, 2, 3, 3, 1, 2, -1],
   paving = [0x97856d, 0x557252, 0x904933, 0x394467];
 surfaces.push(...paving.map((c) => [c]));
+surfaces.push([0x663827], [0xcf7635], [0x735e4e], [0x52654d]);
 const skins = new Map(),
   swatches = [];
 function finishMaterial(c, lit) {
@@ -77,10 +78,19 @@ function skin(mat, c, id) {
           : 0xe1e6f4,
   );
   mat.userData.pixels = swatches[id].pixels;
+  if (id === 8) mat.color.setHex(0xad9281);
+  if (id === 9) {
+    mat.emissiveMap = mat.map;
+    mat.emissive.setHex(0xbb9988);
+  }
   mat.needsUpdate = true;
 }
 if (typeof Image !== "undefined" && location.protocol !== "file:") {
-  for (let [slot, file] of ["vault.jpg", "depths.jpg"].entries()) {
+  for (let [slot, file] of [
+    "vault.jpg",
+    "depths.jpg",
+    "chapel.jpg",
+  ].entries()) {
     const atlas = new Image();
     atlas.onload = () => {
       for (let i = 0; i < 4; i++) {
@@ -574,7 +584,7 @@ function actor(parent, role) {
   return { root, skin, sample, deform, socket };
 }
 function releaseActor(o) {
-  if (o.geometry?.userData.rgb) {
+  if (o.material !== propPaint && o.geometry?.userData.rgb) {
     o.geometry.dispose();
     o.material.dispose();
   }
@@ -828,7 +838,7 @@ function nave() {
   for (let s of [-1, 1]) {
     for (let j = 0; j < Math.ceil(-goal.z / 8) + 3; j++) {
       let z = 4 - j * 8,
-        x = s * (level === 0 || level === 13 ? 7.2 : 13.6);
+        x = s * (level === 0 || level === 13 ? 11.7 : 13.6);
       box(stat, 0x1d1d25, x + s * 1.1, -12, z, 1.5, 56, 8.05);
       let col = group(stat, x, 0, z + 4);
       for (let k = -1; k <= 1; k++)
@@ -890,7 +900,7 @@ function nave() {
     for (let i = 0; i < 11; i++) {
       let z = 4 - i * 7;
       if (z < far) break;
-      let x = s * (level === 0 || level === 13 ? 5.8 : 10.1);
+      let x = s * (level === 0 || level === 13 ? 10.5 : 10.1);
       cyl(stat, 0x28242a, x, -9, z, 1.49, 18);
       for (let j = 0; j < 3; j++)
         cyl(stat, 0x585057, x, -1 - j * 4, z, 1.92, 0.47);
@@ -950,7 +960,7 @@ function nave() {
           ball(stat, 0xffad48, xx, q.y + 0.5, z, 0.06, 0.164, 0.071, false);
         }
     }
-    if (q.d >= 6 || rand() < 0.26) {
+    if (level > 0 && level < 13 && (q.d >= 6 || rand() < 0.26)) {
       stain(stat, q.x - q.w * 0.28, q.y, q.z + 0.42, 0.71);
       bones(stat, q.x - q.w * 0.3, q.y + 0.02, q.z + 0.45);
     }
@@ -1455,6 +1465,23 @@ function platform(x, y, z, w, d, type = "stone") {
       );
   }
   box(a, wood ? gold : 0x817460, 0, -0.31, 0, w + 0.09, 0.12, d + 0.09);
+  if (level === 0 || level === 13) {
+    let cols = Math.ceil(w / 4.5),
+      rows = Math.ceil(d / 4.5);
+    for (let i = 0; i < cols; i++)
+      for (let j = 0; j < rows; j++)
+        box(
+          a,
+          timber,
+          ((i + 0.5) / cols - 0.5) * w,
+          -0.11,
+          ((j + 0.5) / rows - 0.5) * d,
+          w / cols - 0.012,
+          0.22,
+          d / rows - 0.012,
+        );
+    return q;
+  }
   let surface = districts[level];
   if (!wood && surface >= 0) {
     let count = Math.max(1, Math.round(w / 4.4)),
@@ -1591,20 +1618,37 @@ function portal(q) {
 // Capital enemies carry the portcullis wards. K is the smuggler's key.
 const plans = [
   [],
-  ["#.z.#", "..#..", "s.#.$", "##/.z", ".h..#", ".---#", "..Z.s", "#...#"],
+  [
+    "#.z.#",
+    "..#.c",
+    "s.#.U",
+    "##/.#",
+    "..c..",
+    "s-.-z",
+    "..#..",
+    "#.B.#",
+    ".h..#",
+    ".---#",
+    "..Z.s",
+    "#...#",
+  ],
   [
     "#...#",
     "g.#.s",
     "##.#.",
     "..p#.",
     "z##/.",
+    "....c",
+    "c--m-",
+    "U-..s",
+    ".c#..",
     "..h..",
     ".###.",
     "K#..z",
     ".#.##",
     "..s..",
   ],
-  ["#...#", "--m--", ".s..$", ".-#-.", "..h.."],
+  ["#...#", "--m--", ".s..U", ".-#-.", "..h..", "c.-.c", "..B.."],
   [
     "#.p.#",
     ".##.#",
@@ -1781,9 +1825,14 @@ function wall(x, z, seal) {
       mesh(b, gem, 0xff6826, 0, 1.93, 2.46, 0.69, 1.32, 0.19, false);
     }
     box(a, 0xe37528, 0, 4.31, 0, 3.4, 0.09, 0.19, false);
-  } else if (level === 1 || level === 2) {
+  } else if (level === 1 && x === 0 && z > -14) {
+    chapelWall(a);
+  } else if (districts[level] === 1) {
+    box(a, ivy, 0, 2, 2.24, 3.54, 3.54, 0.12);
+  } else if (districts[level] === 0) {
+    box(a, ossuary, 0, 2, 2.226, 3.67, 3.57, 0.05);
     // Recessed ossuary niches, with individual skulls and stone lintels.
-    box(a, 0x100f14, 0, 1.98, 2.273, 2.75, 2.89, 0.058);
+
     for (let row = 0; row < 3; row++) {
       box(a, 0x534b40, 0, 0.54 + row * 0.88, 2.4, 2.8, 0.118, 0.374);
       for (let k = -1; k <= 1; k++) bones(a, 0.75 * k, 0.62 + row * 0.88, 2.36);
@@ -1921,7 +1970,7 @@ function guide(target) {
   return waypoint || target;
 }
 const rises = {
-  3: [0, 1.3, 2.4, 1.2, 0],
+  3: [0, 1.3, 2.4, 1.2, 0, 1.1, 0],
   6: [0, 0.9, 1.9, 1, 0, 0],
   7: [0, 1.35, 2.45, 2.45, 1.3, 0, 0, 1.3, 1.3, 0],
   9: [0, 1.45, 2.3, 1.35, 0],
@@ -1931,8 +1980,8 @@ const rises = {
 
 // Bells launch the runner through an elevated trail. No automatic bounce on contact.
 const bells = {
-  1: [4, 0],
-  2: [5, 0],
+  1: [8, 0],
+  2: [9, 0],
   3: [0, 2],
   4: [5, 2],
   5: [1, 3],
@@ -2138,7 +2187,13 @@ function buildDepth(n, duel) {
       }
       let q = platform(
         x,
-        rises[n]?.[i] || 0,
+        ch === "U"
+          ? n === 3
+            ? 3.73
+            : 2.31
+          : ch === "c" && ((n === 1 && j === 4) || (n === 2 && j === 0))
+            ? 1.13
+            : rises[n]?.[i] || 0,
         z,
         tile,
         tile,
@@ -2197,12 +2252,14 @@ function buildDepth(n, duel) {
 // Sweep one component at a time. Never eject toward the interior seam
 // between adjacent blocks. Lifts use the same sweep as a dash.
 function solids(visit) {
+  for (const w of fixtures) if (p.y < w.top - 0.06) visit(w, 0.19);
   for (const w of blocks) visit(w, 0.32);
   if (p.y > -0.6)
     for (const q of platforms) if (q.y > p.y + 0.06) visit(q, 0.115);
 }
 function solidAt(x, z) {
   return (
+    fixtures.some((w) => p.y < w.top - 0.06 && inside(w, x, z, 0.19)) ||
     blocks.some((w) => inside(w, x, z, 0.32)) ||
     (p.y > -0.6 &&
       platforms.some((q) => q.y > p.y + 0.06 && inside(q, x, z, 0.115)))
@@ -2576,6 +2633,10 @@ function dangers(dt) {
 }
 
 function load(n) {
+  places = [];
+  motion = [];
+  fixtures = [];
+  whisper = 0;
   corpses.length = waves.length = 0;
   echoes = [];
   casks = [];
@@ -2688,6 +2749,8 @@ function load(n) {
     portal(end);
     door.position.z = end.z - (duel ? 4.6 : 1.75);
   }
+  decorateRoom();
+  landings = [...fixtures, ...platforms];
   navigationAt = -1;
   linkMap();
   rim.color.setHex(0xff4834);
@@ -2791,7 +2854,7 @@ let roll = 0,
   splits = [],
   splitText = "";
 try {
-  let saved = JSON.parse(localStorage.getItem("astral-clock-v2"));
+  let saved = JSON.parse(localStorage.getItem("astral-clock-v3"));
   if (saved) {
     best = saved.best;
     recordSplits = saved.recordSplits;
@@ -2823,6 +2886,501 @@ function split(i) {
 function mult() {
   return pour === 1 && level >= 1 && level <= 3 ? 2 : 1;
 }
+// Shared KayKit props. Decode only the pieces used by visited rooms.
+const furnishing = new Map(),
+  timber = 0x663827,
+  glass = 0xcf7635,
+  ossuary = 0x735e4e,
+  ivy = 0x52654d;
+const propPaint = new T.MeshLambertMaterial({
+  vertexColors: true,
+  flatShading: true,
+});
+function prop(name, x, y, z, size = 1, angle = 0, parent = stat) {
+  let geometry = furnishing.get(name);
+  if (!geometry) {
+    const [pos, color, faces] = props[name],
+      v = unpack(pos),
+      raw = unpack(color, Uint8Array);
+    let tint = new Float32Array(raw.length),
+      c = new T.Color();
+    for (let i = 0; i < raw.length; i += 3) {
+      raw[i] *= 0.84;
+      raw[i + 1] *= 0.76;
+      raw[i + 2] *= 0.74;
+      c.setRGB(
+        raw[i] / 255,
+        raw[i + 1] / 255,
+        raw[i + 2] / 255,
+        T.SRGBColorSpace,
+      ).toArray(tint, i);
+    }
+    geometry = new T.BufferGeometry();
+    geometry.setIndex(new T.BufferAttribute(unpack(faces, Uint16Array), 1));
+    geometry.setAttribute(
+      "position",
+      new T.BufferAttribute(
+        Float32Array.from(v, (x) => x / 4096),
+        3,
+      ),
+    );
+    geometry.setAttribute("color", new T.BufferAttribute(tint, 3));
+    geometry.userData.rgb = raw;
+    geometry.computeVertexNormals();
+    furnishing.set(name, geometry);
+  }
+  let a = new T.Mesh(geometry, propPaint);
+  a.position.set(x, y, z);
+  a.scale.setScalar(size);
+  a.rotation.y = angle;
+  parent.add(a);
+  return a;
+}
+const debtors = ["Sir Cask", "Old Maren", "Wick"];
+const lastWords = [
+  "Sir Cask scratched a tally into his cup. Thirteen descents. Twelve returns.",
+  "Old Maren’s last order was a round for the drowned. The cups came back dry.",
+  "Wick stuffed the bell with his coat. It rang all the same.",
+];
+let landings = [],
+  tabs = 0,
+  places = [],
+  motion = [],
+  fixtures = [],
+  whisper = 0;
+function countTabs() {
+  return (tabs & 1) + ((tabs >> 1) & 1) + ((tabs >> 2) & 1);
+}
+function place(x, y, z, r, words) {
+  places.push({ x, y, z, r, words, seen: false });
+}
+function story(words) {
+  $("memory").textContent = words;
+  whisper = 4.8;
+}
+function remember(dt) {
+  whisper -= dt;
+  for (const spot of places) {
+    if (spot.seen || abs(spot.y - p.y) > 1.7 || gap(spot) > spot.r) continue;
+    spot.seen = true;
+    story(spot.words);
+  }
+}
+function candles(x, y, z, size = 0.62) {
+  prop("candle_triple", x, y, z, size);
+  for (let i = -1; i <= 1; i++)
+    mesh(
+      stat,
+      gem,
+      0xffbc53,
+      x + i * 0.124 * size,
+      y + (0.89 - abs(i) * 0.12) * size,
+      z,
+      0.08 * size,
+      0.25 * size,
+      0.089 * size,
+      false,
+    );
+}
+function lightPool(x, y, z, c, strength, r) {
+  const lamp = new T.PointLight(c, strength, r);
+  lamp.position.set(x, y, z);
+  world.add(lamp);
+  motion.push(
+    (t) =>
+      (lamp.intensity =
+        strength * (0.94 + 0.08 * sin(t * 9 + x) + 0.06 * sin(t * 17))),
+  );
+}
+function blaze(x, y, z, w) {
+  const flame = group(world, x, y, z);
+  for (let j = 0; j < 9; j++) {
+    let a = mesh(
+      flame,
+      gem,
+      j % 2 ? 0xff510b : 0xffbd53,
+      w * (j - 4) * 0.1,
+      0.24,
+      0.14 * cos(j * 4),
+      w * 0.26,
+      1,
+      0.29,
+      false,
+    );
+    a.rotation.z = 0.27 * sin(j);
+  }
+  motion.push((t) =>
+    flame.children.forEach((v, i) => {
+      v.scale.y =
+        w * (0.54 + 0.19 * sin(9 * t + i * 2) + 0.16 * cos(17 * t - i));
+      v.position.y = v.scale.y * 0.38;
+    }),
+  );
+}
+function pane(x, y, z, w, h, angle = 0) {
+  const a = group(stat, x, y, z);
+  a.rotation.y = angle;
+  box(a, glass, 0, h / 2, 0, w, h, 0.09);
+  for (let s of [-1, 1]) {
+    box(a, ink, (s * w) / 2, h / 2, 0.06, 0.15, h + 0.24, 0.22);
+    box(a, ink, 0, (h * (s + 1)) / 2, 0.06, w, 0.14, 0.22);
+  }
+}
+function keepClear(x, z, w, d, top) {
+  fixtures.push({ x, z, w, d, top, y: top });
+}
+function taproom(home) {
+  // The two wings connect to the galleries on either side of the old bridge.
+  for (let s of [-1, 1]) {
+    platform(7 * s, 0, 0, 4, 8, "wood");
+    platform(6.65 * s, 0.98, -6, 4.7, 4, "wood");
+    platform(5.85 * s, 1.82, -10, 3.7, 4, "wood");
+    if (!home)
+      for (let j = 0; j < 3; j++)
+        pickup(platforms.at(-2), "coin", 0, 1.25 - j * 1.25);
+    for (let z of [3.7, -3.84, -8.2])
+      prop("pillar_decorated", s * 9.41, -0.14, z, 0.94);
+    prop("banner_patternA_red", s * 8.46, 2, -4.55, 1.14, -s * 0.44);
+    pane(s * 6.28, 1.5, -12.55, 4.37, 5.5, -s * 0.27);
+    candles(s * 4.29, 0, -0.7);
+    candles(s * 4.52, 1, -7.7);
+  }
+  // West cellar. Return to the entrance hall with a single drop.
+  prop("barrel_small_stack", -8.12, 0, -3.46, 0.86, 0.23);
+  prop("keg_decorated", -6.15, 0, -3.17, 0.73, 0.11);
+  keepClear(-6.7, -3.34, 4, 1.15, 1.48);
+  for (let row = 0; row < 3; row++) {
+    prop("shelf_large", -3.54, 0.82 + row * 0.74, -3.99, 1.48);
+    for (let i = 0; i < 8; i++)
+      prop(
+        i % 3 ? "bottle_A_labeled_green" : "bottle_C_brown",
+        -4.71 + i * 0.33,
+        1.38 + row * 0.74,
+        -3.94,
+        0.39 + 0.17 * abs(sin(i + row)),
+      );
+  }
+  prop("box_stacked", -8.06, 0.98, -7.19, 0.54);
+  keepClear(-8.06, -7.19, 1.44, 1.61, 2.7);
+  prop("chest_gold", -6.02, 1.82, -11.33, 0.82);
+  keepClear(-6.02, -11.33, 1.25, 0.99, 2.87);
+  if (!home)
+    pickup(
+      platforms.find((q) => q.x === -5.85),
+      "diamond",
+      0,
+      0.28,
+    );
+  place(
+    -6,
+    1.82,
+    -10,
+    1.6,
+    "The till is open. The Barkeep has already written your name in the ledger.",
+  );
+  // Three places are kept for the missing regulars.
+  prop("table_long_tablecloth_decorated_A", 6.9, 0, 0.32, 0.88);
+  keepClear(6.9, 0.32, 1.7, 3.42, 0.9);
+  for (let i = 0; i < 3; i++) {
+    const z = 1.53 - i * 1.28;
+    prop("chair", 8.23, 0, z, 1.06, -pi / 2);
+    keepClear(8.23, z, 0.68, 0.72, 1.24);
+    if (home && tabs & (1 << i)) {
+      let spirit = group(world, 8.15, 0.42, z);
+      ball(spirit, 0x88d7ce, 0, 1.08, 0, 0.38, 0.48, 0.39, false);
+      tip(spirit, 0x364c54, 0, 0.63, 0, 0.74, 1.04);
+      mesh(spirit, hoop, 0xe5cc8d, 0, 1.43, 0, 0.49, 0.5, 1, false).rotation.x =
+        pi / 2;
+      motion.push((t) => (spirit.position.y = 0.42 + 0.055 * sin(t * 2 + i)));
+    }
+  }
+  place(
+    5.22,
+    0,
+    0.4,
+    1.73,
+    home
+      ? "The Barkeep counts the chairs. “You brought " +
+          countTabs() +
+          " back. Sit down.”"
+      : "Three empty chairs. Bring back the blue tankards of Sir Cask, Old Maren and Wick.",
+  );
+  // Hearth and a spectral reference to the original Tavern.
+  box(stat, 0x262429, 3.48, 2.41, -4.42, 3.21, 5.04, 0.81);
+  box(stat, ink, 3.48, 0.93, -3.991, 2.34, 1.94, 0.09);
+  box(stat, 0x494442, 3.48, 2.03, -3.87, 3.4, 0.22, 0.52);
+  prop("sword_shield_broken", 3.47, 2.28, -3.81, 1);
+  for (let i of [-1, 1]) candles(3.47 + i * 1.21, 2.14, -3.81, 0.59);
+  blaze(3.5, 0.13, -3.66, 1.96);
+  lightPool(3.52, 1.18, -2.93, 0xff722d, 15, 6);
+  lightPool(-3.3, 2.1, -2.11, 0xffb358, 9, 5);
+  const phantom = group(world, 6.03, 1.88, -10.98);
+  giraffe(phantom);
+  motion.push((t) => {
+    phantom.position.y = 2.12 + 0.14 * sin(t * 2);
+    phantom.rotation.y = -0.64 + 0.27 * sin(t * 1.47);
+  });
+  place(
+    5.85,
+    1.82,
+    -10,
+    1.65,
+    "Ghostraffe whispers, “I keep the rest of my neck in the west vault. Second floor down.”",
+  );
+  place(
+    -3.1,
+    0,
+    -1.34,
+    1.31,
+    "“Look east in the Ossuary. Sir Cask never could resist a high ledge.”",
+  );
+  for (let s of [-1, 1]) {
+    let a = group(stat, s * 1.6, 0, -6);
+    for (let k of [-1, 0, 1]) cyl(a, oak, 0, 0.41, k * 1.89, 0.16, 0.88);
+    box(a, oak, 0, 0.81, 0, 0.17, 0.13, 4);
+  }
+  // Suspended memorial above the cellar.
+  pane(0, 3.22, -15.69, 6.8, 6.8);
+}
+function tankard(q) {
+  const id = level - 1;
+  if (tabs & (1 << id)) return;
+  pickup(q, "tab");
+  let l = loot.at(-1),
+    a = l.a;
+  a.clear();
+  l.id = id;
+  cyl(a, 0x488492, 0, 0, 0, 0.48, 0.63);
+  for (let y of [-0.29, 0.29])
+    cyl(a, 0xffd074, 0, y, 0, 0.54, 0.065, 0.54, false);
+  mesh(a, hoop, 0xc79950, 0.29, 0.02, 0, 0.39, 0.45, 1);
+  mesh(a, gem, 0x9fffff, 0, 0.47, 0, 0.25, 0.58, 0.25, false);
+  const ring = mesh(
+    world,
+    hoop,
+    0x87f6ef,
+    q.x,
+    q.y + 0.075,
+    q.z,
+    1.6,
+    1.6,
+    0.68,
+    false,
+  );
+  ring.rotation.x = pi / 2;
+  l.ring = ring;
+  candles(q.x - 1.42, q.y, q.z - 0.98);
+}
+function toll(q) {
+  const bell = group(world, q.x + 1.93, q.y + 5.33, q.z - 1);
+  cyl(bell, 0x967144, 0, -0.82, 0, 1.36, 1.51);
+  cyl(bell, 0x49332b, 0, -1.51, 0, 1.85, 0.21);
+  ball(bell, gold, 0, -1.75, 0, 0.39);
+  cyl(bell, ink, 0, 1.56, 0, 0.094, 3.26);
+  motion.push((t) => (bell.rotation.z = 0.16 * sin(t * 1.94 + q.x)));
+}
+// The same three notes follow the last customers from the bar to the bell.
+function knell(base) {
+  for (let f of [1, 2.01, 2.75, 4.1])
+    tone(base * f, base * f * 0.995, 2.45 / f, "sine", 0.121 / f);
+}
+function chapelWall(a) {
+  // Paint the window on the wall so that it lowers with the stonework.
+  const back = group(a, 0, 0, 2.31);
+  box(back, glass, 0, 2, 0, 3.54, 3.62, 0.092);
+  for (const x of [-1.76, -0.85, 0.85, 1.76])
+    box(back, ink, x, 2, 0.07, 0.068, 3.75, 0.074);
+  for (const y of [0.23, 1.12, 3.81])
+    box(back, 0x514c4c, 0, y, 0.09, 3.76, 0.14, 0.23);
+}
+function waterwheel(x, y, z) {
+  let axle = group(world, x, y, z);
+  for (let d of [-0.51, 0.51]) {
+    mesh(axle, hoop, oak, 0, 0, d, 4.38, 4.38, 4);
+    mesh(axle, hoop, steel, 0, 0, d, 3.86, 3.86, 2);
+  }
+  for (let i = 0; i < 12; i++) {
+    let a = group(axle);
+    a.rotation.z = (i * pi) / 6;
+    box(a, timber, 0, 1.14, 0, 0.16, 2.25, 0.84);
+    box(a, oak, 0, 2.28, 0, 0.73, 0.11, 1.36);
+  }
+  cyl(axle, ink, 0, 0, 0, 0.58, 2).rotation.x = pi / 2;
+  batch(axle);
+  motion.push((t) => (axle.rotation.z = t * 0.42 * Math.sign(x)));
+}
+function districtLife() {
+  if (!level || level === 13) return;
+  const district = districts[level];
+  if (district === 0) {
+    for (let side of [-1, 1]) {
+      // Processional lamps flank an empty strip wide enough for a dash.
+      for (let j = 0; j < 7; j++) {
+        let a = group(stat, side * (1.9 + 0.22 * sin(j)), 0, -2.16 - j * 0.88);
+        let h = 0.17 + (j % 3) * 0.153;
+        cyl(a, 0xc3ac85, 0, h / 2, 0, 0.102, h);
+        mesh(a, gem, 0xffbc62, 0, h + 0.075, 0, 0.072, 0.2, 0.08, false);
+      }
+    }
+    if (level === 1) {
+      lightPool(0, 1.72, -8.13, 0xe54412, 9, 6);
+      box(stat, 0x521a13, 0, -3.93, -28.2, 22, 0.13, 4.4, false);
+      for (let s of [-1, 1]) {
+        const bier = group(world, 4.4 * s, -1.7, -28.2);
+        box(bier, 0x373439, 0, 0.16, 0, 1.47, 0.54, 3.45);
+        box(bier, 0x514c4c, 0, 0.52, 0, 1.64, 0.18, 3.55);
+        box(bier, 0x510c14, 0, 0.63, 0, 1.19, 0.07, 2.73);
+        bones(bier, 0, 0.7, -0.81);
+        for (let x of [-0.51, 0.51]) {
+          cyl(bier, ink, x, 4.75, 0, 0.06, 8.35);
+          mesh(bier, gem, 0xea7a3d, x, 0.88, 1.4, 0.09, 0.38, 0.1, false);
+        }
+        batch(bier);
+        motion.push(
+          (t) => (bier.position.y = -1.52 + s * 0.91 * sin(0.84 * t)),
+        );
+      }
+    }
+  } else if (district === 1) {
+    for (let s of [-1, 1]) {
+      waterwheel(s * 8.15, 1.8, -4.59);
+      const stream = group(stat, s * 10.48, -4, -4.84);
+      for (let i = 0; i < 5; i++)
+        cyl(stream, 0x416357, i * 0.138, 3, 0, 0.146, 6.12);
+      const jet = group(world, s * 10.48, 0, -4.71);
+      for (let i = 0; i < 7; i++)
+        mesh(
+          jet,
+          gem,
+          0x99c0ad,
+          0.51 * sin(i * 1.7),
+          0,
+          0.04,
+          0.058,
+          0.47,
+          0.074,
+          false,
+        );
+      motion.push((t) =>
+        jet.children.forEach(
+          (v, i) => (v.position.y = 2 - ((t * 4 + i * 0.94) % 5.8)),
+        ),
+      );
+    }
+    if (level === 2) {
+      for (const s of [-1, 1]) {
+        let a = group(world, s * 4.4, -1.9, -32.6);
+        box(a, timber, 0, 0, 0, 2.38, 0.37, 4.24);
+        prop("barrel_small_stack", 0, 0.19, -0.45, 0.75, 0.32, a);
+        batch(a);
+        motion.push((t) => {
+          a.position.y = -1.99 + 0.18 * sin(2 * t);
+          a.rotation.z = s * 0.082 * cos(2 * t);
+        });
+      }
+      lightPool(1, 2, -32, 0x76ad88, 13, 8);
+    }
+  } else if (district === 2) {
+    for (let s of [-1, 1]) {
+      const ram = group(world, s * 7.7, 0, -3.25);
+      cyl(ram, 0x343542, 0, 4.6, 0, 0.74, 8);
+      box(ram, 0x904933, 0, 0.72, 0, 2.32, 1.54, 2.45);
+      box(ram, 0xfa4812, 0, 0, 0, 2.33, 0.099, 2.46, false);
+      batch(ram);
+      motion.push(
+        (t) =>
+          (ram.position.y =
+            -1.4 + 3.4 * Math.pow(abs(sin(t * 1.02 + s)), 0.36)),
+      );
+    }
+  } else {
+    for (let s of [-1, 1]) {
+      let arms = group(world, s * 8, -0.81, -3.43);
+      for (let j = 0; j < 3; j++) {
+        let ring = mesh(arms, hoop, gold, 0, 0, 0, 5 + j * 0.7, 5 + j * 0.7, 1);
+        ring.rotation.x = pi / 2 - 0.33 * j;
+        ball(
+          arms,
+          j === 1 ? 0x6487aa : 0xce9353,
+          (2.5 + 0.35 * j) * (j % 2 ? -1 : 1),
+          0,
+          0,
+          0.51 + j * 0.21,
+        );
+      }
+      batch(arms);
+      motion.push((t) => (arms.rotation.y = t * 0.66 * s));
+    }
+  }
+}
+
+function decorateRoom() {
+  districtLife();
+  if (!level || level === 13) {
+    taproom(level === 13);
+    return;
+  }
+  // Distinct thresholds punctuate the route and foreshadow the next district.
+  for (const s of [-1, 1]) {
+    const x = s * 5.79;
+    prop("pillar_decorated", x, -0.45, -3.29, 1.13);
+    prop("banner_patternA_red", x, 1.59, -2.35, 0.84);
+    candles(s * 4.36, 0, -2.62, 0.92);
+    if (districts[level] === 0) {
+      prop("rubble_half", s * 7.58, -1.49, -1.42, 0.95, s * 0.43);
+      pane(s * 4.72, 0.34, goal.z - 3.9, 3.17, 5.47);
+    } else if (districts[level] === 1) {
+      prop("barrel_small_stack", x + s * 0.74, -0.54, -2.26, 1.09, s * 0.31);
+      prop("box_stacked", s * 8, -1.54, -1.15, 0.87);
+    } else if (districts[level] === 2) {
+      blaze(x, 0.27, -2.49, 1.28);
+    } else {
+      const moon = group(world, x, 2.66, -2.17);
+      for (let i = 0; i < 3; i++)
+        mesh(moon, hoop, 0xd4a462, 0, 0, 0, 2.16, 2.16, 0.65).rotation.y =
+          i * 1.08;
+      mesh(moon, gem, 0x99ecff, 0, 0, 0, 0.65, 1.32, 0.65, false);
+      motion.push((t) => (moon.rotation.y = s * t * 0.95));
+    }
+  }
+  for (const q of platforms) {
+    if (q.ch === "h") {
+      candles(q.x + 1.54, q.y, q.z - 0.92);
+      prop("sword_shield_broken", q.x + 1.57, q.y, q.z - 1.46, 0.56, -0.52);
+    }
+    if (q.ch === "U") tankard(q);
+    if (q.ch === "B") toll(q);
+    if (q.ch === "c") pickup(q, "coin");
+  }
+  if (level === 1) {
+    place(0, 0, -6.2, 2.28, "A blue tankard glints above the eastern aisle.");
+    for (let s of [-1, 1]) {
+      for (let j = 0; j < 3; j++) {
+        let z = -23.8 - j * 4.4;
+        prop("pillar_decorated", s * 6.59, -1, z, 1.02);
+        candles(s * 6.08, 0, z + 0.75, 0.68);
+      }
+      pane(8.93, 2.14, -17.5, 4.06, 5.32);
+    }
+  } else if (level === 2) {
+    place(
+      0,
+      0,
+      -6.2,
+      2.16,
+      "Smugglers’ chalk • “Maren took the high way over the flooded wharf.”",
+    );
+  } else if (level === 3) {
+    place(
+      0,
+      0,
+      -6.2,
+      2.1,
+      "The Last Belfry • A third cup hangs above the eastern aisle.",
+    );
+  }
+}
+
 function tavern() {
   for (let s of [-1, 1]) {
     let a = group(stat, s * 3.35, 1.1, -1);
@@ -3019,7 +3577,20 @@ function effects(dt) {
 }
 function music() {
   if (time < next) return;
+  if ([1, 2, 3].includes(level) && beat % 48 === 16)
+    knell([146.83, 220, 293.66][level - 1] / 2);
   next = time + (level > 10 ? 0.117 : 0.158);
+  if (level === 0 || level === 13) {
+    const phrase = [146.83, 220, 293.66, 349.23, 329.63, 220, 164.81, 138.59];
+    if (beat % 4 === 0) {
+      let f = phrase[(beat / 4) % 8];
+      tone(f, f * 0.996, 1.28, "triangle", 0.085);
+      tone(2.003 * f, 2 * f, 0.72, "sine", 0.049);
+    }
+    if (beat % 16 === 0) tone(73.42, 73.11, 3.2, "sine", 0.16);
+    beat++;
+    return;
+  }
   const root = [36.71, 36.71, 38.89, 34.65][Math.floor(beat / 16) % 4];
   if (beat % 8 === 0) {
     tone(root * 2, root * 2, 3.8, "triangle", 0.124);
@@ -3296,7 +3867,7 @@ function step(dt) {
   p.y += vy * dt;
   floor = null;
   let below = null;
-  for (let q of platforms)
+  for (let q of landings)
     if (
       inside(q, p.x, p.z, 0.109) &&
       old >= q.y - 0.002 &&
@@ -3390,7 +3961,14 @@ function step(dt) {
     if (gap(b) > 0.94 || abs(p.y + 0.79 - b.y) > 1.58) continue;
     world.remove(l.a);
     loot.splice(loot.indexOf(l), 1);
-    if (l.kind === "key") {
+    if (l.kind === "tab") {
+      world.remove(l.ring);
+      tabs |= 1 << l.id;
+      goldCount += 150;
+      story(lastWords[l.id]);
+      say(debtors[l.id] + " • " + countTabs() + " / 3");
+      knell([146.83, 220, 293.66][l.id]);
+    } else if (l.kind === "key") {
       say("Brass key • Seal released");
     } else if (l.kind === "hammer") {
       hammer = true;
@@ -3413,7 +3991,14 @@ function step(dt) {
     hud();
     tone(1250, 1190, 0.24, "sine", 0.032);
   }
-  if (!level && !pour && abs(p.x) > 2.65 && abs(p.z + 1.07) < 1.02) {
+  remember(dt);
+  if (
+    !level &&
+    !pour &&
+    abs(p.x) < 4.03 &&
+    abs(p.x) > 2.65 &&
+    abs(p.z + 1.07) < 1.02
+  ) {
     pour = p.x < 0 ? 1 : 2;
     say(
       pour === 1
@@ -3436,7 +4021,7 @@ function step(dt) {
   if (floor === goal && !locked() && gap(door.position) < 1.54) {
     tone(146, 36, 1.43, "triangle", 0.19);
     if (level === 13) {
-      goldCount += 5000;
+      goldCount += 5000 + (tabs === 7 ? 1000 : 0);
       hud();
       split(13);
       menu("won");
@@ -3504,7 +4089,7 @@ function menu(state) {
     recordSplits = splits.slice();
     try {
       localStorage.setItem(
-        "astral-clock-v2",
+        "astral-clock-v3",
         JSON.stringify({ best, recordSplits }),
       );
     } catch {}
@@ -3521,15 +4106,21 @@ function menu(state) {
   $("sub").textContent = names[level];
   let record = 0;
   try {
-    record = Number(localStorage.getItem("astral-best-v2")) || 0;
+    record = Number(localStorage.getItem("astral-best-v3")) || 0;
     if (won && goldCount > record)
-      localStorage.setItem("astral-best-v2", (record = goldCount));
+      localStorage.setItem("astral-best-v3", (record = goldCount));
   } catch {}
   $("story").innerHTML =
     (won
-      ? "The Tavern pays your 5,000 gold bounty."
+      ? "The Tavern pays your 5,000 gold bounty.<br>" +
+        (tabs === 7
+          ? "Three tabs settled • +1,000 gold"
+          : "Tankards returned • " + countTabs() + " / 3")
       : pause
-        ? "Follow the compass. Strike boarded walls."
+        ? "Tankards • " +
+          debtors
+            .map((name, i) => (tabs & (1 << i) ? "✓ " : "") + name)
+            .join(" · ")
         : "The catacombs claim another adventurer.") +
     "<br>" +
     goldCount +
@@ -3552,6 +4143,7 @@ function start() {
   }
   audio?.resume();
   if (mode !== "pause") {
+    tabs = 0;
     pet = goldCount = relics = run = 0;
     health = 12;
     hero.blade.visible = true;
@@ -3695,6 +4287,8 @@ for (let k of ["jump", "dash", "hit", "heavy"]) {
 oncontextmenu = (e) => e.preventDefault();
 function display() {
   scene.fog.density = portrait ? 0.029 : 0.036;
+  for (const animate of motion) animate(time);
+  $("memory").hidden = mode !== "play" || whisper <= 0;
   if (mode === "menu") {
     shadow.position.set(0, 0.08, 0);
     hero.a.rotation.y = -0.44 + 0.09 * sin(time);
@@ -3745,7 +4339,9 @@ function display() {
               ? "Cross the threshold"
               : "← Black Bile   ·   Gate ↑   ·   Rage →"
             : level === 13
-              ? "Return to the Tavern"
+              ? tabs
+                ? "Your guests are waiting on the right"
+                : "Return to the Tavern"
               : e
                 ? "Defeat " + fights[e.boss - 1]
                 : rises[level]

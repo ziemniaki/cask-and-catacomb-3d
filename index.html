@@ -632,6 +632,45 @@
         border-color: #d39767;
         background: #4b201ac9;
       }
+      #memory {
+        position: absolute;
+        bottom: 15%;
+        left: 50%;
+        transform: translateX(-50%);
+        width: min(490px, 80vw);
+        padding: 10px 24px;
+        color: #fae3b2;
+        background: linear-gradient(
+          90deg,
+          transparent,
+          #090504e0 13% 87%,
+          transparent
+        );
+        text-shadow: 0 2px 3px #000;
+        font:
+          italic clamp(14px, 1.6vw, 18px)/1.3 Georgia,
+          serif;
+        text-align: center;
+      }
+      .touch #memory {
+        bottom: max(222px, 29vh);
+        width: 84vw;
+        font-size: 13px;
+      }
+      @media (max-aspect-ratio: 4/5) {
+        .touch #memory {
+          bottom: auto;
+          top: max(27%, 205px);
+        }
+      }
+      @media (max-height: 520px) {
+        .touch #memory {
+          bottom: 14%;
+          width: 41vw;
+          font-size: 12px;
+          padding: 5px 10px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -649,6 +688,7 @@
       </div>
       <div id="place"></div>
       <div id="boss" hidden></div>
+      <div id="memory" hidden></div>
       <div id="toast" hidden></div>
       <div id="bearing">▲</div>
       <div id="wound"></div>
@@ -681,6 +721,7 @@
     </div>
     <script src="three.min.js"></script>
     <script src="actors.js?v=7"></script>
-    <script src="game.js?v=7"></script>
+    <script src="props.js?v=8"></script>
+    <script src="game.js?v=8"></script>
   </body>
 </html>

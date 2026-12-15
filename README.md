@@ -10,11 +10,16 @@ A single-player, third-person platform adventure. Start at the Tavern, greet Mar
 | Jump again in the air | Space twice | Tap Jump twice |
 | Swing the Iron Sword | Hold J or X | Hold Slash |
 | Heavy attack / aerial plunge | L or C | Heavy |
-| Dash | Shift or K | Heavy attack / aerial plunge | L or C | Heavy |
-| Dash |
+| Dash | Shift or K | Dash |
 | Pause | Escape | II |
 
 Use your shadow to judge landings. Red floors mark incoming attacks. Jump clear or dash through them, then close in during recovery for 1.5× damage. Walk onto each blue relic to unlock the portal. A fall costs 2 HP. Side passages hold optional 500-gold diamonds. The best successful haul stays in this browser.
+
+## Three empty chairs
+
+Turn right at the Tavern hearth to find the table set for Sir Cask, Old Maren and Wick. Climb the east gallery for a clue or hop across the kegs on the west side for treasure. You can still run straight up the middle to the gate.
+
+One blue tankard waits on a high route in each of the first three depths. Each pays 150 gold. Check the pause menu for whose cup you have. Finish with all three for another 1,000 gold. Look at the table again when you return.
 
 ## The twelve routes
 
@@ -49,7 +54,7 @@ The Iron Sword cuts twice for 3 damage, then brings down a 6-damage overhead str
 
 ## Time trials
 
-The maze campaign uses a separate personal best for time and gold. Earlier records remain in browser storage.
+The extended opening uses a separate personal best for time and gold. Earlier records remain in browser storage.
 
 The clock starts at the first gate, stops while paused and ends at the final Tavern door. Each gate shows your cumulative time and the difference from the same split in your fastest completed run on this browser. The timer uses elapsed real time, including stage loads after the first gate. Pause and choose Restart (or press R while paused) for another attempt.
 
@@ -79,7 +84,7 @@ The original optional tower becomes three compulsory encounters. Each relic also
 
 ## Development
 
-Serve this directory with `python3 -m http.server` and open http://localhost:8000. Opening the file directly skips the generated stone, cloth and steel textures in vault.jpg and the four floor materials in depths.jpg. WebGL is preferred. A lower-resolution CPU renderer takes over if WebGL fails to initialize. No build step or external runtime requests. GitHub Pages serves main at the root. Three.js r160 is vendored under the MIT license (THREE-LICENSE.txt).
+Serve this directory with `python3 -m http.server` and open http://localhost:8000. Opening the file directly skips the generated stone, cloth and steel textures in vault.jpg, the four floor materials in depths.jpg and the Tavern and crypt surfaces in chapel.jpg. WebGL is preferred. A lower-resolution CPU renderer takes over if WebGL fails to initialize. No build step or external runtime requests. GitHub Pages serves main at the root. Three.js r160 is vendored under the MIT license (THREE-LICENSE.txt).
 
 Run **node test.cjs** from this directory. The tests cover all bell jumps, combat timing, projectile return, casks and vents. The campaign test drives the actual simulation through all stages without teleporting the character, verifies the bounty and relics, then checks dash, pause, death and replay. It uses a stub renderer. Check rendering and multi-touch separately on a browser.
 

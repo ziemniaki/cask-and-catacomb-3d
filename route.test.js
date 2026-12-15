@@ -347,3 +347,44 @@ check(
     !solidAt(p.x, p.z),
 );
 console.log("Checkpoint recovery kept loot and health");
+menu("pause");
+$("retry").onclick();
+check(tabs === 0);
+go({ x: 4.76, y: 0, z: 0.24 }, 0);
+check(whisper > 0 && $("memory").textContent.includes("chairs") && !pour);
+for (const n of [1, 2, 3]) {
+  load(n);
+  let cup = loot.find((l) => l.kind === "tab"),
+    before = goldCount;
+  check(cup);
+  let path = pathTo(p, cup.q);
+  held = true;
+  for (const q of path) go(q, n);
+  advance(15);
+  held = false;
+  console.log("Cup", n, tabs, health, p.toArray(), cup.q.x, cup.q.z);
+  check(!loot.includes(cup) && goldCount >= before + 150 && countTabs() === n);
+  respawn();
+  check(countTabs() === n && !loot.some((l) => l.kind === "tab"));
+}
+load(13);
+display();
+check(tabs === 7);
+let beforeEnd = goldCount;
+joyZ = -1;
+advance(180);
+check(mode === "won" && goldCount === beforeEnd + 6000);
+start();
+check(tabs === 0 && level === 0);
+console.log(
+  "Optional routes, tankard rewards, homecoming and fresh run passed",
+);
+go({ x: -6.4, y: 0, z: 0.18, w: 2, d: 2 }, 0);
+go(fixtures[0], 0);
+check(floor === fixtures[0]);
+for (const x of [-6.65, -5.85]) {
+  const landing = platforms.find((q) => q.x === x);
+  go(landing, 0);
+  check(floor === landing);
+}
+console.log("West gallery via the kegs passed");

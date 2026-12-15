@@ -17,3 +17,13 @@ node pack-actors.mjs
 ```
 
 Copy actors.js back into the game directory. No source GLBs, package manager or external services are needed in the browser.
+
+## Environment assets
+
+Kay Lousberg’s [KayKit Dungeon Remastered](https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/tree/b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf) supplies 14 CC0 models including furniture, bottles, banners, candles and masonry. The game uses quantized geometry and sampled vertex colours with a darker palette. The new chapel.jpg atlas contains original AI-generated textures for timber, stained glass, skull niches and an overgrown tomb.
+
+To rebuild props.js with the dependencies above, place pack-props.mjs in the game directory and run the following there, substituting the path to the downloaded pack.
+
+```sh
+node pack-props.mjs /path/to/addons/kaykit_dungeon_remastered/Assets/gltf
+```
