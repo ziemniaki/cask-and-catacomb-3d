@@ -39,6 +39,14 @@ The Iron Sword cuts twice for 3 damage, then brings down a 6-damage overhead str
 | Zombie | 9 | 10 | Step aside during the wind-up. A heavy attack can interrupt its lunge. |
 | Sludge | 8 | 11 | Leave the pool and finish the two smaller blobs. Jump or dash to avoid the poison. |
 
+## Chaining combat and traversal
+
+- Slash as you descend. The first airborne hit on the way down rebounds the runner, restores the second jump and clears dash recovery.
+- Face a skeleton and parry to send its bolt back. Dash through a zombie lunge, a bolt or a duel strike at the moment of contact to earn a riposte. The red lane shows where the zombie commits.
+- Connect hits within 1.38 seconds of one another. Every third hit triggers Blood Rush, refreshing the dash and shortening attack cycles by 17% for 2.3 seconds. Damage breaks the chain.
+- Jump from the centre of a gold bell seal and run north along the airborne coins for a diamond. All twelve routes have a seal. Strike marked casks to earn 35 base gold and refresh your dash.
+- Watch the grates. Small jets warn before poison vents in the mossy vaults and fire vents in the foundry erupt. Jump over them or dash through.
+
 ## Time trials
 
 The maze campaign uses a separate personal best for time and gold. Earlier records remain in browser storage.
@@ -71,8 +79,8 @@ The original optional tower becomes three compulsory encounters. Each relic also
 
 ## Development
 
-Serve this directory with `python3 -m http.server` and open http://localhost:8000. Opening the file directly skips the generated stone, cloth and steel textures in vault.jpg. WebGL is preferred. A lower-resolution CPU renderer takes over if WebGL fails to initialize. No build step or external runtime requests. GitHub Pages serves main at the root. Three.js r160 is vendored under the MIT license (THREE-LICENSE.txt).
+Serve this directory with `python3 -m http.server` and open http://localhost:8000. Opening the file directly skips the generated stone, cloth and steel textures in vault.jpg and the four floor materials in depths.jpg. WebGL is preferred. A lower-resolution CPU renderer takes over if WebGL fails to initialize. No build step or external runtime requests. GitHub Pages serves main at the root. Three.js r160 is vendored under the MIT license (THREE-LICENSE.txt).
 
-Run **node test.cjs** from this directory. The test drives the actual simulation through all stages without teleporting the character, verifies the bounty and relics, then checks dash, pause, death and replay. It uses a stub renderer. Check rendering and multi-touch separately on a browser.
+Run **node test.cjs** from this directory. The tests cover all bell jumps, combat timing, projectile return, casks and vents. The campaign test drives the actual simulation through all stages without teleporting the character, verifies the bounty and relics, then checks dash, pause, death and replay. It uses a stub renderer. Check rendering and multi-touch separately on a browser.
 
 World geometry, character rigs, level layout, encounters, physics, audio and input live in game.js. The responsive HUD is in index.html.

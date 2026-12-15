@@ -206,3 +206,91 @@ check(
 console.log(
   "Rear miss, heavy timing, plunge, cleanup and single-hit split passed",
 );
+zed = fixture("z");
+zed.a.position.z = 0.61;
+attackQueue = 0.17;
+advance(21);
+check(zed.hp === 9);
+zed = fixture("z");
+advance(100, () => zed.wind > 0);
+check(zed.wind > 0);
+p.x = 0.92;
+advance(60);
+check(health === 12);
+zed = fixture("z");
+advance(100, () => zed.lunge > 0);
+action("dash");
+advance(5);
+check(health === 12 && riposte > 0 && dc <= 0);
+zed = fixture("z");
+joyX = 1;
+action("dash");
+check(dx > 21 && dz === 0);
+joyX = 0;
+zed = fixture("z");
+p.y = 0.79;
+vy = -1;
+jumps = 2;
+floor = null;
+attackQueue = 0.17;
+advance(18);
+check(jumps === 1 && vy > 0 && zed.hp === 6);
+zed = fixture("z");
+held = true;
+advance(95);
+held = false;
+check(rush > 0 && streak >= 3);
+archer = fixture("s");
+archer.a.position.z = -5;
+advance(180, () => missiles.length > 0);
+advance(90, () => gap(missiles[0].a.position) < 1.12);
+attackQueue = 0.17;
+advance(44);
+check(!enemies.includes(archer) && !echoes.length);
+console.log(
+  "Close rear miss, sidestep, dodge, dash turn, air rebound, rush and bolt return passed",
+);
+for (let running of [false, true]) {
+  for (let n = 1; n <= 12; n++) {
+    relics = Math.floor((n - 1) / 3);
+    load(n);
+    let pad = platforms.find((q) => q.bell);
+    check(pad);
+    let prize = loot.find((l) => l.lift && l.kind === "diamond");
+    if (running) {
+      boost = 1;
+      vz = -10.5;
+    }
+    floor = pad;
+    p.set(pad.x, pad.y, pad.z);
+    joyZ = -1;
+    action("jump");
+    step(0.01);
+    check(vy > 14);
+    advance(140, () => !!floor);
+    check(floor && !loot.includes(prize));
+    joyZ = 0;
+  }
+}
+console.log("12 bell jumps from rest and at sprint speed passed");
+load(1);
+let keg = casks[0];
+p.set(keg.position.x, 0, keg.position.z + 2);
+let prior = goldCount;
+attackQueue = 0.17;
+dc = 1;
+advance(24);
+check(!casks.includes(keg) && goldCount === prior + 35 && dc <= 0);
+for (let depth of [2, 5]) {
+  load(depth);
+  let vent = vents[0];
+  check(vent);
+  floor = vent.q;
+  p.set(floor.x, floor.y, floor.z);
+  immune = 0;
+  health = 12;
+  time = 32.8 + 2.55 - abs(floor.z) * 0.18;
+  cycleVents();
+  check(health === (depth === 2 ? 11 : 10));
+}
+console.log("Cask rewards, poison vents and furnace vents passed");

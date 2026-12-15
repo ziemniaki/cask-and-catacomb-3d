@@ -33,7 +33,7 @@ scene.add(rim);
 const torch = new T.PointLight(0xff713b, 16, 8),
   glow = new T.PointLight(0xff3316, 29, 9);
 scene.add(torch, glow);
-// One generated atlas, split once into mipmapped 256px maps at load time.
+// Two generated atlases, split once into mipmapped 256px maps at load time.
 // The software renderer reads the same pixels for perspective-correct UVs.
 const surfaces = [
   [0x686668, 0x797473, 0x646369],
@@ -41,6 +41,9 @@ const surfaces = [
   [0x510c14, 0x660e16, 0x360911, 0x9b1424],
   [0x777779, 0x343542, 0x455462, 0x454451, 0x49617a],
 ];
+const districts = [-1, 0, 1, 0, 1, 2, 2, 3, 2, 3, 3, 1, 2, -1],
+  paving = [0x97856d, 0x557252, 0x904933, 0x394467];
+surfaces.push(...paving.map((c) => [c]));
 const skins = new Map(),
   swatches = [];
 function finishMaterial(c, lit) {
@@ -77,37 +80,42 @@ function skin(mat, c, id) {
   mat.needsUpdate = true;
 }
 if (typeof Image !== "undefined" && location.protocol !== "file:") {
-  const atlas = new Image();
-  atlas.onload = () => {
-    for (let i = 0; i < 4; i++) {
-      let cn = document.createElement("canvas");
-      cn.width = cn.height = 256;
-      let cx = cn.getContext("2d"),
-        size = atlas.width / 2;
-      cx.drawImage(
-        atlas,
-        (i % 2) * size + 3,
-        Math.floor(i / 2) * size + 3,
-        size - 6,
-        size - 6,
-        0,
-        0,
-        256,
-        256,
-      );
-      const map = new T.CanvasTexture(cn);
-      map.colorSpace = T.SRGBColorSpace;
-      map.anisotropy = 2;
-      swatches.push({ map, pixels: cx.getImageData(0, 0, 256, 256).data });
-    }
-    for (let [c, m] of skins)
-      skin(
-        m,
-        c,
-        surfaces.findIndex((set) => set.includes(c)),
-      );
-  };
-  atlas.src = "vault.jpg";
+  for (let [slot, file] of ["vault.jpg", "depths.jpg"].entries()) {
+    const atlas = new Image();
+    atlas.onload = () => {
+      for (let i = 0; i < 4; i++) {
+        let cn = document.createElement("canvas");
+        cn.width = cn.height = 256;
+        let cx = cn.getContext("2d"),
+          size = atlas.width / 2;
+        cx.drawImage(
+          atlas,
+          (i % 2) * size + 3,
+          Math.floor(i / 2) * size + 3,
+          size - 6,
+          size - 6,
+          0,
+          0,
+          256,
+          256,
+        );
+        const map = new T.CanvasTexture(cn);
+        map.colorSpace = T.SRGBColorSpace;
+        map.anisotropy = 2;
+        swatches[slot * 4 + i] = {
+          map,
+          pixels: cx.getImageData(0, 0, 256, 256).data,
+        };
+      }
+      for (let [c, m] of skins)
+        skin(
+          m,
+          c,
+          surfaces.findIndex((set) => set.includes(c)),
+        );
+    };
+    atlas.src = file;
+  }
 }
 
 const gold = 0xb79454,
@@ -333,11 +341,97 @@ function knight(parent, color = red, metal = steel) {
       }
     }
   if (parent === scene) {
-    head.scale.set(0.8, 0.83, 0.8);
+    // A ridged sallet with swept cheek plates, a brass comb and a long bevor.
+    head.scale.set(0.74, 0.78, 0.76);
+    body.scale.set(0.92, 1.04, 0.91);
+    for (let s of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const leaf = mesh(
+          head,
+          gem,
+          i === 0 ? gold : steel,
+          s * (0.234 + i * 0.025),
+          0.14 - i * 0.069,
+          -0.12 - i * 0.066,
+          0.097,
+          0.545 - i * 0.058,
+          0.21,
+        );
+        leaf.rotation.set(-0.83, 0, -s * 0.36);
+      }
+      mesh(
+        head,
+        gem,
+        steel,
+        s * 0.134,
+        -0.102,
+        0.326,
+        0.18,
+        0.295,
+        0.073,
+      ).rotation.z = -s * 0.32;
+      mesh(
+        head,
+        gem,
+        gold,
+        s * 0.128,
+        0.041,
+        0.37,
+        0.295,
+        0.048,
+        0.057,
+      ).rotation.z = s * 0.28;
+      mesh(body, gem, gold, s * 0.243, 0.673, 0.253, 0.109, 0.145, 0.05);
+    }
+    for (let i = 0; i < 6; i++)
+      mesh(
+        head,
+        gem,
+        i === 0 ? gold : steel,
+        0,
+        0.207 + sin(i * 0.6) * 0.15,
+        0.297 - i * 0.126,
+        0.093,
+        0.194,
+        0.22,
+      ).rotation.x = 0.74 - i * 0.31;
+    mesh(head, gem, 0xd3be91, 0, -0.071, 0.379, 0.088, 0.364, 0.088);
+    for (let l of limbs) {
+      mesh(l.foot, gem, steel, 0, -0.017, 0.204, 0.223, 0.149, 0.271);
+      mesh(l.elbow, gem, gold, l.s * 0.096, -0.128, 0, 0.049, 0.245, 0.097);
+      mesh(
+        l.shoulder,
+        gem,
+        steel,
+        l.s * 0.211,
+        0.067,
+        -0.059,
+        0.153,
+        0.326,
+        0.36,
+      ).rotation.z = -l.s * 0.71;
+    }
+
     batch(head);
     for (let l of limbs) batch(l.foot);
   }
   return { a, body, head, limbs, tails, blade };
+}
+// Contact, recoil, passing, flight, reach. Joint angles in radians.
+const runKeys = [
+  [0.74, 0.34, -0.32, -0.88],
+  [0.21, 0.83, -0.65, -0.42],
+  [-0.65, 1.51, -0.89, 0.38],
+  [-1.11, 1.09, -0.48, 0.93],
+  [-0.88, 0.27, 0.11, 0.84],
+  [-0.21, 0.41, -0.09, 0.24],
+  [0.69, 0.92, -0.45, -0.58],
+  [1.04, 0.69, -0.61, -1.03],
+];
+function gait(t) {
+  let f = ((t / (2 * pi) + 1) % 1) * 8,
+    i = Math.floor(f);
+  return runKeys[i].map((v, j) => v + (runKeys[(i + 1) % 8][j] - v) * (f - i));
 }
 let stride = 0,
   lean = 0,
@@ -348,7 +442,7 @@ function pose(dt, preview = false) {
     air = !preview && !floor,
     burst = !preview && dash > 0;
   let previous = stride;
-  stride += dt * (2 + pace * 14.75);
+  stride += dt * (1.3 + pace * 16.8);
   if (
     !air &&
     !preview &&
@@ -359,12 +453,13 @@ function pose(dt, preview = false) {
     tone(83, 36, 0.117, "sine", pace * 0.085);
   }
   landing = max(0, landing - dt * 6);
-  lean += ((burst ? 1.09 : air ? 0.45 : pace * 0.36) - lean) * min(1, dt * 19);
+  lean += ((burst ? 1.09 : air ? 0.45 : pace * 0.49) - lean) * min(1, dt * 19);
   bank +=
     ((preview ? -0.11 : clamp(-vx * 0.031, -0.28, 0.28)) - bank) *
     min(1, dt * 10);
   let bounce =
     0.095 * abs(cos(stride)) * pace + 0.022 * sin(time * 3.3) - 0.19 * landing;
+  hero.body.position.x = 0;
   hero.body.position.y = 0.91 + bounce;
   hero.body.rotation.set(
     lean + 0.17 * landing + 0.065,
@@ -399,10 +494,39 @@ function pose(dt, preview = false) {
         : -wave * 0.86 * pace + 0.11 * sin(time * 3.3 + l.s);
     l.shoulder.rotation.z = l.s * (air ? 0.74 : 0.18 + pace * 0.18);
     l.elbow.rotation.x = -0.48 - 0.6 * pace * flex;
+    if (!air && !burst && pace <= 0.03) {
+      l.hip.rotation.x = -0.19 + l.s * 0.22;
+      l.knee.rotation.x = 0.39;
+      l.shoulder.rotation.x += l.s * 0.27;
+      hero.body.rotation.y = 0.23;
+      hero.head.rotation.y = -0.19;
+    }
+    if (!air && !burst && pace > 0.03) {
+      let [hip, knee, ankle, arm] = gait(stride + (l.s < 0 ? pi : 0));
+      l.hip.rotation.x = -pace * hip - 0.18 - landing * 0.61;
+      l.knee.rotation.x = 0.18 + pace * knee + landing * 0.93;
+      l.foot.rotation.x = pace * ankle;
+      l.shoulder.rotation.x = pace * arm;
+      l.elbow.rotation.x = -0.46 - 0.74 * pace;
+    }
   }
   let swing = preview ? 0 : max(0, attack) / swingDuration;
   weaponPose(swing, preview, pace);
   drape(pace, air, burst);
+  for (let i = 0; i < ribbons.length; i++) {
+    const part = ribbons[i],
+      j = i % 7;
+    part.rotation.x =
+      j === 0
+        ? 0.48 + pace * 0.57 - (burst ? 0.37 : 0)
+        : sin(time * 10 - j * 0.93 + i * 0.093) * 0.185 - 0.045;
+    part.rotation.z =
+      j === 0
+        ? i < 7
+          ? -0.33
+          : 0.32
+        : 0.067 * cos(time * 8 - j) - bank * 0.23;
+  }
   hero.tails.forEach((v, i) => {
     let j = i % 5;
     v.rotation.x =
@@ -556,7 +680,7 @@ function nave() {
         mesh(banner, gem, gold, 0, 0.2, 0.063, 0.52, 2.92, 0.08);
       }
       if (j % 2 === 1) {
-        let xx = x * 0.68;
+        let xx = x * 0.84;
         for (let i = 0; i < 18; i++)
           mesh(
             stat,
@@ -724,13 +848,32 @@ const glacier = group(hero.limbs[0].hand);
 maul(glacier);
 glacier.visible = false;
 // Two-sided stitched mantle. The shoulder edge stays pinned to the cuirass.
+const ribbons = [];
+for (let s of [-1, 1]) {
+  let joint = group(hero.body, s * 0.14, 0.83, -0.235);
+  for (let j = 0; j < 7; j++) {
+    let a = group(joint);
+    box(
+      a,
+      j === 5 ? gold : 0x9d1420,
+      0,
+      -0.119,
+      0,
+      0.174 - 0.016 * j,
+      0.257,
+      0.038,
+    );
+    ribbons.push(a);
+    joint = group(a, 0, -0.229, 0);
+  }
+}
 const fabric = new T.PlaneGeometry(1, 1, 8, 9);
 const cloak = mesh(hero.body, fabric, 0x9b1424, 0, 0.745, -0.221);
 cloak.material.side = T.DoubleSide;
 cloak.frustumCulled = false;
 function drape(pace, air, burst) {
   const v = fabric.attributes.position;
-  const spread = 0.56 + pace * 0.18;
+  const spread = 0.45 - pace * 0.09;
   for (let row = 0; row <= 9; row++) {
     let t = row / 9,
       angle =
@@ -740,10 +883,14 @@ function drape(pace, air, burst) {
       let u = j / 4 - 1,
         phase = time * (5 + pace * 6) - t * 5 + u * 0.88;
       const len =
-        t * (1.46 - 0.18 * u * u - (row === 9 && j % 3 === 0 ? 0.12 : 0));
+        t *
+        (1.22 -
+          pace * 0.26 -
+          0.18 * u * u -
+          (row === 9 && j % 3 === 0 ? 0.12 : 0));
       let x =
         u * (0.335 + (spread - 0.335) * sin(t * pi * 0.73)) +
-        t * t * (sin(phase) * 0.108 + bank * 0.95);
+        t * t * (sin(phase) * 0.108 + bank * 0.95 - pace * 0.39);
       let y = -len * cos(angle) + sin(phase) * t * 0.065;
       let z =
         -len * sin(angle) -
@@ -821,7 +968,11 @@ function weaponPose(swing, preview, pace) {
   const move = pending;
   if (!move || preview || swing <= 0) {
     blade.rotation.order = "YXZ";
-    blade.rotation.set(preview ? -0.4 : pace * 1.35 + 0.14, -0.69, 0.13);
+    blade.rotation.set(
+      preview ? -0.4 : 0.14 - pace * 0.36,
+      -0.69 - pace * 1.72,
+      0.13,
+    );
     glacier.rotation.copy(blade.rotation);
     ghost.scale.y = 0.74;
     ghost.rotation.set(0.74, -0.3, 0);
@@ -858,6 +1009,8 @@ function weaponPose(swing, preview, pace) {
       : side * 0.41 * sweep;
   const twist = overhead ? -0.19 : side * sweep * 0.69;
   hero.body.rotation.y += twist * weight;
+  hero.body.position.x = sin(t * pi) * side * 0.092;
+  hero.body.rotation.z += side * weight * (strike - 0.5) * 0.49;
   hero.body.rotation.x +=
     (overhead ? -0.38 * draw + 0.94 * strike : 0.16 * draw) * weight;
   hero.body.position.y -= weight * (move.heavy ? 0.21 : 0.092) * strike;
@@ -902,6 +1055,7 @@ function weaponPose(swing, preview, pace) {
 function slam(q) {
   p.y = q.y;
   let m = {
+    radial: true,
     finisher: true,
     heavy: true,
     special: true,
@@ -946,7 +1100,9 @@ function slash(special = false) {
             ? 0.385
             : finisher
               ? 0.36
-              : 0.265) * (relics === 3 ? 0.88 : 1);
+              : 0.265) *
+    (rush > 0 ? 0.83 : 1) *
+    (relics === 3 ? 0.88 : 1);
   let score = -Infinity;
   focus = null;
   for (let e of enemies) {
@@ -957,7 +1113,7 @@ function slash(special = false) {
       d > (neck ? 6.2 : 3.72) ||
       abs(b.y - p.y) > 2.1 ||
       !clearRay(p, b) ||
-      (dot < -0.45 && d > 1.16)
+      (dot < -0.07 && d > 0.08)
     )
       continue;
     let rank = dot * 1.56 - d;
@@ -1014,8 +1170,9 @@ function traceStrike() {
   const steps = min(9, Math.ceil(prev.distanceTo(tip) / 0.32) + 1);
   for (let i = 1; i <= steps; i++) {
     const point = prev.clone().lerp(tip, i / steps);
-    contact(m, base, point);
+    contact(m, m.wrist ? m.wrist.clone().lerp(base, i / steps) : base, point);
   }
+  m.wrist = base;
   trailStep(m, base, tip);
   if (
     (m.vertical || m.spin) &&
@@ -1042,24 +1199,72 @@ function contact(m, base, point) {
   }
   const shaft = new T.Line3(base, point),
     nearest = new T.Vector3();
+  if (!m.reflected)
+    for (let a of casks.slice()) {
+      let b = a.position.clone();
+      b.y += 0.61;
+      if (
+        !clearRay(p, b) ||
+        !(m.radial
+          ? gap(b) < 3.58 && abs(b.y - p.y) < 1.9
+          : shaft.closestPointToPoint(b, true, nearest).distanceTo(b) < 0.92)
+      )
+        continue;
+      world.remove(a);
+      casks.splice(casks.indexOf(a), 1);
+      a.traverse((o) => {
+        if (o.isInstancedMesh) o.dispose();
+      });
+      goldCount += 35 * mult();
+      dc = 0;
+      hud();
+      blood(b, 12, 0xa7763b);
+      noiseSweep(1800, 102, 0.34, 0.45);
+      hitStop = max(hitStop, 0.026);
+    }
   for (let e of enemies.slice()) {
     if (m.hit.has(e)) continue;
     let b = e.a.position,
       d = gap(b);
-    if (d > 6.5 || !clearRay(p, b)) continue;
+    if (!m.reflected && (d > 6.5 || !clearRay(p, b))) continue;
+    if (m.radial && (abs(b.y - p.y) > 1.48 || d > 3.58)) continue;
+    if (
+      !m.radial &&
+      !m.spin &&
+      !m.reflected &&
+      (b.x - p.x) * sin(m.aim) + (b.z - p.z) * cos(m.aim) < -0.12
+    )
+      continue;
+    if (m.reflected && m.reflected !== e) continue;
     // Upright capsule with reach forgiveness at the hilt for tightly packed foes.
     let center = b.clone();
-    center.y += e.slime ? 0.63 : 1.04;
+    center.y += e.slime
+      ? (e.kind === "mini" ? 0.34 : 0.61) + e.core.position.y * e.a.scale.y
+      : e.boss
+        ? 1.32
+        : e.kind
+          ? 1.03
+          : 0.86;
     shaft.closestPointToPoint(center, true, nearest);
     let distance = hypot(
       center.x - nearest.x,
       center.z - nearest.z,
-      max(0, abs(center.y - nearest.y) - 0.58),
+      max(
+        0,
+        abs(center.y - nearest.y) -
+          (e.slime ? 0.22 : e.boss ? 0.89 : e.kind ? 0.61 : 0.24),
+      ),
     );
     const radius =
-      (e.boss ? 1.09 : e.slime ? 0.89 : 0.72) +
+      (e.boss ? 1.09 : e.kind === "mini" ? 0.51 : e.slime ? 0.89 : 0.72) +
       (hammer ? 0.39 : burst ? 0.21 : 0);
-    if (distance > radius && !(d < 1.12 && abs(b.y - p.y) < 1.36)) continue;
+    if (
+      !m.reflected &&
+      !m.radial &&
+      distance > radius &&
+      !(d < 0.87 && abs(center.y - p.y - 1) < 0.75)
+    )
+      continue;
     m.hit.add(e);
     let dmg =
       (hammer ? 8.5 : neck ? 5.5 : finisher ? 6 : 3) +
@@ -1068,13 +1273,32 @@ function contact(m, base, point) {
       (level > 10 ? 1 : 0) +
       (level === 1 && pour === 2 ? 2 : 0) +
       (burst ? 3 : 0);
+    hitChain();
+    if (m.reflected) dmg = 7;
+    if (
+      !floor &&
+      !plunge &&
+      !m.radial &&
+      !m.reflected &&
+      !m.bounced &&
+      vy < 0
+    ) {
+      m.bounced = true;
+      vy = 6.9;
+      jumps = 1;
+      dc = 0;
+      ring(p, 0xf0cd88, 1.29);
+    }
     e.hp -= dmg * (e.boss && e.cd < 0 ? 1.5 : 1);
     e.flash = heavy ? 0.23 : 0.155;
     let x = (b.x - p.x) / (d || 1),
       z = (b.z - p.z) / (d || 1);
     e.recoil = { x, z, speed: heavy ? 15 : burst ? 10 : 4.7 };
     if (e.kind) {
+      if (heavy || burst) e.lunge = 0;
       if (hammer) e.freeze = 1.55;
+      if (e.warn && !heavy && !burst && e.hp > 0 && e.kind === "z")
+        e.recoil.speed = 0;
       if (e.warn && (heavy || burst || e.hp <= 0 || e.kind === "s")) {
         world.remove(e.warn);
         e.warn = null;
@@ -1180,6 +1404,30 @@ function platform(x, y, z, w, d, type = "stone") {
       );
   }
   box(a, wood ? gold : 0x817460, 0, -0.31, 0, w + 0.09, 0.12, d + 0.09);
+  let surface = districts[level];
+  if (!wood && surface >= 0) {
+    let count = Math.max(1, Math.round(w / 4.4)),
+      rows = Math.max(1, Math.round(d / 4.4));
+    for (let i = 0; i < count; i++)
+      for (let j = 0; j < rows; j++) {
+        const mark =
+          surface !== 0 ||
+          (Math.round(x / 4.4) + Math.round(z / 4.4) + i + j) % 3 === 0;
+        let c = mark ? paving[surface] : 0x797473;
+        const slab = box(
+          a,
+          c,
+          w * ((i + 0.5) / count - 0.5),
+          -0.11,
+          d * ((j + 0.5) / rows - 0.5),
+          w / count - 0.026,
+          0.22,
+          d / rows - 0.026,
+        );
+        slab.rotation.y = ((i + j + Math.round(z / tile)) % 2) * pi;
+      }
+    return q;
+  }
   let nx = wood ? 1 : Math.ceil(w / 1.35),
     nz = Math.ceil(d / (wood ? 0.55 : 1.35));
   for (let i = 0; i < nx; i++)
@@ -1232,6 +1480,7 @@ function enemy(q, boss = 0) {
       [gold, red, 0x52dbff][boss - 1],
       [0x453c32, ink, 0x39464d][boss - 1],
     );
+    a.userData.rig = b;
     b.a.scale.setScalar(1.35);
     for (let i = -1; i <= 1; i++) tip(a, gold, i * 0.38, 2.63, 0, 0.25, 0.5);
   } else {
@@ -1247,7 +1496,11 @@ function enemy(q, boss = 0) {
     }
   }
   let hp = boss ? 18 + 9 * boss : 4;
-  if (boss) batch(a);
+  if (boss) {
+    const rig = a.userData.rig;
+    batch(rig.head);
+    batch(rig.blade);
+  }
   enemies.push({
     q,
     a,
@@ -1329,7 +1582,7 @@ const plans = [
   [
     "#b..#",
     "--m--",
-    "$.---",
+    "$..--",
     "#..s#",
     "--.--",
     "--h..",
@@ -1372,7 +1625,7 @@ const plans = [
     "#.h.#",
     "-.--$",
     "..t..",
-    "--m--",
+    "--m.-",
     "..z..",
   ],
   [
@@ -1390,6 +1643,30 @@ const plans = [
   ],
 ];
 const tile = 4.4;
+let rush = 0,
+  streak = 0,
+  tempo = 0,
+  echoes = [],
+  casks = [];
+function perfect() {
+  if (dash <= 0 || riposte > 0) return;
+  dc = 0;
+  riposte = 0.76;
+  hitStop = 0.04;
+  ring(p, 0xffdfa1, 2);
+  tone(528, 1584, 0.24);
+}
+function hitChain() {
+  streak = tempo > 0 ? streak + 1 : 1;
+  tempo = 1.38;
+  if (streak % 3 === 0) {
+    rush = 2.3;
+    dc = 0;
+    boost = 1;
+    ring(p, 0xdf3022, 2.1);
+    tone(136, 654, 0.23);
+  }
+}
 let blocks = [],
   hazards = [],
   missiles = [],
@@ -1571,6 +1848,201 @@ const rises = {
   12: [0, 0.8, 1.6, 1.6, 2.45, 1.2, 0, 0, 0, 1.4, 0],
 };
 
+// Bells launch the runner through an elevated trail. No automatic bounce on contact.
+const bells = {
+  1: [4, 0],
+  2: [5, 0],
+  3: [0, 2],
+  4: [5, 2],
+  5: [1, 3],
+  6: [0, 0],
+  7: [0, 2],
+  8: [7, 2],
+  9: [0, 0],
+  10: [8, 1],
+  11: [4, 3],
+  12: [3, 3],
+};
+function bell(q) {
+  q.bell = true;
+  const a = group(stat, q.x, q.y + 0.057, q.z);
+  cyl(a, ink, 0, 0, 0, 3.04, 0.094);
+  for (const d of [1.32, 2.77])
+    mesh(a, hoop, 0xffcf6c, 0, 0.066, 0, d, d, 0.8, false).rotation.x = pi / 2;
+  for (let j = 0; j < 8; j++) {
+    let t = (pi * j) / 4;
+    mesh(a, gem, gold, cos(t), 0.063, sin(t), 0.23, 0.09, 0.69).rotation.y =
+      pi / 2 - t;
+  }
+  for (let i = 1; i <= 4; i++) {
+    pickup(q, i === 4 ? "diamond" : "coin", 0, -i * 1.52);
+    loot.at(-1).lift = [0, 1.9, 3.52, 4.29, 4.35][i];
+  }
+}
+function treasure(q) {
+  const a = group(world, q.x + 0.93, q.y, q.z + 0.93);
+  cask(a, 0, 0);
+  mesh(a, gem, 0xffd791, 0, 0.62, 0.55, 0.31, 0.49, 0.11, false);
+  batch(a);
+  casks.push(a);
+}
+// Region hazards share a cycle but require different responses.
+let vents = [];
+function vent(q) {
+  const fire = districts[level] === 2;
+  const a = group(stat, q.x, q.y + 0.021, q.z),
+    jet = group(world, q.x, q.y + 0.042, q.z);
+  cyl(a, ink, 0, 0, 0, 2.52, 0.04);
+  for (let i = -2; i <= 2; i++)
+    box(a, steel, i * 0.42, 0.028, 0, 0.19, 0.038, 2.27 - abs(i) * 0.27);
+  const color = fire ? 0xff6419 : 0xa9d844;
+  const warning = mesh(a, hoop, color, 0, 0.057, 0, 2.58, 2.58, 0.72, false);
+  warning.rotation.x = pi / 2;
+  for (let j = 0; j < 9; j++) {
+    let t = (2 * pi * j) / 9;
+    tip(
+      jet,
+      color,
+      cos(t) * 0.77,
+      0.67,
+      sin(t) * 0.77,
+      0.42,
+      1.3 + sin(t * 3) * 0.51,
+      0.44,
+      false,
+    );
+  }
+  tip(jet, fire ? light : 0xd9ed86, 0, 0.91, 0, 0.92, 1.89, 0.92, false);
+  batch(jet);
+  vents.push({ q, jet, fire });
+}
+function cycleVents() {
+  for (let v of vents) {
+    const { q, jet, fire } = v;
+    let phase = (time + abs(q.z) * 0.18) % 3.28;
+    const firing = phase >= 2.36;
+    jet.visible = phase > 1.47;
+    jet.scale.y = firing
+      ? 0.82 + 0.14 * sin(time * 27)
+      : 0.035 + 0.14 * (phase - 1.47);
+    if (firing && !v.active && gap(q) < 10) noiseSweep(240, 1700, 0.48, 0.21);
+    v.active = firing;
+    if (
+      firing &&
+      gap(q) < 1.21 &&
+      p.y > q.y - 0.2 &&
+      p.y < q.y + 1.47 &&
+      dash <= 0
+    ) {
+      if (!fire) poison = 0.84;
+      hurt(fire ? 2 : 1);
+    }
+  }
+}
+function scenery() {
+  const district = districts[level];
+  if (district < 0) return;
+  const hue = [0xf5c591, 0xacc454, 0xff5726, 0x9cccff][district];
+  rim.color.setHex(hue);
+  if (district === 1) scene.fog.color.setHex(0x26301f);
+  if (district === 3) scene.fog.color.setHex(0x161935);
+  let length = 12 - goal.z;
+  // Sunken water, a glowing furnace or a midnight gulf.
+  if (district === 1 || district === 2) {
+    box(
+      stat,
+      district === 1 ? 0x293d32 : 0xac260a,
+      0,
+      -3.9,
+      6 - length / 2,
+      30,
+      0.1,
+      length,
+      false,
+    );
+    for (let j = 0; j < 42; j++)
+      box(
+        stat,
+        district === 1 ? 0x557252 : 0xff7c1d,
+        10 * sin(j * 9),
+        -3.82,
+        3 - (j * length) / 42,
+        1.77,
+        0.04,
+        0.12,
+        false,
+      );
+  }
+  for (let s of [-1, 1])
+    for (let j = 0; j < length / 8; j++) {
+      const a = group(stat, s * 11.9, 0, -5 - j * 8);
+      if (district === 1) {
+        for (let i = 0; i < 6; i++)
+          ball(
+            a,
+            0x557252,
+            s * 0.49,
+            i * 1.63 - 2,
+            0.67 * sin(i),
+            2.6,
+            3.6,
+            3.6,
+          );
+        for (let i = 0; i < 11; i++) {
+          let h = 2 + sin(i * 17) * 1.46;
+          tip(
+            a,
+            0x394524,
+            -s * 0.87,
+            4 - h / 2,
+            i * 0.49 - 2,
+            0.29,
+            h,
+            0.27,
+          ).rotation.z = pi + 0.12 * cos(i);
+          ball(
+            a,
+            0xb7d26f,
+            -s * 1.14,
+            1.5 + sin(i),
+            i * 0.45 - 2,
+            0.17,
+            0.27,
+            0.15,
+            false,
+          );
+        }
+      } else if (district === 2) {
+        for (let z of [-2, 0, 2]) {
+          cyl(a, 0x904933, 0, 0, z, 1.41, 23);
+          for (let h of [-2, 1, 4, 7]) cyl(a, ink, 0, h, z, 1.64, 0.27);
+        }
+        for (let k = 0; k < 8; k++)
+          box(a, hue, -s * 0.82, k * 0.38 - 0.22, 0, 0.12, 0.13, 4.36, false);
+      } else if (district === 3) {
+        const g = group(a, 0, 2, 0);
+        g.rotation.y = -s * 1.26;
+        ball(g, 0x394467, 0, 0, 0, 3);
+        for (let i = 0; i < 4; i++)
+          mesh(
+            g,
+            hoop,
+            i % 2 ? gold : hue,
+            0,
+            0,
+            0,
+            5 + i,
+            5 + i,
+            0.62,
+            false,
+          ).rotation.set(i * 0.65, i * 0.45, 0.67);
+      } else {
+        for (let k = 0; k < 5; k++)
+          mesh(a, gem, 0x97856d, 0.3, 1, k - 2, 1.35, 7 - abs(k - 2), 1.25);
+      }
+    }
+}
+
 function buildDepth(n, duel) {
   let rows = plans[n];
   for (let i = 0; i < rows.length; i++)
@@ -1592,6 +2064,15 @@ function buildDepth(n, duel) {
         ch === "m" ? "move" : "crypt",
       );
       q.ch = ch;
+      const [row, col] = bells[n];
+      if (i === row && j === col) bell(q);
+      else if (
+        ch === "." &&
+        [1, 2].includes(districts[n]) &&
+        (i * 5 + j + n) % 7 === 0
+      )
+        vent(q);
+      else if (ch === "." && (i * 5 + j + n) % 8 === 0) treasure(q);
       if (ch === "/") wall(x, z, true);
       if (ch === "t") sweep(q);
       if (ch === "h") {
@@ -1891,6 +2372,29 @@ function foeStep(e, dt) {
           (e.wind > 0 ? 0.49 : 0)),
     );
   }
+  if (e.lunge > 0) {
+    e.lunge -= dt;
+    walkFoe(e, b.x + e.ax * dt * 9, b.z + e.az * dt * 9);
+    e.arms.forEach((v) => (v.rotation.x = -1.71));
+    e.core.rotation.x = 0.32;
+    let u = (p.x - b.x) * e.ax + (p.z - b.z) * e.az,
+      v = (p.x - b.x) * e.az - (p.z - b.z) * e.ax;
+    if (
+      !e.spent &&
+      seen &&
+      abs(v) < 0.67 &&
+      u > -0.12 &&
+      u < 1.53 &&
+      p.y < b.y + 1.23 &&
+      p.y > b.y - 1.6
+    ) {
+      e.spent = true;
+      perfect();
+      hurt(2);
+    }
+    return;
+  }
+  e.core.rotation.x = e.wind > 0 ? -0.2 : 0;
   if (e.wind > 0) {
     e.wind -= dt;
     if (e.wind <= 0) {
@@ -1901,13 +2405,12 @@ function foeStep(e, dt) {
         a.rotation.y = Math.atan2(e.ax, e.az);
         box(a, 0xffc186, 0, 0, 0, 0.101, 0.101, 0.9, false);
         mesh(a, gem, 0xff3d17, 0, 0, 0.43, 0.22, 0.21, 0.34, false);
-        missiles.push({ a, x: e.ax, z: e.az, life: 1.55 });
+        missiles.push({ source: e, a, x: e.ax, z: e.az, life: 1.55 });
         tone(480, 104, 0.14);
       } else if (e.slime) bile(b);
       else {
-        for (let k = 0; k < 6; k++)
-          walkFoe(e, b.x + e.ax * 0.21, b.z + e.az * 0.21);
-        if (gap(b) < 1.88 && p.y < b.y + 1.38 && seen) hurt(2);
+        e.lunge = 0.168;
+        e.spent = false;
       }
       e.cd = e.kind === "s" ? 1.5 : 1.06;
     }
@@ -1938,10 +2441,10 @@ function foeStep(e, dt) {
         0xb12b1c,
         0,
         0,
-        d * 0.5,
-        e.kind === "s" ? 0.091 : 1.18,
+        e.kind === "s" ? d * 0.5 : 1.52,
+        e.kind === "s" ? 0.091 : 1.34,
         0.024,
-        d + 0.4,
+        e.kind === "s" ? d + 0.4 : 3.04,
         false,
       );
   }
@@ -1953,9 +2456,34 @@ function dangers(dt) {
     if (h.life <= 0) {
       world.remove(h.a);
       hazards.splice(hazards.indexOf(h), 1);
-    } else if (gap(h.a.position) < 1.34 && floor && dash <= 0) {
+    } else if (
+      gap(h.a.position) < 1.34 &&
+      abs(h.a.position.y - p.y) < 0.22 &&
+      floor &&
+      dash <= 0
+    ) {
       poison = 0.84;
       hurt(1);
+    }
+  }
+  for (let m of echoes.slice()) {
+    let b = m.a.position,
+      t = m.source.a.position,
+      d = hypot(t.x - b.x, t.z - b.z);
+    m.life -= dt;
+    if (
+      d > 0.48 &&
+      m.life > 0 &&
+      enemies.includes(m.source) &&
+      clearRay(b, t)
+    ) {
+      b.x += ((t.x - b.x) / d) * dt * 21;
+      b.z += ((t.z - b.z) / d) * dt * 21;
+    } else {
+      if (d <= 0.48 && enemies.includes(m.source))
+        contact({ reflected: m.source, hit: new Set(), heavy: true }, b, t);
+      world.remove(m.a);
+      echoes.splice(echoes.indexOf(m), 1);
     }
   }
   for (let m of missiles.slice()) {
@@ -1963,14 +2491,28 @@ function dangers(dt) {
     m.life -= dt;
     b.x += m.x * dt * 10;
     b.z += m.z * dt * 10;
-    if (gap(b) < 0.76 && abs(p.y + 0.92 - b.y) < 1) {
-      if (attack > 0 && swingDuration - attack < 0.115) {
+    if (blocks.some((w) => inside(w, b.x, b.z, 0))) m.life = 0;
+    else if (gap(b) < 0.76 && abs(p.y + 0.92 - b.y) < 1) {
+      perfect();
+      if (
+        attack > 0 &&
+        swingDuration - attack < 0.115 &&
+        pending &&
+        m.x * sin(pending.aim) + m.z * cos(pending.aim) < 0
+      ) {
         tone(1150, 600, 0.19);
         dc = 0;
         riposte = 0.76;
         shock = 0.075;
         ring(p, 0xffdb8a, 1.52);
         blood(b, 5, light);
+        if (enemies.includes(m.source)) {
+          m.a.rotation.y += pi;
+          m.life = 1.1;
+          echoes.push(m);
+          missiles.splice(missiles.indexOf(m), 1);
+          continue;
+        }
       } else hurt(1);
       m.life = 0;
     }
@@ -1983,6 +2525,9 @@ function dangers(dt) {
 
 function load(n) {
   corpses.length = waves.length = 0;
+  echoes = [];
+  casks = [];
+  vents = [];
   blocks = [];
   missiles = [];
   hazards = [];
@@ -2040,6 +2585,7 @@ function load(n) {
     portal(platform(0, 0, -11, 8, 6));
   } else {
     const end = buildDepth(n, duel);
+    treasure({ x: -3.8, z: -3.1, y: 0 });
     if (duel) {
       enemy(end, n / 3);
       end.save = true;
@@ -2091,7 +2637,9 @@ function load(n) {
   }
   navigationAt = -1;
   linkMap();
+  rim.color.setHex(0xff4834);
   nave();
+  scenery();
   batch(stat);
   checkpoint = start;
   respawn();
@@ -2124,6 +2672,7 @@ let vx = 0,
   lastZ = -1;
 function respawn() {
   roll = 0;
+  rush = streak = tempo = 0;
   hero.a.position.set(0, 0, 0);
   hero.a.rotation.x = 0;
   lean = bank = stride = 0;
@@ -2433,6 +2982,7 @@ function music() {
 
 function hurt(d) {
   if (immune > 0 || dash > 0 || mode !== "play") return;
+  streak = tempo = rush = 0;
   stagger = 0.33;
   shock = 0.16;
   blood(p, 10);
@@ -2467,6 +3017,17 @@ function duelStep(e, dt) {
   }
   if (!inside(q, p.x, p.z, 0.25)) return;
   e.cd -= dt;
+  let rig = a.userData.rig;
+  const wind = e.cd > 0 && e.cd < 0.74 ? 1 - e.cd / 0.74 : 0,
+    cut = e.cd < 0 ? max(0, 1 + e.cd * 3.4) : 0;
+  rig.body.rotation.set(-wind * 0.32 + cut * 0.6, wind * 0.84 - cut * 0.81, 0);
+  for (let l of rig.limbs) {
+    l.hip.rotation.x = e.cd > 0.74 ? sin(time * 10) * 0.59 * l.s : l.s * 0.34;
+    l.knee.rotation.x = 0.31 + cut * 0.33;
+    l.shoulder.rotation.x =
+      l.s < 0 ? -0.74 - wind * 1.92 - cut * 0.36 : sin(time * 10) * 0.46;
+  }
+  rig.blade.rotation.set(-0.53 + cut * 1.28, -0.48 + cut * 1.43, 0);
   let speed = boss === 2 ? 3.9 : 2;
   if (e.cd > 0.74) {
     let side = boss === 2 ? sin(time * 5) : 0;
@@ -2515,11 +3076,13 @@ function duelStep(e, dt) {
       rel = m.worldToLocal(p.clone());
     if (
       (e.lane
-        ? abs(rel.x) < 1.04 && rel.z > -0.6 && rel.z < 6.2
+        ? abs(rel.x) < 0.91 && rel.z > -0.5 && rel.z < 6.1
         : gap(m.position) < e.radius) &&
       p.y < q.y + 1
-    )
+    ) {
+      perfect();
       hurt(2);
+    }
     if (e.lane) {
       b.x = clamp(b.x + sin(m.rotation.y) * 4.7, -6, 6);
       b.z = clamp(b.z + cos(m.rotation.y) * 4.7, q.z - 6, q.z + 6);
@@ -2552,6 +3115,8 @@ function step(dt) {
   shock = max(0, shock - dt);
   stagger = max(0, stagger - dt);
   chainTime -= dt;
+  tempo -= dt;
+  rush -= dt;
   attackQueue -= dt;
   heavyQueue -= dt;
   time += dt;
@@ -2588,6 +3153,13 @@ function step(dt) {
     jumps = grace > 0 ? 1 : 2;
     grace = buffer = 0;
     vy = jumps === 1 ? 10 : 9;
+    if (floor?.bell && gap(floor) < 1.64) {
+      vy = 15;
+      dc = 0;
+      ring(p, light, 2.6);
+      tone(383, 363, 0.82, "sine", 0.26);
+      tone(765, 741, 0.54);
+    }
     if (jumps === 2) roll = 0.45;
     floor = null;
     tone(jumps === 1 ? 121 : 190, 53, 0.16, "triangle");
@@ -2702,6 +3274,7 @@ function step(dt) {
   )
     slash();
 
+  cycleVents();
   dangers(dt);
   if (mode !== "play") return;
   for (let e of enemies) {
@@ -2716,6 +3289,10 @@ function step(dt) {
     e.a.visible = true;
     e.a.rotation.x = e.flash > 0 ? -e.flash * 2.35 : 0;
     e.a.rotation.z = e.flash > 0 ? e.flash * 1.3 : 0;
+    if (e.warn && e.slime) {
+      e.warn.position.x = e.a.position.x;
+      e.warn.position.z = e.a.position.z;
+    }
     if (e.kind) {
       e.core.rotation.z = e.freeze > 0 ? 0.23 : 0;
       e.ice.visible = e.freeze > 0;
@@ -2725,7 +3302,7 @@ function step(dt) {
   for (let l of loot.slice()) {
     let b = l.a.position;
     b.x = l.q.x + l.dx;
-    b.y = l.q.y + 0.92 + 0.14 * sin(time * 4 + b.z);
+    b.y = l.q.y + (l.lift || 0) + 0.92 + 0.14 * sin(time * 4 + b.z);
     l.a.rotation.y = time * 2.6;
     if (l.kind === "vault" && (wardens || loot.some((v) => v.kind === "key")))
       continue;
@@ -2932,9 +3509,23 @@ onblur = () => {
 };
 function action(k) {
   if (mode !== "play") return;
-  if (k === "heavy") heavyQueue = 0.23;
+  if (k === "heavy") heavyQueue = 0.28;
   if (k === "jump") buffer = 0.15;
   if (k === "dash" && dc <= 0) {
+    // Resolve direction immediately even when dash and the turn arrive between frames.
+    let x =
+      joyX +
+      Number(keys.has("KeyD") || keys.has("ArrowRight")) -
+      Number(keys.has("KeyA") || keys.has("ArrowLeft"));
+    let z =
+      joyZ +
+      Number(keys.has("KeyS") || keys.has("ArrowDown")) -
+      Number(keys.has("KeyW") || keys.has("ArrowUp"));
+    let length = hypot(x, z);
+    if (length > 0.1) {
+      lastX = x / length;
+      lastZ = z / length;
+    }
     let speed = 22 * (relics >= 2 ? 1.12 : 1);
     if (attack > 0 && attack < swingDuration * 0.58) {
       pending = focus = null;
@@ -3021,14 +3612,21 @@ function display() {
     camera.position.set(offset, portrait ? 1.66 : 1.23, portrait ? 6.75 : 3.79);
     camera.lookAt(offset, portrait ? 2.34 : 1.23, 0);
   } else {
-    let d = portrait ? Math.min(14, 5.85 / camera.aspect) : 7.95;
+    let d =
+      (portrait ? Math.min(14, 5.85 / camera.aspect) : 7.52) +
+      boost * 0.46 -
+      kick * 0.34;
     const tight = level > 0 && level < 13 && !inside(goal, p.x, p.z, 0.8);
     camera.position.set(
       p.x * 0.89,
       camY + d * (tight ? 0.87 : 0.78),
       p.z + d * (tight ? 0.68 : 0.77),
     );
-    camera.lookAt(p.x * 0.85, camY + 0.47, p.z - (portrait ? 3.7 : 2.55));
+    camera.lookAt(
+      p.x * 0.85,
+      camY + 0.47,
+      p.z - (portrait ? 3.7 : 2.55) + vz * 0.041,
+    );
     camera.position.x += shock * sin(time * 130);
     camera.position.y += shock * cos(time * 144) * 0.68;
     let e = enemies.find((v) => v.boss);
@@ -3071,7 +3669,10 @@ function display() {
     $("bearing").style.transform =
       "rotate(" + Math.atan2(target.x - p.x, p.z - target.z) + "rad)";
     $("bearing").style.color = task ? "#ff9866" : "#d4c095";
-    if (riposte > 0) hint = "Riposte";
+    if (tempo > 0 && streak >= 2)
+      hint = streak + " hits" + (rush > 0 ? "  •  Blood rush" : "");
+    if (riposte > 0) hint = "Riposte  •  Slash";
+    if (floor?.bell && gap(floor) < 1.64) hint = "Jump on the bell seal";
     $("hint").hidden = !hint;
     $("wound").style.opacity = stagger * 2;
 
