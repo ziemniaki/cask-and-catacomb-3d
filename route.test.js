@@ -477,7 +477,9 @@ for (let n = 0; n <= 13; n++) {
   if (n && n !== 13)
     check(
       contours[n].length === plans[n].length &&
-        contours[n].every((r) => /^[0-3]{5}$/.test(r)),
+        contours[n].every(
+          (r, i) => r.length === plans[n][i].length && /^[0-9]+$/.test(r),
+        ),
     );
   for (let cap of landings.filter((q) => q.pier || q.type === "pier")) {
     const approach = [...platforms, ...fixtures.filter((f) => f.pier)]
@@ -1096,4 +1098,47 @@ console.log(
   document.onvisibilitychange();
   check(mode === "pause");
   console.log("Multi-kill, slime offspring and hidden tab pause passed");
+}
+
+// Both tiers share X/Z. Run through the lower one, then cross the top.
+{
+  start();
+  load(6);
+  const bridge = platforms.find((q) => q.type === "bridge");
+  const lower = platforms.find((q) => q.under);
+  const east = platforms.reduce((a, b) => (a.x > b.x ? a : b));
+  check(
+    bridge.y > 3 * 1.22 && east.x > 20 && extent.maxX >= east.x + east.w / 2,
+  );
+  function stand(q) {
+    floor = q;
+    p.set(q.x, q.y, q.z);
+    vy = vx = vz = 0;
+    resetView();
+    immune = 10;
+  }
+  stand(east);
+  advance(10);
+  check(floor === east && abs(p.x - east.x) < 0.01);
+  const neighbor = (dx, dz) =>
+    platforms.find(
+      (q) =>
+        abs(q.x - bridge.x - dx * tile) < 0.01 &&
+        abs(q.z - bridge.z - dz * tile) < 0.01,
+    );
+  stand(neighbor(0, 1));
+  check(!solidAt(lower.x, lower.z));
+  go(lower, 6);
+  check(floor === lower);
+  display();
+  check(!bridge.a.visible);
+  go(neighbor(0, -1), 6);
+  check(floor === neighbor(0, -1));
+  stand(neighbor(-1, 0));
+  go(bridge, 6);
+  display();
+  check(floor === bridge && bridge.a.visible);
+  go(neighbor(1, 0), 6);
+  check(floor === neighbor(1, 0));
+  console.log("Red Gallery east flank, underpass and bridge passed");
 }

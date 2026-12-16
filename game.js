@@ -478,6 +478,9 @@ function packScenery() {
     masonry.push({ mesh, parts, slots: [], heights: [] });
   }
 }
+function rangeXZ(v) {
+  return max(abs(v.x - p.x), abs(v.z - p.z));
+}
 function drawScenery(sight) {
   camera.updateMatrixWorld();
   field.setFromProjectionMatrix(
@@ -489,7 +492,7 @@ function drawScenery(sight) {
     for (const part of parts) {
       const { matrix, bounds, pier } = part;
       if (
-        abs(bounds.center.z - p.z) > sight + bounds.radius ||
+        rangeXZ(bounds.center) > sight + bounds.radius ||
         !field.intersectsSphere(bounds)
       )
         continue;
@@ -1462,12 +1465,32 @@ function stain(g, x, y, z, r) {
     );
   }
 }
+let extent;
+function measureLevel() {
+  let minX = Infinity,
+    maxX = -Infinity,
+    minZ = Infinity,
+    maxZ = -Infinity,
+    maxY = 0;
+  for (const q of landings) {
+    const half = q.w / 2 + (q.type === "move" ? 1.38 : 0);
+    minX = min(minX, q.x - half);
+    maxX = max(maxX, q.x + half);
+    minZ = min(minZ, q.z - q.d / 2);
+    maxZ = max(maxZ, q.z + q.d / 2);
+    maxY = max(maxY, q.y);
+  }
+  return { minX, maxX, minZ, maxZ, maxY };
+}
+function rimX(s) {
+  return s < 0 ? extent.minX : extent.maxX;
+}
 function nave() {
   // Continuous walls and pointed arcades disappear into the shaft.
   for (let s of [-1, 1]) {
-    for (let j = 0; j < Math.ceil(-goal.z / 8) + 3; j++) {
-      let z = 4 - j * 8,
-        x = s * (level === 0 || level === 13 ? 11.7 : 13.6);
+    for (let j = 0; j < Math.ceil((extent.maxZ - extent.minZ) / 8) + 2; j++) {
+      let z = extent.maxZ - j * 8,
+        x = rimX(s) + s * 2.6;
       box(stat, 0x1d1d25, x + s * 1.1, -12, z, 1.5, 56, 8.05);
       let col = group(stat, x, 0, z + 4);
       for (let k = -1; k <= 1; k++)
@@ -1524,12 +1547,12 @@ function nave() {
       }
     }
   }
-  const far = goal.z - goal.d / 2 - 1.9;
+  const far = extent.minZ - 1.9;
   for (let s of [-1, 1])
-    for (let i = 0; i < 11; i++) {
-      let z = 4 - i * 7;
+    for (let i = 0; extent.maxZ - i * 7 >= far; i++) {
+      let z = extent.maxZ - i * 7;
       if (z < far) break;
-      let x = s * (level === 0 || level === 13 ? 10.5 : 10.1);
+      let x = rimX(s) - s * 0.9;
       cyl(stat, 0x28242a, x, -9, z, 1.49, 18);
       for (let j = 0; j < 3; j++)
         cyl(stat, 0x585057, x, -1 - j * 4, z, 1.92, 0.47);
@@ -1547,7 +1570,16 @@ function nave() {
             false,
           );
     }
-  box(stat, 0x202028, 0, -12, far - 1, 36, 56, 1.5);
+  box(
+    stat,
+    0x202028,
+    (extent.minX + extent.maxX) / 2,
+    -12,
+    far - 1,
+    extent.maxX - extent.minX + 14,
+    56,
+    1.5,
+  );
   arch(stat, 0, -3, far, 4.55, 9);
   if (level === 1 || level === 6) altar(stat, 0, 7, far + 0.5, 8.45);
   for (let s of [-1, 1]) {
@@ -1566,7 +1598,13 @@ function nave() {
       );
   }
   for (let q of platforms) {
-    if (q.type === "move" || q.type === "crypt" || q.type === "pier") continue;
+    if (
+      q.type === "bridge" ||
+      q.type === "move" ||
+      q.type === "crypt" ||
+      q.type === "pier"
+    )
+      continue;
     if (q !== platforms[0])
       box(
         stat,
@@ -2357,10 +2395,11 @@ const pivot = group(scene);
 pivot.add(hero.a);
 const p = pivot.position;
 function platform(x, y, z, w, d, type = "stone") {
-  let a = group(type === "move" ? world : stat, x, y, z),
+  let a = group(type === "move" || type === "bridge" ? world : stat, x, y, z),
     q = { x, y, z, w, d, type, a, base: x };
   platforms.push(q);
-  let wood = type === "move" || type === "wood";
+  q.bottom = y - (type === "crypt" ? 4.7 : type === "stone" ? Infinity : 1.02);
+  let wood = type === "move" || type === "wood" || type === "bridge";
   box(a, wood ? oak : 0x242327, 0, -0.52, 0, w, 1, d);
   if (type === "crypt") {
     box(a, 0x28252a, 0, -2.6, 0, w - 0.12, 4.2, d - 0.12);
@@ -2574,6 +2613,7 @@ function portal(q) {
   mesh(disk, gem, 0xffefb7, 0, 0.48, 0.16, 0.28, 0.69, 0.1, false);
   door.userData = { gate, disk };
 }
+// o = bare stone, _ = open pit, = = bridge over a ground-level tile.
 // Floor plans read from the entrance northwards. # is a climbable pier,
 // - is open shaft, / is a destructible seal, m is a ferry, t is a sweep.
 // Capital enemies carry the portcullis wards. K is the smuggler's key.
@@ -2662,7 +2702,21 @@ const plans = [
     "#.#.#",
     "..t..",
   ],
-  [".....", ".-#-.", "t-#-$", ".-#-.", "..h.k", "#.t.#"],
+  [
+    "__oooooocoo",
+    "__o_______o",
+    "_co_______c",
+    "_o________o",
+    "_o___cocooc",
+    "_c___o_____",
+    "_o$##=#o___",
+    "_____o_c___",
+    "_____c_o___",
+    "_____o_o___",
+    "____ohoko__",
+    "____oco____",
+    "__oco__",
+  ],
   [
     "#...#",
     "--m--",
@@ -2815,11 +2869,14 @@ let blocks = [],
   chainTime = 0,
   poison = 0,
   attackQueue = 0;
-function wall(x, z, seal) {
+function wall(x, z, seal, height = 0) {
   const a = group(world, x, 0, z);
   const q = { a, x, z, w: tile, d: tile, seal };
   blocks.push(q);
-  box(a, 0x262429, 0, 1.98, 0, tile, 4, tile);
+  const courses = max(1, Math.ceil(height / 4.245)),
+    rise = 4 / courses;
+  for (let k = 0; k < courses; k++)
+    box(a, 0x262429, 0, (k + 0.5) * rise - 0.02, 0, tile, rise, tile);
   // Ribbed piers and pointed tracery break up the straight tile silhouette.
   if (!seal)
     for (let s of [-1, 1]) {
@@ -2963,12 +3020,15 @@ function sweep(q) {
   traps.push({ q, rotor });
 }
 // Route over accessible cells. Breakable seals and jumps cost more than walking.
+function navDistance(a, q) {
+  return gapAt(a, q) + (q.ch === "=" || q.under ? abs((a.y ?? 0) - q.y) : 0);
+}
 function pathTo(from, to) {
   const start = platforms.reduce((u, v) =>
-    gapAt(from, u) < gapAt(from, v) ? u : v,
+    navDistance(from, u) < navDistance(from, v) ? u : v,
   );
   const finish = platforms.reduce((u, v) =>
-    gapAt(to, u) < gapAt(to, v) ? u : v,
+    navDistance(to, u) < navDistance(to, v) ? u : v,
   );
   const prev = new Map(),
     best = new Map([[start, 0]]),
@@ -3054,8 +3114,8 @@ const contours = [
   // Crown Vaults: two parallel galleries. Cross the spine at the hammer,
   // fall onto the key dais, then follow the low bypass out.
   "00001 01201 01212 01211 21212 01110 01110 01011 00001 00001 00011 00010 01211 21212 01212 00000 01010 00000",
-  // Red Gallery: a ring around the central broken pier.
-  "00000 10101 10201 10101 00000 10001",
+  // Red Gallery: west stairs over the east sprint. = carries two decks.
+  "00000000000 00100000000 02200000000 03000000000 04000000000 05000000000 05555555000 00000004000 00000003000 00000002000 00000011000 00000000000 0000000",
   // Shadow Steps: southeast to northwest ascent, crest, long running drop.
   "10001 11111 22222 32223 02220 01110 11111 11111 11111 11111 11111 02220 22222 22222 11111 11111 00000 00000",
   // Engine: ferry or sniper gallery, meet on the service deck above the gate.
@@ -3077,7 +3137,12 @@ function elevation(n, i, j) {
 function netDeck(n, i, j, x, z) {
   const row = plans[n][i];
   if (row.includes("m") && Math.abs(row.indexOf("m") - j) <= 1) return;
-  if (row[j - 1] === "-" && row[j + 1] === "-" && j !== 2) return;
+  if (
+    row[j - 1] === "-" &&
+    row[j + 1] === "-" &&
+    abs(j - (row.length - 1) / 2) > 0.5
+  )
+    return;
   const y = Math.max(-1.85, elevation(n, i, j) - 2.36);
   const a = group(stat, x, y, z);
   const q = { x, y, z, w: 4.34, d: 4.34, net: true, a };
@@ -3099,7 +3164,7 @@ const perches = {
   1: [1.36, 15.52],
   3: [0.58, 1.58],
   4: [3.48, 14.53],
-  6: [1.35, 1.67],
+  6: [4.35, 1.67],
   7: [3.55, 1.9],
   9: [1.45, 1.5],
   11: [4, 14.7],
@@ -3115,9 +3180,10 @@ function rafters(n) {
     return;
   }
   const [j, i] = side;
+  const center = (plans[n][Math.round(i)].length - 1) / 2;
   const first = pad.y + 3.99;
   for (let k = 0; k < 2; k++) {
-    const x = k ? (j - 2) * tile : pad.x,
+    const x = k ? (j - center) * tile : pad.x,
       y = first + k * 1.52,
       z = k ? -4 - (i + 0.5) * tile : pad.z - 6.46;
     const a = group(world, x, y, z),
@@ -3138,7 +3204,7 @@ function rafters(n) {
       enemy(q);
       pickup(q, "diamond", 0, -1.15);
     } else {
-      pickup(q, "wing", j > 2 ? 0.59 : -0.59);
+      pickup(q, "wing", j > center ? 0.59 : -0.59);
       loot.at(-1).lift = 0.1;
     }
   }
@@ -3151,7 +3217,7 @@ const bells = {
   3: [0, 2],
   4: [13, 2],
   5: [1, 3],
-  6: [0, 0],
+  6: [0, 3],
   7: [0, 2],
   8: [14, 1],
   9: [0, 0],
@@ -3987,15 +4053,19 @@ function depths() {
   const pool = group(world);
   // One batched floor, covering the whole shaft and the margins beyond
   // the gate. Alternating orientation softens the repeat at the tile edges.
-  for (let x = -2; x <= 2; x++)
-    for (let j = 0; j < Math.ceil((32 - goal.z) / 8); j++) {
+  for (
+    let x = Math.floor(extent.minX / 8) - 1;
+    x <= Math.ceil(extent.maxX / 8) + 1;
+    x++
+  )
+    for (let j = 0; j < Math.ceil((extent.maxZ - extent.minZ) / 8) + 4; j++) {
       const a = mesh(
         pool,
         poolPlane,
         pits[k] ?? boards,
         x * 8,
         pitY,
-        12 - j * 8,
+        extent.maxZ + 8 - j * 8,
         8,
         1,
         8,
@@ -4017,7 +4087,7 @@ function depths() {
       0.068,
       false,
     );
-    a.position.x = sin(i * 13.31) * 11;
+    a.position.x = p.x + sin(i * 13.31) * 11;
   }
   batch(flecks);
   const sparks = flecks.children[0],
@@ -4030,7 +4100,7 @@ function depths() {
       const size = sin(life * pi) * 0.14;
       m.makeScale(size, size * (k === 1 ? 1 : 2.55), size);
       m.setPosition(
-        10.82 * sin(i * 13.31) + 0.29 * sin(2 * t + i),
+        p.x + 10.82 * sin(i * 13.31) + 0.29 * sin(2 * t + i),
         pitY + 0.05 + life * (k === 2 ? 2.36 : 1.41),
         p.z + 6 - ((i * 13.73 + p.z + 300) % 20),
       );
@@ -4101,7 +4171,7 @@ function scenery() {
   const hue = [0xf5c591, 0xacc454, 0xff5726, 0x9cccff][district];
   rim.color.setHex(hue);
 
-  let length = 12 - goal.z;
+  let length = extent.maxZ - extent.minZ + 8;
   for (let s of [-1, 1])
     for (let j = 0; j < length / 8; j++) {
       if (
@@ -4109,7 +4179,7 @@ function scenery() {
         -5 - j * 8 < goal.z + goal.d / 2 + annexes[level].length * tile + 3
       )
         continue;
-      const a = group(stat, s * 11.9, 0, -5 - j * 8);
+      const a = group(stat, rimX(s) + s * 0.9, 0, -5 - j * 8);
       if (district === 1) {
         for (let i = 0; i < 6; i++)
           ball(
@@ -4492,24 +4562,37 @@ function gauntlet(n, edge) {
 function buildDepth(n, duel) {
   let rows = plans[n];
   for (let i = 0; i < rows.length; i++)
-    for (let j = 0; j < 5; j++) {
+    for (let j = 0; j < rows[i].length; j++) {
       const ch = rows[i][j],
-        x = (j - 2) * tile,
+        center = (rows[i].length - 1) / 2,
+        x = (j - center) * tile,
         z = -4 - (i + 0.5) * tile;
+      if (ch === "_") continue;
+      if (ch === "=") {
+        if (elevation(n, i, j) < 3.27)
+          throw Error("Bridge needs contour 3 or higher");
+        platform(x, 0, z, tile, tile, "crypt").under = true;
+        const deck = platform(x, elevation(n, i, j), z, tile, tile, "bridge");
+        deck.ch = ch;
+        for (const s of [-1, 1])
+          box(deck.a, brass, 0, -0.13, s * 2.19, tile, 0.21, 0.06);
+        batch(deck.a);
+        continue;
+      }
       if (ch === "-") {
         netDeck(n, i, j, x, z);
         continue;
       }
-      const height = elevation(n, i, j, ch);
+      const height = elevation(n, i, j);
       if (ch === "#") {
-        wall(x, z, false);
+        wall(x, z, false, height);
         const w = blocks.at(-1);
         // A visible cap and the collision plane share the same height.
         const crown = max(1.22, height);
         Object.assign(w, { base: x, y: crown, ch: "#", type: "pier" });
         w.a.scale.y = crown / 4.245;
         platforms.push(w);
-        if ((i + j) % 3 === 0 || (n === 1 && j === 2)) pickup(w, "coin");
+        if ((i + j) % 3 === 0 || (n === 1 && j === center)) pickup(w, "coin");
         continue;
       }
       let q = platform(x, height, z, tile, tile, ch === "m" ? "move" : "crypt");
@@ -4519,10 +4602,11 @@ function buildDepth(n, duel) {
       else if (
         ch === "." &&
         [1, 2].includes(districts[n]) &&
-        (i * 5 + j + n) % 7 === 0
+        (i * rows[i].length + j + n) % 7 === 0
       )
         vent(q);
-      else if (ch === "." && (i * 5 + j + n) % 8 === 0) treasure(q);
+      else if (ch === "." && (i * rows[i].length + j + n) % 8 === 0)
+        treasure(q);
       if (ch === "/") {
         wall(x, z, true);
         blocks.at(-1).a.position.y = q.y;
@@ -4570,7 +4654,11 @@ function buildDepth(n, duel) {
           "Ash Wraith • Listen for the whisper. Turn as it takes shape.",
         );
       }
-      if (ch === "x" && (j === 0 || j === 4) && rows[i - 1]?.[j] !== "x") {
+      if (
+        ch === "x" &&
+        (j === 0 || j === rows[i].length - 1) &&
+        rows[i - 1]?.[j] !== "x"
+      ) {
         lamp(group(stat, 0, q.y, 0), x + (j === 0 ? -1.65 : 1.65), z);
       }
       if ("zspZSP".includes(ch))
@@ -4606,18 +4694,21 @@ function buildDepth(n, duel) {
 }
 // Sweep one component at a time. Never eject toward the interior seam
 // between adjacent blocks. Lifts use the same sweep as a dash.
+function blocksBody(q, y) {
+  return q.y > y + 0.06 && (q.bottom == null || q.bottom < y + 2.25);
+}
 function solids(visit) {
   for (const w of fixtures) if (p.y < w.top - 0.06) visit(w, 0.19);
   for (const w of blocks) if (w.seal || w.y > p.y + 0.06) visit(w, 0.32);
   if (p.y > -2.05)
-    for (const q of platforms) if (q.y > p.y + 0.06) visit(q, 0.115);
+    for (const q of platforms) if (blocksBody(q, p.y)) visit(q, 0.115);
 }
 function solidAt(x, z) {
   return (
     fixtures.some((w) => p.y < w.top - 0.06 && inside(w, x, z, 0.19)) ||
     blocks.some((w) => (w.seal || w.y > p.y + 0.06) && inside(w, x, z, 0.32)) ||
     (p.y > -2.05 &&
-      platforms.some((q) => q.y > p.y + 0.06 && inside(q, x, z, 0.115)))
+      platforms.some((q) => blocksBody(q, p.y) && inside(q, x, z, 0.115)))
   );
 }
 function moveAlong(axis, delta) {
@@ -5383,6 +5474,7 @@ function load(n) {
   decorateRoom();
   rafters(n);
   landings = [...fixtures, ...lofts, ...platforms, ...nets];
+  extent = measureLevel();
   navigationAt = -1;
   linkMap();
   nave();
@@ -6004,7 +6096,7 @@ function illumination(n) {
   rim.intensity = 2.16;
   scene.fog.color.setHex(air);
   torch.color.setHex(0xffa456);
-  const far = goal.z - goal.d / 2 - 1.9;
+  const far = extent.minZ - 1.9;
   const size = [3, 6, 9].includes(n) ? 18 : 14;
   box(stat, horizons[n], 0, size * 0.38, far + 0.36, size, size, 0.09);
   for (let side of [-1, 1]) {
@@ -6078,7 +6170,7 @@ function illumination(n) {
       box(
         stat,
         n === 10 ? crest : horizons[n],
-        s * 11.54,
+        rimX(s) + s * 0.54,
         5.1,
         z,
         13,
@@ -6086,7 +6178,7 @@ function illumination(n) {
         0.1,
       ).rotation.y = (-s * pi) / 2;
       for (let k of [-1, 1])
-        cyl(stat, brass, s * 11.36, 5, z + k * 6.57, 0.45, 14);
+        cyl(stat, brass, rimX(s) + s * 0.36, 5, z + k * 6.57, 0.45, 14);
     }
   }
   const wick = platforms.find((q) => q.ch === "h") || platforms[0];
@@ -7579,15 +7671,18 @@ function wraithStep(e, dt, b, d) {
     for (const side of [sin(e.phase) > 0 ? 1 : -1, sin(e.phase) > 0 ? -1 : 1]) {
       const dest = new T.Vector3(
         p.x - z * side * 2.48,
-        clamp(floor?.y ?? view.ground, 0, 4),
+        clamp(floor?.y ?? view.ground, 0, extent.maxY),
         p.z + x * side * 2.48,
       );
       if (
-        abs(dest.x) > 10.95 ||
+        dest.x < extent.minX ||
+        dest.x > extent.maxX ||
+        dest.z < extent.minZ ||
+        dest.z > extent.maxZ ||
         !clearRay(p, dest) ||
         blocks.some((w) => inside(w, dest.x, dest.z, 0.5)) ||
         platforms.some(
-          (q) => q.y > dest.y + 0.1 && inside(q, dest.x, dest.z, 0.34),
+          (q) => blocksBody(q, dest.y) && inside(q, dest.x, dest.z, 0.34),
         )
       )
         continue;
@@ -7611,11 +7706,15 @@ function wraithStep(e, dt, b, d) {
   const speed = e.state === "withdraw" ? -5.8 : 5.4;
   const xx = b.x + x * dt * speed,
     zz = b.z + z * dt * speed;
-  let h = clamp(floor?.y ?? view.ground, -1.4, 5);
-  for (let q of platforms) if (inside(q, xx, zz, 0.33)) h = max(h, q.y);
+  let h = clamp(floor?.y ?? view.ground, -1.4, extent.maxY);
+  for (let q of platforms)
+    if (inside(q, xx, zz, 0.33) && blocksBody(q, h)) h = max(h, q.y);
   b.y += clamp(h - b.y, -6 * dt, 6 * dt);
   if (
-    abs(xx) < 11.4 &&
+    xx >= extent.minX &&
+    xx <= extent.maxX &&
+    zz >= extent.minZ &&
+    zz <= extent.maxZ &&
     !blocks.some(
       (w) => inside(w, xx, zz, 0.28) && (w.seal || w.y > b.y + 0.05),
     ) &&
@@ -8007,12 +8106,8 @@ function step(dt) {
   moveAlong("x", vx * dt);
   moveAlong("z", vz * dt);
   // Bound runaway aerial dashes to the masonry enclosing the shaft.
-  p.x = clamp(
-    p.x,
-    level === 0 || level === 13 ? -10.72 : -12.25,
-    level === 0 || level === 13 ? 10.72 : 12.25,
-  );
-  p.z = clamp(p.z, goal.z - goal.d / 2 - 2.6, 6.85);
+  p.x = clamp(p.x, extent.minX - 1.25, extent.maxX + 1.25);
+  p.z = clamp(p.z, extent.minZ - 2.6, extent.maxZ + 2.85);
   catchLip(x, z);
   let old = p.y;
   vy -= 26 * dt;
@@ -8639,15 +8734,18 @@ function display() {
   }
   // Keep the simulation running beyond the fog, skip rendering distant actors.
   const sight = lantern ? 44 : 32;
-  door.visible = abs(door.position.z - p.z) < sight;
-  for (const { a } of chests) a.visible = abs(a.position.z - p.z) < sight;
-  for (const a of casks) a.visible = abs(a.position.z - p.z) < sight;
+  for (const q of platforms)
+    if (q.type === "bridge")
+      q.a.visible =
+        rangeXZ(q) < sight &&
+        (p.y + 2.25 >= q.bottom || q.z < p.z - 5.3 || abs(q.x - p.x) > 4);
+  door.visible = rangeXZ(door.position) < sight;
+  for (const { a } of chests) a.visible = rangeXZ(a.position) < sight;
+  for (const a of casks) a.visible = rangeXZ(a.position) < sight;
   for (const l of loot)
-    l.a.visible =
-      abs(l.a.position.z - p.z) < sight && (!l.q.loft || l.q.a.visible);
+    l.a.visible = rangeXZ(l.a.position) < sight && (!l.q.loft || l.q.a.visible);
   for (const e of enemies)
-    e.a.visible =
-      abs(e.a.position.z - p.z) < sight && (!e.q.loft || e.q.a.visible);
+    e.a.visible = rangeXZ(e.a.position) < sight && (!e.q.loft || e.q.a.visible);
   for (let w of blocks) {
     const height = w.seal ? 4.245 : w.y;
     const dz = w.z - p.z,
