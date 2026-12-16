@@ -856,8 +856,13 @@ function measureScore(id, hpRatio, speed = 0, salt = 2, surge = false) {
     s = { duel, salt, index: 0, at: 0, surge },
     voices = new Set(),
     events = [];
-  const N = movements[id][5].length;
-  check(movements[id].slice(5).every((part) => part.length === N));
+  const N = movements[id].n;
+  check(strains[id].every((part) => part.length === N));
+  check(
+    [movements[id].cantus, movements[id].reply, movements[id].ostinato].every(
+      (part) => part.length === N,
+    ),
+  );
   for (let i = 0; i < 16 * N; i++) {
     scoreTick(
       s,
@@ -872,7 +877,7 @@ function measureScore(id, hpRatio, speed = 0, salt = 2, surge = false) {
             dur > 0 &&
             Number.isFinite(at) &&
             k >= 0 &&
-            k <= 16,
+            k < lengths.length,
         );
         voices.add(k);
         events.push([i, k, rate]);
@@ -880,10 +885,12 @@ function measureScore(id, hpRatio, speed = 0, salt = 2, surge = false) {
     );
   }
   check(
-    [...voices].some((k) => k < 9) &&
-      (voices.has(10) || voices.has(11)) &&
-      voices.has(15) &&
-      voices.has(16) === !!duel,
+    voices.has(0) &&
+      voices.has(4) &&
+      voices.has(10) &&
+      voices.has(17) &&
+      voices.has(14) === !!duel &&
+      voices.has(22) === (![3, 7].includes(id) || surge),
   );
   return { duration: s.at, pattern: JSON.stringify(events) };
 }
@@ -901,3 +908,27 @@ check(scores.size === 15);
 console.log(
   "15 movements, instrumentation, procedural variation, combat and tempo passed",
 );
+check(offsets.at(-1) === 48);
+let peakVoices = 0;
+for (let id = 1; id <= 15; id++)
+  for (const hp of [1, 0.2]) {
+    const state = {
+      duel: Math.max(0, id - 12),
+      index: 0,
+      salt: 139,
+      at: 0,
+      threat: true,
+      surge: true,
+    };
+    let ends = [];
+    for (let j = 0; j < movements[id].n * 32; j++) {
+      const tick = state.at;
+      scoreTick(state, id, 1, hp, (_, at, k, rate, gain, dur) => {
+        ends = ends.filter((x) => x > tick);
+        ends.push(at + min(dur, (lengths[k] - 0.018) / rate) + 0.004);
+        peakVoices = max(peakVoices, ends.length);
+      });
+    }
+  }
+check(peakVoices <= 36);
+console.log("Full combat orchestration peak", peakVoices);

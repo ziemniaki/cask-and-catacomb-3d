@@ -49,11 +49,11 @@ The AI-generated texture atlas `city.jpg` supplies the riverside city, the aqued
 
 The generated atlas `mint.jpg` supplies the crowned skull coin, wet quay slate, dock boards and shield. `crown.jpg` uses its first tile for the gold counter. The new melee poses come from the KayKit assets credited above. The game synthesizes the Tavern keyboard and impact sounds locally.
 
-## Dungeon ensemble
+## The Black Office
 
-`consort.mp3` contains edited recordings by Versilian Studios, released under CC0.
+The original score uses edited CC0 recordings by Versilian Studios in `consort.mp3`.
 
-- [Versilian Community Sample Library](https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e) — Flemish harpsichord (HarpsiRH Far round robin 1, Low C2, E2, A♯2, D3, G♯3, C4, E4, A♯4, C5 and High C♯3, E3, D4, G♯4, C5, E5, A♯5, C6), French Harpsi2 C4 main mic release, Tamb1 hit and shake, BDrumNew hit.
-- [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e) — LDFlute non-vibrato sustains C4 and C5 and Cello Section pizzicato C1.
+- [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e) — Rode Man3Open organ 13 and 25, cello section susvib C1, trem C1/C3 and spic C1, tenor trombone A♯0, LDFlute susNV C4, gongHit f, gongscrape mf, metal_hit10, Anvil Hit1, timpsnare fff and susCymb1 hitstick f.
+- [Versilian Community Sample Library](https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e) — Flemish harpsichord Low D3 and High D4 and BDrumNew hit.
 
-The edits include trimming, fades, mono conversion, gain matching and resampling. The keyboard combines the low and high stops at octave spacing with a 4 ms offset and a brighter attack. A second version of the drum combines saturation with a descending synthesized pitch. The game sequences individual notes at runtime.
+The bank includes filtered, retuned and reversed recordings alongside synthesized choir vowels, bowed tones, distorted plucked strings, tolling bells, sub bass and clipped kicks. The game generates a stereo room response and sequences the music at runtime.

@@ -5962,46 +5962,82 @@ function effects(dt) {
     }
   }
 }
-// One MP3 sprite, 17 slots of 1.25s. Concert pitches are measured from
-// the recordings (the libraries label middle C as C3). The last slot
-// is a saturated, pitch-dropping variation of the orchestral bass drum.
+// The Black Office. Each row describes a different instrument in the
+// local mono sample bank. Durations include the padding between attacks.
+const lengths = [
+  3, 3, 3, 2, 4, 3, 1, 0.5, 1, 2, 1, 1.5, 0.5, 1, 0.5, 1, 1, 4, 3, 2, 3, 3, 1,
+  3,
+];
+const offsets = [0];
+for (const seconds of lengths) offsets.push(offsets.at(-1) + seconds);
+const tuning = [
+  130.82, 65.41, 65.2, 58.27, 130.81, 110, 65.41, 65.41, 293.5, 523.25, 0, 0, 0,
+  0, 0, 0, 55, 0, 0, 0, 130.81, 261.63, 130.81, 261.63,
+];
 let orchestra = null,
   bankRequest = null,
-  score = null;
-const keysHz = [130.75, 164.75, 232.75, 293.5, 415, 523, 658.5, 931.25, 1044.5];
+  score = null,
+  vaultIR;
 function prepareConsort() {
   if (!audio || bankRequest || location.protocol === "file:") return;
-  bankRequest = fetch("consort.mp3?v=15")
-    .then((response) => {
-      if (!response.ok) throw Error(response.status);
-      return response.arrayBuffer();
+  bankRequest = fetch("consort.mp3?v=16")
+    .then((res) => {
+      if (!res.ok) throw Error(res.status);
+      return res.arrayBuffer();
     })
     .then((data) => audio.decodeAudioData(data))
     .then((buffer) => {
-      if (buffer.duration < 21.1) throw Error("Short sample bank");
+      if (buffer.duration < offsets.at(-1) - 0.05)
+        throw Error("Short sample bank");
       orchestra = buffer;
     })
     .catch(() => {
       bankRequest = null;
-    }); // The previous synth score also works offline.
+    });
+}
+// A single stereo return per score. Darken the diffuse tail, keeping
+// four discrete wall reflections. No convolution on the attack bus.
+function stoneRoom() {
+  if (vaultIR && vaultIR.sampleRate === audio.sampleRate) return vaultIR;
+  const sr = audio.sampleRate,
+    ir = audio.createBuffer(2, Math.floor(sr * 1.83), sr);
+  let seed = 3819;
+  for (let c = 0; c < 2; c++) {
+    const a = ir.getChannelData(c);
+    let last = 0;
+    for (let i = Math.floor(sr * 0.041); i < a.length; i++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) | 0;
+      last += (seed / 2147483648 - last) * 0.33;
+      a[i] =
+        last * Math.exp((-3.48 * i) / sr) * Math.min(1, (i / sr - 0.041) * 24);
+    }
+    for (const time of [0.039, 0.067, 0.109, 0.173])
+      a[Math.floor((time + c * 0.006) * sr)] = 0.64;
+  }
+  return (vaultIR = ir);
 }
 function finishPhrase() {
   if (!score) return;
   const t = audio.currentTime;
-  score.out.gain.setTargetAtTime(0, t, 0.016);
-  for (const source of score.active) source.stop(t + 0.085);
+  score.out.gain.setTargetAtTime(0, t, 0.024);
+  for (const source of score.active) source.stop(t + 0.12);
   score = null;
 }
 function newScore(duel) {
   finishPhrase();
-  const out = audio.createGain();
-  out.gain.value = duel ? 0.62 : level === 8 ? 0.72 : level === 11 ? 0.85 : 1;
-  out.connect(master);
-  // Single early reflection with no feedback, shared across the ensemble.
-  const echo = audio.createDelay(0.3),
+  const out = audio.createGain(),
+    echo = audio.createConvolver(),
     wet = audio.createGain();
-  echo.delayTime.value = 0.117;
-  wet.gain.value = 0.126;
+  out.gain.value = duel
+    ? 0.74
+    : level === 11 || level === 12
+      ? 0.84
+      : level === 7
+        ? 1.12
+        : 1;
+  out.connect(master);
+  echo.buffer = stoneRoom();
+  wet.gain.value = duel ? 0.26 : 0.48;
   echo.connect(wet).connect(out);
   score = {
     out,
@@ -6009,367 +6045,468 @@ function newScore(duel) {
     duel,
     active: new Set(),
     index: 0,
-    at: audio.currentTime + 0.015,
-    // This variation never changes gameplay randomness.
+    at: audio.currentTime + 0.018,
     salt: Math.floor(Math.random() * 65536),
   };
 }
 function soundNote(s, at, slot, rate, amp, len) {
-  if (s.active.size >= 36) return;
+  // Scheduled sources still belong to the transport until onended.
+  // Reserve a voice only if the previous source overlaps this onset.
+  if (s.active.size >= 56) return;
+  if (s.active.size >= 36) {
+    let count = 0;
+    for (const source of s.active)
+      if (source.stopAt > at && ++count >= 36) return;
+  }
   const src = audio.createBufferSource(),
     gain = audio.createGain();
   src.buffer = orchestra;
   src.playbackRate.value = rate;
-  const duration = min(1.145 / rate, len),
+  const duration = min((lengths[slot] - 0.018) / rate, len),
     end = at + duration;
+  const soft = slot < 6 || slot === 9 || slot === 21 || slot === 23;
   gain.gain.setValueAtTime(0, at);
-  gain.gain.linearRampToValueAtTime(amp, at + (slot < 9 ? 0.001 : 0.006));
+  gain.gain.linearRampToValueAtTime(
+    amp,
+    at + min(duration * 0.24, soft ? 0.052 : 0.002),
+  );
   gain.gain.setValueAtTime(
     amp,
-    end - min(duration * 0.38, slot === 10 || slot === 11 ? 0.164 : 0.062),
+    end - min(duration * 0.42, soft ? 0.34 : 0.068),
   );
   gain.gain.exponentialRampToValueAtTime(0.0001, end);
   src.connect(gain);
   gain.connect(s.out);
-  if (slot < 12) gain.connect(s.echo);
+  if (soft || [8, 11, 12, 15, 17, 18, 19, 20, 22].includes(slot))
+    gain.connect(s.echo);
   s.active.add(src);
   src.onended = () => s.active.delete(src);
-  src.start(at, slot * 1.25);
-  src.stop(end + 0.004);
+  src.start(at, offsets[slot]);
+  src.stopAt = end + 0.004;
+  src.stop(src.stopAt);
 }
-// Each movement has its own metre, mode, bass progression, two statements
-// and two replies. Digits are scale degrees, dots are rests. Each role
-// letter lasts two bars: flute, keyboard, duet, interlock or bass alone.
+// Pitch characters are semitone offsets above the pedal. The two
+// melodic lines have independent rhythms. Lower-case letters extend
+// the range through the octave. Dots let the preceding voice decay.
+// Form letters per bar: toll, lament, procession, counterpoint,
+// iron riff, rupture, blast. Each floor has its own harmonic rhythm.
+function office(
+  title,
+  bpm,
+  tonic,
+  bass,
+  form,
+  colour,
+  voice,
+  drum,
+  ostinato,
+  cantus,
+  reply,
+) {
+  return {
+    title,
+    bpm,
+    tonic,
+    bass,
+    form,
+    colour,
+    voice,
+    drum,
+    ostinato,
+    cantus,
+    reply,
+    n: drum.length,
+  };
+}
 const movements = [
   null,
-  // Ossuary: a toll every half bar, funeral responses in Phrygian.
-  [
-    50,
-    76,
-    [0, 1, 3, 5, 7, 8, 10],
-    "00103410",
-    "FDKBIF",
-    "4.....32..1.....",
-    "0...1...4...32..",
-    "2...3.....10....",
-    "4.1...0.........",
-    "0.......4.......",
-    "8.......k...h...",
-  ],
-  // Smuggler: compound-time siciliana, a short upbeat over rocking fifths.
-  [
-    48,
-    97,
-    [0, 2, 3, 5, 7, 9, 10],
-    "03401343",
-    "FKID",
-    "4..5.67..4.2",
-    "3..2.10..1.2",
-    "0.24..2.14..",
-    "4.20..1.30..",
-    "0..4..2..4..",
-    "8..h..t..h.t",
-  ],
-  // Belfry: three alternating peals and a hanging fourth.
-  [
-    50,
-    88,
-    [0, 2, 4, 5, 7, 9, 10],
-    "040351",
-    "KBDF",
-    "7..4..2..",
-    "5..3..0..",
-    "..0..4..7",
-    "0.....1..",
-    "0.....4..",
-    "8.....h..",
-  ],
-  // Barrel Rot: limping 3+3+2+2, semitone clusters over a pedal.
-  [
-    43,
-    86,
-    [0, 1, 3, 4, 6, 7, 9, 10],
-    "01004310",
-    "IBFK",
-    "0..1..4.3.",
-    "2..1..0.1.",
-    "..5..4...1",
-    "4....31...",
-    "0.....0.1.",
-    "8..t..k.h.",
-  ],
-  // Crown: courante with a two-against-three cadence.
-  [
-    45,
-    114,
-    [0, 2, 3, 6, 7, 8, 11],
-    "05430140",
-    "KDKF",
-    "02467654.32.",
-    "4321.024.76.",
-    "7...5...3...",
-    "2...4...1...",
-    "0...2...4...",
-    "8..t..h..t..",
-  ],
-  // Red Gallery: two unequal halves, sword-dance hocket.
-  [
-    46,
-    121,
-    [0, 1, 4, 5, 7, 8, 10],
-    "014310",
-    "IDKI",
-    "04.3.2..10.4..",
-    "76.5.4..32.1..",
-    "..7.5.43..2.10",
-    "..1.2.34..5.67",
-    "0...4...1..4..",
-    "8.t.h...k.t.h.",
-  ],
-  // Shadow Steps: pentatonic flute soliloquy, one silent drum cycle.
-  [
-    47,
+  office(
+    "A mouthful of earth",
+    78,
+    38,
+    [0, 0, -1, 0, 0, -4, -2, -5],
+    "TLLPPCPRLPICPPCR",
+    1,
+    4,
+    "K.....k.K..s..k.",
+    "0...0..10...6...",
+    "7.....8.7..3..1.",
+    "3...1...0.....1.",
+  ),
+  office(
+    "Salt in the wound",
+    94,
+    36,
+    [0, -2, -4, -5, 0, 1, -2, -5],
+    "PLPCIPLRCCPIPLPR",
+    2,
+    9,
+    "K..k.sK...s.",
+    "0.7..30.6.1.",
+    "3..2.0..7.8.",
+    "..0..3..2..1",
+  ),
+  office(
+    "Mute the bells",
+    66,
+    35,
+    [0, 0, 1, -5, 0, -1],
+    "TLTLCPRPLTCR",
+    0,
+    20,
+    "K...s...k...",
+    "0.....7.....",
+    "c...b...6...",
+    "..7...8...3.",
+  ),
+  office(
+    "Water in the lungs",
+    83,
+    37,
+    [0, 1, 0, -3, 0, 6, 1, 0],
+    "LTPRPPIRLCIPPPTR",
+    2,
+    5,
+    "K..k..s.k.",
+    "0..1..0.6.",
+    "1.....4.3.",
+    "...6...7.0",
+  ),
+  office(
+    "The broken succession",
+    116,
+    38,
+    [0, -1, -2, -3, -4, -5, -7, -5],
+    "PCICPCIRCLPCICPR",
+    0,
+    23,
+    "K.k.s.K..ks.",
+    "070c.7b.7.87",
+    "c..b.875.431",
+    "..34..57.810",
+  ),
+  office(
+    "A red thread",
+    137,
+    34,
+    [0, 0, 1, 4, 0, -2, 1, 0],
+    "IPICPIBRICIPBIPR",
+    3,
+    22,
+    "K..ks.k.K.s.k.",
+    "00.10.0.60.31.",
+    "7..8..b.c.b.8.",
+    "..3..4.76..31.",
+  ),
+  office(
+    "The unburied",
+    70,
+    40,
+    [0, 0, -2, -5, 0, 0, 1, -2],
+    "LLTRLPCRLTPLCPPR",
+    5,
+    9,
+    "K.......k..s...",
+    "0....7....1....",
+    "c......b8.7....",
+    "...3.....1....0",
+  ),
+  office(
+    "Teeth of the mill",
+    124,
+    36,
+    [0, 0, 6, 1, 0, -2, 1],
+    "IPIPCRBIPICRIP",
+    2,
+    5,
+    "K.k.s.k",
+    "00.60.1",
+    "6..7.1.",
+    "..3.4.0",
+  ),
+  office(
+    "A dead star turns",
     72,
-    [0, 2, 5, 7, 10],
-    "0321",
-    "FBDIF",
-    "3......4.5.....",
-    "7...65......3..",
-    ".....0.....2...",
-    "1......3.....0.",
-    "0.........3....",
-    ".........h.....",
-  ],
-  // Engine: seven teeth against a five-note cycling bass.
-  [
-    45,
-    127,
-    [0, 2, 4, 6, 8, 10],
-    "014325",
-    "KIDK",
-    "0241354",
-    "3104251",
-    "6...2..",
-    "..3..1.",
-    "0.2.4.1",
-    "8.t.k.t",
-  ],
-  // Orrery: two suspended voices, a rising octatonic spiral.
-  [
-    49,
-    79,
-    [0, 2, 3, 5, 6, 8, 9, 11],
-    "024642",
-    "DFBI",
-    "0...2...4...6...8.",
-    "7...5...3...1...0.",
-    "..8...6...4...2...",
-    "..1...3...5...7...",
-    "0........4........",
-    "8........h........",
-  ],
-  // Reliquary: triple-time passacaglia with successive diminutions.
-  [
-    50,
-    91,
-    [0, 2, 3, 5, 7, 8, 11],
-    "06543410",
-    "BKDFKI",
-    "4...3.21.0..",
-    "7.654..32.1.",
-    "0.24.20.13.1",
-    "4.32.10.24.2",
-    "0...4...7...",
-    "8...h...t..h",
-  ],
-  // Royal Portal: galloping displaced accents.
-  [
-    48,
-    144,
-    [0, 1, 3, 5, 7, 8, 11],
-    "00134431",
-    "KIDF",
-    "0.407.403.42.10.",
-    "4.746.542.10.24.",
-    "7.....6.....4...",
-    "3..2..1..0..4...",
-    "0..0..4.0..0..1.",
-    "8.th.kth8.th.ktt",
-  ],
-  // Crossing: the Ossuary lament in diminution, now Dorian.
-  [
-    50,
-    151,
-    [0, 2, 3, 5, 7, 9, 10],
-    "03140540",
-    "DFIK",
-    "4..3210.1.23",
-    "7..6542.1.20",
-    "0.24.57.54.2",
-    "4.31.20.24.6",
-    "0..4..7..4..",
-    "8.th.t8.thtt",
-  ],
-  // Vesper: bell peals collide with keyboard triplets.
-  [
-    50,
-    170,
-    [0, 1, 3, 5, 7, 8, 11],
-    "0410",
-    "DKID",
-    "074274174074",
-    "654321012345",
-    "7...6...4...",
-    "1..2..3..4..",
-    "0..4..0..1..",
-    "8.th.tkth.tt",
-  ],
-  // Ash: chase in 5/8, interrupted by a bar of drum breaks.
-  [
-    46,
-    184,
-    [0, 1, 4, 5, 6, 9, 10],
-    "0314",
-    "IFKD",
-    "0.1.4.7654",
-    "7.6.3.0123",
-    ".4.3.2....",
-    ".1.2.4...7",
-    "0...1.4...",
-    "8.th.tk.ht",
-  ],
-  // Meridian: diminished contrary motion over a chromatic pendulum.
-  [
-    49,
-    198,
-    [0, 1, 3, 4, 6, 7, 9, 10],
-    "04071603",
-    "DDIK",
-    "0123456776543210",
-    "0741256307412563",
-    "8.6.4.2.1.3.5.7.",
-    "0.1.2.3.4.3.2.1.",
-    "0...4...1...5...",
-    "8.tth.ttk.tth.tt",
-  ],
+    37,
+    [0, 3, -3, 0, 1, -2, 4, -5],
+    "TLCLTCRPLCCIPCTR",
+    4,
+    21,
+    "K.....k.....s..k..",
+    "0..6..3..9..1..7..",
+    "0.....3..6.....9..",
+    "...c.....9..6....3",
+  ),
+  office(
+    "A debt of marrow",
+    98,
+    38,
+    [0, -2, -4, -5, 0, -2, -4, -5],
+    "PLPCPCIRCCICIBPR",
+    0,
+    4,
+    "K...k.s.K.s.",
+    "0...7.3.1.0.",
+    "7...8..7.431",
+    "..3..2..1..0",
+  ),
+  office(
+    "The king's dogs",
+    158,
+    35,
+    [0, 0, -2, 1, 0, 3, 1, -5],
+    "IPIBICBPIPIBCBIR",
+    3,
+    22,
+    "K.k.s.k.K..ks.kk",
+    "00.700.60.310.10",
+    "7..8..7.3.41.0..",
+    "..0..13..4..31.0",
+  ),
+  office(
+    "No dawn",
+    172,
+    38,
+    [0, -4, -2, -5, 0, 1, -1, 0],
+    "CIPBICBRPICBIBIR",
+    1,
+    23,
+    "K.ks.kK.sk.k",
+    "0070.810.630",
+    "7.87.31.0..1",
+    "3..1..0..6.7",
+  ),
+  office(
+    "Vesper • The cracked bell",
+    182,
+    38,
+    [0, 1, 0, -5, -4, -2, 1, -5],
+    "ICBBIRTBCCBBIRBB",
+    0,
+    23,
+    "K.ks.ks.K.ks",
+    "070c07b07807",
+    "cb8754310134",
+    "0..1..3..7..",
+  ),
+  office(
+    "Ash • Scour the flesh",
+    202,
+    34,
+    [0, 1, 0, 6, 0, -2, 1, 0],
+    "BIRBIBBRIICBBBBR",
+    3,
+    22,
+    "K.ks.Kks.k",
+    "0010.60.31",
+    "7.8.4.3101",
+    ".0.13..6.7",
+  ),
+  office(
+    "Meridian • The black office",
+    218,
+    37,
+    [0, -1, -2, -3, 0, 3, 1, -5],
+    "CBCBIBRBCBIBRBBB",
+    4,
+    21,
+    "K.ksKks.K.ksKkss",
+    "0060103600604310",
+    "0369c963147ad741",
+    "c9630369a741147a",
+  ),
+];
+// The second strain and the broken cadence are written independently
+// of the opening. The last bar leaves the next downbeat unresolved.
+const strains = [
+  null,
+  ["3...1..0....6...", "8..7..631......."],
+  ["8.7..3.2..0.", "1..0..7....6"],
+  ["...6...7...1", "8.....7...b."],
+  ["6.71..0...", "4..3..1..0"],
+  ["13578bc.b875", "4310..b..1.."],
+  ["c.b876..4..31.", "1.0...6.4..10."],
+  ["3...5..3....2..", "8.....7....1..."],
+  ["31.06.7", "6.31.0."],
+  ["c...9...6...43..1.", "7..4..1.....0....."],
+  ["3.57.8b..c..", "b.875.431..0"],
+  ["3..4..7.8.7.43.1", "0.1.3.4.61..0..."],
+  ["0..1387.651.", "8.731...0..b"],
+  ["310b8b758754", "3431010b.1.."],
+  ["43.170.61.", "60.13.4.10"],
+  ["fdac9764369c9631", "7410369a7410.1.."],
 ];
 function scoreTick(s, depth, speed, healthRatio, play) {
   const duel = s.duel,
-    id = duel ? 12 + duel : depth;
-  const [key, bpm, scale, ground, form, a, b, c, d, ost, drums] = movements[id];
-  const i = s.index++,
-    N = a.length,
+    id = duel ? 12 + duel : depth,
+    m = movements[id],
+    i = s.index++,
+    N = m.n,
     t = i % N,
-    bar = Math.floor(i / N),
-    section = bar >> 1;
-  const panic = duel && healthRatio < 0.42,
-    run = speed > 0.72;
-  const dt = 15 / (bpm + (duel ? (panic ? 18 : 0) : run ? 12 : 0)),
+    bar = Math.floor(i / N);
+  const fury = duel && healthRatio < 0.42,
+    run = !duel && speed > 0.72,
+    attack = s.surge && !duel;
+  const dt = 15 / (m.bpm + (fury ? 22 : !duel && run ? 10 : 0)),
     at = s.at;
   s.at += dt;
-  // Recompose every pair of measures, but preserve question/answer and
-  // return to the written subject at each reprise.
-  let seed = Math.imul(s.salt + section * 193 + id, 0x45d9f3b);
+  // A fresh two-bar answer, locked to the harmonic ground. Preserve
+  // the first statement. No new random draws in the simulation.
+  let seed = Math.imul(s.salt + id * 57 + (bar >> 1) * 113, 0x45d9f3b);
   seed = Math.imul(seed ^ (seed >>> 16), 0x45d9f3b) >>> 0;
-  const role = s.surge && !duel ? "I" : form[section % form.length],
-    reprise = section % form.length === 0;
-  const root = +ground[bar % ground.length];
-  const lead = bar % 2 ? b : a,
-    answer = bar % 2 ? d : c;
-  const turn = !reprise && seed % 3 === 0,
-    offset = !reprise && seed % 4 === 1 ? 2 : 0;
-  const hz = (note) => 440 * 2 ** ((note - 69) / 12);
-  function pitch(j) {
-    const n = scale.length;
-    return key + 12 * Math.floor(j / n) + scale[((j % n) + n) % n];
-  }
-  function keyNote(note, amp, duration, delay = 0) {
-    const f = hz(note);
-    let k = 0;
-    while (k < 8 && f * f > keysHz[k] * keysHz[k + 1]) k++;
-    play(s, at + delay, k, f / keysHz[k], amp, duration);
-    if (!delay && duration > 0.145)
-      play(s, at + duration, 9, 0.96 + 0.014 * (bar % 5), 0.041, 0.13);
-  }
-  function line(part, wind, secondary) {
-    const j = turn && !secondary ? N - 1 - t : t;
-    if (part[j] === ".") return;
-    const deg = root + Number(part[j]) + (secondary ? 0 : offset);
-    let hold = 1;
-    while (hold < 7 && part[j + (turn && !secondary ? -hold : hold)] === ".")
-      hold++;
-    const length = dt * (hold - 0.09);
-    if (wind) {
-      const f = hz(pitch(deg) + 12 + (duel ? [0, 1, 6, -1][duel] : 0)),
-        high = f > 740;
-      play(
-        s,
-        at,
-        high ? 11 : 10,
-        f / (high ? 1046.5 : 523.25),
-        secondary ? 0.096 : 0.137,
-        min(0.94, length + 0.048),
-      );
-    } else {
-      const ornament = !secondary && hold >= 2 && (seed + t + bar) % 5 === 0;
-      if (ornament) keyNote(pitch(deg + 1) + 12, 0.105, dt * 0.35, 0.002);
-      keyNote(
-        pitch(deg) + 12,
-        secondary ? 0.119 : 0.19,
-        min(0.69, length + 0.053),
-        ornament ? dt * 0.34 : 0,
-      );
-      if (!secondary && t === 0 && role === "K")
-        keyNote(pitch(deg + 2), 0.129, 0.32, 0.018);
+  const scene = m.form[bar % m.form.length],
+    cut = scene === "R",
+    blast = scene === "B" || fury,
+    iron = scene === "I" || blast || attack,
+    poly = scene === "C" || duel || attack,
+    quiet = (scene === "T" || scene === "L") && !(attack || run || duel);
+  const key = m.tonic,
+    bass = key + m.bass[bar % m.bass.length],
+    half = N >> 1;
+  const note = (slot, midi, amp, beats, late = 0) => {
+    const rate = tuning[slot]
+      ? (440 * 2 ** ((midi - 69) / 12)) / tuning[slot]
+      : midi;
+    play(s, at + dt * late, slot, rate, amp, dt * beats);
+  };
+  // Every four bars: call, answer, development and a suspended close.
+  // Duels break up the phrase with a displaced answer after the cut.
+  const [answer, cadence] = strains[id];
+  const lead = [m.cantus, answer, seed % 2 ? m.cantus : answer, cadence][
+    bar % 4
+  ];
+  const descant = bar % 4 === 2 ? cadence : m.reply;
+  const empty = id === 7 && !attack && !run && bar % 2 === 1;
+  const semitone = (ch) => parseInt(ch, 16);
+  if (cut) {
+    // Let the reverb swallow a beat, then suck the room backwards.
+    if (t === 0) {
+      note(17, 0.68, 0.15, N * 1.3);
+      note(4, key + 12, 0.145, N);
     }
+    if (t === half) note(19, 1.97 / (dt * (N - half)), 0.119, N - half);
+    if (!duel || t < N - 3) return;
   }
-  if (role === "I") {
-    line(lead, bar % 2 === 0, false);
-    line(answer, bar % 2 !== 0, true);
-  } else if (role !== "B") {
-    const wind = role === "F" || (role === "D" && bar % 2 === 1);
-    line(lead, wind, false);
-    if (role === "D" || bar % 2 || run || duel) line(answer, !wind, true);
+  if (t === 0) {
+    note(
+      m.colour,
+      bass + (m.colour === 0 || m.colour >= 4 ? 12 : 0),
+      0.165,
+      N * 1.19,
+    );
+    const pedal = id === 10 ? bass : key;
+    if (!empty) note(0, pedal + 12, m.colour === 0 ? 0.049 : 0.117, N * 1.11);
+    if (id === 4 || id === 8) note(11, id === 4 ? 0.54 : 1.04, 0.179, half);
+    if (id === 2 && bar % 2) note(19, 1.94 / (dt * N), 0.107, N);
+    if (id === 9) note(20, key + 12 + [0, 3, 6, 9][bar % 4], 0.133, N * 1.53);
+    if (id === 10) note(1, bass, 0.181, N);
+    if (scene === "T" || bar % 4 === 0)
+      note(17, 0.63 + 0.03 * (id % 6), 0.112, N * 1.65);
+    if (scene === "T" || (duel === 1 && bar % 2 === 0))
+      note(20, key + 12, 0.155, N * 1.52);
+    // A fifth sags a semitone against a held tonic. Human voices
+    // enter late and keep the previous pitch across the bar line.
+    if (!iron || duel)
+      note(
+        4,
+        pedal + (bar % 4 === 1 || scene === "T" ? 18 : 19),
+        0.14,
+        N * 1.26,
+        0.14,
+      );
+    if (duel ? bar % 2 === 0 : iron) note(3, bass, 0.16, half * 0.89);
   }
-  const bass = id === 8 ? "02413"[i % 5] : ost[t];
-  if (bass !== ".") {
-    const low = pitch(root + Number(bass));
-    play(s, at, 15, hz(low - 12) / 65.75, 0.203, dt * 4.4);
-    if (role === "B" || duel || id === 8 || id === 10)
-      keyNote(low, 0.153, dt * 2.52, 0.012);
+  if (t === half && (scene === "L" || bar % 4 === 2 || s.threat))
+    note(18, 0.54 + 0.027 * (seed % 9), 0.077, N * 0.98);
+  if (t === half && !duel && (run || iron || id === 8))
+    note(2, bass, 0.151, half * 1.22);
+  const hit = m.drum[t];
+  if (
+    (!duel || t === 0) &&
+    !empty &&
+    (hit === "K" || (hit === "k" && (!quiet || t === half)))
+  ) {
+    note(10, hit === "K" ? 0.86 : 1.04, hit === "K" ? 0.36 : 0.243, 5);
+    note(16, bass >= 38 ? bass - 12 : bass, 0.142, 4);
   }
-  const hit = drums[t],
-    rest = !duel && !run && bar % 4 === 3;
-  if (!rest) {
-    if (hit === "8" || hit === "k")
-      play(s, at, 14, hit === "8" ? 0.83 : 1.04, 0.318, 0.76);
-    if (hit === "h") play(s, at, 13, 0.98, 0.14, 0.34);
-    if (hit === "t" || (run && hit === "." && (i + seed) % 4 === 0))
-      play(s, at, 12, 0.92 + 0.018 * (i % 9), 0.145, 0.21);
+  if (hit === "s" && !quiet && !(duel && blast))
+    note(duel || iron ? 12 : 11, iron ? 1.13 : 0.78, iron ? 0.18 : 0.135, 4);
+  if (((t === N - 2 && bar % 2 === 1) || (id === 8 && t === 4)) && !quiet)
+    note(15, 0.48 + 0.023 * (bar % 7), 0.074, 3);
+  if ((run || attack) && t % 2 === 1) note(13, 1.17, 0.059, 0.92);
+  // Ostinati articulate roots, the upper parts stay in the local mode.
+  // At the Engine, the five-step crank walks through a seven-step bar.
+  const low = id === 8 ? "06013"[i % 5] : m.ostinato[t];
+  if (!empty && low !== "." && (!quiet || t === 0 || run)) {
+    const pitch = bass + semitone(low);
+    note(iron ? 7 : 6, pitch, iron ? 0.216 : 0.194, iron ? 1.6 : 2.46);
+    if (poly && !duel && t % 2 === 0) note(8, pitch + 12, 0.102, 1.83, 0.08);
+  }
+  function sing(part, second) {
+    const shift = bar >= 2 && seed % 3 === 0 && second ? 2 : 0;
+    const j = (t + N - shift) % N;
+    if (part[j] === ".") return;
+    let length = 1;
+    while (part[j + length] === ".") length++;
+    const turn = bar >= 2 && seed % 4 === 1 && !second;
+    const deg = semitone(part[j]),
+      pitch = key + 12 + (turn ? 12 - deg : deg);
+    const voice = second
+      ? bar % 2
+        ? 8
+        : 21
+      : bar % 4 === 2 && !duel && id !== 7
+        ? id % 2
+          ? 5
+          : 21
+        : m.voice;
+    const high = voice === 9 || voice === 21 || voice === 8;
+    const ornament = !second && length >= 3 && bar % 2 === 1 && seed % 2 === 0;
+    if (ornament) note(8, pitch + 13, 0.107, 0.44);
+    note(
+      voice,
+      pitch + (high ? 12 : 0),
+      second ? 0.098 : 0.153,
+      length + (voice === 8 ? 0.28 : 0.65),
+      ornament ? 0.36 : 0,
+    );
+  }
+  if (scene !== "T" || attack || run) sing(lead, false);
+  if (poly || (scene === "P" && bar % 2) || run) sing(descant, true);
+  if (id === 3 && t % 4 === 0) note(20, key + [12, 19, 23][t / 4], 0.138, 8);
+  if (id === 5 && !cut && t % 2 === 1)
+    note(8, bass + 24 + [0, 3, 7, 12, 11, 7][t >> 1], 0.122, 1.8);
+  if (id === 6 && t % 7 === 3) note(11, 0.67, 0.176, 4);
+  if (id === 8 && i % 5 === 3) note(15, 0.71, 0.12, 2.1);
+  if (id === 11 && t % 4 === 3) note(7, bass, 0.133, 0.82, 0.39);
+  if (id === 12 && bar % 2 && t % 3 === 0) note(4, key + 19 - t / 3, 0.119, 5);
+  if (iron && t % 2 === 0) {
+    const pitch =
+      key +
+      12 +
+      semitone(
+        lead[t] === "." ? (descant[t] === "." ? "0" : descant[t]) : lead[t],
+      );
+    note(22, pitch, 0.127, 1.15);
+    if (blast) note(22, pitch, 0.114, 1.06, 1);
   }
   if (duel) {
-    const kicks = ["", "x.x.x.xx.x.x", "xx..x.xx.x", "x.x.xx.xx.x.x.xx"][duel];
-    if (
-      (kicks[t] === "x" || (panic && t >= N - 4)) &&
-      !(bar % 4 === 3 && t < 3)
-    )
-      play(
-        s,
-        at,
-        16,
-        0.96 + 0.035 * (t % 3),
-        t % 4 === 0 ? 0.37 : 0.265,
-        dt * 1.63,
-      );
-    if (panic && t % 2)
-      keyNote(
-        pitch(root + Number(lead[t] === "." ? 2 : lead[t])) +
-          [0, 6, 11, 13][duel],
-        0.101,
-        dt * 0.91,
-        0.006,
-      );
-    if (t === N - 1) play(s, at + dt * 0.5, 12, 1.3, 0.12, 0.1);
+    const gate = ["", "x.x.x.xx.x.x", "xx..x.xx.x", "x.xx.x.xx.x.xx.x"][duel];
+    if ((gate[t] === "x" || (blast && t % 2 === 0)) && !(cut && t < N - 2))
+      note(14, 0.91 + 0.045 * (i % 4), 0.41, 1.77);
+    if (blast && t % 2) note(12, 1.13 + (t % 3) * 0.06, 0.165, 1.15);
+    if (t === 0 || (blast && t === half)) note(13, 0.89, 0.124, 4);
+    // Retrigger the clipped transient in short triplet tears. Leave a
+    // hole in the following bar when a rupture interrupts the phrase.
+    if (duel === 1 && t % 3 === 0)
+      note(8, bass + 24 + [0, 7, 12, 11][t / 3], 0.134, 2);
+    if (duel === 2 && t === 4) note(11, 0.8, 0.148, 2);
+    if (duel === 3 && t % 4 === 0)
+      note(23, key + 24 + [12, 9, 6, 3][t / 4], 0.112, 5);
+    if (t === N - 1 && (fury || bar % 3 === 2)) {
+      for (let j = 0; j < 3; j++) note(14, 1.14 + 0.24 * j, 0.196, 0.32, j / 3);
+    }
+    if (fury && t === half) note(21, key + 25, 0.124, half);
   }
 }
 function conduct() {
@@ -6387,25 +6524,36 @@ function scheduleScore(duel, speed, surge, hpRatio) {
   const now = audio.currentTime;
   if (score.at < now) score.at = now + 0.007;
   while (score.at < now + 0.119) {
-    if (
-      !duel &&
-      (level === 1 || level === 3) &&
-      score.index % (level === 1 ? 64 : 36) === 0
-    )
-      knell([146.83, 220, 293.66][level - 1] / 2);
+    if (score.index % movements[duel ? 12 + duel : level].n === 0)
+      score.threat =
+        mode === "play" &&
+        !duel &&
+        enemies.some(
+          (e) => (e.ward || e.boss || e.porter) && gap(e.a.position) < 15,
+        );
     score.surge = surge;
     scoreTick(score, level, speed, hpRatio, soundNote);
   }
 }
 
 function music() {
-  if (level > 0 && level < 13 && orchestra) {
-    if (!muted) conduct();
+  if (level > 0 && level < 13) {
+    if (muted) return;
+    if (orchestra) {
+      conduct();
+      return;
+    }
+    // Sparse emergency pedal if the download or decoder is unavailable.
+    if (time >= next && !bankRequest) {
+      next = time + 1.54;
+      const root = 440 * 2 ** ((movements[level].tonic - 69) / 12);
+      tone(root, root * 0.998, 3.8, "triangle", 0.09);
+      tone(root * 2.99, root * 2.83, 2.1, "sine", 0.044);
+      tone(97, 38, 0.44, "sine", 0.145);
+    }
     return;
   }
   if (time < next) return;
-  if ([1, 2, 3].includes(level) && beat % 48 === 16)
-    knell([146.83, 220, 293.66][level - 1] / 2);
   next = time + (level > 10 ? 0.117 : 0.158);
   if (level === 0 || level === 13) {
     const phrase = [146.83, 220, 293.66, 349.23, 329.63, 220, 164.81, 138.59];
@@ -6420,28 +6568,6 @@ function music() {
     beat++;
     return;
   }
-  const root = [36.71, 36.71, 38.89, 34.65][Math.floor(beat / 16) % 4];
-  // Sparse broken chords answer the existing bass. Leave every
-  // fourth bar empty so the percussion and metallic overtones emerge.
-  if (beat % 64 < 48) {
-    const note = { 0: 4, 3: 6, 7: 8, 10: 4.8, 14: 6 }[beat % 16];
-    if (note)
-      quill(
-        root * note * (level > 10 && beat % 16 === 14 ? 2 : 1),
-        beat % 16 === 0 ? 0.104 : 0.082,
-      );
-  }
-  if (beat % 8 === 0) {
-    tone(root * 2, root * 2, 3.8, "triangle", 0.124);
-    tone(root * 3.012, root * 3, 3.34, "sine", 0.056);
-  }
-  if ([0, 5, 11].includes(beat % 16) || (boost > 0.85 && beat % 4 === 0))
-    tone(109, 32, 0.32, "sine", 0.167);
-  if (beat % 16 === 3) {
-    for (let f of [1, 2.01, 2.73, 4.27])
-      tone(root * 5 * f, root * 4.98 * f, 2.12 / f, "sine", 0.042 / f);
-  }
-  beat++;
 }
 
 function hurt(d) {
@@ -7805,24 +7931,6 @@ function listeningRoom() {
     button = $("listen"),
     change = $("colour"),
     note = $("programme");
-  const notes = [
-    "",
-    "Phrygian procession",
-    "Siciliana in 6/8",
-    "Three peals in 9/16",
-    "Uneven steps • 3 + 3 + 2 + 2",
-    "Courante with augmented fourths",
-    "Sword dance in 7/8",
-    "Pentatonic flute lament",
-    "Five against seven • whole tones",
-    "Octatonic spiral",
-    "Passacaglia in three",
-    "Double-time gallop",
-    "Dorian reprise",
-    "Broken peals • minor seconds",
-    "Chase in 5/8 • tritones",
-    "Contrary motion • diminished scale",
-  ];
   for (let id = 1; id <= 15; id++)
     list.add(
       new Option(
@@ -7853,9 +7961,9 @@ function listeningRoom() {
     id = +list.value;
     level = id > 12 ? (id - 12) * 3 : id;
     change.onchange = () => {
-      const extra = change.selectedIndex === 1 ? (id > 12 ? 18 : 12) : 0;
+      const extra = change.selectedIndex === 1 ? (id > 12 ? 22 : 10) : 0;
       note.textContent =
-        notes[id] + " · " + (movements[id][1] + extra) + " BPM";
+        movements[id].title + " · " + (movements[id].bpm + extra) + " BPM";
     };
     change.replaceChildren();
     for (const name of id > 12
@@ -7889,7 +7997,7 @@ function listeningRoom() {
     if (timer) {
       // Enter at the next pair of bars so even the long lament
       // auditions a different orchestration immediately.
-      const pair = 2 * movements[id][5].length;
+      const pair = 2 * movements[id].n;
       const nextSection = Math.floor(score.index / pair) + 1;
       newScore(max(0, id - 12));
       score.index = pair * nextSection;
@@ -7899,6 +8007,9 @@ function listeningRoom() {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) stop();
   });
+  const track = Number(new URLSearchParams(location.search).get("music"));
+  if (Number.isInteger(track) && track > 0 && track < movements.length)
+    list.value = String(track);
   select();
 }
 if (

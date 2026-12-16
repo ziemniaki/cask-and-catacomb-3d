@@ -131,15 +131,15 @@ Based on [Cask & Catacomb](https://github.com/ziemniaki/cask-and-catacomb/tree/5
 
 The original optional tower becomes three compulsory encounters. Each relic also restores up to four HP. The Reliquary fills 13 HP and adds one sword damage. Routes are authored, with moving platforms and rotating hazards. Combat and progression are separate from the original game's saves and rankings.
 
-## Sound
+## The Black Office
 
-The Tavern and Homecoming keep their original theme and synthesis. In the dungeon a Web Audio sequencer plays a local 299 kB sample bank. The previous synth score covers loading and remains available if decoding fails.
+[Enter the Choir Loft](https://ziemniaki.github.io/cask-and-catacomb-3d/?music) for the 12 floor movements and three duels. Choose an action during playback. New variation reseeds the next section. Use `?music=1` through `?music=15` to open a particular piece. The Tavern and Homecoming keep their original theme and synthesis.
 
-[Open the Choir Loft](https://ziemniaki.github.io/cask-and-catacomb-3d/?music) to audition the 12 floor movements and three duels. Switch the action while the music plays. New variation reseeds the sequencer at the next section. This uses the same scheduler as the game.
+In the Ossuary, organ and voices hold a dissonance over a slow procession. The Smuggler’s Vault rocks in compound time. The Shadow Steps leave entire bars without a drum. The Astral Engine cycles five bass pitches against seven upper steps. A descending bass under the Reliquary returns with different upper voices. Later the opening lament surfaces in the sprint home.
 
-Each movement defines its own scale, metre, ground, lead and answering phrases, bass and percussion. The Ossuary starts with a Phrygian lament. The Smuggler’s Vault rocks in 6/8. The Astral Engine cycles five bass degrees against seven upper steps. The Last Crossing transforms the opening lament into a Dorian sprint. Every two bars the ensemble can move between a solo, a duet, a bass variation or interlocking parts. The sequencer varies the direction, ornaments and scale degrees of the phrases. Running adds subdivisions and a hit streak brings the voices together.
+Each movement has a harmonic ground, rhythmic grid, opening statement, answer, development and cadence. The form controls instrumental entries, breaks and returns. The sequencer can invert the melody, displace the answering line or ornament it. A scraped gong signals nearby major threats. Sprinting adds subdivisions and a hit streak brings in distorted strings. Vesper has a triple bell figure, Ash a broken five-beat cycle and Meridian a descending diminished chord against the rising line. Below 42% boss health the music accelerates by 22 BPM and the kick breaks into rapid triplets.
 
-The three duels use distinct drum breaks and dissonant responses. At less than 42% boss health, the sequencer tightens the kicks and accelerates by 18 BPM. A 119 ms lookahead and a 36-source cap bound the scheduler. Separate cached vocal sounds cover the explorer’s gasp, death, monster groans and slime collapse. Skeletons fall in a staggered clatter.
+Web Audio decodes a 673 kB local bank and sends selected voices through a shared 1.83-second stereo impulse response. The scheduler looks ahead 119 ms and limits overlapping voices to 36. A sparse synthesized pedal covers decoding failures. Combat effects run on a separate dry path.
 
 ## Development
 
