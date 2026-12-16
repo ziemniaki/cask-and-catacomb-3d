@@ -57,3 +57,7 @@ The original score uses edited CC0 recordings by Versilian Studios in `consort.m
 - [Versilian Community Sample Library](https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e) — Flemish harpsichord Low D3 and High D4 and BDrumNew hit.
 
 The bank includes filtered, retuned and reversed recordings alongside synthesized choir vowels, bowed tones, distorted plucked strings, tolling bells, sub bass and clipped kicks. The game generates a stereo room response and sequences the music at runtime.
+
+## The gallows atlas
+
+`gallows.jpg` is an original generated 4×4 atlas. Its sixteen tiles are sampled at 128×128 in both renderers. They supply the explorer’s mask and hood, Slime and Tick-Drone skins, organs and teeth, the hanging prisoners, launch seals, furnace masonry, crates, strongboxes, banners and blade embers.

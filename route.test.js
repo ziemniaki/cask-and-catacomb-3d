@@ -932,3 +932,95 @@ for (let id = 1; id <= 15; id++)
   }
 check(peakVoices <= 36);
 console.log("Full combat orchestration peak", peakVoices);
+start();
+for (const n of [5, 8, 12]) {
+  load(n);
+  health = 12;
+  held = true;
+  relics = 1;
+  const tiles = platforms.filter((q) => q.kiln),
+    entry = tiles[0],
+    last = tiles.at(-1);
+  check(
+    tiles.filter((q) => q.save).length === 3 &&
+      tiles.some((q) => q.furnaceVent) &&
+      pitKind === 2,
+  );
+  checkpoint = entry;
+  respawn();
+  const way = pathTo(p, last);
+  check(way.some((q, i) => i > 0 && gapAt(way[i - 1], q) > tile * 1.49));
+  for (const q of way) go(q, n);
+  check(
+    !crucible.fell && crucible.paid && time - crucible.start <= crucible.limit,
+  );
+  const reward = goldCount;
+  plunder(0.01);
+  check(reward === goldCount);
+  console.log(
+    "Kiln",
+    n,
+    (time - crucible.start).toFixed(2),
+    "/",
+    crucible.limit,
+  );
+}
+held = false;
+load(1);
+health = 7;
+pour = 0;
+const case17 = chests[0];
+p.copy(case17.a.position);
+const purse17 = goldCount;
+plunder(0.1);
+plunder(0.4);
+plunder(0.1);
+check(case17.open === 1 && goldCount === purse17 + 175 && health === 8);
+const wood17 = casks.find((a) => a.userData.crate);
+p.copy(wood17.position);
+p.z += 1;
+slam({ y: p.y });
+check(!casks.includes(wood17) && goldCount === purse17 + 210);
+load(2);
+const bug17 = enemies.find((e) => e.tick);
+p.copy(bug17.a.position);
+p.z += 2.5;
+bug17.cd = 0;
+duelStep(bug17, 0.01);
+check(bug17.wind > 0);
+const vector17 = bug17.ax;
+p.x += 1.2;
+for (let i = 0; i < 60; i++) duelStep(bug17, 0.01);
+check(bug17.dive > 0 && bug17.ax === vector17);
+load(4);
+const mother17 = enemies.find((e) => e.boss === 4);
+p.copy(mother17.a.position);
+p.z += 3;
+health = 12;
+immune = dash = 0;
+mother17.cd = 0.5;
+duelStep(mother17, 0.01);
+check(mother17.mark.visible && mother17.locked);
+for (let i = 0; i < 93; i++) duelStep(mother17, 0.01);
+check(health === 10);
+for (let i = 0; i < 60; i++) duelStep(mother17, 0.01);
+check(!mother17.wave && mother17.cd < 0 && !mother17.mark.visible);
+immune = 0;
+mother17.cd = 0.43;
+duelStep(mother17, 0.01);
+check(gap(mother17.mark.position) < 0.01);
+p.y += 1.4;
+for (let i = 0; i < 95; i++) duelStep(mother17, 0.01);
+check(health === 10);
+const relic17 = relics;
+mother17.hp = 1;
+p.copy(mother17.a.position);
+slam(goal);
+check(
+  !enemies.includes(mother17) &&
+    !loot.some((l) => l.kind === "gift") &&
+    relic17 === relics,
+);
+console.log(
+  "Chest, plunge crate, tick dive, both Abbess pulses and relic count passed",
+);

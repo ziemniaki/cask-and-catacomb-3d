@@ -15,6 +15,18 @@ A single-player, third-person platform adventure. Start at the Tavern, greet Mar
 
 Use your shadow to judge landings. Red floors mark incoming attacks. Jump clear or dash through them, then close in during recovery for 1.5× damage. Walk onto each blue relic to unlock the portal. A fall into a dungeon pit costs 2 HP. Landing on a lower deck is free. Side passages hold optional 500-gold diamonds. The best successful haul stays in this browser.
 
+## The King’s tithe
+
+Three new routes cross the lava. The raised paths lead to a strongbox and a diamond. Finish without a fall before the timer expires for 350 bonus gold. The exit stays open if you miss the bonus. The longer route uses a separate personal-best clock so earlier times stay in browser storage.
+
+| Depth | Kiln | Time |
+| --- | --- | --- |
+| −5 | The Brass Throat | 17 s |
+| −8 | The Molting Works | 15 s |
+| −12 | The Last Tax | 13 s |
+
+Strike a crate or plunge beside it for 35 gold and a fresh dash. Walk close to a strongbox to open its lid, recover one HP, recharge your dash and take 175 base gold. Brother Seam waits on the west side of the Ossuary and Barrel Rot. The wall prisoners once served his abbess.
+
 ## The iron teeth
 
 A pressure grate flashes for 440 ms before the spikes rise. Keep running, jump or dash. In Barrel Rot, the Shadow Steps and the Royal Portal, a giant Pallbearer carries a coffin through the court. Its warning circle contracts, then a shockwave travels outwards. Jump over it and strike during recovery for double damage. You can also lure the giant onto a grate to interrupt the slam and stun it. The giant is optional.
@@ -88,6 +100,7 @@ The Iron Sword cuts twice for 3 damage, then brings down a 6-damage overhead str
 | Shield bearer | 13 | 24 | Frontal light hits deal 1 damage. Flank, break guard with Heavy or dash past the thrust and strike during recovery. |
 | Zombie | 9 | 10 | Step aside during the wind-up. A heavy attack can interrupt its lunge. |
 | Sludge | 8 | 11 | Leave the pool and finish the two smaller blobs. Jump or dash to avoid the poison. |
+| Tick-Drone | 6 | 32 | It rises and clicks before a straight dive. Sidestep after the click. |
 | Ash Wraith | 15 | 29 | Watch your flank. It takes 0.3 seconds to materialize after a blink. Turn and strike before it rakes you. |
 | Minotaur | 34 | 50 | Lure it toward masonry. Dodge sideways once the red lane locks. A wall collision gives you 1.5 seconds of double damage. |
 
@@ -117,7 +130,7 @@ Walk to one of the two bottles on the Tavern casks to take a single House Pour. 
 - Fermented Rage on the right adds 2 damage to each hit on depth 1.
 - Ghostraffe waits on the western side of the Smuggler’s Vault at depth 2. This long-necked spectral melee weapon replaces the sword until you collect another weapon. It deals 5.5 base damage every 0.385 seconds. Face your opponent for the extended reach.
 
-The crypt contains blood, skulls and brief combat splatter.
+The crypt contains body horror, chained skeletons, blood and brief combat splatter.
 
 ## Adaptation
 
@@ -126,8 +139,11 @@ Based on [Cask & Catacomb](https://github.com/ziemniaki/cask-and-catacomb/tree/5
 | Depth | Duel | Reward |
 | --- | --- | --- |
 | −3 | Dame Vesper | Spur, +8% speed and −15% dash cooldown |
+| −4 | The Gullet Abbess | 300 gold and a strongbox |
 | −6 | Ash the Unbound | Sash, +12% dash speed |
 | −9 | Sister Meridian | Lens, +4% speed and −12% attack cooldown |
+
+The Gullet Abbess alternates pulses at her feet and at your last position. Jump the expanding ring and attack while her ribs fold in. She borrows Ash’s duel score and guards the exit independently of the relics.
 
 The original optional tower becomes three compulsory encounters. Each relic also restores up to four HP. The Reliquary fills 13 HP and adds one sword damage. Routes are authored, with moving platforms and rotating hazards. Combat and progression are separate from the original game's saves and rankings.
 
@@ -145,7 +161,7 @@ Web Audio decodes a 673 kB local bank and sends selected voices through a shared
 
 Serve this directory with `python3 -m http.server` and open http://localhost:8000. Opening the file directly skips the generated stone, cloth and steel textures in vault.jpg, the four floor materials in depths.jpg and the Tavern and crypt surfaces in chapel.jpg. WebGL is preferred. A lower-resolution CPU renderer takes over if WebGL fails to initialize. No build step or external runtime requests. GitHub Pages serves main at the root. Three.js r160 is vendored under the MIT license (THREE-LICENSE.txt).
 
-Run **node test.cjs** from this directory. The tests cover approach density, warden tracking, score instrumentation and tempo, melee skeletons, the glaive, Vault tile separation, the six archer runs, airborne portal entry, locked gates, lanterns, the four new routes, all five broken bridges, pit recovery, the Tavern rescue, Wraith blinks, Minotaur stuns, column landings, mobile camera framing, all bell jumps, combat timing, projectile return, casks and vents. The campaign test drives the actual simulation through all stages without teleporting the character, verifies the bounty and relics, then checks dash, pause, death and replay. It uses a stub renderer. Check rendering and multi-touch separately on a browser.
+Run **node test.cjs** from this directory. The tests cover timed kiln crossings, the Abbess, Tick-Drone dives, crates and strongboxes, approach density, warden tracking, score instrumentation and tempo, melee skeletons, the glaive, Vault tile separation, the six archer runs, airborne portal entry, locked gates, lanterns, the four new routes, all five broken bridges, pit recovery, the Tavern rescue, Wraith blinks, Minotaur stuns, column landings, mobile camera framing, all bell jumps, combat timing, projectile return, casks and vents. The campaign test drives the actual simulation through all stages without teleporting the character, verifies the bounty and relics, then checks dash, pause, death and replay. It uses a stub renderer. Check rendering and multi-touch separately on a browser.
 
 World geometry, character rigs, level layout, encounters, physics, audio and input live in game.js. The responsive HUD is in index.html.
 

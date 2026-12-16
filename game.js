@@ -105,6 +105,44 @@ const crown = 0xdb9a32,
   plank = 0x493a2b,
   escutcheon = 0x6a7446;
 surfaces.push([crown], [quay], [plank], [escutcheon]);
+const [
+  veilFace,
+  stitched,
+  sludge,
+  sludgeFace,
+  bellSeal,
+  crateWood,
+  coffer,
+  basalt,
+  tendon,
+  iris,
+  maw,
+  clockShell,
+  prison,
+  tickFlag,
+  sparksTex,
+  ivory,
+] = Array.from({ length: 16 }, (_, i) => 0x713b40 + i * 0x10301);
+surfaces.push(
+  ...[
+    veilFace,
+    stitched,
+    sludge,
+    sludgeFace,
+    bellSeal,
+    crateWood,
+    coffer,
+    basalt,
+    tendon,
+    iris,
+    maw,
+    clockShell,
+    prison,
+    tickFlag,
+    sparksTex,
+    ivory,
+  ].map((c) => [c]),
+);
 const skins = new Map(),
   swatches = [];
 function finishMaterial(c, lit) {
@@ -195,6 +233,19 @@ function skin(mat, c, id) {
     mat.emissiveMap = mat.map;
     mat.emissive.setHex(0xbb9988);
   }
+  if (id >= 40) {
+    mat.color.setHex(0xfaf0dc);
+    mat.emissiveMap = mat.map;
+    mat.emissive.setHex(
+      [40, 43, 44, 46, 49, 50, 51].includes(id)
+        ? 0xad9073
+        : id === 47
+          ? 0x963c1a
+          : 0x554539,
+    );
+    mat.specular.setHex([42, 48, 49].includes(id) ? 0x604544 : 0x211c16);
+    mat.shininess = 9;
+  }
   mat.needsUpdate = true;
 }
 if (typeof Image !== "undefined" && location.protocol !== "file:") {
@@ -206,11 +257,12 @@ if (typeof Image !== "undefined" && location.protocol !== "file:") {
     "underworld.jpg",
     "city.jpg",
     "mint.jpg",
+    "gallows.jpg",
   ].entries()) {
     const atlas = new Image();
     atlas.onload = () => {
-      const grid = slot === 4 ? 4 : 2,
-        res = slot === 4 ? 128 : 256;
+      const grid = slot === 4 || slot === 7 ? 4 : 2,
+        res = slot === 4 || slot === 7 ? 128 : 256;
       for (let i = 0; i < grid * grid; i++) {
         let cn = document.createElement("canvas");
         cn.width = cn.height = res;
@@ -230,11 +282,18 @@ if (typeof Image !== "undefined" && location.protocol !== "file:") {
         const map = new T.CanvasTexture(cn);
         map.colorSpace = T.SRGBColorSpace;
         map.anisotropy = 2;
+        if (slot === 7) map.magFilter = T.NearestFilter;
         swatches[(slot >= 5 ? 32 + 4 * (slot - 5) : slot * 4) + i] = {
           map,
           pixels: cx.getImageData(0, 0, res, res).data,
         };
       }
+      if (slot === 7)
+        for (const edge of trail) {
+          edge.material.map = swatches[54].map;
+          edge.material.userData.pixels = swatches[54].pixels;
+          edge.material.needsUpdate = true;
+        }
       if (slot === 4) wearDetail(swatches[27].pixels);
       for (let [c, m] of skins)
         skin(
@@ -267,14 +326,19 @@ function group(parent, x = 0, y = 0, z = 0) {
   return a;
 }
 function mesh(g, shape, c, x, y, z, w = 1, h = w, d = w, lit = true) {
-  let key = c + "_" + lit;
-  if (!mats.has(key)) mats.set(key, finishMaterial(c, lit));
-  let a = new T.Mesh(shape, mats.get(key));
-  a.material.onBeforeCompile = radialFog;
+  const material = surfaceMaterial(c, lit);
+  let a = new T.Mesh(shape, material);
   a.position.set(x, y, z);
   a.scale.set(w, h, d);
   g.add(a);
   return a;
+}
+function surfaceMaterial(c, lit = true) {
+  let key = c + "_" + lit;
+  if (!mats.has(key)) mats.set(key, finishMaterial(c, lit));
+  const mat = mats.get(key);
+  mat.onBeforeCompile = radialFog;
+  return mat;
 }
 const box = (g, ...p) => mesh(g, cube, ...p),
   ball = (g, ...p) => mesh(g, round, ...p),
@@ -771,27 +835,19 @@ function actor(parent, role) {
     }
   } else {
     const mask = anchor(14);
-    for (const side of [-1, 1]) {
-      mesh(
-        mask,
-        gem,
-        0xffb74f,
-        side * 0.063,
-        1.846,
-        0.19,
-        0.089,
-        0.023,
-        0.042,
-        false,
-      ).rotation.z = side * 0.19;
-    }
+    muzzle(mask, veilFace, stitched, 0, 1.836, 0.009, 0.465, 0.505, 0.487);
+    // Hood seam follows the neck joint in bind space.
+    cyl(mask, stitched, 0, 1.636, -0.015, 0.419, 0.142, 0.407);
+    ball(mask, hide, 0, 1.56, 0, 0.49, 0.204, 0.48);
+    for (const side of [-1, 1])
+      box(mask, brass, side * 0.18, 1.774, 0.126, 0.041, 0.046, 0.057);
     if (role === "hero") {
       // Two crooked stitched points and a stolen cat bell on one side.
       for (let side of [-1, 1]) {
         const ear = group(mask, side * 0.138, 2.025, -0.03);
         ear.rotation.z = -side * (side > 0 ? 0.48 : 0.23);
-        tip(ear, 0x302937, 0, 0.072, 0, 0.194, side > 0 ? 0.26 : 0.34, 0.16);
-        tip(ear, 0x913329, 0, 0.067, 0.039, 0.127, 0.212, 0.088);
+        tip(ear, stitched, 0, 0.072, 0, 0.194, side > 0 ? 0.26 : 0.34, 0.16);
+        tip(ear, hide, 0, 0.067, 0.039, 0.127, 0.212, 0.088);
       }
       mesh(mask, hoop, gold, 0.225, 2.064, -0.037, 0.092, 0.129, 0.15, false);
       let harness = anchor(3);
@@ -1660,10 +1716,12 @@ const smooth = (t) => {
   t = clamp(t, 0, 1);
   return t * t * (3 - 2 * t);
 };
+const slashGeo = new T.PlaneGeometry(1, 1).rotateY(pi / 2);
 for (let i = 0; i < 9; i++) {
-  let edge = mesh(arc, cube, 0xffffff, 0, 0, 0, 1, 1, 1, false);
+  let edge = mesh(arc, slashGeo, 0xffffff, 0, 0, 0, 1, 1, 1, false);
   edge.material = new T.MeshBasicMaterial({
     transparent: true,
+    side: T.DoubleSide,
     opacity: 0.8,
     depthWrite: false,
     blending: T.AdditiveBlending,
@@ -1683,7 +1741,13 @@ function trailStep(move, base, tip) {
     if (length > 0.005) {
       edge.position.copy(a).lerp(tip, 0.5);
       edge.quaternion.setFromUnitVectors(forward, delta.normalize());
-      edge.scale.set(0.071, move.heavy ? 0.19 : 0.115, length + 0.046);
+
+      const local = camera.position
+        .clone()
+        .sub(edge.position)
+        .applyQuaternion(edge.quaternion.clone().invert());
+      edge.rotateZ(Math.atan2(local.y, local.x));
+      edge.scale.set(1, move.heavy ? 0.71 : 0.43, length + 0.33);
       edge.material.color.setHex(
         move.hammer
           ? 0x58ddff
@@ -1693,7 +1757,7 @@ function trailStep(move, base, tip) {
               ? 0x77ffcd
               : 0xffdfa1,
       );
-      edge.life = 0.094;
+      edge.life = 0.128;
       edge.visible = true;
       arc.visible = true;
     }
@@ -1713,13 +1777,7 @@ function slam(q) {
     neck: false,
     hit: new Set(),
   };
-  for (let e of enemies.slice())
-    if (gap(e.a.position) < 3.58)
-      contact(
-        m,
-        p.clone().add(new T.Vector3(0, 1, 0)),
-        e.a.position.clone().add(new T.Vector3(0, 1, 0)),
-      );
+  contact(m, p, p);
   ring(p, hammer ? 0x87ddff : 0xffb345, 3.8);
   shock = 0.18;
   landing = 1;
@@ -1889,6 +1947,20 @@ function contact(m, base, point) {
         releaseActor(o);
         if (o.isInstancedMesh) o.dispose();
       });
+      if (a.userData.crate) {
+        strikeSound("body", 1.17, 0.45);
+        strikeSound("bone", 0.61, 0.27);
+        for (let i = 0; i < 6; i++) {
+          const splinter = box(world, boards, b.x, b.y, b.z, 0.093, 0.58, 0.06);
+          splinter.rotation.z = i * 1.46;
+          splats.push({
+            a: splinter,
+            vel: new T.Vector3(sin(i) * 3, 2 + i * 0.45, cos(i) * 3),
+            life: 0.57,
+            y: b.y - 0.55,
+          });
+        }
+      }
       goldCount += 35 * mult();
       dc = 0;
       hud();
@@ -2006,7 +2078,7 @@ function contact(m, base, point) {
     if (e.beast && hammer) e.freeze = 0.7;
     if (e.beast === "bull" && e.state === "stunned") dmg *= 2;
     if (e.porter && e.exposed > 0) dmg *= 2;
-    e.hp -= dmg * (e.boss && e.cd < 0 ? 1.5 : 1);
+    e.hp -= dmg * (e.boss && e.cd < 0 && !e.wave ? 1.5 : 1);
     e.flash = blocked ? 0.025 : heavy ? 0.23 : 0.155;
     let x = (b.x - p.x) / (d || 1),
       z = (b.z - p.z) / (d || 1);
@@ -2043,7 +2115,12 @@ function contact(m, base, point) {
     if (e.mark) world.remove(e.mark);
 
     if (e.seal) e.seal.visible = false;
-    if (e.boss) {
+    if (e.boss === 4) {
+      goldCount += 300;
+      hud();
+      chest(e.q, 0, -3);
+      say("The choir falls silent • 300 gold");
+    } else if (e.boss) {
       pickup(e.q, "gift", b.x - e.q.x, b.z - e.q.z);
       for (let i = 0; i < e.boss; i++)
         pickup(e.q, "diamond", 2 * i - (e.boss - 1), -2);
@@ -2101,7 +2178,12 @@ const names = [
   "The Last Crossing",
   "The Tavern",
 ];
-const fights = ["Dame Vesper", "Ash the Unbound", "Sister Meridian"];
+const fights = [
+  "Dame Vesper",
+  "Ash the Unbound",
+  "Sister Meridian",
+  "The Gullet Abbess",
+];
 const gifts = [
   "Vesper’s Spur • +8% speed",
   "Ash’s Sash • +12% dash speed",
@@ -2841,20 +2923,8 @@ function netDeck(n, i, j, x, z) {
     box(a, oak, 1.94 * s, -0.28, 0, 0.36, 0.65, 4.37);
     box(a, gold, 0, -0.15, 2.14 * s, 4.35, 0.17, 0.1);
     for (let t of [-1, 1]) cyl(a, ink, 1.98 * s, 1.32, t * 1.98, 0.058, 3.25);
-    for (let k = 0; k < 2; k++)
-      box(
-        a,
-        0xf5bd68,
-        0.43 * s,
-        0.027,
-        0.47 - k * 0.89,
-        0.14,
-        0.05,
-        1.22,
-        false,
-      ).rotation.y = s * 0.78;
   }
-  mesh(a, hoop, 0xe39c49, 0, 0.03, 0, 3.12, 3.12, 1, false).rotation.x = pi / 2;
+  launchPlate(a, 3.14);
   pickup(q, "coin");
 }
 let nets = [],
@@ -2925,22 +2995,576 @@ const bells = {
   11: [12, 3],
   12: [3, 3],
 };
+const sealDisc = new T.CircleGeometry(0.5, 16).rotateX(-pi / 2);
+function launchPlate(a, size) {
+  cyl(a, brass, 0, 0.043, 0, size, 0.105);
+  mesh(a, sealDisc, bellSeal, 0, 0.104, 0, size * 0.966, 1, size * 0.966);
+  for (let i = 0; i < 8; i++) {
+    const h = ((i + 0.5) * pi) / 4;
+    ball(
+      a,
+      brass,
+      cos(h) * size * 0.48,
+      0.105,
+      sin(h) * size * 0.48,
+      0.114,
+      0.09,
+      0.114,
+    );
+  }
+}
 function bell(q) {
   q.bell = true;
   const a = group(stat, q.x, q.y + 0.057, q.z);
-  cyl(a, ink, 0, 0, 0, 3.04, 0.094);
-  for (const d of [1.32, 2.77])
-    mesh(a, hoop, 0xffcf6c, 0, 0.066, 0, d, d, 0.8, false).rotation.x = pi / 2;
-  for (let j = 0; j < 8; j++) {
-    let t = (pi * j) / 4;
-    mesh(a, gem, gold, cos(t), 0.063, sin(t), 0.23, 0.09, 0.69).rotation.y =
-      pi / 2 - t;
-  }
+  launchPlate(a, 3.22);
   for (let i = 1; i <= 4; i++) {
     pickup(q, i === 4 ? "diamond" : "coin", 0, -i * 1.52);
     loot.at(-1).lift = [0, 1.9, 3.52, 4.29, 4.35][i];
   }
 }
+let chests = [],
+  crucible = null;
+function crate(q, dx = 0, dz = 0) {
+  const a = group(world, q.x + dx, q.y, q.z + dz);
+  a.userData.crate = true;
+  box(a, crateWood, 0, 0.597, 0, 1.24, 1.19, 1.24);
+  for (const side of [-1, 1])
+    box(a, brass, side * 0.56, 0.6, 0, 0.053, 1.206, 1.26);
+  batch(a);
+  casks.push(a);
+}
+function chest(q, dx = 0, dz = 0) {
+  const a = group(world, q.x + dx, q.y, q.z + dz);
+  box(a, coffer, 0, 0.4, 0, 1.62, 0.8, 1.03);
+  box(a, ink, 0, 0.81, 0, 1.49, 0.05, 0.94);
+  const lid = group(a, 0, 0.83, -0.5);
+  box(lid, boards, 0, 0.125, 0.51, 1.64, 0.27, 1.05);
+  for (const side of [-1, 1])
+    box(lid, brass, side * 0.55, 0.125, 0.51, 0.112, 0.303, 1.075);
+  const glimmer = group(a, 0, 0.842, 0);
+  for (let i = 0; i < 7; i++)
+    cyl(
+      glimmer,
+      crown,
+      0.175 * (i - 3),
+      0,
+      0.19 * sin(i * 3.6),
+      0.33,
+      0.12,
+    ).rotation.x = 0.32;
+  batch(glimmer);
+  batch(lid);
+  chests.push({ a, lid, open: 0, coins: glimmer });
+}
+function plunder(dt) {
+  for (const box of chests) {
+    if (box.open >= 1) continue;
+    const b = box.a.position;
+    if (!box.open) {
+      if (gap(b) > 1.75 || abs(p.y - b.y) > 1.32 || !clearRay(p, b)) continue;
+      goldCount += 175 * mult();
+      health = min(level > 10 ? 13 : 12, health + 1);
+      dc = 0;
+      hud();
+      say("Strongbox • +" + 175 * mult() + " gold • Dash ready");
+      strikeSound("iron", 0.57, 0.32);
+      strikeSound("silver", 0.73, 0.14, 0.12);
+    }
+    box.open = min(1, box.open + dt * 2.7);
+    box.lid.rotation.x = -1.85 * smooth(box.open);
+    box.coins.position.y = 0.84 + 0.64 * sin(box.open * pi);
+    box.coins.visible = box.open < 1;
+  }
+  const race = crucible;
+  if (!race || race.paid) return;
+  if (!race.start && p.z <= race.z && p.z > race.exit) {
+    race.start = time;
+    say(race.name + " • " + race.limit + "s for the tithe");
+  }
+  if (!race.start || p.z > race.exit || !floor) return;
+  if (!race.fell && time - race.start <= race.limit) {
+    goldCount += 350 * mult();
+    dc = 0;
+    hud();
+    strikeSound("silver", 0.82, 0.15);
+    say("Unburnt • +" + 350 * mult() + " gold");
+  } else say("Across the furnace");
+  race.paid = true;
+}
+// A chain of ironworks with alternate lines. Empty rows require
+// real takeoffs and the numbered cells are landing heights.
+const kilns = {
+  5: [
+    "The Brass Throat",
+    17,
+    [
+      "--0--",
+      "-000-",
+      "-0-1-",
+      "---2-",
+      "-0---",
+      "-111-",
+      "--1--",
+      "-----",
+      "--111",
+      "----1",
+      "---00",
+      "---0-",
+      "-----",
+      "-000-",
+      "-1---",
+      "-1---",
+      "-----",
+      "-222-",
+      "--1--",
+      "--0--",
+    ],
+  ],
+  8: [
+    "The Molting Works",
+    15,
+    [
+      "--0--",
+      "--00-",
+      "---0-",
+      "-----",
+      "-111-",
+      "-1-1-",
+      "-2---",
+      "---1-",
+      "-211-",
+      "--1--",
+      "-----",
+      "000--",
+      "0----",
+      "01---",
+      "-----",
+      "-222-",
+      "---1-",
+      "--00-",
+    ],
+  ],
+  12: [
+    "The Last Tax",
+    13,
+    [
+      "--0--",
+      "-----",
+      "--000",
+      "----1",
+      "---11",
+      "-----",
+      "-222-",
+      "-1-2-",
+      "-0---",
+      "---2-",
+      "-001-",
+      "--0--",
+      "-----",
+      "--00-",
+      "--0--",
+    ],
+  ],
+};
+function furnace(n, edge) {
+  if (!kilns[n]) return edge;
+  const [name, limit, rows] = kilns[n];
+  const exit = edge - tile * rows.length;
+  crucible = { name, limit, z: edge, exit: exit + tile, start: 0, paid: false };
+  const mid = n === 5 ? 13 : n === 8 ? 8 : 10;
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    for (let j = 0; j < 5; j++) {
+      if (row[j] === "-") continue;
+      const x = (j - 2) * tile,
+        y = +row[j] * 1.09,
+        z = edge - tile * (i + 0.5);
+      const q = platform(x, y, z, tile, tile, "crypt");
+      q.kiln = true;
+      q.crossing = true;
+      // Cold riveted edges distinguish safe basalt from the incandescent pool.
+      for (const slab of q.a.children)
+        if (slab.position.y === -0.11) slab.material = surfaceMaterial(basalt);
+      for (const side of [-1, 1]) {
+        if (!row[j + side] || row[j + side] === "-")
+          box(stat, brass, x + side * 2.08, y + 0.02, z, 0.18, 0.061, 4.36);
+        if (!rows[i + side] || rows[i + side][j] === "-")
+          box(stat, ivory, x, y + 0.019, z + side * 2.09, 4, 0.059, 0.17);
+      }
+      if ((!i || i === mid || i === rows.length - 1) && j === 2) {
+        q.save = true;
+        for (const side of [-1, 1])
+          lamp(group(stat, 0, y, 0), x + side * 1.98, z);
+        if (i === mid) pickup(q, "heal");
+        if (!i)
+          place(
+            x,
+            y,
+            z,
+            4.1,
+            "Cross in " + limit + "s without falling for the King's tithe.",
+          );
+      } else if (
+        row[j] === "2" &&
+        ((n === 5 && i === 3) || (n === 8 && i === 6) || (n === 12 && i === 9))
+      ) {
+        chest(q, 0.94);
+        pickup(q, "diamond", -0.66);
+      } else if ((i + j * 2) % 5 === 1 && i > 1 && i < rows.length - 2) {
+        vent(q);
+        q.furnaceVent = true;
+      } else pickup(q, "coin");
+      if (
+        i > 0 &&
+        rows[i - 1][j] === "-" &&
+        rows[i - 2]?.[j] &&
+        rows[i - 2][j] !== "-"
+      ) {
+        pickup(q, "coin", 0, tile);
+        loot.at(-1).lift = 1.69;
+        for (const side of [-1, 1])
+          box(stat, brass, x + side * 1.7, y + 0.045, z + 2, 0.54, 0.092, 0.23);
+      }
+      if ((j === 0 || j === 4) && i % 2 === 0) tickDrone(q);
+    }
+    if (i === 1 || i === mid || i === rows.length - 2) {
+      const z = edge - tile * (i + 0.5);
+      for (const side of [-1, 1]) {
+        const tower = group(stat, side * 11.38, 0, z);
+        tower.rotation.y = -side * 1.24;
+        box(tower, basalt, 0, 1, 0, 4.4, 10, 1.23);
+        if (n === 5) box(tower, prison, 0, 3.8, 0.66, 4.1, 4.6, 0.18);
+        if (n === 8) {
+          muzzle(tower, clockShell, brass, 0, 3.4, 0.74, 3.9, 4.47, 1.9);
+          mesh(tower, hoop, brass, 0, 3.43, 1.41, 4.43, 4.42, 2);
+        }
+        if (n === 12) {
+          muzzle(tower, maw, tendon, 0, 3.89, 0.89, 3.98, 4.62, 1.3);
+          box(tower, pits[2], 0, 0.21, 0.69, 1.72, 5.32, 0.19);
+        }
+        box(tower, tickFlag, 0, 7, 0.64, 2.4, 3.2, 0.1);
+        for (const a of [-1, 1]) cyl(tower, brass, 1.98 * a, 2, 0.61, 0.24, 12);
+        lamp(stat, side * 10.88, z);
+      }
+    }
+  }
+  return exit;
+}
+function tickDrone(q) {
+  const a = group(world, q.x, q.y, q.z),
+    body = group(a, 0, 1.07, 0),
+    wings = [];
+  ball(body, clockShell, 0, 0, -0.17, 1.06, 0.88, 1.45);
+  muzzle(body, iris, clockShell, 0, 0.03, 0.35, 0.67, 0.58, 0.61);
+  mesh(body, hoop, brass, 0, 0.02, 0.49, 0.695, 0.67, 1);
+  for (const side of [-1, 1]) {
+    tip(body, ivory, 0.19 * side, -0.285, 0.54, 0.114, 0.51, 0.122).rotation.x =
+      -2.54;
+    for (let j = 0; j < 3; j++) {
+      const knee = group(body, 0.37 * side, 0, 0.2 - 0.31 * j);
+      knee.rotation.y = side * (j - 1) * 0.43;
+      cyl(knee, brass, side * 0.21, -0.076, 0, 0.097, 0.56).rotation.z =
+        side * 1.16;
+      tip(knee, ivory, side * 0.45, -0.365, 0, 0.122, 0.62).rotation.z =
+        side * 2.89;
+    }
+    const wing = group(a, side * 0.29, 1.29, -0.15);
+    ball(wing, membrane, 0.57 * side, 0, 0, 1.21, 0.087, 0.54);
+    cyl(wing, brass, 0.55 * side, 0.026, 0.13, 0.048, 1.27).rotation.z = pi / 2;
+    wings.push(wing);
+  }
+  batch(body);
+  enemies.push({
+    q,
+    a,
+    wings,
+    tick: true,
+    hp: 6,
+    total: 6,
+    coins: 32,
+    cd: 0.64,
+    dive: 0,
+    wind: 0,
+    flash: 0,
+  });
+}
+function flyTick(e, b, d, dt) {
+  for (let i = 0; i < 2; i++)
+    e.wings[i].rotation.z = (i ? 1 : -1) * 0.77 * sin(time * 38);
+  e.cd -= dt;
+  if (e.dive > 0) {
+    e.dive -= dt;
+    const dest = b.clone();
+    dest.x += e.ax * dt * 13;
+    dest.z += e.az * dt * 13;
+    if (!clearRay(b, dest)) {
+      e.dive = 0;
+      return;
+    }
+    b.copy(dest);
+    b.y = e.q.y - 0.18;
+    if (!e.spent && d < 1.01 && abs(p.y - b.y) < 1.17 && clearRay(b, p)) {
+      e.spent = true;
+      perfect();
+      hurt(1);
+    }
+    return;
+  }
+  if (e.wind > 0) {
+    e.wind = max(0, e.wind - dt);
+    b.y = e.q.y + 0.36 + e.wind;
+    if (!e.wind) {
+      e.dive = 0.49;
+      e.cd = 2;
+      e.spent = false;
+      noiseSweep(1800, 215, 0.18, 0.16);
+    }
+    return;
+  }
+  const x = (p.x - b.x) / (d || 1),
+    z = (p.z - b.z) / (d || 1);
+  e.a.rotation.y = Math.atan2(x, z);
+  if (
+    d < 6.4 &&
+    d > 0.08 &&
+    abs(p.y - b.y) < 2.78 &&
+    e.cd <= 0 &&
+    clearRay(b, p)
+  ) {
+    e.ax = x;
+    e.az = z;
+    e.wind = 0.57;
+    strikeSound("iron", 1.82, 0.18);
+    ring(b, brass, 1.18);
+    return;
+  }
+  b.x += (e.q.x + 1.4 * sin(time * 2.5) - b.x) * dt * 2.7;
+  b.z += (e.q.z + 1.15 * cos(time * 2) - b.z) * dt * 2.7;
+  b.y = e.q.y + 0.54 + 0.34 * sin(time * 4);
+}
+// The condemned still hang from the tithe posts.
+function gibbet(x, y, z, angle, wallMounted = false) {
+  const a = group(stat, x, y, z);
+  a.rotation.y = angle;
+  if (!wallMounted) box(a, basalt, 0, 1.9, -0.38, 2.52, 4.92, 0.55);
+  box(a, boards, 0, 2.92, -0.05, 2.81, 0.32, 0.2);
+  const head = muzzle(
+    a,
+    skullTone,
+    ivory,
+    -0.056,
+    2.32,
+    0.19,
+    0.54,
+    0.677,
+    0.56,
+  );
+  head.rotation.set(0.53, -0.42, 0.27);
+  cyl(a, ivory, 0, 1.69, 0.06, 0.12, 1.25);
+  ball(a, ivory, 0, 1.08, 0.04, 0.64, 0.27, 0.39);
+  for (let i = 0; i < 6; i++)
+    mesh(
+      a,
+      hoop,
+      ivory,
+      0,
+      1.97 - i * 0.118,
+      0.11,
+      0.84 - 0.034 * i,
+      0.52,
+      0.86,
+    ).rotation.x = 1.41;
+  for (const side of [-1, 1]) {
+    const arm = group(a, 0.36 * side, 1.97, 0.13);
+    ball(arm, ivory, 0, 0, 0, 0.19);
+    cyl(arm, ivory, side * 0.19, 0.22, 0, 0.091, 0.64).rotation.z =
+      -side * 0.71;
+    for (let k of [-1, 1])
+      cyl(arm, ivory, side * 0.692 + k * 0.032, 0.7, 0, 0.047, 0.8).rotation.z =
+        -side * 0.46;
+    cyl(arm, steel, side * 0.985, 0.94, 0, 0.219, 0.17);
+    for (let i = 0; i < 5; i++)
+      mesh(
+        arm,
+        hoop,
+        brass,
+        side * 0.985,
+        1.05 + i * 0.123,
+        0,
+        0.146,
+        0.204,
+        0.45,
+      ).rotation.y = (i % 2) * 1.1;
+    cyl(a, ivory, side * 0.27, 0.756, 0.073, 0.115, 0.75).rotation.z =
+      side * 0.19;
+    ball(a, ivory, side * 0.347, 0.41, 0.109, 0.158);
+    if (side < 0) cyl(a, ivory, side * 0.32, 0.103, 0.08, 0.096, 0.608);
+  }
+}
+// A leaking monk whose missing face is repeated down the body.
+function sexton(q) {
+  const a = group(world, q.x, q.y, q.z);
+  const head = group(a, 0, 1.76, 0.14);
+  tip(a, stitched, 0, 0.85, 0, 1.41, 1.76, 1.12);
+  muzzle(head, maw, tendon, 0, 0, 0, 0.65, 0.82, 0.59);
+  for (const side of [-1, 1]) {
+    tip(head, ivory, side * 0.21, 0.48, -0.063, 0.13, 0.61).rotation.z =
+      -side * 0.38;
+    cyl(a, tendon, side * 0.428, 1.1, 0.048, 0.193, 1.12).rotation.z =
+      side * 0.28;
+    muzzle(a, skullTone, ivory, side * 0.562, 0.52, 0.125, 0.253, 0.393, 0.32);
+  }
+  muzzle(a, iris, tendon, 0, 1.04, 0.321, 0.52, 0.484, 0.359);
+  motion.push((t) => {
+    a.visible = gap(a.position) < 24;
+    if (a.visible) {
+      a.rotation.y = Math.atan2(p.x - q.x, p.z - q.z);
+      head.rotation.z = 0.25 * sin(2 * t);
+      head.position.y = 1.82 + 0.055 * sin(4 * t);
+    }
+  });
+  place(
+    q.x,
+    q.y,
+    q.z,
+    4.5,
+    level === 1
+      ? "Brother Seam • I kept my tongue. The abbess kept the rest."
+      : "Brother Seam • When the ribs spread, jump. When the eyes close, strike.",
+  );
+}
+function abbess(q) {
+  const a = group(world, 0, q.y, q.z),
+    body = group(a, 0, 1.41, 0);
+  const e = {
+    q,
+    a,
+    body,
+    boss: 4,
+    wings: [],
+    hp: 44,
+    total: 44,
+    cd: 1.75,
+    count: 0,
+    flash: 0,
+    arms: [],
+    wave: 0,
+  };
+  ball(body, tendon, 0, 0, 0, 2.88, 2.49, 2.34);
+  muzzle(body, maw, tendon, 0, -0.17, 0.746, 1.78, 1.85, 1.21);
+  for (let i = -1; i <= 1; i++) {
+    const h = muzzle(
+      body,
+      i === 0 ? iris : deadTone,
+      tendon,
+      i * 0.79,
+      1.03 - abs(i) * 0.27,
+      0.53,
+      0.88,
+      0.92,
+      0.82,
+    );
+    h.rotation.z = -i * 0.46;
+  }
+  for (const side of [-1, 1]) {
+    for (let j = 0; j < 4; j++) {
+      const rib = group(a, side * 0.92, 1.85 - j * 0.39, -0.07);
+      e.arms.push({ rib, side, j });
+      cyl(rib, ivory, side * 0.526, 0.15, 0.041, 0.19, 1.24).rotation.z =
+        -side * 1.3;
+      ball(rib, tendon, side * 1.08, 0.295, 0, 0.37);
+      tip(rib, ivory, side * 1.36, 0.636, 0.126, 0.235, 1.14).rotation.z =
+        -side * 0.67;
+      batch(rib);
+    }
+    for (let i = 0; i < 4; i++)
+      tip(
+        body,
+        tendon,
+        side * (0.35 + 0.221 * i),
+        -0.79,
+        -0.29,
+        0.49,
+        1.6,
+        0.47,
+      ).rotation.z = side * 2.88;
+  }
+  batch(body);
+  const mark = (e.mark = group(world, 0, 0.112, q.z));
+  mesh(mark, hoop, 0xe55022, 0, 0, 0, 1, 1, 0.95, false).rotation.x = pi / 2;
+  mesh(mark, hoop, brass, 0, 0.034, 0, 0.94, 0.94, 1).rotation.x = pi / 2;
+  mark.visible = false;
+  enemies.push(e);
+  markWarden(e);
+  place(0, 0, q.z + 10, 3.4, "Jump the pulse. Strike the folded ribs.");
+  for (const side of [-1, 1]) {
+    gibbet(side * 7.65, 0, q.z - 4, -side * 1.21);
+    const arch = group(stat, side * 4.85, 0, q.z - 8.6);
+    box(arch, prison, 0, 3, 0, 4.7, 7, 0.6);
+    muzzle(arch, iris, tendon, 0, 5, 0.31, 2, 1.55, 1.46);
+  }
+}
+function abbessStep(e, b, d, dt) {
+  if (!inside(e.q, p.x, p.z, 0.25)) return;
+  const anger = e.hp < e.total * 0.5;
+  e.cd -= dt;
+  const wind = e.cd > 0 && e.cd < 0.89;
+  const fold = e.cd < 0 && !e.wave;
+  e.body.scale.y = fold ? 0.71 : 1 + 0.048 * sin(time * 5);
+  e.body.rotation.x = fold ? 0.64 : wind ? -0.32 : 0;
+  for (const { rib, side, j } of e.arms)
+    rib.rotation.z =
+      side * ((fold ? -1.27 : wind ? 0.56 : -0.32) + 0.16 * sin(time * 6 + j));
+  if (e.wave > 0) {
+    const radius = (1 - e.wave) * 7.5;
+    e.mark.scale.set(radius * 2, 1, radius * 2);
+    if (!e.spent && abs(gap(e.mark.position) - radius) < 0.59 && p.y < 0.89) {
+      e.spent = true;
+      perfect();
+      hurt(2);
+    }
+    e.wave = max(0, e.wave - dt * (anger ? 1.54 : 1.22));
+    if (!e.wave) {
+      e.mark.visible = false;
+      e.cd = anger ? -1.27 : -0.94;
+    }
+    return;
+  }
+  if (e.cd <= 0) {
+    if (e.cd <= -1.89) e.cd = anger ? 1.37 : 1.93;
+    else if (e.locked) {
+      e.locked = false;
+      e.wave = 1;
+      e.spent = false;
+      e.count++;
+      strikeSound("groan", 0.48, 0.67);
+      strikeSound("body", 0.51, 0.91);
+      shock = 0.14;
+    }
+    return;
+  }
+  if (wind) {
+    if (!e.locked) {
+      e.locked = true;
+      e.mark.visible = true;
+      e.mark.position.set(
+        e.count % 2 ? p.x : b.x,
+        0.105,
+        e.count % 2 ? p.z : b.z,
+      );
+      strikeSound("bone", 0.52, 0.38);
+    }
+    e.mark.scale.set(1 + e.cd * 5, 1, 1 + e.cd * 5);
+    return;
+  }
+  e.a.rotation.y = Math.atan2(p.x - b.x, p.z - b.z);
+  if (d > 2.1) {
+    const k = (dt * (anger ? 4.7 : 3.3)) / d;
+    b.x = clamp(b.x + (p.x - b.x) * k, -6, 6);
+    b.z = clamp(b.z + (p.z - b.z) * k, e.q.z - 5, e.q.z + 5);
+  }
+}
+
 function treasure(q) {
   const a = group(world, q.x + 0.93, q.y, q.z + 0.93);
   cask(a, 0, 0);
@@ -3115,24 +3739,38 @@ function vent(q) {
   cyl(a, ink, 0, 0, 0, 2.52, 0.04);
   for (let i = -2; i <= 2; i++)
     box(a, steel, i * 0.42, 0.028, 0, 0.19, 0.038, 2.27 - abs(i) * 0.27);
-  const color = fire ? 0xff6419 : 0xa9d844;
-  const warning = mesh(a, hoop, color, 0, 0.057, 0, 2.58, 2.58, 0.72, false);
+  const color = fire ? 0xe36a2d : 0xa3a735;
+  const warning = mesh(a, hoop, brass, 0, 0.07, 0, 2.7, 2.7, 1);
   warning.rotation.x = pi / 2;
-  for (let j = 0; j < 9; j++) {
-    let t = (2 * pi * j) / 9;
-    tip(
+  for (let j = 0; j < 7; j++) {
+    const t = (2 * pi * j) / 7;
+    const vent = ball(
+      jet,
+      fire ? pits[2] : sludge,
+      0.71 * cos(t),
+      0.51,
+      0.71 * sin(t),
+      0.49,
+      1.08 + 0.39 * sin(3 * t),
+      0.41,
+    );
+    vent.rotation.x = 0.21 * sin(t);
+    vent.rotation.z = -0.21 * cos(t);
+    ball(
       jet,
       color,
-      cos(t) * 0.77,
-      0.67,
-      sin(t) * 0.77,
-      0.42,
-      1.3 + sin(t * 3) * 0.51,
-      0.44,
+      0.69 * cos(t),
+      1.16 + 0.29 * cos(t * 4),
+      0.69 * sin(t),
+      0.105,
+      0.18,
+      0.11,
       false,
     );
   }
-  tip(jet, fire ? light : 0xd9ed86, 0, 0.91, 0, 0.92, 1.89, 0.92, false);
+  ball(jet, fire ? pits[2] : sludge, 0, 0.69, 0, 1.08, 1.59, 1.02);
+  mesh(jet, hoop, color, 0, 0.14, 0, 2.47, 2.47, 0.74, false).rotation.x =
+    pi / 2;
   batch(jet);
   vents.push({ q, jet, fire });
 }
@@ -3248,6 +3886,8 @@ function depths() {
 }
 function hitPool() {
   const k = pitKind;
+  if (crucible?.start && !crucible.paid && p.z < crucible.z)
+    crucible.fell = true;
   sinking = 0.43;
   shadow.visible = false;
   immune = dash = 0;
@@ -3778,22 +4418,25 @@ function buildDepth(n, duel) {
     }
   const edge = gauntlet(
     n,
-    annex(n, brokenCrossing(n, -4 - rows.length * tile)),
+    furnace(n, annex(n, brokenCrossing(n, -4 - rows.length * tile))),
   );
-  const d = duel
-    ? n === 6
-      ? 26
-      : n === 9
-        ? 21
-        : 17
-    : [5, 8, 12].includes(n)
-      ? 15
-      : 9;
+  const d =
+    n === 4
+      ? 18
+      : duel
+        ? n === 6
+          ? 26
+          : n === 9
+            ? 21
+            : 17
+        : [5, 8, 12].includes(n)
+          ? 15
+          : 9;
   return platform(
     0,
     0,
     edge - d / 2,
-    duel ? (n === 6 ? 15 : n === 9 ? 20 : 18) : 13.2,
+    n === 4 ? 17 : duel ? (n === 6 ? 15 : n === 9 ? 20 : 18) : 13.2,
     d,
   );
 }
@@ -4014,19 +4657,10 @@ function spawnFoe(q, kind, ward = false, x = q.x, z = q.z) {
     phase: rand() * 6,
   };
   if (slime) {
-    ball(core, 0x284725, 0, 0.46, 0, 1.84, 1.23, 1.61);
+    ball(core, sludge, 0, 0.46, 0, 1.84, 1.23, 1.61);
     for (let i = 0; i < 8; i++) {
       let t = (pi * i) / 4;
-      ball(
-        core,
-        i % 2 ? 0x536324 : 0x304020,
-        0.68 * cos(t),
-        0.27,
-        0.65 * sin(t),
-        0.69,
-        0.55,
-        0.69,
-      );
+      ball(core, sludge, 0.68 * cos(t), 0.27, 0.65 * sin(t), 0.69, 0.55, 0.69);
       if (i % 2)
         ball(
           core,
@@ -4040,35 +4674,18 @@ function spawnFoe(q, kind, ward = false, x = q.x, z = q.z) {
           false,
         );
     }
-    const swallowed = group(core, 0, 0.692, 0.674);
-    swallowed.rotation.set(-0.42, 0, -0.22);
-    mesh(swallowed, faceShell, skullTone, 0, -2.36, 0, 1.28);
-    mesh(swallowed, cranium, boneTone, 0, -2.36, 0, 1.28);
-    // The jaw and swallowed bones stretch with the bladder.
+    muzzle(
+      core,
+      sludgeFace,
+      sludge,
+      0,
+      0.565,
+      0.45,
+      1.26,
+      0.98,
+      0.989,
+    ).rotation.x = -0.26;
     if (kind === "p") {
-      ball(core, 0x1a100f, 0, 0.353, 0.771, 0.97, 0.34, 0.19);
-      for (let j = -4; j <= 4; j++) {
-        tip(
-          core,
-          0xdec99d,
-          j * 0.093,
-          0.46 - j * j * 0.004,
-          0.875 - j * j * 0.003,
-          0.082,
-          0.099 + (j % 2 === 0 ? 0.086 : 0),
-          0.08,
-        ).rotation.z = pi;
-        tip(
-          core,
-          0xb7af75,
-          j * 0.092,
-          0.25 + j * j * 0.002,
-          0.858 - j * j * 0.002,
-          0.071,
-          0.12,
-          0.067,
-        );
-      }
       for (let side of [-1, 1]) {
         tip(
           core,
@@ -4080,7 +4697,7 @@ function spawnFoe(q, kind, ward = false, x = q.x, z = q.z) {
           0.81,
           0.132,
         ).rotation.z = -side * 0.64;
-        ball(core, 0x99a87c, side * 0.65, 1.31, -0.095, 0.224, 0.151, 0.145);
+        ball(core, sludge, side * 0.65, 1.31, -0.095, 0.224, 0.151, 0.145);
       }
     } else a.scale.setScalar(0.54);
   } else {
@@ -4167,7 +4784,7 @@ function walkFoe(e, x, z) {
 }
 function bile(b) {
   let a = group(world, b.x, b.y + 0.032, b.z);
-  cyl(a, 0x436621, 0, 0, 0, 2.76, 0.04, 2.76, false);
+  cyl(a, sludge, 0, 0, 0, 2.76, 0.04, 2.76, false);
   for (let i = 0; i < 6; i++)
     ball(
       a,
@@ -4293,7 +4910,7 @@ function foeStep(e, dt) {
       m.rotation.x = -Math.atan(e.slope);
       m.scale.z = Math.hypot(1, e.slope);
     }
-    if (e.slime) cyl(m, 0x759e22, 0, 0, 0, 2.61, 0.024, 2.61, false);
+    if (e.slime) cyl(m, sludge, 0, 0, 0, 2.61, 0.024, 2.61);
     else
       box(
         m,
@@ -4437,6 +5054,8 @@ function load(n) {
   whisper = 0;
   corpses.length = waves.length = 0;
   echoes = [];
+  chests = [];
+  crucible = null;
   casks = [];
   plates = [];
   vents = [];
@@ -4452,7 +5071,8 @@ function load(n) {
       if (o.isSprite) o.material.dispose();
       releaseActor(o);
       if (o.isInstancedMesh) o.dispose();
-      if (o.geometry?.type === "CircleGeometry") o.geometry.dispose();
+      if (o.geometry !== sealDisc && o.geometry?.type === "CircleGeometry")
+        o.geometry.dispose();
     });
     scene.remove(world);
   }
@@ -4501,6 +5121,10 @@ function load(n) {
     const end = buildDepth(n, duel);
     if (n === 4 || n === 7) pickup(end, "heal", 0, 0.66);
     treasure({ x: -3.8, z: -3.1, y: 0 });
+    if (n === 4) {
+      abbess(end);
+      end.save = true;
+    }
     if (duel) {
       enemy(end, n / 3);
       markWarden(enemies.at(-1));
@@ -4566,6 +5190,31 @@ function load(n) {
       1.6,
       "Grave Glaive on the right • Take it or keep your weapon",
     );
+  }
+  if (n > 0 && n < 13) {
+    const free = platforms.filter(
+      (q) => q.ch === "x" && !q.save && !q.bell && !q.furnaceVent,
+    );
+    if (free.length) {
+      const first = free[0],
+        last = free.at(-1);
+      const witness = free.find((q) => q.x < -6) ?? first;
+      const hasMonk = [1, 4].includes(n);
+      crate(hasMonk && first === witness ? free[1] : first, 0.78, 0.62);
+      if (free.length > 5)
+        crate(free[3] === witness ? free[4] : free[3], -0.79, 0.66);
+      if (free.length > 3) chest(last, -0.66, -0.3);
+      if (hasMonk) sexton(witness);
+      if ([2, 5, 7, 10].includes(n))
+        tickDrone(free[Math.floor(free.length / 2)]);
+    }
+    if ([1, 2, 4, 6, 9, 10, 12].includes(n)) {
+      const cell = platforms.find(
+        (q) => q.ch === "#" && q.y >= 3.55 && q.z < -5 && abs(q.x) < 6,
+      );
+      if (cell) gibbet(cell.x, cell.y - 3.57, cell.z + 2.43, 0, true);
+      else gibbet(-5.4, 0.18, -3.65, 0.41);
+    }
   }
   crossingBeasts(n);
   decorateRoom();
@@ -4778,6 +5427,7 @@ function say(t) {
   notice = 2;
   $("toast").textContent = t;
 }
+const musicGain = 0.75;
 let audio,
   master,
   muted = false,
@@ -4941,7 +5591,7 @@ function strikeSound(id, rate, level, delay = 0) {
     g = audio.createGain();
   s.buffer = struckSample(id);
   s.playbackRate.value = rate;
-  g.gain.value = level;
+  g.gain.value = id === "jack" ? level * musicGain : level;
   s.connect(g).connect(master);
   s.start(audio.currentTime + delay);
 }
@@ -4975,7 +5625,7 @@ let roll = 0,
   splits = [],
   splitText = "";
 try {
-  let saved = JSON.parse(localStorage.getItem("astral-clock-v9"));
+  let saved = JSON.parse(localStorage.getItem("astral-clock-v10"));
   if (saved) {
     best = saved.best;
     recordSplits = saved.recordSplits;
@@ -5803,15 +6453,15 @@ function blood(pos, count, tint = 0) {
   for (let i = 0; i < count && splats.length < 50; i++) {
     let a = mesh(
       world,
-      gem,
-      tint || (i % 3 ? 0x98080a : 0x48070b),
+      tint ? gem : round,
+      tint || (i % 3 ? tendon : hide),
       pos.x,
       pos.y + 0.92,
       pos.z,
       0.11,
       0.21,
       0.115,
-      false,
+      !tint,
     );
     let vel = new T.Vector3((rand() - 0.5) * 5, rand() * 4, (rand() - 0.5) * 5);
     splats.push({ a, vel, life: 1.55, y: pos.y + 0.028 });
@@ -5842,7 +6492,18 @@ function noiseSweep(from, to, duration, volume) {
   src.stop(t + duration);
 }
 function ring(pos, c, radius) {
-  const a = mesh(world, hoop, c, pos.x, pos.y + 0.099, pos.z, 1, 1, 1, false);
+  const a = mesh(
+    world,
+    hoop,
+    c === 0x87ddff ? steel : brass,
+    pos.x,
+    pos.y + 0.099,
+    pos.z,
+    1,
+    1,
+    1,
+    true,
+  );
   a.rotation.x = pi / 2;
   waves.push({ a, radius, life: 0.21 });
 }
@@ -5901,7 +6562,7 @@ function aftermath(dt) {
     if (!v.visible) continue;
     v.life -= dt;
     v.visible = v.life > 0;
-    v.material.opacity = 0.86 * max(0, v.life / 0.094);
+    v.material.opacity = 0.86 * max(0, v.life / 0.128);
   }
   for (let w of waves.slice()) {
     w.life -= dt;
@@ -6035,6 +6696,7 @@ function newScore(duel) {
       : level === 7
         ? 1.12
         : 1;
+  out.gain.value *= musicGain;
   out.connect(master);
   echo.buffer = stoneRoom();
   wet.gain.value = duel ? 0.26 : 0.48;
@@ -6511,7 +7173,12 @@ function scoreTick(s, depth, speed, healthRatio, play) {
 }
 function conduct() {
   const boss = enemies.find((e) => e.boss);
-  const duel = boss && inside(goal, p.x, p.z, 0.25) ? boss.boss : 0;
+  const duel =
+    boss && inside(goal, p.x, p.z, 0.25)
+      ? boss.boss === 4
+        ? 2
+        : boss.boss
+      : 0;
   scheduleScore(
     duel,
     boost,
@@ -6536,6 +7203,9 @@ function scheduleScore(duel, speed, surge, hpRatio) {
   }
 }
 
+function scoreTone(f, to, d, type, v) {
+  tone(f, to, d, type, v * musicGain);
+}
 function music() {
   if (level > 0 && level < 13) {
     if (muted) return;
@@ -6547,9 +7217,9 @@ function music() {
     if (time >= next && !bankRequest) {
       next = time + 1.54;
       const root = 440 * 2 ** ((movements[level].tonic - 69) / 12);
-      tone(root, root * 0.998, 3.8, "triangle", 0.09);
-      tone(root * 2.99, root * 2.83, 2.1, "sine", 0.044);
-      tone(97, 38, 0.44, "sine", 0.145);
+      scoreTone(root, root * 0.998, 3.8, "triangle", 0.09);
+      scoreTone(root * 2.99, root * 2.83, 2.1, "sine", 0.044);
+      scoreTone(97, 38, 0.44, "sine", 0.145);
     }
     return;
   }
@@ -6559,12 +7229,12 @@ function music() {
     const phrase = [146.83, 220, 293.66, 349.23, 329.63, 220, 164.81, 138.59];
     if (beat % 4 === 0) {
       let f = phrase[(beat / 4) % 8];
-      tone(f, f * 0.996, 1.28, "triangle", 0.085);
-      tone(2.003 * f, 2 * f, 0.72, "sine", 0.049);
+      scoreTone(f, f * 0.996, 1.28, "triangle", 0.085);
+      scoreTone(2.003 * f, 2 * f, 0.72, "sine", 0.049);
       quill(f, 0.146);
       if (beat % 16 === 8) strikeSound("jack", (f * 1.5) / 220, 0.075, 0.158);
     }
-    if (beat % 16 === 0) tone(73.42, 73.11, 3.2, "sine", 0.16);
+    if (beat % 16 === 0) scoreTone(73.42, 73.11, 3.2, "sine", 0.16);
     beat++;
     return;
   }
@@ -6896,6 +7566,8 @@ function duelStep(e, dt) {
   let { q, a, boss } = e,
     b = a.position,
     dist = gap(b);
+  if (e.tick) return flyTick(e, b, dist, dt);
+  if (e.boss === 4) return abbessStep(e, b, dist, dt);
   if (e.beast) {
     beastStep(e, dt, b, dist);
     return;
@@ -7242,6 +7914,7 @@ function step(dt) {
   )
     slash();
 
+  plunder(dt);
   springPlates(dt);
   cycleVents();
   dangers(dt);
@@ -7452,7 +8125,7 @@ function menu(state) {
     recordSplits = splits.slice();
     try {
       localStorage.setItem(
-        "astral-clock-v9",
+        "astral-clock-v10",
         JSON.stringify({ best, recordSplits }),
       );
     } catch {}
@@ -7704,10 +8377,17 @@ function display() {
     $("boss").hidden = !e || !inside(goal, p.x, p.z, 0.25);
 
     if (!$("boss").hidden) {
+      $("memory").hidden = true;
       let txt =
         fights[e.boss - 1] +
         " • " +
-        (e.cd < 0 ? "Counter!" : e.cd < 0.74 ? "Jump!" : "Dodge");
+        (e.wave
+          ? "Jump!"
+          : e.cd < 0
+            ? "Counter!"
+            : e.cd < 0.74
+              ? "Jump!"
+              : "Dodge");
       if ($("boss").dataset.last !== txt + e.hp) {
         $("boss").dataset.last = txt + e.hp;
         $("boss").innerHTML =
@@ -7763,6 +8443,14 @@ function display() {
     if (foe?.state === "lower") hint = "Charge • Dodge sideways";
     if (foe?.state === "stunned") hint = "Stunned • Double damage";
     if (foe?.state === "forming") hint = "Wraith • Turn and strike";
+    if (crucible?.start && !crucible.paid && p.z < crucible.z + 1) {
+      const left = Math.ceil(crucible.limit - (time - crucible.start));
+      hint =
+        crucible.name +
+        (!crucible.fell && left > 0
+          ? " • " + left + "s • 350 gold"
+          : " • Reach the arch");
+    }
     if (sinking) hint = sinkNames[pitKind];
     $("hint").hidden = !hint;
     $("wound").style.opacity = stagger * 2;
@@ -7791,6 +8479,8 @@ function display() {
     if (z != null) a.visible = z < p.z + 32 && z > p.z - sight - 21;
   }
   door.visible = abs(door.position.z - p.z) < sight;
+  for (const { a } of chests) a.visible = abs(a.position.z - p.z) < sight;
+  for (const a of casks) a.visible = abs(a.position.z - p.z) < sight;
   for (const l of loot)
     l.a.visible =
       abs(l.a.position.z - p.z) < sight && (!l.q.loft || l.q.a.visible);
