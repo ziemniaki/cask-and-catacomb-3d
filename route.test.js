@@ -1024,3 +1024,53 @@ check(
 console.log(
   "Chest, plunge crate, tick dive, both Abbess pulses and relic count passed",
 );
+
+// Exercise the visible instance buffer rather than just the local pier template.
+{
+  load(2);
+  const pier = blocks.find((w) => !w.seal);
+  function renderedTop() {
+    for (const { mesh, slots } of masonry) {
+      if (mesh.geometry !== cube) continue;
+      for (let i = 0; i < mesh.count; i++) {
+        if (slots[i].pier !== pier) continue;
+        const m = new T.Matrix4();
+        mesh.getMatrixAt(i, m);
+        const e = m.elements;
+        if (abs(e[0]) > 4 && abs(e[10]) > 4 && e[13] > pier.a.scale.y * 4)
+          return e[13] + abs(e[5]) / 2;
+      }
+    }
+  }
+  function frameAt(offset) {
+    p.set(pier.x, offset ? 0 : pier.y, pier.z - offset);
+    resetView();
+    display();
+    return renderedTop();
+  }
+  check(abs(frameAt(0) - pier.y) < 0.001);
+  const lowered = frameAt(2.4);
+  check(lowered > 0 && lowered < pier.y);
+  check(frameAt(65) === undefined);
+  check(abs(frameAt(0) - pier.y) < 0.001);
+  const versions = masonry.map((o) => o.mesh.instanceMatrix.version);
+  display();
+  check(masonry.every((o, i) => o.mesh.instanceMatrix.version === versions[i]));
+  const before = p.clone(),
+    clockBefore = run;
+  resolution.sample(500);
+  check(resolution.scale === 1);
+  for (let i = 0; i < 180; i++) resolution.sample(34);
+  check(
+    drawRatio < nativeRatio &&
+      drawRatio ** 2 * innerWidth * innerHeight >= 359999,
+  );
+  for (let i = 0; i < 4000; i++) resolution.sample(16.6);
+  check(drawRatio === nativeRatio && p.equals(before) && run === clockBefore);
+  const ids = atlasRows.flatMap((row) => row.slice(1));
+  check(ids.length === 56 && ids.every((_, i) => ids.includes(i)));
+  check(atlasRows.find((row) => row.slice(1).includes(18))[0] === 32);
+  console.log(
+    "Pier visibility, cached transforms, texture layout and adaptive resolution passed",
+  );
+}

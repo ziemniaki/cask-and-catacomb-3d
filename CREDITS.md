@@ -39,11 +39,11 @@ The four original AI-generated tiles in dead.jpg depict skull and zombie faces, 
 
 The original [enemy roster](https://github.com/ziemniaki/cask-and-catacomb/blob/5eebd7b3246f7c19cabbd0f7e4cd6543c29af114/src/content.js) and [combat logic](https://github.com/ziemniaki/cask-and-catacomb/blob/5eebd7b3246f7c19cabbd0f7e4cd6543c29af114/src/combat.js) inform the Ash Wraith’s flank attack and the Minotaur’s charge and wall stun.
 
-The AI-generated atlas `underworld.jpg` supplies sixteen tiles sampled at 128 × 128 for the pits, animals, creatures, clothing and architecture. The game builds and animates the new creatures in code.
+The AI-generated atlas `underworld.jpg` supplies sixteen tiles for the pits, animals, creatures, clothing and architecture. The game builds and animates the new creatures in code.
 
 ## The city above
 
-The AI-generated texture atlas `city.jpg` supplies the riverside city, the aqueduct, the astronomical dial and the cat-and-keys heraldry. Each tile loads at 256 × 256. The carpet, clock inlay and embroidered back panel share those textures. The game draws the lamp halos and builds the lanterns and clock hands in code.
+The AI-generated texture atlas `city.jpg` supplies the riverside city, the aqueduct, the astronomical dial and the cat-and-keys heraldry. Each tile loads at 128 × 128. The carpet, clock inlay and embroidered back panel share those textures. The game draws the lamp halos and builds the lanterns and clock hands in code.
 
 ## The king’s mint
 
@@ -60,4 +60,8 @@ The bank includes filtered, retuned and reversed recordings alongside synthesize
 
 ## The gallows atlas
 
-`gallows.jpg` is an original generated 4×4 atlas. Its sixteen tiles are sampled at 128×128 in both renderers. They supply the explorer’s mask and hood, Slime and Tick-Drone skins, organs and teeth, the hanging prisoners, launch seals, furnace masonry, crates, strongboxes, banners and blade embers.
+`gallows.jpg` is an original generated 4×4 atlas. Its sixteen tiles supply the explorer’s mask and hood, Slime and Tick-Drone skins, organs and teeth, the hanging prisoners, launch seals, furnace masonry, crates, strongboxes, banners and blade embers.
+
+## Packed textures
+
+The game loads `sheet.webp`, a compressed derivative of vault, depths, chapel, dead, underworld, city, mint and gallows. Both renderers use the same 32, 64 and 128 pixel tiles. The original JPEGs remain available for rebuilding the sheet. The standalone Choir Loft also uses `underworld.jpg` as its backdrop.

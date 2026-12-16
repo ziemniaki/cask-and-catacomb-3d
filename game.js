@@ -8,18 +8,64 @@ const renderer = createRenderer(),
   scene = new T.Scene(),
   camera = new T.PerspectiveCamera(54, 1, 0.08, 180);
 document.body.prepend(renderer.domElement);
-let portrait;
+let portrait, nativeRatio, drawRatio, frozenFrame;
+const resolution = {
+  scale: 1,
+  elapsed: 0,
+  frames: 0,
+  healthy: 0,
+  reset() {
+    this.elapsed = this.frames = this.healthy = 0;
+  },
+  sample(ms) {
+    // Ignore tab switches and isolated stalls. Downshift after a sustained
+    // shortfall. Probe upward much more slowly to avoid resize oscillation.
+    if (ms <= 0 || ms > 250) return;
+    this.elapsed += min(ms, 70);
+    this.frames++;
+    if (this.elapsed < 1200) return;
+    const mean = this.elapsed / this.frames;
+    this.elapsed = this.frames = 0;
+    this.healthy = mean < 17.75 ? this.healthy + 1 : 0;
+    const next =
+      mean > 21
+        ? max(0.55, this.scale - 0.15)
+        : this.healthy >= 8
+          ? min(1, this.scale + 0.075)
+          : this.scale;
+    if (abs(next - this.scale) < 0.001) return;
+    this.scale = Math.round(next * 1000) / 1000;
+    this.reset();
+    applyResolution();
+  },
+};
+function applyResolution() {
+  // Keep the DOM, camera and hit coordinates in CSS pixels. Only the 3D
+  // drawing buffer changes, and never below ~360k pixels on larger screens.
+  const ratio = min(
+    nativeRatio,
+    max(
+      Math.sqrt(360000 / (innerHeight * innerWidth)),
+      nativeRatio * resolution.scale,
+    ),
+  );
+  if (drawRatio !== ratio) {
+    drawRatio = ratio;
+    renderer.setPixelRatio(ratio);
+  }
+}
 function resize() {
+  frozenFrame = null;
   portrait = innerWidth / innerHeight < 0.8;
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(
-    min(
-      devicePixelRatio,
-      1.65,
-      Math.sqrt(2350000 / (innerHeight * innerWidth)),
-    ),
+  nativeRatio = min(
+    devicePixelRatio,
+    1.65,
+    Math.sqrt(1152000 / (innerHeight * innerWidth)),
   );
+  resolution.reset();
+  applyResolution();
   renderer.setSize(innerWidth, innerHeight);
 }
 onresize = resize;
@@ -34,7 +80,7 @@ scene.add(rim);
 const torch = new T.PointLight(0xff713b, 16, 8),
   glow = new T.PointLight(0xff3316, 29, 9);
 scene.add(torch, glow);
-// Shared atlases. The bestiary and pit surfaces use 128px tiles.
+// Shared atlases. Use coarse masonry and reserve extra pixels for character detail.
 // The software renderer reads the same pixels for perspective-correct UVs.
 const surfaces = [
   [0x686668, 0x797473, 0x646369],
@@ -248,32 +294,33 @@ function skin(mat, c, id) {
   }
   mat.needsUpdate = true;
 }
+// Each row group starts on a new scanline of the 512px sheet.
+// First value is tile width, followed by surface indices. See pack-textures.mjs.
+const atlasRows = [
+  [128, 9, 12, 13, 20, 21, 22, 23, 24, 27, 32, 33, 34, 35, 36, 40, 50],
+  [
+    64, 0, 1, 2, 3, 6, 7, 8, 10, 11, 14, 15, 25, 26, 28, 29, 30, 31, 39, 41, 42,
+    43, 44, 45, 46, 47, 48, 49, 51, 52, 53, 54, 55,
+  ],
+  [32, 4, 5, 16, 17, 18, 19, 37, 38],
+];
 if (typeof Image !== "undefined" && location.protocol !== "file:") {
-  for (let [slot, file] of [
-    "vault.jpg",
-    "depths.jpg",
-    "chapel.jpg",
-    "dead.jpg",
-    "underworld.jpg",
-    "city.jpg",
-    "mint.jpg",
-    "gallows.jpg",
-  ].entries()) {
-    const atlas = new Image();
-    atlas.onload = () => {
-      const grid = slot === 4 || slot === 7 ? 4 : 2,
-        res = slot === 4 || slot === 7 ? 128 : 256;
-      for (let i = 0; i < grid * grid; i++) {
-        let cn = document.createElement("canvas");
+  const atlas = new Image();
+  atlas.onload = () => {
+    frozenFrame = null;
+    let y = 0;
+    for (const [res, ...ids] of atlasRows) {
+      const cols = atlas.width / res;
+      ids.forEach((id, i) => {
+        const cn = document.createElement("canvas");
         cn.width = cn.height = res;
-        let cx = cn.getContext("2d"),
-          size = atlas.width / grid;
+        const cx = cn.getContext("2d");
         cx.drawImage(
           atlas,
-          (i % grid) * size + 3,
-          Math.floor(i / grid) * size + 3,
-          size - 6,
-          size - 6,
+          (i % cols) * res,
+          y + Math.floor(i / cols) * res,
+          res,
+          res,
           0,
           0,
           res,
@@ -281,29 +328,31 @@ if (typeof Image !== "undefined" && location.protocol !== "file:") {
         );
         const map = new T.CanvasTexture(cn);
         map.colorSpace = T.SRGBColorSpace;
-        map.anisotropy = 2;
-        if (slot === 7) map.magFilter = T.NearestFilter;
-        swatches[(slot >= 5 ? 32 + 4 * (slot - 5) : slot * 4) + i] = {
-          map,
-          pixels: cx.getImageData(0, 0, res, res).data,
-        };
-      }
-      if (slot === 7)
-        for (const edge of trail) {
-          edge.material.map = swatches[54].map;
-          edge.material.userData.pixels = swatches[54].pixels;
-          edge.material.needsUpdate = true;
-        }
-      if (slot === 4) wearDetail(swatches[27].pixels);
-      for (let [c, m] of skins)
-        skin(
-          m,
-          c,
-          surfaces.findIndex((set) => set.includes(c)),
-        );
-    };
-    atlas.src = file;
-  }
+        // Crisp at arm's length. Mipmaps keep distant edges still during sprints.
+        map.magFilter = T.NearestFilter;
+        map.minFilter = T.LinearMipmapLinearFilter;
+        const pixels =
+          !renderer.isWebGLRenderer || id === 27
+            ? cx.getImageData(0, 0, res, res).data
+            : null;
+        swatches[id] = { map, pixels };
+      });
+      y += Math.ceil(ids.length / cols) * res;
+    }
+    for (const edge of trail) {
+      edge.material.map = swatches[54].map;
+      edge.material.userData.pixels = swatches[54].pixels;
+      edge.material.needsUpdate = true;
+    }
+    wearDetail(swatches[27].pixels);
+    for (let [c, m] of skins)
+      skin(
+        m,
+        c,
+        surfaces.findIndex((set) => set.includes(c)),
+      );
+  };
+  atlas.src = "sheet.webp";
 }
 
 const gold = 0xb79454,
@@ -314,10 +363,10 @@ const gold = 0xb79454,
   oak = 0x533529;
 const cube = new T.BoxGeometry(),
   round = new T.DodecahedronGeometry(0.55),
-  tube = new T.CylinderGeometry(0.5, 0.5, 1, 12),
+  tube = new T.CylinderGeometry(0.5, 0.5, 1, 8),
   cone = new T.CylinderGeometry(0.01, 0.5, 1, 9),
   gem = new T.OctahedronGeometry(0.5),
-  hoop = new T.TorusGeometry(0.5, 0.045, 6, 36),
+  hoop = new T.TorusGeometry(0.5, 0.045, 4, 18),
   mats = new Map();
 function group(parent, x = 0, y = 0, z = 0) {
   let a = new T.Group();
@@ -345,7 +394,7 @@ const box = (g, ...p) => mesh(g, cube, ...p),
   cyl = (g, ...p) => mesh(g, tube, ...p),
   tip = (g, ...p) => mesh(g, cone, ...p);
 // Batch stationary props by geometry and surface.
-function batch(g, split = false) {
+function batch(g) {
   let bins = new Map();
   g.updateWorldMatrix(true, true);
   let inv = g.matrixWorld.clone().invert();
@@ -356,30 +405,109 @@ function batch(g, split = false) {
     bins.get(k).push(o);
   });
   g.clear();
-  // Split large scenery batches along the hall so invisible reaches
-  // don't send their entire geometry through the mobile vertex shader.
-  for (let bin of bins.values()) {
-    const sections = new Map();
-    for (let o of bin) {
-      const section =
-        split && bin.length >= 16
-          ? Math.floor((o.matrixWorld.elements[14] + 12) / 28)
-          : null;
-      if (!sections.has(section)) sections.set(section, []);
-      sections.get(section).push(o);
+  const m = new T.Matrix4();
+  for (const items of bins.values()) {
+    const a = new T.InstancedMesh(
+      items[0].geometry,
+      items[0].material,
+      items.length,
+    );
+    items.forEach((v, i) =>
+      a.setMatrixAt(i, m.multiplyMatrices(inv, v.matrixWorld)),
+    );
+    g.add(a);
+  }
+}
+
+// Pack the level's stonework by surface, including jumpable pier pieces.
+// Moving platforms, breakable seals and camera-dependent lofts stay separate.
+let masonry = [];
+const field = new T.Frustum(),
+  clip = new T.Matrix4(),
+  transform = new T.Matrix4();
+function packScenery() {
+  const bins = new Map();
+  function add(o, matrix, pier) {
+    const geometry = o.geometry;
+    const key = geometry.id + ":" + o.material.id;
+    if (!bins.has(key))
+      bins.set(key, { geometry, material: o.material, parts: [] });
+    if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+    const bounds = geometry.boundingSphere.clone().applyMatrix4(matrix);
+    if (pier) {
+      // A conservative bound covers both the cap and its lowered position.
+      const y = bounds.center.y * pier.a.scale.y;
+      bounds.center.y = y / 2;
+      bounds.radius = bounds.radius * max(1, pier.a.scale.y) + abs(y) / 2;
+      bounds.center.add(pier.a.position);
     }
-    for (let [section, items] of sections) {
-      let a = new T.InstancedMesh(
-        items[0].geometry,
-        items[0].material,
-        items.length,
-      );
-      items.forEach((v, i) =>
-        a.setMatrixAt(i, new T.Matrix4().multiplyMatrices(inv, v.matrixWorld)),
-      );
-      if (section !== null) a.userData.sliceZ = section * 28 + 2;
-      g.add(a);
+    bins.get(key).parts.push({ matrix, bounds, pier });
+  }
+  stat.updateWorldMatrix(true, true);
+  stat.traverse((o) => {
+    if (o.isInstancedMesh) {
+      for (let i = 0; i < o.count; i++) {
+        const m = new T.Matrix4();
+        o.getMatrixAt(i, m);
+        add(o, m.premultiply(o.matrixWorld), null);
+      }
+    } else if (o.isMesh) add(o, o.matrixWorld.clone(), null);
+  });
+  stat.clear();
+  for (const w of blocks) {
+    if (w.seal) continue;
+    // Keep each pier's local template available for collision/cap checks,
+    // but remove its subtree from the scene's per-frame matrix traversal.
+    world.remove(w.a);
+    w.a.updateMatrixWorld(true);
+    for (const o of w.a.children)
+      for (let i = 0; i < o.count; i++) {
+        const m = new T.Matrix4();
+        o.getMatrixAt(i, m);
+        add(o, m, w);
+      }
+  }
+  masonry = [];
+  for (const { geometry, material, parts } of bins.values()) {
+    const mesh = new T.InstancedMesh(geometry, material, parts.length);
+    mesh.frustumCulled = false; // Individual bounds checked below.
+    mesh.matrixAutoUpdate = false;
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    stat.add(mesh);
+    masonry.push({ mesh, parts, slots: [], heights: [] });
+  }
+}
+function drawScenery(sight) {
+  camera.updateMatrixWorld();
+  field.setFromProjectionMatrix(
+    clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+  );
+  for (const { mesh, parts, slots, heights } of masonry) {
+    let n = 0,
+      dirty = false;
+    for (const part of parts) {
+      const { matrix, bounds, pier } = part;
+      if (
+        abs(bounds.center.z - p.z) > sight + bounds.radius ||
+        !field.intersectsSphere(bounds)
+      )
+        continue;
+      const height = pier?.a.scale.y;
+      // Only upload if a piece entered the view or the cutaway changed.
+      if (slots[n] !== part || heights[n] !== height) {
+        slots[n] = part;
+        heights[n] = height;
+        mesh.setMatrixAt(
+          n,
+          pier ? transform.multiplyMatrices(pier.a.matrix, matrix) : matrix,
+        );
+        dirty = true;
+      }
+      n++;
     }
+    mesh.count = n;
+    mesh.visible = n !== 0;
+    if (dirty) mesh.instanceMatrix.needsUpdate = true;
   }
 }
 // Armoured wardens use a separate heavy rig.
@@ -850,6 +978,7 @@ function actor(parent, role) {
         tip(ear, hide, 0, 0.067, 0.039, 0.127, 0.212, 0.088);
       }
       mesh(mask, hoop, gold, 0.225, 2.064, -0.037, 0.092, 0.129, 0.15, false);
+      batch(mask);
       let harness = anchor(3);
       for (let side of [-1, 1]) {
         box(
@@ -875,9 +1004,6 @@ function actor(parent, role) {
         ).rotation.z = -0.65;
       }
       box(harness, crest, 0.015, 1.315, -0.216, 0.446, 0.559, 0.062);
-      beltLight = group(harness, -0.33, 1.01, -0.21);
-      lanternModel(beltLight, 0.69);
-      beltLight.visible = false;
       const scabbard = group(harness, 0.026, 1.33, -0.246);
       scabbard.rotation.z = -0.71;
       cyl(scabbard, 0x33262b, 0, -0.076, 0, 0.088, 1.06, 0.067);
@@ -886,6 +1012,10 @@ function actor(parent, role) {
       cyl(scabbard, 0x512623, 0, 0.596, 0, 0.066, 0.26);
       mesh(scabbard, gem, gold, 0, 0.743, 0, 0.097, 0.128, 0.097);
       box(scabbard, gold, 0, 0.463, 0, 0.26, 0.045, 0.072);
+      batch(harness);
+      beltLight = group(harness, -0.33, 1.01, -0.21);
+      lanternModel(beltLight, 0.69);
+      beltLight.visible = false;
     }
   }
   function sample(key, f, blend = 1, legs = false) {
@@ -962,6 +1092,7 @@ function runner() {
     hand = group(model.root),
     body = group(model.root);
   const blade = sword(hand);
+  batch(blade);
   blade.scale.set(0.64, 0.74, 1);
   // Mantle clasp anchored to the neck and independent trailing scarf strips.
   cyl(body, 0x781223, 0, 0.024, 0, 0.441, 0.112, 0.456);
@@ -1678,26 +1809,41 @@ function bladePose(e, m) {
 
 const glacier = group(hero.hand);
 maul(glacier);
+batch(glacier);
 glacier.visible = false;
 // Two-sided stitched mantle. The shoulder edge stays pinned to the cuirass.
-const ribbons = [];
-for (let s of [-1, 1]) {
-  let joint = group(hero.body, s * 0.087, 0.02, -0.16);
+// Each strip retains its seven animated joints. Draw both strips together
+// and update their segment transforms once per render, outside physics ticks.
+const ribbons = [],
+  mantle = new T.Group();
+const clothStrip = new T.InstancedMesh(cube, surfaceMaterial(0x9d1420), 12);
+const goldStrip = new T.InstancedMesh(cube, surfaceMaterial(gold), 2);
+for (const strip of [clothStrip, goldStrip]) {
+  strip.frustumCulled = false;
+  strip.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  hero.body.add(strip);
+}
+for (const s of [-1, 1]) {
+  let joint = group(mantle, s * 0.087, 0.02, -0.16);
   for (let j = 0; j < 7; j++) {
-    let a = group(joint);
-    box(
-      a,
-      j === 5 ? gold : 0x9d1420,
-      0,
-      -0.119,
-      0,
-      0.127 - 0.012 * j,
-      0.257,
-      0.038,
-    );
+    const a = group(joint),
+      part = group(a, 0, -0.119, 0);
+    part.scale.set(0.127 - 0.012 * j, 0.257, 0.038);
     ribbons.push(a);
     joint = group(a, 0, -0.229, 0);
   }
+}
+function drawMantle() {
+  mantle.updateMatrixWorld();
+  let plain = 0,
+    trim = 0;
+  for (let i = 0; i < ribbons.length; i++) {
+    const m = ribbons[i].children[0].matrixWorld;
+    if (i % 7 === 5) goldStrip.setMatrixAt(trim++, m);
+    else clothStrip.setMatrixAt(plain++, m);
+  }
+  clothStrip.instanceMatrix.needsUpdate =
+    goldStrip.instanceMatrix.needsUpdate = true;
 }
 
 const arc = group(scene),
@@ -4571,7 +4717,6 @@ function showWarden() {
         : e.kind === "s"
           ? "Bone Warden"
           : "Grave Warden";
-  camera.updateMatrixWorld();
   trackingPoint.copy(b);
   trackingPoint.y += e.seal.position.y + 0.82;
   trackingPoint.project(camera);
@@ -5226,7 +5371,7 @@ function load(n) {
   scenery();
   depths();
   illumination(n);
-  batch(stat, true);
+  packScenery();
   lightField(scene);
   checkpoint = start;
   respawn();
@@ -8457,7 +8602,7 @@ function display() {
 
     if ($("hint").textContent !== hint) $("hint").textContent = hint;
     $("clock").textContent = clock(run) + (best ? "  /  " + clock(best) : "");
-    $("gear").textContent =
+    const gearLabel =
       (glaive
         ? "Grave Glaive"
         : hammer
@@ -8466,6 +8611,7 @@ function display() {
             ? "Ghostraffe"
             : "Iron Sword") +
       (pour === 1 ? " · Black Bile" : pour === 2 ? " · Rage" : "");
+    if ($("gear").textContent !== gearLabel) $("gear").textContent = gearLabel;
     $("dash").style.opacity = dc > 0 ? 0.4 : 1;
   }
   for (const q of lofts) {
@@ -8474,10 +8620,6 @@ function display() {
   }
   // Keep the simulation running beyond the fog, skip rendering distant actors.
   const sight = lantern ? 44 : 32;
-  for (const a of stat.children) {
-    const z = a.userData.sliceZ;
-    if (z != null) a.visible = z < p.z + 32 && z > p.z - sight - 21;
-  }
   door.visible = abs(door.position.z - p.z) < sight;
   for (const { a } of chests) a.visible = abs(a.position.z - p.z) < sight;
   for (const a of casks) a.visible = abs(a.position.z - p.z) < sight;
@@ -8509,12 +8651,14 @@ function display() {
     w.a.scale.y = hide
       ? clamp((ray - w.a.position.y) / 4.245, 0.025, height / 4.245)
       : height / 4.245;
+    if (!w.seal) w.a.updateMatrix();
   }
 
   firelight();
   camera.fov =
     mode === "menu" ? 48 : 55 + clamp((0.94 - camera.aspect) * 30, 0, 17);
   camera.updateProjectionMatrix();
+  drawScenery(sight);
   showWarden();
   sky.position.copy(camera.position);
   dust.position.copy(camera.position);
@@ -8537,6 +8681,7 @@ function display() {
   disk.position.y = 2.31 + sin(time * 2.7) * 0.047;
   gate.material.color.setHex(locked() ? 0xff2647 : 0xe0b57b);
   hero.model.deform();
+  drawMantle();
   for (const e of enemies) {
     if (!e.model) continue;
     e.model.root.visible = gap(e.a.position) < 25;
@@ -8596,6 +8741,8 @@ function display() {
 }
 let last = performance.now();
 function frame(now) {
+  if (renderer.isWebGLRenderer && mode === "play")
+    resolution.sample(now - last);
   let dt = min(0.08, (now - last) / 1000);
   last = now;
   if (mode === "play") {
@@ -8606,7 +8753,11 @@ function frame(now) {
     }
     if (level && mode === "play") syncClock();
   } else if (mode === "menu") time += dt;
-  display();
+  // Pause, defeat and victory screens have no moving scene. Redraw only
+  // on a state change, resize or the async arrival of the texture sheet.
+  const frozen = mode === "play" || mode === "menu" ? null : mode;
+  if (!frozen || frozen !== frozenFrame) display();
+  frozenFrame = frozen;
   requestAnimationFrame(frame);
 }
 // Standalone listening mode. Use the same audio clock and live event stream
@@ -8715,7 +8866,7 @@ else {
 // Keep the same scene graph and physics on browsers without WebGL.
 function createRenderer() {
   try {
-    return new T.WebGLRenderer({ antialias: true });
+    return new T.WebGLRenderer({ antialias: false });
   } catch {
     const canvas = document.createElement("canvas"),
       ctx = canvas.getContext("2d", { alpha: false });
@@ -8735,7 +8886,9 @@ function createRenderer() {
       mv.multiplyMatrices(camera.matrixWorldInverse, matrix);
       const e = mv.elements,
         geo = o.geometry,
-        mat = o.material;
+        mat = o.material,
+        tex = mat.userData.pixels,
+        res = tex ? mat.map.image.width : 0;
       const depth = -e[14],
         size = matrix.getMaxScaleOnAxis();
       if (
@@ -8855,7 +9008,6 @@ function createRenderer() {
             let d = z + t * dz1 + s * dz2;
             if (d > zbuf[j]) {
               zbuf[j] = d;
-              const tex = mat.userData.pixels;
               if (tex && geo.attributes.uv) {
                 const uv = geo.attributes.uv.array,
                   l = (u / 3) * 2,
@@ -8864,7 +9016,6 @@ function createRenderer() {
                 const w1 = (t * z1) / (area * d),
                   w2 = (s * z2) / (area * d),
                   w0 = 1 - w1 - w2;
-                const res = tex.length === 65536 ? 128 : 256;
                 const tx = clamp(
                   Math.floor(res * (w0 * uv[l] + w1 * uv[m] + w2 * uv[n])),
                   0,

@@ -159,7 +159,7 @@ Web Audio decodes a 673 kB local bank and sends selected voices through a shared
 
 ## Development
 
-Serve this directory with `python3 -m http.server` and open http://localhost:8000. Opening the file directly skips the generated stone, cloth and steel textures in vault.jpg, the four floor materials in depths.jpg and the Tavern and crypt surfaces in chapel.jpg. WebGL is preferred. A lower-resolution CPU renderer takes over if WebGL fails to initialize. No build step or external runtime requests. GitHub Pages serves main at the root. Three.js r160 is vendored under the MIT license (THREE-LICENSE.txt).
+Serve this directory with `python3 -m http.server` and open http://localhost:8000. Opening the file directly skips the packed texture sheet. WebGL is preferred. A lower-resolution CPU renderer takes over if WebGL fails to initialize. No build step or external runtime requests. GitHub Pages serves main at the root. Three.js r160 is vendored under the MIT license (THREE-LICENSE.txt).
 
 Run **node test.cjs** from this directory. The tests cover timed kiln crossings, the Abbess, Tick-Drone dives, crates and strongboxes, approach density, warden tracking, score instrumentation and tempo, melee skeletons, the glaive, Vault tile separation, the six archer runs, airborne portal entry, locked gates, lanterns, the four new routes, all five broken bridges, pit recovery, the Tavern rescue, Wraith blinks, Minotaur stuns, column landings, mobile camera framing, all bell jumps, combat timing, projectile return, casks and vents. The campaign test drives the actual simulation through all stages without teleporting the character, verifies the bounty and relics, then checks dash, pause, death and replay. It uses a stub renderer. Check rendering and multi-touch separately on a browser.
 
@@ -170,3 +170,20 @@ World geometry, character rigs, level layout, encounters, physics, audio and inp
 The explorer, skeleton and zombie use the local animation pack in [actors.js](actors.js). See [character sources and rebuild steps](CREDITS.md). A normal strike slows forward movement briefly at close range. Sidestep or dash to pass a foe. Turn during recovery to aim the next swing.
 
 The player slides along walls, including during dashes and ferry travel. Pause and choose **Return to checkpoint** to return to the last landing with current health, loot and floor progress.
+
+### Rendering on older machines
+
+WebGL limits the initial buffer to 1.152 million pixels and skips multisample antialiasing. During play the renderer checks average frame time over windows of at least 1.2 seconds. It reduces the 3D resolution above 21 ms and restores it in smaller steps after eight good windows below 17.75 ms. The HUD, camera aspect, touch coordinates, simulation ticks and race clock stay independent of that scale.
+
+The renderer groups masonry by geometry and material and culls individual pieces against the camera and fog range. Only changed batches need new transforms. The same geometry drives the visible pier caps and their camera cutaways. Both scarf strips retain seven animated joints each and share two draw calls.
+
+The checked-in `sheet.webp` holds 56 textures. Use `node pack-textures.mjs` with ImageMagick 6 installed to rebuild it from the eight original JPEGs. The `atlasRows` table in `game.js` lists the size and tile IDs in each band. Nearest sampling preserves individual pixels up close. WebGL uses mipmaps in the distance.
+
+For a quick rendering regression check, use a fixed 800 × 450 viewport at 1× pixel ratio. Inspect `renderer.info.render` after loading these views at the spawn or specified checkpoint. Counts depend on pose and camera position.
+
+| View | Draw calls before → after | Triangles before → after |
+| --- | ---: | ---: |
+| Ossuary entrance | 359 → 164 | 132,453 → 65,673 |
+| Abbess arena | 256 → 197 | 111,583 → 35,055 |
+| First kiln platform on depth 5 | 186 → 109 | 115,929 → 32,153 |
+| Astral Engine entrance | 376 → 198 | 125,997 → 50,119 |
