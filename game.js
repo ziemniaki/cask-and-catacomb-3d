@@ -363,6 +363,7 @@ const gold = 0xb79454,
   oak = 0x533529;
 const cube = new T.BoxGeometry(),
   round = new T.DodecahedronGeometry(0.55),
+  knightCuirass = new T.CylinderGeometry(0.358, 0.219, 0.72, 9),
   tube = new T.CylinderGeometry(0.5, 0.5, 1, 8),
   cone = new T.CylinderGeometry(0.01, 0.5, 1, 9),
   gem = new T.OctahedronGeometry(0.5),
@@ -520,17 +521,7 @@ function knight(parent, color = red, metal = steel) {
   const mail = 0x343542,
     bone = 0xb6ab91,
     leather = 0x352428;
-  mesh(
-    body,
-    new T.CylinderGeometry(0.358, 0.219, 0.72, 9),
-    0x455462,
-    0,
-    0.383,
-    0,
-    1,
-    1,
-    0.71,
-  );
+  mesh(body, knightCuirass, 0x455462, 0, 0.383, 0, 1, 1, 0.71);
   for (let s of [-1, 1]) {
     let armouring = box(
       body,
@@ -1071,7 +1062,9 @@ function actor(parent, role) {
       node.matrixWorldNeedsUpdate = true;
     }
     geo.attributes.position.needsUpdate = true;
-    geo.computeVertexNormals();
+    // Flat Phong in r160 uses screen derivatives. Canvas reads vertex normals.
+    if (!renderer.isWebGLRenderer || !skin.material.flatShading)
+      geo.computeVertexNormals();
   }
   function socket(node, index) {
     node.position.fromArray(values, 276 + index * 3);
@@ -1201,9 +1194,15 @@ function pose(dt, preview = false) {
         : 0.067 * cos(time * 8 - j) - bank * 0.23;
   }
 }
+const poseAngles = new T.Euler(0, 0, 0, "YXZ"),
+  swingRotation = new T.Quaternion(),
+  neckOffset = new T.Quaternion().setFromAxisAngle(
+    new T.Vector3(1, 0, 0),
+    pi / 2,
+  );
 function weaponPose(move, t, pace, preview) {
   const blade = hero.blade;
-  const rest = new T.Euler(
+  const rest = poseAngles.set(
     -0.51 + 0.11 * sin(time * 2.73) + 0.61 * pace,
     -0.76 - 1.6 * pace,
     0.21,
@@ -1231,8 +1230,8 @@ function weaponPose(move, t, pace, preview) {
       pitch = move.side === 1 ? -0.54 + 0.86 * f : 0.55 - 1.11 * f;
       yaw = move.side * sweep * (move.glaive ? 1.81 : 1.55);
     }
-    const q = new T.Quaternion().setFromEuler(
-      new T.Euler(pitch, yaw, 0.35 * sweep, "YXZ"),
+    const q = swingRotation.setFromEuler(
+      poseAngles.set(pitch, yaw, 0.35 * sweep, "YXZ"),
     );
     blade.quaternion.slerp(
       q,
@@ -1245,11 +1244,7 @@ function weaponPose(move, t, pace, preview) {
     ? 0.49 * sin(pi * smooth((t - move.wind) / (move.cut - move.wind)))
     : 0;
   glacier.quaternion.copy(blade.quaternion);
-  ghost.quaternion
-    .copy(blade.quaternion)
-    .multiply(
-      new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), pi / 2),
-    );
+  ghost.quaternion.copy(blade.quaternion).multiply(neckOffset);
 }
 
 // Heads share the two UV shells used by the undead. Keep the muzzle
@@ -1877,21 +1872,32 @@ for (let i = 0; i < 9; i++) {
 }
 const glint = new T.PointLight(0xffc98d, 0, 4);
 scene.add(glint);
+// Scratch values never escape a sample. Each attack owns its previous
+// endpoints so that interpolated contacts cannot overwrite the next sweep.
+const strikeBase = new T.Vector3(),
+  strikeTip = new T.Vector3(),
+  sampleBase = new T.Vector3(),
+  sampleTip = new T.Vector3(),
+  trailDelta = new T.Vector3(),
+  trailLocal = new T.Vector3(),
+  trailInverse = new T.Quaternion(),
+  strikeLine = new T.Line3(),
+  nearestContact = new T.Vector3(),
+  contactCenter = new T.Vector3();
 function trailStep(move, base, tip) {
   let a = move.prev;
   if (a) {
     const edge = trail.pop();
     trail.unshift(edge);
-    const delta = tip.clone().sub(a);
+    const delta = trailDelta.subVectors(tip, a);
     const length = delta.length();
     if (length > 0.005) {
       edge.position.copy(a).lerp(tip, 0.5);
       edge.quaternion.setFromUnitVectors(forward, delta.normalize());
 
-      const local = camera.position
-        .clone()
-        .sub(edge.position)
-        .applyQuaternion(edge.quaternion.clone().invert());
+      const local = trailLocal
+        .subVectors(camera.position, edge.position)
+        .applyQuaternion(trailInverse.copy(edge.quaternion).invert());
       edge.rotateZ(Math.atan2(local.y, local.x));
       edge.scale.set(1, move.heavy ? 0.71 : 0.43, length + 0.33);
       edge.material.color.setHex(
@@ -1908,7 +1914,7 @@ function trailStep(move, base, tip) {
       arc.visible = true;
     }
   }
-  move.prev = tip.clone();
+  (move.prev ??= new T.Vector3()).copy(tip);
 }
 
 function slam(q) {
@@ -2036,19 +2042,23 @@ function traceStrike() {
       : m.neck
         ? ghost
         : hero.blade;
-  let base = hand.getWorldPosition(new T.Vector3()),
+  let base = hand.getWorldPosition(strikeBase),
     tip = weapon.localToWorld(
       m.neck
-        ? new T.Vector3(0, 1.91, 0)
-        : new T.Vector3(0, 0, m.glaive ? 3.5 : m.hammer ? 2.01 : 2.16),
+        ? strikeTip.set(0, 1.91, 0)
+        : strikeTip.set(0, 0, m.glaive ? 3.5 : m.hammer ? 2.01 : 2.16),
     );
   const prev = m.prev || tip;
   const steps = min(9, Math.ceil(prev.distanceTo(tip) / 0.32) + 1);
   for (let i = 1; i <= steps; i++) {
-    const point = prev.clone().lerp(tip, i / steps);
-    contact(m, m.wrist ? m.wrist.clone().lerp(base, i / steps) : base, point);
+    const point = sampleTip.copy(prev).lerp(tip, i / steps);
+    contact(
+      m,
+      m.wrist ? sampleBase.copy(m.wrist).lerp(base, i / steps) : base,
+      point,
+    );
   }
-  m.wrist = base;
+  (m.wrist ??= new T.Vector3()).copy(base);
   trailStep(m, base, tip);
   if (
     (m.vertical || m.spin) &&
@@ -2064,20 +2074,24 @@ function traceStrike() {
 }
 function contact(m, base, point) {
   const { heavy, hammer, burst, finisher, neck } = m;
-  for (let w of blocks.slice()) {
+  for (let i = 0; i < blocks.length; i++) {
+    const w = blocks[i];
     if (
       w.seal &&
       inside(w, p.x, p.z, 1.45) &&
       !clearRay(base, point) &&
       inside(w, point.x, point.z, 0.4)
-    )
+    ) {
       dropWall(w);
+      i--;
+    }
   }
-  const shaft = new T.Line3(base, point),
-    nearest = new T.Vector3();
+  const shaft = strikeLine.set(base, point),
+    nearest = nearestContact;
   if (!m.reflected)
-    for (let a of casks.slice()) {
-      let b = a.position.clone();
+    for (let i = 0; i < casks.length; i++) {
+      const a = casks[i];
+      let b = contactCenter.copy(a.position);
       b.y += 0.61;
       if (
         !clearRay(p, b) ||
@@ -2087,7 +2101,7 @@ function contact(m, base, point) {
       )
         continue;
       world.remove(a);
-      casks.splice(casks.indexOf(a), 1);
+      casks.splice(i--, 1);
       a.traverse((o) => {
         if (o.isSprite) o.material.dispose();
         releaseActor(o);
@@ -2114,7 +2128,10 @@ function contact(m, base, point) {
       noiseSweep(1800, 102, 0.34, 0.45);
       hitStop = max(hitStop, 0.026);
     }
-  for (let e of enemies.slice()) {
+  // Visit the original foes in order. Slime offspring appended on death
+  // are excluded from this sample, just as with a snapshot.
+  for (let i = 0, end = enemies.length; i < end; i++) {
+    const e = enemies[i];
     if (m.hit.has(e)) continue;
     let b = e.a.position,
       d = gap(b);
@@ -2129,7 +2146,7 @@ function contact(m, base, point) {
       continue;
     if (m.reflected && m.reflected !== e) continue;
     // Upright capsule with reach forgiveness at the hilt for tightly packed foes.
-    let center = b.clone();
+    let center = contactCenter.copy(b);
     center.y += e.porter
       ? 1.72
       : e.slime
@@ -2257,7 +2274,8 @@ function contact(m, base, point) {
     const kill = e.hp <= 0;
     impact(e, b, heavy, kill, m, blocked);
     if (!kill) continue;
-    enemies.splice(enemies.indexOf(e), 1);
+    enemies.splice(i--, 1);
+    end--;
     if (e.mark) world.remove(e.mark);
 
     if (e.seal) e.seal.visible = false;
@@ -6826,7 +6844,7 @@ function finishPhrase() {
   if (!score) return;
   const t = audio.currentTime;
   score.out.gain.setTargetAtTime(0, t, 0.024);
-  for (const source of score.active) source.stop(t + 0.12);
+  for (const source of score.active) source.stop(min(source.stopAt, t + 0.12));
   score = null;
 }
 function newScore(duel) {
@@ -8375,9 +8393,10 @@ $("full").onclick = function () {
   else document.documentElement.requestFullscreen();
   this.blur();
 };
-onblur = () => {
+function pauseIfPlaying() {
   if (mode === "play") menu("pause");
-};
+}
+onblur = pauseIfPlaying;
 function action(k) {
   if (sinking) return;
   if (mode !== "play") return;
@@ -8859,6 +8878,9 @@ if (
 )
   listeningRoom();
 else {
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) pauseIfPlaying();
+  });
   load(0);
   requestAnimationFrame(frame);
 }
@@ -8923,7 +8945,7 @@ function createRenderer() {
         dz = m[14] - p.z,
         dy = m[13] - p.y;
       const r = Math.max(0, Math.hypot(dx, dz, dy - 0.9) - 2.5);
-      const fog = 1 - Math.exp(-((r * scene.fog.density) ** 2));
+      const fog = mat.fog ? 1 - Math.exp(-((r * scene.fog.density) ** 2)) : 0;
       const warm = mat.isMeshBasicMaterial
         ? 0
         : clamp(1 - (dx * dx + dz * dz + dy * dy) / (lantern ? 170 : 55), 0, 1);

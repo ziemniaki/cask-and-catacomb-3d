@@ -1074,3 +1074,26 @@ console.log(
     "Pier visibility, cached transforms, texture layout and adaptive resolution passed",
   );
 }
+
+// A split during a multi-kill must neither skip the next foe nor damage
+// the newly appended minis in the same blow.
+{
+  const first = fixture("p");
+  const second = spawnFoe(floor, "z", false, 1, -1);
+  const third = spawnFoe(floor, "p", false, -1, -1);
+  first.hp = second.hp = third.hp = 1;
+  slam(floor);
+  check(
+    enemies.length === 4 &&
+      enemies.every((e) => e.kind === "mini" && e.hp === 2),
+  );
+  keys.add("KeyW");
+  held = true;
+  document.hidden = true;
+  document.onvisibilitychange();
+  check(mode === "pause" && !keys.size && !held);
+  document.hidden = false;
+  document.onvisibilitychange();
+  check(mode === "pause");
+  console.log("Multi-kill, slime offspring and hidden tab pause passed");
+}

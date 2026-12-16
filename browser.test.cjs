@@ -1,0 +1,144 @@
+// Optional development check. See README for the static server and Playwright.
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+async function check(webgl) {
+  const args = webgl ? ["--enable-unsafe-swiftshader"] : ["--disable-webgl"];
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+    args,
+  });
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 800, height: 450 },
+      hasTouch: true,
+    });
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => {
+      if (m.type() === "error" && (webgl || !/WebGL context/i.test(m.text())))
+        errors.push(m.text());
+    });
+    await page.addInitScript(() => (window.requestAnimationFrame = () => {}));
+    await page.goto(process.argv[2] || "http://localhost:8000/");
+    await page.waitForFunction(
+      () => swatches.filter(Boolean).length === 56,
+      null,
+      { polling: 100, timeout: 10000 },
+    );
+    const result = await page.evaluate(() => {
+      start();
+      muted = true;
+      for (let n = 0; n < 14; n++) {
+        load(n);
+        step(0.01);
+        display();
+        if (renderer.isWebGLRenderer && renderer.getContext().getError())
+          throw Error("GL error at stage " + n);
+      }
+      load(1);
+      spawnFoe(checkpoint, "s", false, -2, -2);
+      spawnFoe(checkpoint, "z", false, 2, -2);
+      step(0.01);
+      display();
+      const rigs = [
+        hero.model,
+        ...enemies.filter((e) => e.model?.root.visible).map((e) => e.model),
+      ];
+      return {
+        gpu: !!renderer.isWebGLRenderer,
+        hasNormal: rigs.map((r) => !!r.skin.geometry.attributes.normal),
+        halo: !!haloMap,
+      };
+    });
+    assert.equal(result.gpu, webgl);
+    assert.equal(result.halo, webgl);
+    assert.ok(
+      result.hasNormal.length >= 3 &&
+        result.hasNormal.every((n) => n === !webgl),
+    );
+    if (webgl) {
+      // Render the same frozen scene twice, with and without vertex normals.
+      const identical = await page.evaluate(() => {
+        const gl = renderer.getContext();
+        function pixels() {
+          renderer.render(scene, camera);
+          const data = new Uint8Array(
+            gl.drawingBufferWidth * gl.drawingBufferHeight * 4,
+          );
+          gl.readPixels(
+            0,
+            0,
+            gl.drawingBufferWidth,
+            gl.drawingBufferHeight,
+            gl.RGBA,
+            gl.UNSIGNED_BYTE,
+            data,
+          );
+          return data;
+        }
+        const before = pixels();
+        for (const m of [
+          hero.model,
+          ...enemies.map((e) => e.model).filter(Boolean),
+        ])
+          m.skin.geometry.computeVertexNormals();
+        const after = pixels();
+        return (
+          before.some((x, i) => i % 4 !== 3 && x > 100) &&
+          before.every((x, i) => x === after[i])
+        );
+      });
+      assert.ok(identical, "flat shading pixel comparison");
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => {
+      resize();
+      display();
+    });
+    await page.tap("#jump");
+    await page.evaluate(() => {
+      for (let i = 0; i < 12; i++) step(0.01);
+    });
+    await page.tap("#heavy");
+    assert.ok(
+      await page.evaluate(() => {
+        for (let i = 0; i < 23 && !plunge; i++) step(0.01);
+        return plunge;
+      }),
+    );
+    await page.keyboard.down("w");
+    const paused = await page.evaluate(() => {
+      function visibility(hidden) {
+        Object.defineProperty(document, "hidden", {
+          configurable: true,
+          value: hidden,
+        });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }
+      visibility(true);
+      if (mode !== "pause") return false;
+      const frozen = run;
+      window.dispatchEvent(new Event("blur"));
+      visibility(false);
+      delete document.hidden;
+      return (
+        mode === "pause" && !keys.size && !held && !score && run === frozen
+      );
+    });
+    assert.ok(paused);
+    await page.keyboard.up("w");
+    await page.tap("#go");
+    assert.ok(await page.evaluate(() => mode === "play" && level === 1));
+    assert.deepEqual(errors, []);
+    console.log(webgl ? "WebGL" : "Canvas", "passed", result);
+  } finally {
+    await browser.close();
+  }
+}
+(async () => {
+  await check(true);
+  await check(false);
+})().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});

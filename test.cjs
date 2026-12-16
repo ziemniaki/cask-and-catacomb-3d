@@ -17,6 +17,9 @@ let ctx = {
     },
   },
   document: {
+    addEventListener(name, callback) {
+      this["on" + name] = callback;
+    },
     body: { prepend() {}, classList: { toggle() {} } },
     getElementById(id) {
       return (els[id] ??= { style: {}, dataset: {}, blur() {} });

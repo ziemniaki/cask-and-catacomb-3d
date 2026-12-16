@@ -187,3 +187,13 @@ For a quick rendering regression check, use a fixed 800 × 450 viewport at 1× p
 | Abbess arena | 256 → 197 | 111,583 → 35,055 |
 | First kiln platform on depth 5 | 186 → 109 | 115,929 → 32,153 |
 | Astral Engine entrance | 376 → 198 | 125,997 → 50,119 |
+
+### Animation and browser regression checks
+
+The WebGL path uses the face normals calculated by Three.js r160's flat Phong shader. Canvas and smooth materials still compute vertex normals after deformation. If a custom vertex shader starts using animated normals, revisit this condition in `actor().deform()`. Collision sampling keeps the previous endpoints on each swing and reuses temporary vectors only inside the current sample.
+
+Hiding the game tab pauses the run, clears held controls and fades the score. Resume manually after returning. The separate Choir Loft keeps its own visibility handler.
+
+Run `node test.cjs` for the campaign, including simultaneous kills, splitting slimes and pause checks. For an optional browser check, install Playwright in the development environment with `npm install --no-save --package-lock=false playwright` and `npx playwright install chromium`. Start the static server above and run `node browser.test.cjs http://localhost:8000/`. To use a local Chromium executable, set `CHROMIUM_PATH`. The shipped game needs none of these tools.
+
+The browser test renders all stages in Chromium with WebGL enabled and disabled, compares pixels in a frozen WebGL scene before and after adding vertex normals, and checks touch jump, plunge, simulated visibility changes and manual resume. Test real screen locking separately on mobile.
