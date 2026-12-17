@@ -1142,3 +1142,68 @@ console.log(
   check(floor === neighbor(1, 0));
   console.log("Red Gallery east flank, underpass and bridge passed");
 }
+
+// Belfry Spire: preserve original choir/tankard, verify 9-tier verticality,
+// both stacked brass overpasses (under and over), and contour-9 crown diamond.
+{
+  start();
+  load(3);
+  const bridges = platforms
+    .filter((q) => q.type === "bridge")
+    .sort((a, b) => a.y - b.y);
+  const unders = platforms
+    .filter((q) => q.under)
+    .sort((a, b) => b.z - a.z);
+  const crown = platforms.find((q) => q.ch === "$" && q.y > 10.9);
+  const peakPier = platforms.find((q) => q.type === "pier" && q.y > 10.9);
+  check(
+    bridges.length === 2 &&
+      unders.length === 2 &&
+      abs(bridges[0].y - 4 * 1.22) < 0.01 &&
+      abs(bridges[1].y - 8 * 1.22) < 0.01 &&
+      crown &&
+      peakPier &&
+      extent.maxY > 10.9 &&
+      loot.some((l) => l.kind === "tab"),
+  );
+  function stand(q) {
+    floor = q;
+    p.set(q.x, q.y, q.z);
+    vy = vx = vz = 0;
+    resetView();
+    immune = 10;
+  }
+  const neighbor = (ref, dx, dz, y = ref.y) =>
+    platforms.find(
+      (q) =>
+        abs(q.x - ref.x - dx * tile) < 0.01 &&
+        abs(q.z - ref.z - dz * tile) < 0.01 &&
+        abs(q.y - y) < 0.01,
+    );
+  // Walk underneath both stacked bridges along the ground nave.
+  for (let i = 0; i < 2; i++) {
+    const low = unders[i],
+      over = bridges[i];
+    stand(neighbor(low, 0, 1, 0));
+    check(!solidAt(low.x, low.z));
+    go(low, 3);
+    check(floor === low);
+    display();
+    check(!over.a.visible);
+  }
+  // Cross over both stacked bridges and climb onto the contour-9 crown.
+  for (const over of bridges) {
+    const west = neighbor(over, -1, 0, over.y) || neighbor(over, -1, 0, over.y + 1.22);
+    const east = neighbor(over, 1, 0, over.y);
+    stand(east);
+    go(over, 3);
+    display();
+    check(floor === over && over.a.visible);
+    go(west, 3);
+    check(floor === west);
+  }
+  stand(neighbor(crown, 1, 0, 8 * 1.22));
+  go(crown, 3);
+  check(floor === crown && abs(p.y - 9 * 1.22) < 0.01);
+  console.log("Belfry Spire 9-tier climb, double overpass and crown passed");
+}

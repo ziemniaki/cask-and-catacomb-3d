@@ -1487,23 +1487,28 @@ function rimX(s) {
 }
 function nave() {
   // Continuous walls and pointed arcades disappear into the shaft.
+  const tall = extent.maxY > 6.5,
+    wallH = tall ? extent.maxY * 2 + 44 : 56,
+    wallY = tall ? extent.maxY / 2 - 12 : -12,
+    colH = tall ? extent.maxY * 2 + 22 : 33,
+    colY = tall ? extent.maxY - 6 : 0;
   for (let s of [-1, 1]) {
     for (let j = 0; j < Math.ceil((extent.maxZ - extent.minZ) / 8) + 2; j++) {
       let z = extent.maxZ - j * 8,
         x = rimX(s) + s * 2.6;
-      box(stat, 0x1d1d25, x + s * 1.1, -12, z, 1.5, 56, 8.05);
+      box(stat, 0x1d1d25, x + s * 1.1, wallY, z, 1.5, wallH, 8.05);
       let col = group(stat, x, 0, z + 4);
       for (let k = -1; k <= 1; k++)
         cyl(
           col,
           k ? 0x37373f : 0x4d4642,
           -s * 0.5,
-          0,
+          colY,
           k * 0.46,
           k ? 0.5 : 1.04,
-          33,
+          colH,
         );
-      for (let h of [-6, -1, 4, 8])
+      for (let h of tall ? [-6, -1, 4, 8, 13] : [-6, -1, 4, 8])
         box(col, 0x494345, -s * 0.39, h, 0, 1.65, 0.42, 2);
       let win = arch(stat, x, -4, z, 2.4, 8);
       win.rotation.y = (-s * pi) / 2;
@@ -1513,20 +1518,27 @@ function nave() {
         box(win, 0xff7139, k * 0.82, 5, 0.057, 0.086, h, 0.05, false);
       }
       box(win, ink, 0, 6, 0.12, 3, 0.26, 0.23);
+      if (tall) {
+        let upper = arch(stat, x, 6, z, 2.1, 6);
+        upper.rotation.y = (-s * pi) / 2;
+        box(upper, 0x7d170d, 0, 4, 0, 0.54, 6, 0.078, false);
+        box(upper, 0xff8942, 0, 4, 0.057, 0.09, 6, 0.05, false);
+      }
       if (j % 2 === 0) {
-        let banner = group(stat, x - s * 1.48, 2, z + 4);
+        let banner = group(stat, x - s * 1.48, tall ? 6 : 2, z + 4);
         box(banner, crest, 0, 0, 0, 1.49, 6, 0.092);
         mesh(banner, gem, gold, 0, 0.2, 0.063, 0.52, 2.92, 0.08);
       }
       if (j % 2 === 1) {
-        let xx = x * 0.84;
+        let xx = rimX(s) + s * 0.42,
+          cageY = tall ? 5 : 0;
         for (let i = 0; i < 18; i++)
           mesh(
             stat,
             hoop,
             0x564f42,
             xx,
-            9 - i * 0.57,
+            9 + cageY - i * 0.57,
             z,
             0.383,
             0.797,
@@ -1537,13 +1549,13 @@ function nave() {
             stat,
             ink,
             xx + 0.5 * cos((k * pi) / 3),
-            -2,
+            -2 + cageY,
             z + 0.5 * sin((k * pi) / 3),
             0.083,
             2.1,
           );
-        for (let h of [-3, -1]) cyl(stat, ink, xx, h, z, 1.24, 0.15);
-        bones(stat, xx, -2.95, z);
+        for (let h of [-3, -1]) cyl(stat, ink, xx, h + cageY, z, 1.24, 0.15);
+        bones(stat, xx, -2.95 + cageY, z);
       }
     }
   }
@@ -2398,11 +2410,18 @@ function platform(x, y, z, w, d, type = "stone") {
   let a = group(type === "move" || type === "bridge" ? world : stat, x, y, z),
     q = { x, y, z, w, d, type, a, base: x };
   platforms.push(q);
-  q.bottom = y - (type === "crypt" ? 4.7 : type === "stone" ? Infinity : 1.02);
+  q.bottom =
+    type === "crypt"
+      ? min(y - 4.7, -4.7)
+      : y - (type === "stone" ? Infinity : 1.02);
   let wood = type === "move" || type === "wood" || type === "bridge";
   box(a, wood ? oak : 0x242327, 0, -0.52, 0, w, 1, d);
   if (type === "crypt") {
-    box(a, 0x28252a, 0, -2.6, 0, w - 0.12, 4.2, d - 0.12);
+    const drop = max(4.2, y + 4.2),
+      courses = Math.ceil(drop / 4.2),
+      rise = drop / courses;
+    for (let k = 0; k < courses; k++)
+      box(a, 0x28252a, 0, -0.5 - (k + 0.5) * rise, 0, w - 0.12, rise, d - 0.12);
     box(a, 0x988369, 0, -0.14, d / 2, 0.99 * w, 0.089, 0.055, false);
   } else if (!wood) {
     box(a, 0x494442, 0, -1.08, 0, w * 0.94, 0.34, d * 0.94);
@@ -2662,7 +2681,30 @@ const plans = [
     ".#.##",
     "..s..",
   ],
-  ["#...#", "--m--", "....U", ".-#-.", "..h.r", "c.-.c", "..B.."],
+  [
+    "#...#",
+    "--m--",
+    "....U",
+    ".-#-.",
+    "..h.r",
+    "c.-.c",
+    "..B..",
+    "_ooocoo__",
+    "oo__o____",
+    "c___o____",
+    "o___c____",
+    "oc##=Boh_",
+    "____o__oo",
+    "____s___c",
+    "____$___o",
+    "_$o#=Broc",
+    "__o______",
+    "__c______",
+    "__oo_____",
+    "___co____",
+    "____o____",
+    "___oco___",
+  ],
   [
     "#...#",
     "....#",
@@ -3107,8 +3149,8 @@ const contours = [
   "10001 00001 11313 22112 11111 11111 11111 11111 11111 11111 11111 11111 11211 21112 00002 00002 00001 10001",
   // Vault: the west quay rises toward Maren; east is a low ferry approach.
   "10001 00200 22120 11120 12210 11100 11000 00000 00000 00000 11000 11100 21100 31100 21100 11100 12220 12000 02011 00000",
-  // Belfry: launch over the aisle to Wick's choir, descend to the duel.
-  "10001 00000 01123 01221 01111 00000 00000",
+  // Belfry: original choir into the 9-tier Belfry Spire with two stacked overpasses.
+  "10001 00000 01123 01221 01111 00000 00000 010000000 210000000 300000000 400000000 444444450 000000056 000000007 000000008 098988888 007000000 006000000 005400000 000320000 000010000 000000000",
   // Barrel Rot: raised perimeter around a sunken, poisoned cistern.
   "10001 11101 11201 20021 10001 10001 10001 00000 00000 00000 00000 10001 10221 10001 00000 00000 01010",
   // Crown Vaults: two parallel galleries. Cross the spine at the hammer,
@@ -4591,6 +4633,8 @@ function buildDepth(n, duel) {
         const crown = max(1.22, height);
         Object.assign(w, { base: x, y: crown, ch: "#", type: "pier" });
         w.a.scale.y = crown / 4.245;
+        if (crown > 4.245)
+          box(stat, 0x262429, x, -2.1, z, tile - 0.08, 4.2, tile - 0.08);
         platforms.push(w);
         if ((i + j) % 3 === 0 || (n === 1 && j === center)) pickup(w, "coin");
         continue;
@@ -6648,6 +6692,13 @@ function decorateRoom() {
       -6.2,
       2.1,
       "The Last Belfry • A third cup hangs above the eastern aisle.",
+    );
+    place(
+      0,
+      0,
+      -37,
+      3.6,
+      "The Belfry Spire • Climb the west stairs, or slip beneath the brass arches.",
     );
   }
 }
