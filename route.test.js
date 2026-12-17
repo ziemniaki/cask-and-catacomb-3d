@@ -29,6 +29,11 @@ function go(dst, n) {
 }
 for (let n = 0; n < 14; n++) {
   check(level === n);
+  // Only the Broodmother's deeper arena needs the new portal inset.
+  if ([3, 4, 6, 9].includes(n)) {
+    const inset = n === 4 ? 2.4 : 2.2;
+    check(abs(door.position.z - (goal.z - goal.d / 2 + inset)) < 1e-6);
+  }
   held = true;
   display();
   for (let q of platforms) check(pathTo(p, q));
@@ -46,8 +51,29 @@ for (let n = 0; n < 14; n++) {
       go(q, n);
     }
     if (level === n && mode === "play") go(target, n);
-    if (level === n && enemy && enemies.includes(enemy))
-      advance(80, () => !enemies.includes(enemy));
+    if (level === n && enemy && enemies.includes(enemy)) {
+      if (enemy.boss === 4) {
+        for (let t = 0; t < 4500 && level === n && mode === "play" && enemies.includes(enemy); t++) {
+          health = max(health, 8);
+          if (enemy.state === "open") {
+            const dx0 = enemy.a.position.x - p.x,
+              dz0 = enemy.a.position.z - p.z,
+              d0 = hypot(dx0, dz0);
+            if (d0 > 0.1) {
+              joyX = dx0 / d0;
+              joyZ = dz0 / d0;
+            }
+            if (dc <= 0 && d0 < 6) action("dash");
+            attackQueue = 0.17;
+          } else {
+            joyX = 0;
+            joyZ = p.z < goal.z + 6 ? 1 : 0;
+          }
+          step(0.01);
+        }
+        joyX = joyZ = 0;
+      } else advance(80, () => !enemies.includes(enemy));
+    }
     if (level === n && hitStop > 0) advance(Math.ceil(hitStop * 100) + 2);
   }
   console.log(n, health, mode, relics, p.toArray());
@@ -606,7 +632,7 @@ p.z -= 1.1;
 contact({ hit: new Set(), radial: true }, p, bull.a.position);
 check(bull.hp === 28);
 console.log("Minotaur charge lock, dodge, wall stun and double damage passed");
-load(4);
+load(10);
 const spectre = enemies.find((e) => e.beast === "ash");
 check(spectre.hp === 15 && spectre.coins === 29);
 p.set(0, 0, 0);
@@ -811,7 +837,7 @@ check(
     $("wardTitle").textContent.includes("Grave Warden"),
 );
 console.log("Open approaches and warden tracking OK");
-for (const n of [4, 7, 11]) {
+for (const n of [7, 11]) {
   load(n);
   const giant = enemies.find((e) => e.porter);
   check(giant && plates.length >= 3);
@@ -846,9 +872,9 @@ for (const n of [4, 7, 11]) {
   check(giant.wind > 1 && giant.mark.visible);
   porterStep(giant, 1.14, b, 3, true);
   check(giant.wave > 0);
-  if (n !== 4) p.y += 1.2;
+  if (n !== 7) p.y += 1.2;
   porterStep(giant, 0.375, b, 3, true);
-  check(health === (n === 4 ? 9 : 11));
+  check(health === (n === 7 ? 9 : 11));
   porterStep(giant, 0.4, b, 3, true);
   check(!giant.mark.visible && giant.exposed > 1);
 }
@@ -996,27 +1022,50 @@ for (let i = 0; i < 60; i++) duelStep(bug17, 0.01);
 check(bug17.dive > 0 && bug17.ax === vector17);
 load(4);
 const mother17 = enemies.find((e) => e.boss === 4);
-p.copy(mother17.a.position);
-p.z += 3;
+check(mother17 && mother17.phase === 1 && mother17.hp === 42 && goal.w === 24);
+floor = goal;
+p.set(0, 0, mother17.a.position.z + 4.5);
 health = 12;
-immune = dash = 0;
-mother17.cd = 0.5;
-duelStep(mother17, 0.01);
-check(mother17.mark.visible && mother17.locked);
-for (let i = 0; i < 93; i++) duelStep(mother17, 0.01);
-check(health === 10);
-for (let i = 0; i < 60; i++) duelStep(mother17, 0.01);
-check(!mother17.wave && mother17.cd < 0 && !mother17.mark.visible);
-immune = 0;
-mother17.cd = 0.43;
-duelStep(mother17, 0.01);
-check(gap(mother17.mark.position) < 0.01);
-p.y += 1.4;
-for (let i = 0; i < 95; i++) duelStep(mother17, 0.01);
-check(health === 10);
-const relic17 = relics;
+immune = dash = dashWindow = riposte = 0;
+// Invulnerable while armored in stalk state.
+const hpArmored = mother17.hp;
+contact({ hit: new Set(), radial: true, dashStrike: true }, p, mother17.a.position);
+check(mother17.hp === hpArmored);
+// Cycle through stalk -> surge -> volley -> open.
+for (let i = 0; i < 450 && mother17.state !== "open"; i++) {
+  immune = 5;
+  duelStep(mother17, 0.01);
+}
+check(mother17.state === "open" && mother17.core.visible && mother17.moat.visible);
+// Normal walking strike bounces off the toxic film (dash required!).
+contact({ hit: new Set(), radial: true, dashStrike: false }, p, mother17.a.position);
+check(mother17.hp === hpArmored);
+// Dash-strike damages core and refunds dash cooldown; killing Phase 1 triggers transformation!
 mother17.hp = 1;
 p.copy(mother17.a.position);
+dc = 1;
+dashWindow = 0.4;
+contact({ hit: new Set(), radial: true, dashStrike: true }, p, mother17.a.position);
+check(
+  mother17.state === "transform" &&
+    !mother17.shell.visible &&
+    mother17.swarm.visible &&
+    dc === 0,
+);
+// Finish 2.1s transformation into Phase 2 (64 HP real bar).
+for (let i = 0; i < 220; i++) duelStep(mother17, 0.01);
+check(mother17.phase === 2 && mother17.hp === 64 && mother17.total === 64 && !mother17.frenzy);
+// Dropping Phase 2 HP to <= 50% triggers Frenzy.
+mother17.state = "open";
+mother17.windowDmg = 0;
+mother17.hp = 33;
+contact({ hit: new Set(), radial: true, dashStrike: true }, p, mother17.a.position);
+check(mother17.frenzy && mother17.hp < 32);
+// Final dash-strike in Phase 2 defeats the Broodmother without adding a boss relic.
+const relic17 = relics;
+mother17.state = "open";
+mother17.hp = 1;
+dashWindow = 0.4;
 slam(goal);
 check(
   !enemies.includes(mother17) &&
@@ -1024,7 +1073,7 @@ check(
     relic17 === relics,
 );
 console.log(
-  "Chest, plunge crate, tick dive, both Abbess pulses and relic count passed",
+  "Chest, plunge crate, tick dive, two-phase Broodmother (dash-only, transform, frenzy) passed",
 );
 
 // Exercise the visible instance buffer rather than just the local pier template.

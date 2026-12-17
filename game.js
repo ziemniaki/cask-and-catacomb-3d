@@ -1975,6 +1975,7 @@ function slam(q) {
     finisher: true,
     heavy: true,
     special: true,
+    dashStrike: dash > 0 || dashWindow > 0 || riposte > 0,
     hammer,
     neck: false,
     hit: new Set(),
@@ -2058,6 +2059,7 @@ function slash(special = false) {
     finisher,
     heavy,
     burst,
+    dashStrike: burst || dashWindow > 0 || counter,
     neck,
     hammer,
     spin,
@@ -2225,15 +2227,19 @@ function contact(m, base, point) {
       ),
     );
     const radius =
-      (e.porter
-        ? 1.22
-        : e.boss || e.beast === "bull"
-          ? 1.09
-          : e.kind === "mini"
-            ? 0.51
-            : e.slime
-              ? 0.89
-              : 0.72) + (hammer ? 0.39 : burst ? 0.21 : 0);
+      (e.boss === 4
+        ? e.phase === 2
+          ? 1.75
+          : 1.55
+        : e.porter
+          ? 1.22
+          : e.boss || e.beast === "bull"
+            ? 1.09
+            : e.kind === "mini"
+              ? 0.51
+              : e.slime
+                ? 0.89
+                : 0.72) + (hammer ? 0.39 : burst ? 0.21 : 0);
     if (
       !m.reflected &&
       !m.radial &&
@@ -2242,6 +2248,28 @@ function contact(m, base, point) {
     )
       continue;
     m.hit.add(e);
+    if (e.boss === 4) {
+      if (e.state !== "open") {
+        e.flash = 0.03;
+        strikeSound("iron", 1.38, 0.42);
+        blood(b, 4, e.phase === 2 ? 0x9acf37 : 0xd7b88c);
+        say(
+          e.state === "transform"
+            ? "Shedding carapace…"
+            : e.phase === 2
+              ? "Swarm shield • Dodge until she splits"
+              : "Armored carapace • Wait for the split",
+        );
+        continue;
+      }
+      if (!m.dashStrike && !m.counter && !m.reflected) {
+        e.flash = 0.035;
+        noiseSweep(2150, 420, 0.17, 0.22);
+        blood(b, 5, 0x9acf37);
+        say("Toxic film • Dash-strike (Shift + J/L)!");
+        continue;
+      }
+    }
     let dmg =
       (m.glaive
         ? finisher
@@ -2291,7 +2319,39 @@ function contact(m, base, point) {
     if (e.beast && hammer) e.freeze = 0.7;
     if (e.beast === "bull" && e.state === "stunned") dmg *= 2;
     if (e.porter && e.exposed > 0) dmg *= 2;
-    e.hp -= dmg * (e.boss && e.cd < 0 && !e.wave ? 1.5 : 1);
+    const dealt =
+      e.boss === 4
+        ? dmg * (m.counter ? 1.35 : 1.2)
+        : dmg * (e.boss && e.cd < 0 && !e.wave ? 1.5 : 1);
+    e.hp -= dealt;
+    if (e.boss === 4) {
+      e.windowDmg = (e.windowDmg || 0) + dealt;
+      dc = 0;
+      dashWindow = 0;
+      if (e.phase === 1 && e.hp <= 0) {
+        e.hp = 1;
+        startBroodTransform(e, b);
+        continue;
+      }
+      if (e.phase === 2 && !e.frenzy && e.hp > 0 && e.hp <= e.total * 0.5) {
+        e.frenzy = true;
+        shock = 0.24;
+        ring(b, 0xff3026, 4.6);
+        blood(b, 18, 0xb8ff3c);
+        strikeSound("groan", 0.42, 0.85);
+        strikeSound("gurgle", 0.65, 0.72, 0.04);
+        say("Broodmother Frenzy • Faster & relentless!");
+      }
+      if (e.hp > 0 && e.windowDmg >= (e.phase === 1 ? 22 : 24)) {
+        e.state = "snap";
+        e.timer = e.frenzy ? 0.42 : e.phase === 2 ? 0.5 : 0.58;
+        e.coreRing.visible = false;
+        e.snapRing.visible = true;
+        e.snapRing.position.set(b.x, e.q.y + 0.115, b.z);
+        e.snapRing.scale.set(7.6, 1, 7.6);
+        strikeSound("iron", 0.74, 0.48);
+      }
+    }
     e.flash = blocked ? 0.025 : heavy ? 0.23 : 0.155;
     let x = (b.x - p.x) / (d || 1),
       z = (b.z - p.z) / (d || 1);
@@ -2330,10 +2390,22 @@ function contact(m, base, point) {
 
     if (e.seal) e.seal.visible = false;
     if (e.boss === 4) {
-      goldCount += 300;
+      for (const extra of [e.coreRing, e.snapRing, e.moat])
+        if (extra) world.remove(extra);
+      for (let k = enemies.length - 1; k >= 0; k--) {
+        const sub = enemies[k];
+        if (sub.kind === "mini") {
+          world.remove(sub.a);
+          enemies.splice(k, 1);
+          if (k < end) end--;
+          if (k <= i) i--;
+        }
+      }
+      goldCount += 450 * mult();
       hud();
-      chest(e.q, 0, -3);
-      say("The choir falls silent • 300 gold");
+      chest(e.q, 0, -4.5);
+      pickup(e.q, "diamond", 0, -1.8);
+      say("The Broodmother dissolves • " + 450 * mult() + " gold");
     } else if (e.boss) {
       pickup(e.q, "gift", b.x - e.q.x, b.z - e.q.z);
       for (let i = 0; i < e.boss; i++)
@@ -2396,7 +2468,7 @@ const fights = [
   "Dame Vesper",
   "Ash the Unbound",
   "Sister Meridian",
-  "The Gullet Abbess",
+  "The Cask Mother",
 ];
 const gifts = [
   "Vesper’s Spur • +8% speed",
@@ -2714,23 +2786,12 @@ const plans = [
     "____oco____",
   ],
   [
-    "#...#",
-    "....#",
-    "..p..",
-    "#./#.",
-    "x...x",
-    "xxcxx",
-    "x!x!x",
-    "xxxGx",
-    "-x!x-",
-    "-xxx-",
-    "xx!xx",
-    "xx.xx",
-    "$.##a",
-    "#..h.",
-    "--.--",
-    ".P...",
-    ".#.#.",
+    "#xxx#",
+    "xxhxx",
+    "x_c_x",
+    "x___x",
+    "x#o#x",
+    "..c..",
   ],
   [
     "....#",
@@ -3160,8 +3221,8 @@ const contours = [
   // Belfry: gradual cloister climb into the 12-tier (14.64 m) cathedral spire,
   // with two stacked overpasses, four high sky-ferries, twin crowns and plunge descent.
   "00110001100 00100000100 02200000230 03000000220 03300002030 04000000040 44000000044 44444444440 00000000550 00000000050 00000000067 00000000777 00887777770 09800000007 09000000000 aa0a0a00000 aa000a0a0a0 00000b000b0 0ccbbbbbbb0 000b0000b00 0b0b0000bcc 0b000b000cc 000b0b0b000 000b0000000 000a9000000 00008700000 00006500000 00004300000 00000210000 00000000000",
-  // Barrel Rot: raised perimeter around a sunken, poisoned cistern.
-  "10001 11101 11201 20021 10001 10001 10001 00000 00000 00000 00000 10001 10221 10001 00000 00000 01010",
+  // Barrel Rot: short poisoned vestibule opening straight into the Broodmother's vat.
+  "10001 10001 10001 10001 11011 00000",
   // Crown Vaults: two parallel galleries. Cross the spine at the hammer,
   // fall onto the key dais, then follow the low bypass out.
   "00001 01201 01212 01211 21212 01110 01110 01011 00001 00001 00011 00010 01211 21212 01212 00000 01010 00000",
@@ -3214,7 +3275,7 @@ let nets = [],
 const perches = {
   1: [1.36, 15.52],
   3: [3.58, 1.58],
-  4: [3.48, 14.53],
+  4: [3.48, 1.58],
   6: [4.35, 1.67],
   7: [3.55, 1.9],
   9: [1.45, 1.5],
@@ -3266,7 +3327,7 @@ const bells = {
   1: [14, 0],
   2: [15, 0],
   3: [0, 5],
-  4: [13, 2],
+  4: [0, 2],
   5: [1, 3],
   6: [0, 3],
   7: [0, 2],
@@ -3711,141 +3772,540 @@ function sexton(q) {
     4.5,
     level === 1
       ? "Brother Seam • I kept my tongue. The abbess kept the rest."
-      : "Brother Seam • When the ribs spread, jump. When the eyes close, strike.",
+      : "Brother Seam • Her cask-rind turns steel. Dash through the bile when her gullet splits.",
   );
 }
 function abbess(q) {
-  const a = group(world, 0, q.y, q.z),
-    body = group(a, 0, 1.41, 0);
+  // Two-phase Plague Broodmother: Phase 1 (The Cask Mother, armored barrel-slime)
+  // sheds its cask at 0 HP into Phase 2 (Broodmother Unbound, 64 HP real bar + Frenzy <= 50%).
+  const a = group(world, 0, q.y, q.z - 1.5),
+    body = group(a, 0, 1.55, 0),
+    shell = group(a, 0, 1.55, 0),
+    core = group(a, 0, 1.6, 0.92),
+    swarm = group(a, 0, 2.35, 0);
   const e = {
     q,
     a,
     body,
+    shell,
+    core,
+    swarm,
     boss: 4,
+    phase: 1,
+    frenzy: false,
+    state: "stalk",
+    timer: 1.15,
+    sub: 0,
+    windowDmg: 0,
     wings: [],
-    hp: 44,
-    total: 44,
-    cd: 1.75,
+    staves: [],
+    arms: [],
+    motes: [],
+    hp: 42,
+    total: 42,
+    cd: 1.2,
     count: 0,
     flash: 0,
-    arms: [],
     wave: 0,
+    secondWave: false,
   };
-  ball(body, tendon, 0, 0, 0, 2.88, 2.49, 2.34);
-  muzzle(body, maw, tendon, 0, -0.17, 0.746, 1.78, 1.85, 1.21);
-  for (let i = -1; i <= 1; i++) {
-    const h = muzzle(
+  // Phase 1 & shared toxic mother-blob torso studded with blisters & sunken skulls.
+  ball(body, sludge, 0, -0.05, 0, 3.25, 2.65, 2.95);
+  ball(body, pits[1], 0, 0.72, -0.15, 2.45, 1.85, 2.25);
+  for (let i = 0; i < 8; i++) {
+    const t = (i * pi) / 4;
+    ball(body, sludge, 1.18 * cos(t), -0.68, 1.08 * sin(t), 1.15, 0.96, 1.15);
+    ball(
       body,
-      i === 0 ? iris : deadTone,
-      tendon,
-      i * 0.79,
-      1.03 - abs(i) * 0.27,
-      0.53,
-      0.88,
-      0.92,
-      0.82,
+      0xd4e65b,
+      1.12 * cos(t + 0.35),
+      0.55 + 0.34 * sin(i * 2.1),
+      1.02 * sin(t + 0.35),
+      0.24,
+      0.28,
+      0.24,
+      false,
     );
-    h.rotation.z = -i * 0.46;
   }
+  const face = muzzle(body, sludgeFace, sludge, 0, 0.14, 0.94, 1.92, 1.72, 1.32);
+  face.rotation.x = -0.14;
+  // Inner glowing horror core (revealed when barrel carapace / rib-scythes split open).
+  muzzle(core, maw, tendon, 0, -0.12, 0.25, 1.56, 1.62, 1.05);
+  ball(core, 0xb8ff3c, 0, -0.08, 0.48, 0.56, 0.74, 0.42, false);
+  for (let i = -1; i <= 1; i++) {
+    const eye = muzzle(
+      core,
+      iris,
+      tendon,
+      i * 0.62,
+      0.86 - abs(i) * 0.24,
+      0.16,
+      0.66,
+      0.72,
+      0.62,
+    );
+    eye.rotation.z = -i * 0.38;
+  }
+  batch(core);
+  core.visible = false;
+  batch(body);
+  // Phase 1 hinged iron-and-oak barrel carapace (6 armored staves clamping shut).
+  for (let i = 0; i < 6; i++) {
+    const ang = (i * pi) / 3;
+    const pivotStave = group(shell);
+    pivotStave.rotation.y = ang;
+    const plate = group(pivotStave, 0, 0, 1.58);
+    box(plate, oak, 0, 0, 0, 1.32, 2.72, 0.32);
+    box(plate, boards, 0, 0, 0.14, 1.12, 2.52, 0.12);
+    for (const y of [-0.95, 0, 0.95])
+      box(plate, brass, 0, y, 0.17, 1.38, 0.18, 0.18);
+    tip(plate, ivory, 0, 1.52, 0.12, 0.32, 0.72, 0.28).rotation.x = 0.22;
+    if (i % 2 === 0) bones(plate, 0, 0.32, 0.24);
+    batch(plate);
+    e.staves.push(plate);
+  }
+  // Six articulated ivory-and-tendon scythe-ribs (unfold into Phase 2 arachnid cage).
   for (const side of [-1, 1]) {
-    for (let j = 0; j < 4; j++) {
-      const rib = group(a, side * 0.92, 1.85 - j * 0.39, -0.07);
+    for (let j = 0; j < 3; j++) {
+      const rib = group(a, side * 1.08, 2.15 - j * 0.52, 0.08 - j * 0.18);
       e.arms.push({ rib, side, j });
-      cyl(rib, ivory, side * 0.526, 0.15, 0.041, 0.19, 1.24).rotation.z =
-        -side * 1.3;
-      ball(rib, tendon, side * 1.08, 0.295, 0, 0.37);
-      tip(rib, ivory, side * 1.36, 0.636, 0.126, 0.235, 1.14).rotation.z =
-        -side * 0.67;
+      cyl(rib, ivory, side * 0.62, 0.16, 0.08, 0.21, 1.48).rotation.z =
+        -side * 1.28;
+      ball(rib, tendon, side * 1.28, 0.34, 0.12, 0.44);
+      tip(rib, ivory, side * 1.68, 0.76, 0.28, 0.28, 1.46).rotation.z =
+        -side * 0.58;
+      ball(rib, 0xb8ff3c, side * 1.88, 1.24, 0.36, 0.16, 0.22, 0.16, false);
       batch(rib);
     }
-    for (let i = 0; i < 4; i++)
-      tip(
-        body,
-        tendon,
-        side * (0.35 + 0.221 * i),
-        -0.79,
-        -0.29,
-        0.49,
-        1.6,
-        0.47,
-      ).rotation.z = side * 2.88;
   }
-  batch(body);
-  const mark = (e.mark = group(world, 0, 0.112, q.z));
+  // Phase 2 orbiting brood-swarm: 5 hovering toxic skull-pustules.
+  for (let i = 0; i < 5; i++) {
+    const mote = group(swarm);
+    ball(mote, sludge, 0, 0, 0, 0.78, 0.72, 0.78);
+    muzzle(mote, skullTone, tendon, 0, 0.05, 0.26, 0.46, 0.52, 0.42);
+    for (const s of [-1, 1])
+      ball(mote, 0xc6ff2b, s * 0.11, 0.1, 0.46, 0.11, 0.09, 0.08, false);
+    batch(mote);
+    e.motes.push(mote);
+  }
+  swarm.visible = false;
+  // Floor telegraphs: expanding shockwave, glowing core bullseye, crimson snap blast, and bile moat.
+  const mark = (e.mark = group(world, 0, 0.105, q.z - 1.5));
   mesh(mark, hoop, 0xe55022, 0, 0, 0, 1, 1, 0.95, false).rotation.x = pi / 2;
-  mesh(mark, hoop, brass, 0, 0.034, 0, 0.94, 0.94, 1).rotation.x = pi / 2;
+  mesh(mark, hoop, 0xb8ff3c, 0, 0.03, 0, 0.92, 0.92, 1, false).rotation.x =
+    pi / 2;
   mark.visible = false;
+  const coreRing = (e.coreRing = group(world, 0, 0.09, q.z - 1.5));
+  mesh(coreRing, hoop, 0x6bff8a, 0, 0, 0, 1, 1, 1.2, false).rotation.x = pi / 2;
+  mesh(coreRing, hoop, 0xfff0a2, 0, 0.025, 0, 0.82, 0.82, 1, false).rotation.x =
+    pi / 2;
+  coreRing.visible = false;
+  const snapRing = (e.snapRing = group(world, 0, 0.115, q.z - 1.5));
+  mesh(snapRing, hoop, 0xff2638, 0, 0, 0, 1, 1, 1.35, false).rotation.x =
+    pi / 2;
+  cyl(snapRing, 0x801018, 0, -0.02, 0, 0.98, 0.02, 0.98, false);
+  snapRing.visible = false;
+  const moat = (e.moat = group(world, 0, 0.045, q.z - 1.5));
+  mesh(moat, hoop, 0x76b828, 0, 0, 0, 6.2, 6.2, 4.6, false).rotation.x = pi / 2;
+  for (let i = 0; i < 12; i++) {
+    const t = (i * pi) / 6;
+    cyl(moat, sludge, cos(t) * 3.05, 0, sin(t) * 3.05, 2.05, 0.05, 2.05, false);
+    ball(
+      moat,
+      0xc6ff2b,
+      cos(t + 0.25) * 3.1,
+      0.09,
+      sin(t + 0.25) * 3.1,
+      0.24,
+      0.16,
+      0.24,
+      false,
+    );
+  }
+  batch(moat);
+  moat.visible = false;
   enemies.push(e);
   markWarden(e);
-  place(0, 0, q.z + 10, 3.4, "Jump the pulse. Strike the folded ribs.");
-  for (const side of [-1, 1]) {
-    gibbet(side * 7.65, 0, q.z - 4, -side * 1.21);
-    const arch = group(stat, side * 4.85, 0, q.z - 8.6);
-    box(arch, prison, 0, 3, 0, 4.7, 7, 0.6);
-    muzzle(arch, iris, tendon, 0, 5, 0.31, 2, 1.55, 1.46);
+  // 24x24 Poison Cistern Sanctum arena architecture & reusable dark-fantasy horror dressing.
+  // Central drainage grate inlay (kept below y=0.052 combat telegraphs).
+  box(stat, ink, 0, 0.008, q.z, 11.4, 0.016, 11.4);
+  for (let i = -3; i <= 3; i++) {
+    box(stat, steel, i * 1.55, 0.014, q.z, 0.28, 0.018, 11.1);
+    box(stat, steel, 0, 0.014, q.z + i * 1.55, 11.1, 0.018, 0.28);
+  }
+  for (const s of [-1, 1]) {
+    box(stat, brass, s * 5.75, 0.022, q.z, 0.22, 0.03, 11.6);
+    box(stat, brass, 0, 0.022, q.z + s * 5.75, 11.6, 0.03, 0.22);
+    // Smashable barrel crates on mid-flanks for emergency mid-fight dash resets.
+    crate(q, s * 9.1, 2.4);
+    // Flanking toxic sluice-towers, prison cages, leaking sludge falls, and hanging gibbets.
+    for (const dz of [-5.2, 4.4]) {
+      const tower = group(stat, s * 12.6, 0, q.z + dz);
+      tower.rotation.y = (-s * pi) / 2;
+      box(tower, 0x262429, 0, 3.6, 0, 4.6, 8.2, 1.3);
+      box(tower, prison, 0, 3.2, 0.68, 3.8, 4.4, 0.18);
+      box(tower, sludge, 0, 1.4, 0.78, 1.45, 3.2, 0.16);
+      muzzle(tower, dz < 0 ? iris : skullTone, tendon, 0, 6.2, 0.72, 1.9, 1.6, 1.3);
+      for (const k of [-1, 1]) cyl(tower, brass, k * 2.05, 3.5, 0.65, 0.28, 8.6);
+      lightPool(s * 10.9, 2.2, q.z + dz, 0x8ad63a, 14, 9);
+    }
+    gibbet(s * 11.2, 0.35, q.z - 0.5, -s * 1.42);
+    // Sovereign Bile Shrine framing the north gate.
+    const shrine = group(stat, s * 5.4, 0, q.z - 11.2);
+    box(shrine, prison, 0, 3.4, 0, 4.8, 7.2, 0.65);
+    muzzle(shrine, maw, sludge, 0, 5.2, 0.36, 2.1, 1.7, 1.45);
+    prop("banner_patternA_red", s * 5.4, 2.2, q.z - 10.6, 0.95);
+    // 4 climbable corner stone refuge plinths (outside the boss roaming box).
+    for (const sz of [-1, 1]) {
+      const rx = s * 9.8,
+        rz = q.z + sz * 9.2;
+      box(stat, 0x28252a, rx, 0.56, rz, 2.8, 1.12, 2.8);
+      box(stat, ivy, rx, 1.15, rz, 2.76, 0.14, 2.76);
+      box(stat, brass, rx, 1.09, rz, 2.86, 0.08, 2.86);
+      keepClear(rx, rz, 2.8, 2.8, 1.22);
+      candles(rx + s * 0.95, 1.22, rz + sz * 0.95, 0.78);
+      prop("barrel_small_stack", rx + s * 0.55, 1.22, rz - sz * 0.75, 0.62, s * 0.5);
+    }
+  }
+  place(
+    0,
+    0,
+    q.z + 10.5,
+    4.5,
+    "The Cask Mother • Dodge her bile turn, then Dash-Strike (Shift + J/L) into her split core.",
+  );
+}
+function startBroodTransform(e, b) {
+  e.state = "transform";
+  e.timer = 2.1;
+  e.windowDmg = 0;
+  e.wave = 0;
+  e.secondWave = false;
+  e.shell.visible = false;
+  e.core.visible = true;
+  e.swarm.visible = true;
+  e.mark.visible = e.coreRing.visible = e.snapRing.visible = e.moat.visible = false;
+  shock = 0.28;
+  hitStop = 0.08;
+  ring(b, 0xb8ff3c, 5.2);
+  blood(b, 24, 0x9acf37);
+  blood(b, 14, boards);
+  for (let i = 0; i < 8; i++) {
+    const splinter = box(world, i % 2 ? boards : brass, b.x, b.y + 1.4, b.z, 0.18, 0.95, 0.14);
+    splinter.rotation.z = i * 0.9;
+    splats.push({
+      a: splinter,
+      vel: new T.Vector3(cos((i * pi) / 4) * 6, 4.5 + (i % 3), sin((i * pi) / 4) * 6),
+      life: 0.95,
+      y: b.y + 0.05,
+    });
+  }
+  strikeSound("iron", 0.55, 0.75);
+  strikeSound("bone", 0.52, 0.72, 0.04);
+  strikeSound("groan", 0.44, 0.85, 0.08);
+  // Spawn a second-wind cordial at the south arena rim if none remains.
+  if (!loot.some((l) => l.kind === "heal" && l.q === e.q))
+    pickup(e.q, "heal", 0, 8.6);
+  say("Carapace shattered • Something crawls out!");
+}
+function broodSpit(e, b, count, spread, speed) {
+  const baseAngle = Math.atan2(p.x - b.x, p.z - b.z);
+  for (let i = 0; i < count; i++) {
+    const f = count > 1 ? i / (count - 1) - 0.5 : 0;
+    const ang = baseAngle + f * spread * 2;
+    const ax = sin(ang),
+      az = cos(ang);
+    const a = group(world, b.x + ax * 1.4, b.y + 1.05, b.z + az * 1.4);
+    a.rotation.y = ang;
+    ball(a, 0x9eff2a, 0, 0, 0, 0.44, 0.36, 0.62, false);
+    mesh(a, gem, 0xdfff78, 0, 0, 0.25, 0.28, 0.26, 0.44, false);
+    missiles.push({
+      source: e,
+      a,
+      x: ax,
+      z: az,
+      slope: 0,
+      speed,
+      venom: true,
+      life: 1.95,
+    });
+  }
+  noiseSweep(1680, 260, 0.26, 0.26);
+  strikeSound("gurgle", e.frenzy ? 1.18 : 0.86, 0.46);
+}
+function spawnBroodlings(e, b, limit) {
+  const active = enemies.filter((v) => v.kind === "mini").length;
+  for (const s of [-1, 1]) {
+    if (active + (s > 0 ? 2 : 1) > limit) continue;
+    const mx = clamp(b.x + s * 2.1, -9.5, 9.5),
+      mz = clamp(b.z + 1.2, e.q.z - 8.5, e.q.z + 8.5);
+    spawnFoe(e.q, "mini", false, mx, mz);
   }
 }
 function abbessStep(e, b, d, dt) {
   if (!inside(e.q, p.x, p.z, 0.25)) return;
-  const anger = e.hp < e.total * 0.5;
-  e.cd -= dt;
-  const wind = e.cd > 0 && e.cd < 0.89;
-  const fold = e.cd < 0 && !e.wave;
-  e.body.scale.y = fold ? 0.71 : 1 + 0.048 * sin(time * 5);
-  e.body.rotation.x = fold ? 0.64 : wind ? -0.32 : 0;
-  for (const { rib, side, j } of e.arms)
-    rib.rotation.z =
-      side * ((fold ? -1.27 : wind ? 0.56 : -0.32) + 0.16 * sin(time * 6 + j));
+  const p2 = e.phase === 2,
+    frenzy = e.frenzy,
+    open = e.state === "open",
+    snap = e.state === "snap";
+  // Animate organic breathing, barrel carapace clamping/splitting, rib scythes, and orbiting swarm.
+  e.body.scale.y = open
+    ? 0.78 + 0.04 * sin(time * 11)
+    : e.state === "surge"
+      ? 1.16 + 0.06 * sin(time * 16)
+      : 1 + 0.055 * sin(time * (frenzy ? 9 : 5));
+  e.body.scale.x = e.body.scale.z = open ? 1.12 : 1 - 0.03 * sin(time * 5);
+  e.core.visible = open || p2 || e.state === "transform";
+  e.core.scale.setScalar(open ? 1.14 + 0.06 * sin(time * 14) : 1);
+  if (e.shell.visible) {
+    e.shell.rotation.y += dt * (open ? 0.2 : 1.05);
+    const targetR = open ? 2.48 : 1.56,
+      targetTilt = open ? -0.72 : 0.14;
+    for (const plate of e.staves) {
+      plate.position.z += (targetR - plate.position.z) * min(1, dt * 11);
+      plate.rotation.x += (targetTilt - plate.rotation.x) * min(1, dt * 11);
+    }
+  }
+  for (const { rib, side, j } of e.arms) {
+    const goalZ = open
+      ? side * -1.32
+      : snap
+        ? side * 0.62
+        : p2
+          ? side * (0.28 + 0.22 * sin(time * (frenzy ? 12 : 6.5) + j))
+          : side * (-0.34 + 0.14 * sin(time * 5 + j));
+    rib.rotation.z += (goalZ - rib.rotation.z) * min(1, dt * 10);
+  }
+  if (e.swarm.visible) {
+    e.swarm.rotation.y += dt * (frenzy ? 4.4 : open ? 1.4 : 2.6);
+    const orbitR = open ? 4.9 : frenzy ? 2.65 : 2.35;
+    const orbitY = open ? 1.65 : 0.15;
+    e.motes.forEach((mote, i) => {
+      const ang = (i * 2 * pi) / e.motes.length;
+      mote.position.set(
+        cos(ang) * orbitR,
+        orbitY + 0.35 * sin(time * (frenzy ? 9 : 4.5) + i * 1.4),
+        sin(ang) * orbitR,
+      );
+      mote.rotation.y = -ang + pi / 2;
+    });
+  }
+  // Transformation sequence (Phase 1 -> Phase 2): invulnerable metamorphosis + real health bar refill!
+  if (e.state === "transform") {
+    e.timer = max(0, e.timer - dt);
+    const f = 1 - e.timer / 2.1;
+    e.a.scale.setScalar(1 + 0.28 * smooth(f));
+    e.a.rotation.y += dt * 4.5 * (1 - f * 0.6);
+    e.total = 64;
+    e.hp = max(1, Math.round(64 * smooth(f)));
+    if (e.timer <= 0) {
+      e.phase = 2;
+      e.hp = e.total = 64;
+      e.state = "stalk";
+      e.timer = 0.85;
+      ring(b, 0xb8ff3c, 5.5);
+      shock = 0.22;
+      strikeSound("groan", 0.46, 0.85);
+      say("Broodmother Unbound • True form revealed!");
+    }
+    return;
+  }
+  // Active expanding shockwave ring (can overlap with stalk/volley transitions cleanly).
   if (e.wave > 0) {
-    const radius = (1 - e.wave) * 7.5;
+    const maxR = p2 ? 11.4 : 10.2;
+    const radius = (1 - e.wave) * maxR;
     e.mark.scale.set(radius * 2, 1, radius * 2);
-    if (!e.spent && abs(gap(e.mark.position) - radius) < 0.59 && p.y < 0.89) {
+    if (
+      !e.spent &&
+      abs(gap(e.mark.position) - radius) < 0.66 &&
+      p.y < e.q.y + 0.92
+    ) {
       e.spent = true;
       perfect();
       hurt(2);
     }
-    e.wave = max(0, e.wave - dt * (anger ? 1.54 : 1.22));
+    e.wave = max(0, e.wave - dt * (frenzy ? 1.68 : p2 ? 1.38 : 1.12));
     if (!e.wave) {
-      e.mark.visible = false;
-      e.cd = anger ? -1.27 : -0.94;
+      if (e.secondWave) {
+        e.secondWave = false;
+        e.wave = 1;
+        e.spent = false;
+        e.mark.position.set(b.x, e.q.y + 0.105, b.z);
+        strikeSound("body", 0.56, 0.78);
+        shock = 0.12;
+      } else {
+        e.mark.visible = false;
+        if (e.state === "surge") {
+          e.state = "volley";
+          e.timer = frenzy ? 0.5 : p2 ? 0.62 : 0.72;
+          e.sub = 0;
+        }
+      }
     }
-    return;
   }
-  if (e.cd <= 0) {
-    if (e.cd <= -1.89) e.cd = anger ? 1.37 : 1.93;
-    else if (e.locked) {
-      e.locked = false;
-      e.wave = 1;
-      e.spent = false;
-      e.count++;
-      strikeSound("groan", 0.48, 0.67);
-      strikeSound("body", 0.51, 0.91);
-      shock = 0.14;
+  // Toxic bile moat during open window: walking through poisons & damages; Dash passes safely!
+  if (open && e.moat.visible) {
+    e.moat.position.set(b.x, e.q.y + 0.045, b.z);
+    if (d > 1.85 && d < 4.25 && p.y < e.q.y + 0.45 && dash <= 0) {
+      poison = 0.84;
+      hurt(1);
     }
-    return;
   }
-  if (wind) {
-    if (!e.locked) {
-      e.locked = true;
+  e.timer -= dt;
+  if (e.state === "stalk") {
+    e.a.rotation.y = Math.atan2(p.x - b.x, p.z - b.z);
+    if (d > 2.4) {
+      const spd = frenzy ? 6.4 : p2 ? 4.6 : 3.1;
+      const k = (dt * spd) / d;
+      b.x = clamp(b.x + (p.x - b.x) * k, -7.2, 7.2);
+      b.z = clamp(b.z + (p.z - b.z) * k, e.q.z - 6.5, e.q.z + 6.5);
+    }
+    if (e.timer <= 0) {
+      e.state = "surge";
+      e.sub = 0;
+      e.timer = frenzy ? 0.55 : p2 ? 0.74 : 0.85;
+      e.leapStart = b.clone();
+      e.leapTarget = new T.Vector3(
+        clamp(p.x, -7.2, 7.2),
+        e.q.y,
+        clamp(p.z, e.q.z - 6.5, e.q.z + 6.5),
+      );
       e.mark.visible = true;
       e.mark.position.set(
-        e.count % 2 ? p.x : b.x,
-        0.105,
-        e.count % 2 ? p.z : b.z,
+        p2 ? e.leapTarget.x : b.x,
+        e.q.y + 0.105,
+        p2 ? e.leapTarget.z : b.z,
       );
-      strikeSound("bone", 0.52, 0.38);
+      strikeSound("bone", 0.52, 0.42);
     }
-    e.mark.scale.set(1 + e.cd * 5, 1, 1 + e.cd * 5);
     return;
   }
-  e.a.rotation.y = Math.atan2(p.x - b.x, p.z - b.z);
-  if (d > 2.1) {
-    const k = (dt * (anger ? 4.7 : 3.3)) / d;
-    b.x = clamp(b.x + (p.x - b.x) * k, -6, 6);
-    b.z = clamp(b.z + (p.z - b.z) * k, e.q.z - 5, e.q.z + 5);
+  if (e.state === "surge") {
+    if (e.sub === 0) {
+      // Wind-up telegraph before bile ring or Phase 2 leap.
+      e.mark.scale.set(1.2 + max(0, e.timer) * 5.2, 1, 1.2 + max(0, e.timer) * 5.2);
+      if (e.timer <= 0) {
+        if (p2) {
+          e.sub = 1;
+          e.timer = frenzy ? 0.36 : 0.48;
+          e.leapDur = e.timer;
+          noiseSweep(480, 120, 0.3, 0.3);
+        } else {
+          e.sub = 2;
+          e.wave = 1;
+          e.spent = false;
+          e.count++;
+          e.mark.position.set(b.x, e.q.y + 0.105, b.z);
+          for (const s of [-1, 1])
+            bile(
+              new T.Vector3(
+                clamp(p.x + s * 2.5, -8.5, 8.5),
+                e.q.y,
+                clamp(p.z - 0.8, e.q.z - 8, e.q.z + 8),
+              ),
+            );
+          strikeSound("groan", 0.48, 0.68);
+          strikeSound("body", 0.5, 0.88);
+          shock = 0.15;
+        }
+      }
+      return;
+    }
+    if (e.sub === 1) {
+      // Phase 2 parabolic Venom Leap Slam.
+      const f = clamp(1 - e.timer / e.leapDur, 0, 1);
+      b.x = e.leapStart.x + (e.leapTarget.x - e.leapStart.x) * f;
+      b.z = e.leapStart.z + (e.leapTarget.z - e.leapStart.z) * f;
+      b.y = e.q.y + sin(f * pi) * 4.2;
+      if (e.timer <= 0) {
+        b.y = e.q.y;
+        e.sub = 2;
+        e.wave = 1;
+        e.secondWave = frenzy;
+        e.spent = false;
+        e.mark.position.set(b.x, e.q.y + 0.105, b.z);
+        if (gap(b) < 2.6 && p.y < e.q.y + 1.1) {
+          perfect();
+          hurt(2);
+        }
+        bile(b);
+        spawnBroodlings(e, b, frenzy ? 4 : 3);
+        strikeSound("body", 0.45, 0.92);
+        strikeSound("groan", 0.46, 0.72);
+        shock = 0.2;
+      }
+    }
+    return;
+  }
+  if (e.state === "volley") {
+    e.a.rotation.y = Math.atan2(p.x - b.x, p.z - b.z);
+    if (e.timer <= 0) {
+      if (e.sub === 0) {
+        broodSpit(
+          e,
+          b,
+          p2 ? 7 : 5,
+          p2 ? 0.72 : 0.58,
+          frenzy ? 13.2 : p2 ? 11.4 : 10.2,
+        );
+        if (!p2) spawnBroodlings(e, b, 3);
+        if (frenzy) {
+          e.sub = 1;
+          e.timer = 0.36;
+          return;
+        }
+      } else {
+        broodSpit(e, b, 6, 0.68, 13.6);
+      }
+      // Enter vulnerable open window!
+      e.state = "open";
+      e.core.visible = true;
+      e.windowDmg = 0;
+      e.openDur = frenzy ? 1.25 : p2 ? 1.55 : 1.85;
+      e.timer = e.openDur;
+      e.coreRing.visible = true;
+      e.coreRing.position.set(b.x, e.q.y + 0.09, b.z);
+      e.moat.visible = true;
+      e.moat.position.set(b.x, e.q.y + 0.045, b.z);
+      ring(b, 0x6bff8a, 3.2);
+      strikeSound("gurgle", 0.72, 0.55);
+    }
+    return;
+  }
+  if (e.state === "open") {
+    const frac = clamp(e.timer / e.openDur, 0, 1);
+    e.coreRing.position.set(b.x, e.q.y + 0.09, b.z);
+    e.coreRing.scale.set(2.4 + frac * 3.8, 1, 2.4 + frac * 3.8);
+    if (e.timer <= 0) {
+      e.state = "snap";
+      e.timer = frenzy ? 0.42 : p2 ? 0.5 : 0.58;
+      e.coreRing.visible = false;
+      e.snapRing.visible = true;
+      e.snapRing.position.set(b.x, e.q.y + 0.115, b.z);
+      e.snapRing.scale.set(7.6, 1, 7.6);
+      strikeSound("iron", 0.72, 0.48);
+    }
+    return;
+  }
+  if (e.state === "snap") {
+    e.snapRing.position.set(b.x, e.q.y + 0.115, b.z);
+    e.snapRing.visible = Math.floor(time * 24) % 2 === 0;
+    if (e.timer <= 0) {
+      e.snapRing.visible = false;
+      e.moat.visible = false;
+      if (gap(b) < 3.8 && p.y < e.q.y + 1.5) {
+        perfect();
+        hurt(frenzy ? 3 : 2);
+      }
+      ring(b, 0xff4822, 3.8);
+      strikeSound("iron", 0.62, 0.62);
+      strikeSound("body", 0.54, 0.75);
+      shock = 0.14;
+      e.state = "stalk";
+      e.timer = frenzy ? 0.55 : p2 ? 0.85 : 1.15;
+    }
   }
 }
-
 function treasure(q) {
   const a = group(world, q.x + 0.93, q.y, q.z + 0.93);
   cask(a, 0, 0);
@@ -4302,7 +4762,7 @@ function scenery() {
 // columns within one row form a traverse to line up the next jump.
 const spans = {
   1: [[0, 1]],
-  4: [[-1, 0], [-1]],
+  4: [[0]],
   7: [[0, 1], [1], [1, 0]],
   11: [[-1, 0], [0]],
   12: [[0, -1], [-1], [-1, 0]],
@@ -4728,7 +5188,7 @@ function buildDepth(n, duel) {
   );
   const d =
     n === 4
-      ? 18
+      ? 24
       : duel
         ? n === 6
           ? 26
@@ -4742,7 +5202,7 @@ function buildDepth(n, duel) {
     0,
     0,
     edge - d / 2,
-    n === 4 ? 17 : duel ? (n === 6 ? 15 : n === 9 ? 20 : 18) : 13.2,
+    n === 4 ? 24 : duel ? (n === 6 ? 15 : n === 9 ? 20 : 18) : 13.2,
     d,
   );
 }
@@ -4871,9 +5331,16 @@ function showWarden() {
     d = gap(b);
   e.seal.position.y = e.seal.userData.baseHeight + sin(time * 3.6) * 0.105;
   e.seal.rotation.y = -e.a.rotation.y;
-  const name = e.boss
-    ? fights[e.boss - 1]
-    : e.beast
+  const name =
+    e.boss === 4
+      ? e.phase === 2
+        ? e.frenzy
+          ? "Broodmother • Frenzy"
+          : "Broodmother Unbound"
+        : "The Cask Mother"
+      : e.boss
+        ? fights[e.boss - 1]
+        : e.beast
       ? "Minotaur"
       : e.slime
         ? "Plague Warden"
@@ -5274,9 +5741,10 @@ function dangers(dt) {
   for (let m of missiles.slice()) {
     let b = m.a.position;
     m.life -= dt;
-    b.x += m.x * dt * 10;
-    b.z += m.z * dt * 10;
-    b.y += (m.slope || 0) * dt * 10;
+    const sp = m.speed || 10;
+    b.x += m.x * dt * sp;
+    b.z += m.z * dt * sp;
+    b.y += (m.slope || 0) * dt * sp;
     if (
       blocks.some((w) => (w.seal || b.y < w.y) && inside(w, b.x, b.z, 0)) ||
       platforms.some((q) => q.y > b.y && inside(q, b.x, b.z, 0))
@@ -5303,7 +5771,10 @@ function dangers(dt) {
           missiles.splice(missiles.indexOf(m), 1);
           continue;
         }
-      } else hurt(1);
+      } else {
+        if (m.venom && dash <= 0) poison = 0.84;
+        hurt(1);
+      }
       m.life = 0;
     }
     if (
@@ -5427,7 +5898,8 @@ function load(n) {
     portal(platform(0, 0, -11, 8, 6));
   } else {
     const end = buildDepth(n, duel);
-    if (n === 4 || n === 7) pickup(end, "heal", 0, 0.66);
+    if (n === 4) pickup(end, "heal", 0, 8.2);
+    else if (n === 7) pickup(end, "heal", 0, 0.66);
     treasure({ x: -3.8, z: -3.1, y: 0 });
     if (n === 4) {
       abbess(end);
@@ -5482,7 +5954,7 @@ function load(n) {
     }
     portal(end);
     door.position.z =
-      end.z - (duel ? end.d / 2 - 2.2 : end.d === 15 ? 5.7 : 1.75);
+      end.z - (n === 4 ? end.d / 2 - 2.4 : duel ? end.d / 2 - 2.2 : end.d === 15 ? 5.7 : 1.75);
   }
   if ([1, 4, 9].includes(n)) {
     pickup(start, "glaive", 3.12, -1.92);
@@ -5559,6 +6031,7 @@ let vx = 0,
   grace,
   buffer,
   dash,
+  dashWindow = 0,
   dc,
   attack,
   immune,
@@ -5717,9 +6190,13 @@ function respawn() {
   poison = 0;
   arc.visible = false;
   floor = checkpoint;
-  p.set(floor.x, floor.y, floor.z + (floor === goal ? 4.9 : 0));
+  p.set(
+    floor.x,
+    floor.y,
+    floor.z + (floor === goal ? (level === 4 ? 9.2 : 4.9) : 0),
+  );
   hero.a.rotation.y = pi;
-  vx = vz = vy = dash = dc = attack = buffer = jumps = 0;
+  vx = vz = vy = dash = dashWindow = dc = attack = buffer = jumps = 0;
   grace = 0.12;
   immune = 1;
   resetView();
@@ -7667,7 +8144,13 @@ function conduct() {
     duel,
     boost,
     tempo > 0 || rush > 0,
-    boss ? boss.hp / boss.total : 1,
+    boss
+      ? boss.boss === 4
+        ? boss.frenzy
+          ? 0.3
+          : 0.85
+        : boss.hp / boss.total
+      : 1,
   );
 }
 function scheduleScore(duel, speed, surge, hpRatio) {
@@ -8215,6 +8698,7 @@ function step(dt) {
   attack -= dt;
   dc -= dt;
   dash -= dt;
+  dashWindow = dash > 0 ? max(dashWindow, 0.45) : max(0, dashWindow - dt);
   grace -= dt;
   buffer -= dt;
   for (let q of platforms)
@@ -8751,6 +9235,7 @@ function action(k) {
     dx = lastX * speed;
     dz = lastZ * speed;
     dash = 0.154;
+    dashWindow = 0.45;
     boost = 1;
     dc = 1.05 * (relics ? 0.85 : 1);
     tone(520, 70, 0.23, "triangle");
@@ -8867,15 +9352,37 @@ function display() {
     if (!$("boss").hidden) {
       $("memory").hidden = true;
       let txt =
-        fights[e.boss - 1] +
-        " • " +
-        (e.wave
-          ? "Jump!"
-          : e.cd < 0
-            ? "Counter!"
-            : e.cd < 0.74
+        e.boss === 4
+          ? (e.phase === 2
+              ? e.frenzy
+                ? "Broodmother • FRENZY"
+                : "Broodmother Unbound"
+              : e.state === "transform"
+                ? "Broodmother Unbound"
+                : "The Cask Mother") +
+            " • " +
+            (e.state === "transform"
+              ? "Shedding carapace…"
+              : e.state === "open"
+                ? "DASH-STRIKE CORE!"
+                : e.state === "snap"
+                  ? "DASH BACK!"
+                  : e.state === "volley"
+                    ? "Dash through venom!"
+                    : e.state === "surge"
+                      ? e.phase === 2
+                        ? "Dodge slam!"
+                        : "Jump / Dash ring!"
+                      : "Armored • Wait for split")
+          : fights[e.boss - 1] +
+            " • " +
+            (e.wave
               ? "Jump!"
-              : "Dodge");
+              : e.cd < 0
+                ? "Counter!"
+                : e.cd < 0.74
+                  ? "Jump!"
+                  : "Dodge");
       if ($("boss").dataset.last !== txt + e.hp) {
         $("boss").dataset.last = txt + e.hp;
         $("boss").innerHTML =
@@ -8938,6 +9445,16 @@ function display() {
         (!crucible.fell && left > 0
           ? " • " + left + "s • 350 gold"
           : " • Reach the arch");
+    }
+    if (e?.boss === 4 && inside(goal, p.x, p.z, 0.25)) {
+      hint =
+        e.state === "open"
+          ? "Shift + J / L • Dash-strike the glowing core!"
+          : e.state === "snap"
+            ? "Dash back before the carapace snaps!"
+            : e.state === "transform"
+              ? "Stand clear • True form emerging"
+              : "Armored • Dodge attacks until she splits open";
     }
     if (sinking) hint = sinkNames[pitKind];
     $("hint").hidden = !hint;
