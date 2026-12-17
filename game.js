@@ -1586,10 +1586,10 @@ function nave() {
     stat,
     0x202028,
     (extent.minX + extent.maxX) / 2,
-    -12,
+    wallY,
     far - 1,
     extent.maxX - extent.minX + 14,
-    56,
+    wallH,
     1.5,
   );
   arch(stat, 0, -3, far, 4.55, 9);
@@ -2682,28 +2682,36 @@ const plans = [
     "..s..",
   ],
   [
-    "#...#",
-    "--m--",
-    "....U",
-    ".-#-.",
-    "..h.r",
-    "c.-.c",
-    "..B..",
-    "_ooocoo__",
-    "oo__o____",
-    "c___o____",
-    "o___c____",
-    "oc##=Boh_",
-    "____o__oo",
-    "____s___c",
-    "____$___o",
-    "_$o#=Broc",
-    "__o______",
-    "__c______",
-    "__oo_____",
-    "___co____",
-    "____o____",
-    "___oco___",
+    "__#cooco#__",
+    "__o_-m-_o__",
+    "_co__o__oU_",
+    "_o___o__co_",
+    "_ch__o_r_o_",
+    "_o___o___o_",
+    "co___c___co",
+    "oco##=Boco_",
+    "_____o__ob_",
+    "_____o___m_",
+    "_____s___co",
+    "_____$__ohb",
+    "__ocB=kooc_",
+    "_co_______s",
+    "_m_________",
+    "co_b_c_____",
+    "$o___t_c_s_",
+    "_____c___o_",
+    "_$#cBboroc_",
+    "___o____m__",
+    "_b_c____oc#",
+    "_$___b___$o",
+    "___o_c_s___",
+    "___m_______",
+    "___co______",
+    "____cb_____",
+    "____ho_____",
+    "____co_____",
+    "_____co____",
+    "____oco____",
   ],
   [
     "#...#",
@@ -3149,8 +3157,9 @@ const contours = [
   "10001 00001 11313 22112 11111 11111 11111 11111 11111 11111 11111 11111 11211 21112 00002 00002 00001 10001",
   // Vault: the west quay rises toward Maren; east is a low ferry approach.
   "10001 00200 22120 11120 12210 11100 11000 00000 00000 00000 11000 11100 21100 31100 21100 11100 12220 12000 02011 00000",
-  // Belfry: original choir into the 9-tier Belfry Spire with two stacked overpasses.
-  "10001 00000 01123 01221 01111 00000 00000 010000000 210000000 300000000 400000000 444444450 000000056 000000007 000000008 098988888 007000000 006000000 005400000 000320000 000010000 000000000",
+  // Belfry: gradual cloister climb into the 12-tier (14.64 m) cathedral spire,
+  // with two stacked overpasses, four high sky-ferries, twin crowns and plunge descent.
+  "00110001100 00100000100 02200000230 03000000220 03300002030 04000000040 44000000044 44444444440 00000000550 00000000050 00000000067 00000000777 00887777770 09800000007 09000000000 aa0a0a00000 aa000a0a0a0 00000b000b0 0ccbbbbbbb0 000b0000b00 0b0b0000bcc 0b000b000cc 000b0b0b000 000b0000000 000a9000000 00008700000 00006500000 00004300000 00000210000 00000000000",
   // Barrel Rot: raised perimeter around a sunken, poisoned cistern.
   "10001 11101 11201 20021 10001 10001 10001 00000 00000 00000 00000 10001 10221 10001 00000 00000 01010",
   // Crown Vaults: two parallel galleries. Cross the spine at the hammer,
@@ -3172,7 +3181,7 @@ const contours = [
   "10001 00201 10201 10200 00000 10001 00200 00000 00000 00000 00000 00000 01100 00000 00000 00000",
 ].map((row) => (row.length ? row.split(" ") : []));
 function elevation(n, i, j) {
-  return Number(contours[n][i][j]) * 1.22;
+  return parseInt(contours[n][i][j], 16) * 1.22;
 }
 // Net decks are excluded from the compass graph. Each catches one broken
 // span and launches from anywhere on its surface, even on an edge landing.
@@ -3204,7 +3213,7 @@ let nets = [],
 // below and drop off either edge to rejoin the ordinary maze.
 const perches = {
   1: [1.36, 15.52],
-  3: [0.58, 1.58],
+  3: [3.58, 1.58],
   4: [3.48, 14.53],
   6: [4.35, 1.67],
   7: [3.55, 1.9],
@@ -3256,7 +3265,7 @@ function rafters(n) {
 const bells = {
   1: [14, 0],
   2: [15, 0],
-  3: [0, 2],
+  3: [0, 5],
   4: [13, 2],
   5: [1, 3],
   6: [0, 3],
@@ -4641,6 +4650,7 @@ function buildDepth(n, duel) {
       }
       let q = platform(x, height, z, tile, tile, ch === "m" ? "move" : "crypt");
       q.ch = ch;
+      if (ch === "m" && n === 3 && height > 4) q.drift = (i % 2) * pi;
       const [row, col] = bells[n];
       if (i === row && j === col) bell(q);
       else if (
@@ -5517,6 +5527,7 @@ function load(n) {
   crossingBeasts(n);
   decorateRoom();
   rafters(n);
+  if (n === 3) belfrySpire();
   landings = [...fixtures, ...lofts, ...platforms, ...nets];
   extent = measureLevel();
   navigationAt = -1;
@@ -6694,12 +6705,179 @@ function decorateRoom() {
       "The Last Belfry • A third cup hangs above the eastern aisle.",
     );
     place(
-      0,
-      0,
-      -37,
-      3.6,
-      "The Belfry Spire • Climb the west stairs, or slip beneath the brass arches.",
+      -17.6,
+      4.88,
+      -32.6,
+      3.8,
+      "The Lower Belfry • Cross the brass arches, or slip beneath for the hidden shrine.",
     );
+    place(
+      17.6,
+      8.54,
+      -54.6,
+      3.8,
+      "The High Belfry • Sky-ferries swing in the draft. Time your leap.",
+    );
+    place(
+      0,
+      13.42,
+      -85.4,
+      4.2,
+      "The Bell-Ringer’s Crown • Twin pinnacles watch over the abyss.",
+    );
+  }
+}
+
+// Rich cathedral architecture, interactive treasure, floating jump arcs and
+// airborne wings dressing the 12-tier Last Belfry spire (Depth -3).
+function belfrySpire() {
+  const cell = (row, col, under = false) => {
+    const x = (col - 5) * tile,
+      z = -4 - (row + 0.5) * tile;
+    return platforms.find(
+      (q) =>
+        abs(q.base - x) < 0.05 &&
+        abs(q.z - z) < 0.05 &&
+        (under ? q.under : !q.under),
+    );
+  };
+  const coinArc = (q, dx, dz, lifts = [1.05, 1.85, 1.15]) => {
+    for (let k = 0; k < lifts.length; k++) {
+      const f = (k + 1) / (lifts.length + 1);
+      pickup(q, "coin", dx * f, dz * f);
+      loot.at(-1).lift = lifts[k];
+    }
+  };
+  // Gothic pointed arches straddling the brass overpasses and the 13.42 m sky-bridge.
+  for (const [row, cols, y] of [
+    [7, [-2.2, 2.2], 4 * 1.22],
+    [12, [-2.2, 2.2], 7 * 1.22],
+    [18, [-6.6, 0, 6.6], 11 * 1.22],
+  ]) {
+    const z = -4 - (row + 0.5) * tile;
+    for (const x of cols) {
+      const a = arch(stat, x, y, z, 2.02, 2.85);
+      a.rotation.y = pi / 2;
+    }
+  }
+  arch(stat, -8.8, 10 * 1.22, -4 - 24.5 * tile + 1.9, 1.95, 2.75);
+  // High stained-glass rose windows & glowing flank lancets along the spire walls.
+  altar(stat, 0, 18.6, -4 - 19.2 * tile, 5.5);
+  for (const s of [-1, 1]) {
+    altar(stat, s * 17.6, 17.8, -4 - (s < 0 ? 18.9 : 21.6) * tile, 2.55);
+    for (const [row, y] of [
+      [5, 4.8],
+      [11, 8.8],
+      [17, 13.0],
+      [22, 12.2],
+    ])
+      pane(s * 24.0, y, -4 - (row + 0.5) * tile, 3.8, 5.2, (-s * pi) / 2);
+  }
+  // Interactive strongboxes and smashable crates across the crypt and high spire.
+  const cryptShrine = cell(11, 5);
+  if (cryptShrine) chest(cryptShrine, -0.95, -0.95);
+  const highSanctuary = cell(18, 8);
+  if (highSanctuary) chest(highSanctuary, 0.85, -0.95);
+  const eastCrown = cell(20, 9);
+  if (eastCrown) chest(eastCrown, -0.85, -0.85);
+  for (const [row, col, dx, dz] of [
+    [6, 0, -0.95, 0.9],
+    [10, 10, 0.95, 0.85],
+    [15, 0, -0.95, 0.85],
+    [19, 3, -0.95, -0.7],
+  ]) {
+    const q = cell(row, col);
+    if (q) crate(q, dx, dz);
+  }
+  // Warm braziers illuminating the upper stonework, bridges and pinnacles.
+  for (const [row, col, dx, dz] of [
+    [6, 1, 1.55, 1.5],
+    [7, 8, 1.55, -1.55],
+    [12, 2, -1.55, -1.55],
+    [15, 5, 1.6, -1.55],
+    [18, 3, -1.6, -1.55],
+    [18, 9, 1.6, -1.55],
+    [21, 5, -1.6, -1.55],
+    [24, 3, -1.6, 1.55],
+  ]) {
+    const q = cell(row, col);
+    if (q) lamp(group(stat, 0, q.y, 0), q.x + dx, q.z + dz);
+  }
+  // KayKit cathedral props: candelabra, banners, finials, rubble and hanging gibbets.
+  for (const [row, col, dx, dz, sz] of [
+    [2, 2, -1.6, -1.3, 0.72],
+    [3, 8, 1.6, 1.2, 0.72],
+    [7, 1, -1.5, -1.5, 0.78],
+    [12, 8, 1.5, -1.5, 0.78],
+    [16, 0, -1.55, -1.45, 0.82],
+    [18, 1, -1.55, -1.45, 0.85],
+    [21, 9, 1.55, -1.45, 0.85],
+    [25, 4, -1.55, 1.35, 0.72],
+  ]) {
+    const q = cell(row, col);
+    if (q) candles(q.x + dx, q.y, q.z + dz, sz);
+  }
+  for (const [row, col, dx, dz, angle] of [
+    [7, 2, -1.9, -1.9, 0.3],
+    [7, 7, 1.9, -1.9, -0.3],
+    [12, 3, -1.9, -1.9, 0.3],
+    [12, 7, 1.9, -1.9, -0.3],
+    [18, 2, -1.9, -1.9, 0.4],
+    [18, 8, 1.9, -1.9, -0.4],
+    [20, 10, 1.85, -1.85, -0.5],
+  ]) {
+    const q = cell(row, col);
+    if (!q) continue;
+    prop("pillar_decorated", q.x + dx, q.y, q.z + dz, 0.72, angle);
+    prop("banner_patternA_red", q.x + dx, q.y + 1.75, q.z + dz + 0.35, 0.86, angle);
+  }
+  for (const [name, row, col, dx, dz, sz, angle] of [
+    ["sword_shield_broken", 4, 2, -1.55, -1.5, 0.62, 0.5],
+    ["rubble_half", 8, 8, -1.55, 1.45, 0.55, 0.8],
+    ["barrel_small_stack", 11, 8, -1.55, -1.45, 0.62, 0.35],
+    ["box_stacked", 16, 1, 1.55, 1.45, 0.44, -0.3],
+    ["sword_shield_broken", 18, 6, 1.55, -1.55, 0.65, -0.4],
+    ["rubble_half", 22, 3, -1.55, -1.45, 0.58, 0.9],
+    ["barrel_small_stack", 26, 5, 1.55, -1.45, 0.62, -0.4],
+  ]) {
+    const q = cell(row, col);
+    if (q) prop(name, q.x + dx, q.y, q.z + dz, sz, angle);
+  }
+  for (const s of [-1, 1])
+    gibbet(s * 22.8, 11.4, -4 - 16.5 * tile, -s * 1.25, true);
+  // Floating golden coin arcs tracing the tricky sky-gaps & moving ferries.
+  const arcs = [
+    [15, 1, tile * 2, 0],
+    [15, 3, tile * 2, 0],
+    [16, 5, tile * 2, 0],
+    [16, 7, tile * 2, 0],
+    [20, 3, -tile * 2, 0],
+    [22, 3, tile * 2, 0],
+    [22, 5, tile * 2, 0],
+  ];
+  for (const [row, col, dx, dz] of arcs) {
+    const q = cell(row, col);
+    if (q) coinArc(q, dx, dz);
+  }
+  for (const [row, col] of [
+    [8, 9],
+    [13, 1],
+    [18, 8],
+    [22, 3],
+  ]) {
+    const q = cell(row, col);
+    if (q) coinArc(q, 0, -tile, [0.95, 1.55, 0.95]);
+  }
+  // Airborne Wick's Wings suspended over two high-altitude sky-chasms for aerial dash-chains.
+  const midGap = cell(16, 7);
+  if (midGap) {
+    pickup(midGap, "wing", tile * 0.5, 0);
+    loot.at(-1).lift = 1.65;
+  }
+  const summitGap = cell(21, 5);
+  if (summitGap) {
+    pickup(summitGap, "wing", tile * 2, 0);
+    loot.at(-1).lift = 1.9;
   }
 }
 
@@ -8041,7 +8219,7 @@ function step(dt) {
   buffer -= dt;
   for (let q of platforms)
     if (q.type === "move") {
-      let x = q.base + sin(time * 1.48) * 1.38;
+      let x = q.base + sin(time * 1.48 + (q.drift || 0)) * 1.38;
       if (floor === q) moveAlong("x", x - q.x);
       q.x = q.a.position.x = x;
     }

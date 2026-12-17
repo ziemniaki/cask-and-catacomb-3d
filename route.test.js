@@ -478,7 +478,7 @@ for (let n = 0; n <= 13; n++) {
     check(
       contours[n].length === plans[n].length &&
         contours[n].every(
-          (r, i) => r.length === plans[n][i].length && /^[0-9]+$/.test(r),
+          (r, i) => r.length === plans[n][i].length && /^[0-9a-f]+$/.test(r),
         ),
     );
   for (let cap of landings.filter((q) => q.pier || q.type === "pier")) {
@@ -1143,8 +1143,8 @@ console.log(
   console.log("Red Gallery east flank, underpass and bridge passed");
 }
 
-// Belfry Spire: preserve original choir/tankard, verify 9-tier verticality,
-// both stacked brass overpasses (under and over), and contour-9 crown diamond.
+// Belfry Spire: preserve original bell/loft/tankard, verify 12-tier (14.64 m) verticality,
+// both stacked brass overpasses (under and over), 4 high sky-ferries, twin crowns and assets.
 {
   start();
   load(3);
@@ -1154,16 +1154,20 @@ console.log(
   const unders = platforms
     .filter((q) => q.under)
     .sort((a, b) => b.z - a.z);
-  const crown = platforms.find((q) => q.ch === "$" && q.y > 10.9);
-  const peakPier = platforms.find((q) => q.type === "pier" && q.y > 10.9);
+  const crowns = platforms.filter((q) => q.ch === "$" && q.y > 14.5);
+  const highFerries = platforms.filter((q) => q.type === "move" && q.y > 4);
+  const wings = loot.filter((l) => l.kind === "wing");
   check(
     bridges.length === 2 &&
       unders.length === 2 &&
       abs(bridges[0].y - 4 * 1.22) < 0.01 &&
-      abs(bridges[1].y - 8 * 1.22) < 0.01 &&
-      crown &&
-      peakPier &&
-      extent.maxY > 10.9 &&
+      abs(bridges[1].y - 7 * 1.22) < 0.01 &&
+      crowns.length === 2 &&
+      highFerries.length === 4 &&
+      chests.length >= 3 &&
+      wings.length >= 3 &&
+      wings[0].q.loft &&
+      extent.maxY > 14.5 &&
       loot.some((l) => l.kind === "tab"),
   );
   function stand(q) {
@@ -1176,7 +1180,7 @@ console.log(
   const neighbor = (ref, dx, dz, y = ref.y) =>
     platforms.find(
       (q) =>
-        abs(q.x - ref.x - dx * tile) < 0.01 &&
+        abs(q.base - ref.base - dx * tile) < 0.01 &&
         abs(q.z - ref.z - dz * tile) < 0.01 &&
         abs(q.y - y) < 0.01,
     );
@@ -1191,9 +1195,9 @@ console.log(
     display();
     check(!over.a.visible);
   }
-  // Cross over both stacked bridges and climb onto the contour-9 crown.
+  // Cross over both stacked bridges.
   for (const over of bridges) {
-    const west = neighbor(over, -1, 0, over.y) || neighbor(over, -1, 0, over.y + 1.22);
+    const west = neighbor(over, -1, 0, over.y);
     const east = neighbor(over, 1, 0, over.y);
     stand(east);
     go(over, 3);
@@ -1202,8 +1206,15 @@ console.log(
     go(west, 3);
     check(floor === west);
   }
-  stand(neighbor(crown, 1, 0, 8 * 1.22));
-  go(crown, 3);
-  check(floor === crown && abs(p.y - 9 * 1.22) < 0.01);
-  console.log("Belfry Spire 9-tier climb, double overpass and crown passed");
+  // Climb onto both 14.64 m (contour c) Crown Pinnacles.
+  for (const crown of crowns) {
+    const approach =
+      neighbor(crown, 1, 0, 12 * 1.22) ||
+      neighbor(crown, 1, 0, 11 * 1.22) ||
+      neighbor(crown, 0, 1, 12 * 1.22);
+    stand(approach);
+    go(crown, 3);
+    check(floor === crown && abs(p.y - 12 * 1.22) < 0.01);
+  }
+  console.log("Belfry Spire 12-tier climb, sky-ferries, twin crowns and assets passed");
 }
