@@ -661,22 +661,24 @@ async function check(webgl) {
       load(3);
       const e=enemies.find(e=>e.vesper),v=e.vesper,h=belfryHall;
       floor=e.q;p.set(0,0,e.q.z+3.1);resetView();
-      vesperStep(e,.01);vesperStep(e,.90);
+      vesperStep(e,.01);
+      display();
+      const hex=v.hex.visible && v.hexIntro && $("boss").textContent.includes("Opening hex");
+      p.y=1.9;immune=3;dash=.13;
+      vesperStep(e,v.timer+.01);
+      display();
+      const frog=frogForm.visible && !hero.a.visible && $("boss").dataset.frog==="yes";
+      clearFrog();p.y=e.q.y;immune=dash=0;resetView();
+      vesperStep(e,v.timer+.01);
       for(let i=0;i<50;i++)track(.02);
       display();
       const low=camera.position.y;
       const aim=v.aim.visible && $("boss").textContent.includes("Parry");
       vesperStep(e,v.timer+.01);
       vesperStep(e,v.timer+.01);
-      display();
-      const hex=v.hex.visible && $("boss").textContent.includes("Hex");
-      immune=dash=0;p.copy(v.hex.position);p.y=0;
-      vesperStep(e,v.timer+.01);
-      vesperStep(e,.42);
+      vesperStep(e,.34);
       display();
       const leap=v.landing.visible && e.a.position.y>3;
-      const frog=frogForm.visible && !hero.a.visible && $("boss").dataset.frog==="yes";
-      clearFrog();
       vesperStep(e,.52);
       for(let i=0;i<46;i++)track(.02);
       display();
@@ -695,12 +697,17 @@ async function check(webgl) {
       display();
       const open=v.cue.visible && $("boss").dataset.coreOpen==="yes" && camera.position.y<low+1.4;
       vesperRaise(e);vesperLiftStep(1.3);vesperStep(e,1.6);
-      floor=goal;p.set(0,0,goal.z+8);resetView();
+      floor=goal;p.set(0,goal.y,goal.z+8);resetView();
       vesperStep(e,.016);vesperStep(e,1);vesperStep(e,1);vesperStep(e,1);
       vesperStep(e,1);vesperStep(e,1);
+      const press=v.press;
+      const shadow=press.root.visible && press.warning.visible && press.head.position.y>8;
+      carillonPressStep(e,1.14);
+      const slam=press.head.position.y===0 && !press.warning.visible &&
+        goal.y<h.basin.middle.y && carillonPaints.get("boltstone").map.image.width===128;
       display();
       return aim && hex && leap && frog && crane && armed && open &&
-        h.lift.open && e.q===goal && e.hp===49 && v.bells.every(bell=>bell.root.visible) &&
+        h.lift.open && e.q===goal && e.hp===49 && shadow && slam &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }), "portrait Vesper keeps the runner and trap in frame in both renderers");
 

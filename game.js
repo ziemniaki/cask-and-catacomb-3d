@@ -2788,7 +2788,8 @@ function contact(m, base, point) {
       parryShield(e, b, heavy);
       continue;
     }
-    if(e.vesper && (e.vesper.state==="curtain" || e.vesper.state==="awaitReprise"))continue;
+    if(e.vesper && (e.vesper.state==="curtain" || e.vesper.state==="awaitReprise" ||
+      (e.vesper.phase===1 && !e.vesper.taughtHex)))continue;
     if(e.vesper?.state==="leap" && b.y>e.q.y+.85 && !m.reflected){
       strikeSound("iron",1.41,.22);
       continue;
@@ -2957,7 +2958,8 @@ function contact(m, base, point) {
       pickup(e.q, "diamond", 0, -1.8);
       say("The Broodmother dissolves • " + 450 * mult() + " gold");
     } else if (e.boss) {
-      pickup(e.q, "gift", b.x - e.q.x, b.z - e.q.z);
+      const reward=e.vesper?.phase===2 ? carillonSupport(b.x,b.z) : e.q;
+      pickup(reward, "gift", b.x - reward.x, b.z - reward.z);
       for (let i = 0; i < e.boss; i++)
         pickup(e.q, "diamond", 2 * i - (e.boss - 1), -2);
       say("Victory • Walk over the blue relic");
@@ -3322,6 +3324,21 @@ function vesperDoll(a) {
     belfryPart(cap,round,"verde",0,.78,0,.21,.23,.211);
     belfryPart(head,tube,"forge",s*.389,-.231,-.020,.115,.593,.103).rotation.z=-s*.46;
   }
+  // Torn cheek lacing, clotted seams and a thread dangling from the hinge.
+  for(let i=0;i<5;i++){
+    const y=.50-i*.117,x=-.32+i*.029,z=.503+.024*i;
+    belfryPart(head,cube,"maw",x,y,z,.041,.134,.036).rotation.z=.22*sin(i*1.9)-.26;
+    belfryPart(head,cube,"forge",x+.016,y-.032,z+.031,.098,.021,.029).rotation.z=-.42+.18*i;
+  }
+  for(const s of [-1,1]){
+    for(let i=0;i<3;i++){
+      const rag=belfryPart(head,gem,"pall",s*(.461+.043*i),.225-i*.103,-.021-i*.083,
+        .095,.64+i*.086,.104);
+      rag.rotation.z=s*(.22+i*.21);
+    }
+    const leak=belfryPart(boxRoot,gem,"maw",s*.30,.683,.667,.124,.38,.034);
+    leak.rotation.z=s*.16;
+  }
   batch(head);batch(lid);batch(crank);
   return {boxRoot,head,lid,spring,crank,heart};
 }
@@ -3329,14 +3346,14 @@ function vesperDollPose(e,crouch,reach,spread,t) {
   const {boxRoot,head,lid,spring,crank,heart}=e.vesper.doll;
   const phase=e.vesper.phase;
   const lift=.86-.45*crouch+.18*spread+.07*sin(time*(phase===2?10:7));
-  boxRoot.position.y=.23+.135*sin(time*4.6)-.12*crouch;
+  boxRoot.position.y=(phase===2?.85:.64)+.194*sin(time*4.6)-.47*crouch;
   boxRoot.rotation.z=.083*sin(time*5.2)+.18*spread*sin(t*pi);
   boxRoot.rotation.x=-.14*reach+.12*crouch;
   spring.scale.y=lift;
   head.position.set(.103*sin(time*6.4)*(1+.52*spread),.8+lift,.041+.155*reach);
   head.rotation.set(.24*reach-.17*crouch,.11*sin(time*4.1),.18*sin(time*6.7)-.16*spread);
   lid.rotation.x=-.65-.38*spread+.21*crouch;
-  crank.rotation.x+=.028+.061*reach;
+  crank.rotation.x=time*(phase===2?6.6:4.7)+.62*reach;
   heart.visible=reach>.3 || e.vesper.state==="open";
 }
 let frogForm=null, frogTime=0;
@@ -3363,8 +3380,8 @@ function clearFrog(){
   hero.a.visible=true;
   if($("pad").dataset.frog==="yes")$("pad").dataset.frog="no";
 }
-function vesperHexPlayer(){
-  if(frogTime>0 || dash>0 || immune>0)return;
+function vesperHexPlayer(force=false){
+  if(frogTime>0 || (!force && dash>0))return;
   frogTime=2.65;
   attack=attackQueue=heavyQueue=dash=dashWindow=roll=0;
   plunge=false;held=false;pending=focus=null;arc.visible=false;
@@ -3422,6 +3439,13 @@ function vesperRig(e) {
   const third=belfryHall.reprise;
   const trackSets=[makeTracks(q,2.58),makeTracks(third,3.8)];
   const sealSets=[seals(q,6,4.0,5.25),seals(third,7.0,5.0,6.20)];
+  for(const s of [-1,1]){
+    const x=s*10.08,z=third.z+s*2.7;
+    const ledge=carillonSupport(x,z);
+    const rune=group(stat,x,ledge.y+.036,z);
+    belfryPart(rune,hoop,"verde",0,0,0,1.50,1.50,.65).rotation.x=pi/2;
+    sealSets[1].push({x,z,y:ledge.y});
+  }
   const cue=mesh(world,gem,0xf5bd75,0,0,0,.30,.57,.30,false);
   cue.visible=false;
   // A cool wash keeps distant takeoff and landing points readable.
@@ -3433,10 +3457,84 @@ function vesperRig(e) {
   hex.visible=false;
   const bells=Array.from({length:3},()=>vesperFallingBell(third));
   e.vesper={state:"idle",phase:1,timer:0,span:1,cycle:0,doll,landing,aim,
+    press:carillonPress(),taughtHex:false,
     tracks:trackSets[0],trackSets,sigils:sealSets[0],sealSets,cue,hex,bells,bellFlight:0,
     used:null,target:null,decoy:null,armed:null,spent:false};
   frogForm=makeFrogForm();
 }
+function carillonPress(){
+  const root=group(world),head=group(root), warning=group(root);
+  root.name="Bloodwood ceiling press";
+  const core=group(head);core.position.y=1.26;
+  for(let i=0;i<5;i++){
+    const plank=belfryPart(core,cube,"cooper",0,.215,(i-2)*.69,3.54,.43,.66);
+    plank.rotation.z=.023*sin(i*7.7);
+  }
+  for(const s of [-1,1]){
+    belfryPart(core,cube,"forge",s*1.41,.2,0,.24,.52,3.54);
+    belfryPart(core,cube,"forge",0,.20,s*1.63,3.51,.49,.21);
+    for(let i=-1;i<=1;i++)
+      belfryPart(core,round,"verde",s*1.41,.513,i*1.15,.188,.107,.173);
+  }
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+    const len=1.16+.30*((i+2*j+9)%3)*.5;
+    const fang=belfryPart(core,cone,"fang",i*1.16,-len*.51,j*1.09,.38,len,.36);
+    fang.rotation.set(pi+.032*j,0,.049*i);
+    belfryPart(core,cone,"pall",i*1.16+.025,-len*.464,j*1.09+.040,.185,len*.79,.179).rotation.x=pi;
+  }
+  for(let i=-2;i<=2;i++)
+    belfryPart(core,cone,"fang",i*.66,-.28,1.56,.227,.96,.29).rotation.x=pi-.22;
+  for(let i=-1;i<=1;i++)
+    belfryPart(core,hoop,"verde",i*1.22,.76,0,.69,.78,.75).rotation.y=(i+1)*pi/5;
+  for(const s of [-1,1]){
+    box(warning,0xbf594b,0,.123,s*1.75,3.58,.024,.094,false);
+    box(warning,0xbf594b,s*1.75,.123,0,.094,.024,3.58,false);
+    for(const z of [-1.57,1.57])
+      mesh(warning,gem,0xffb56e,s*1.57,.156,z,.29,.12,.29,false);
+    box(warning,0xb75c50,0,.116,0,.115,.025,2.4,false).rotation.y=s*pi/4;
+  }
+  batch(head);batch(warning);root.visible=false;
+  return {root,head,warning,t:-1,spent:false};
+}
+function carillonPressCast(e){
+  const k=e.vesper.press,q=vesperZone(e);
+  const x=clamp(p.x+clamp(vx*.114,-.64,.64),q.x-q.w*.5+1.79,q.x+q.w*.5-1.79);
+  const z=clamp(p.z+clamp(vz*.114,-.64,.64),q.z-q.d*.5+1.79,q.z+q.d*.5-1.79);
+  k.root.position.set(x,carillonSupport(x,z).y,z);
+  k.root.visible=k.warning.visible=k.head.visible=true;
+  k.head.position.y=10.4;k.t=0;k.spent=false;
+  strikeSound("jack",.59,.23);
+  noiseSweep(131,780,.61,.27);
+}
+function carillonPressStep(e,dt){
+  const k=e.vesper.press;if(k.t<0)return;
+  const before=k.t;k.t+=dt;
+  const t=k.t;
+  if(t<.78){
+    k.head.position.y=10.4;
+    k.warning.scale.y=1+.42*t/.78;
+  } else if(t<1.12){
+    const f=clamp((t-.78)/.34,0,1);
+    k.head.position.y=10.4*(1-f*f);
+    if(before<.78)strikeSound("iron",.69,.30);
+  } else if(t<1.37){
+    k.warning.visible=false;k.head.position.y=0;
+    if(before<1.12){
+      strikeSound("body",.51,.63);noiseSweep(394,55,.29,.31);
+      bossWake(k.root.position,"circle",0x9b5b4b,2.45);
+    }
+  } else k.head.position.y=11.2*clamp((t-1.37)/.41,0,1);
+  // A leap under the shadow is not cover. Hurt only under actual falling teeth,
+  // and at most once per cast. Dashing out is still a valid escape.
+  const h=k.root.position.y+k.head.position.y;
+  if(t>=.98 && t<1.37 && !k.spent &&
+    abs(p.x-k.root.position.x)<1.70 && abs(p.z-k.root.position.z)<1.70 &&
+    p.y+.96>=h-.27 && p.y<h+1.61){
+    k.spent=true;perfect();hurt(3);
+  }
+  if(t>=1.78){k.t=-1;k.root.visible=false;}
+}
+
 function vesperFallingBell(q){
   const root=group(world,0,q.y,0), a=group(root);
   const mark=windMesh(root,"circle",0xdf8653);
@@ -3451,15 +3549,15 @@ function vesperFallingBell(q){
   return {root,a,mark,hit:false,spent:false};
 }
 function vesperBellsStart(e){
-  const v=e.vesper,q=e.q;
+  const v=e.vesper,q=vesperZone(e);
   const x=clamp(p.x+vx*.10,-q.w*.5+2.55,q.w*.5-2.55);
   const z=clamp(p.z+vz*.10,q.z-q.d*.5+2.55,q.z+q.d*.5-2.55);
   const line=v.cycle%2===0;
   for(let i=0;i<v.bells.length;i++){
     const bell=v.bells[i],offset=(i===0?0:i===1?1:-1)*3.40;
     const dx=line?offset:.42*offset,dz=line?.42*offset:offset;
-    bell.root.position.set(clamp(x+dx,-q.w*.5+1.50,q.w*.5-1.50),q.y,
-      clamp(z+dz,q.z-q.d*.5+1.50,q.z+q.d*.5-1.50));
+    const tx=clamp(x+dx,-q.w*.5+1.50,q.w*.5-1.50),tz=clamp(z+dz,q.z-q.d*.5+1.50,q.z+q.d*.5-1.50);
+    bell.root.position.set(tx,carillonSupport(tx,tz).y,tz);
     bell.a.position.y=7;bell.root.visible=bell.mark.visible=true;
     bell.spent=bell.hit=false;
     bell.delay=.76+i*.22;
@@ -3480,20 +3578,26 @@ function vesperBellsStep(e,dt){
       bossWake(root.position,"circle",0xbf7753,1.73);
       strikeSound("bellPlate",.50,.38);
     }
-    if(t>=0 && t<.24 && !bell.hit && p.y<e.q.y+1.18 && gap(root.position)<1.53){
+    if(t>=0 && t<.24 && !bell.hit && abs(p.y-root.position.y)<1.18 && gap(root.position)<1.53){
       bell.hit=true;perfect();hurt(2);
     }
     if(t>.42)root.visible=false;
   }
   if(v.bellFlight>1.67)v.bellFlight=0;
 }
-function vesperHex(e){
-  const v=e.vesper,q=e.q;
-  const x=clamp(p.x+vx*.12,-q.w/2+1.9,q.w/2-1.9);
-  const z=clamp(p.z+vz*.12,q.z-q.d/2+1.9,q.z+q.d/2-1.9);
-  v.hex.position.set(x,q.y+.128,z);
-  v.hex.scale.set(2.22,1,2.22);v.hex.visible=true;
-  vesperShift(v,"hex",v.phase===2?.73:.91);
+function vesperHexFocus(e){
+  const v=e.vesper,q=vesperZone(e);
+  const x=clamp(p.x+vx*.10,q.x-q.w*.5+1.05,q.x+q.w*.5-1.05);
+  const z=clamp(p.z+vz*.10,q.z-q.d*.5+1.05,q.z+q.d*.5-1.05);
+  const deck=v.phase===2?carillonSupport(x,z):e.q;
+  v.hex.position.set(x,deck.y+.142,z);
+}
+function vesperHex(e,intro=false){
+  const v=e.vesper;
+  vesperHexFocus(e);
+  v.hex.scale.set(2.62,1,2.62);v.hex.visible=true;
+  v.hexIntro=intro;
+  vesperShift(v,"hex",intro?.88:v.phase===2?.90:1.04);
   noiseSweep(850,1880,.56,.27);
 }
 function vesperRaise(e){
@@ -3514,7 +3618,7 @@ function vesperLiftStep(dt){
   if(!lift?.rising || lift.open)return;
   lift.progress=min(1,lift.progress+dt/1.26);
   const t=lift.progress;
-  lift.a.position.y=7.65*t*t*(3-2*t);
+  lift.a.position.y=11.4*t*t*(3-2*t);
   // Keep the entire opening blocked until the hanging teeth clear a jump.
   if(t===1){lift.open=true;lift.block.top=lift.block.y=-20;}
 }
@@ -3526,6 +3630,7 @@ function vesperDark(v) {
   v.aim.visible=v.landing.visible=v.cue.visible=v.hex.visible=false;
   for(const h of v.trackSets.flat()){h.warning.visible=h.rack.visible=false;h.rack.position.y=-.19;}
   for(const bell of v.bells)bell.root.visible=false;
+  v.press.t=-1;v.press.root.visible=false;
   v.armed=null;v.bellFlight=0;
 }
 function vesperCleanup(e,dead=false) {
@@ -3537,7 +3642,7 @@ function vesperCleanup(e,dead=false) {
   if(dead){
     clearFrog();
     for(const mark of [v.aim,v.landing,v.hex,...v.bells.map(b=>b.mark)])mark.material.dispose();
-    for(const o of [v.aim,v.landing,v.hex,v.cue,...v.bells.map(b=>b.root),
+    for(const o of [v.aim,v.landing,v.hex,v.cue,v.press.root,...v.bells.map(b=>b.root),
       ...v.trackSets.flat().flatMap(h=>[h.rack,h.warning])]){
       o.traverse(child=>{if(child.isInstancedMesh)child.dispose();});
       world.remove(o);
@@ -3549,7 +3654,7 @@ function vesperAim(e,span) {
   const x=p.x-b.x+clamp(vx*.15,-.88,.88),z=p.z-b.z+clamp(vz*.15,-.88,.88);
   v.yaw=Math.atan2(x,z);
   e.a.rotation.y=v.yaw;
-  v.pitch=clamp((p.y+.93-b.y-1.11)/max(1.5,hypot(x,z)),-.26,.24);
+  v.pitch=clamp((p.y+.93-b.y-1.11)/max(1.5,hypot(x,z)),-.39,.51);
   v.aim.position.set(b.x,e.q.y+.123,b.z);
   v.aim.rotation.y=v.yaw;
   v.aim.scale.set(.38,1,clamp(hypot(x,z)+3,4,12.7));
@@ -3585,10 +3690,10 @@ function vesperLeap(e) {
   }
   v.target=v.used=dst??v.sigils.at(-1);
   v.decoy=null;
-  v.fromX=b.x;v.fromZ=b.z;
-  v.landing.position.set(v.target.x,e.q.y+.115,v.target.z);
+  v.fromX=b.x;v.fromY=b.y;v.fromZ=b.z;
+  v.landing.position.set(v.target.x,(v.target.y??e.q.y)+.115,v.target.z);
   v.landing.visible=true;
-  vesperShift(v,"leap",v.phase===2?.73:.83);
+  vesperShift(v,"leap",v.phase===2?.59:.70);
   strikeSound("iron",.61,.26);
 }
 function vesperArm(e,echo=false) {
@@ -3611,6 +3716,21 @@ function vesperTrapHit(e) {
   v.spent=true;
   perfect();hurt(2);
 }
+function vesperDodge(e){
+  const v=e.vesper,b=e.a.position,q=e.q;
+  const angle=Math.atan2(p.x-b.x,p.z-b.z);
+  const s=v.cycle%2?1:-1;
+  let x=clamp(b.x+cos(angle)*s*3.65,-q.w*.5+1.06,q.w*.5-1.06);
+  let z=clamp(b.z-sin(angle)*s*3.65,q.z-q.d*.5+1.06,q.z+q.d*.5-1.06);
+  if(hypot(x-b.x,z-b.z)<1.4){
+    x=clamp(b.x-cos(angle)*s*3.65,-q.w*.5+1.06,q.w*.5-1.06);
+    z=clamp(b.z+sin(angle)*s*3.65,q.z-q.d*.5+1.06,q.z+q.d*.5-1.06);
+  }
+  v.fromX=b.x;v.fromY=b.y;v.fromZ=b.z;
+  v.slip={x,y:q.y,z};
+  vesperShift(v,"dodge",v.phase===2?.26:.32);
+  strikeSound("iron",1.16,.22);
+}
 function vesperStep(e,dt) {
   const {q,a,vesper:v}=e,b=a.position;
   if(v.state==="curtain"){
@@ -3627,12 +3747,12 @@ function vesperStep(e,dt) {
   }
   if(v.state==="awaitReprise"){
     vesperDollPose(e,0,0,.2,0);
-    if(!inside(q,p.x,p.z,-.37))return;
+    if(!inside(vesperZone(e),p.x,p.z,-.37))return;
     e.hp=e.total=49;
     vesperShift(v,"entry",.94);
     strikeSound("bellPlate",.39,.50);
   }
-  if(!inside(q,p.x,p.z,.12)||p.y<q.y-1.8){
+  if(!inside(vesperZone(e),p.x,p.z,.12)||p.y<q.y-1.8){
     if(v.state!=="idle"){
       vesperCleanup(e);
       b.set(q.x,q.y,e.homeZ);
@@ -3642,9 +3762,10 @@ function vesperStep(e,dt) {
     vesperDollPose(e,0,0,.15,0);
     return;
   }
-  vesperBellsStep(e,dt);
+  vesperBellsStep(e,dt);carillonPressStep(e,dt);
   if(v.state==="idle"){
-    vesperShift(v,"entry",.86);
+    if(!v.taughtHex){vesperHex(e,true);return;}
+    vesperShift(v,"entry",.78);
     strikeSound("bellPlate",.51,.29);
   }
   v.timer-=dt;
@@ -3658,10 +3779,18 @@ function vesperStep(e,dt) {
     if(v.timer<=0){vesperVolley(e);vesperShift(v,"gloat",v.phase===2?.39:.55);}
   } else if(v.state==="hex"){
     reach=.64+(1-t)*.31;spread=.53;
+    if(v.hexIntro || t<.51)vesperHexFocus(e);
+    const r=2.62+(t>.51?.11:0);
+    v.hex.scale.set(r,1,r);
     if(v.timer<=0){
-      if(gap(v.hex.position)<2.06 && p.y<q.y+.92)vesperHexPlayer();
-      bossWake(v.hex.position,"circle",0xa36eca,2.28);
-      v.hex.visible=false;vesperLeap(e);
+      if(v.hexIntro || (gap(v.hex.position)<2.46 && abs(p.y-v.hex.position.y)<1.19))
+        vesperHexPlayer(v.hexIntro);
+      bossWake(v.hex.position,"circle",0xa36eca,2.62);
+      v.hex.visible=false;
+      if(v.hexIntro){
+        v.taughtHex=v.usesHex=true;
+        vesperShift(v,"entry",1.24);
+      } else vesperLeap(e);
     }
   } else if(v.state==="gloat"){
     spread=.64+.17*sin(t*pi);
@@ -3673,7 +3802,7 @@ function vesperStep(e,dt) {
         // The near seal flashes once. The true seal stays lit for the whole leap.
         v.decoy=v.sigils.reduce((best,k)=>k!==v.used &&
           (!best || hypot(k.x-p.x,k.z-p.z)<hypot(best.x-p.x,best.z-p.z))?k:best,null);
-        v.landing.position.set(v.decoy.x,q.y+.115,v.decoy.z);
+        v.landing.position.set(v.decoy.x,(v.decoy.y??q.y)+.115,v.decoy.z);
         v.landing.visible=true;
         vesperShift(v,"feint",.30);
         strikeSound("bellPlate",1.14,.19);
@@ -3685,15 +3814,19 @@ function vesperStep(e,dt) {
     if(v.timer<=0)vesperLeap(e);
   } else if(v.state==="leap"){
     const f=t*t*(3-2*t);
-    b.set(v.fromX+(v.target.x-v.fromX)*f,q.y+(v.phase===2?4.06:3.55)*sin(t*pi),v.fromZ+(v.target.z-v.fromZ)*f);
+    const endY=v.target.y??q.y;
+    b.set(v.fromX+(v.target.x-v.fromX)*f,v.fromY+(endY-v.fromY)*f+(v.phase===2?4.83:4.04)*sin(t*pi),v.fromZ+(v.target.z-v.fromZ)*f);
     a.rotation.y=Math.atan2(p.x-b.x,p.z-b.z);
     crouch=.52*sin(pi*t);spread=.95*sin(pi*t);
     if(v.timer<=0){
-      b.set(v.target.x,q.y,v.target.z);
+      b.set(v.target.x,endY,v.target.z);
       v.landing.visible=false;
       v.cycle++;
       vesperArm(e);
-      if(v.phase===2)vesperBellsStart(e);
+      if(v.phase===2){
+        if(v.cycle%2===1)carillonPressCast(e);
+        else vesperBellsStart(e);
+      }
     }
   } else if(v.state==="arm" || v.state==="echo"){
     const h=v.armed;
@@ -3722,7 +3855,16 @@ function vesperStep(e,dt) {
   } else if(v.state==="open"){
     crouch=.86;
     a.rotation.y=Math.atan2(p.x-b.x,p.z-b.z);
-    if(v.timer<=0)vesperAim(e,v.phase===2?.51:e.hp<e.total*.5?.53:.63);
+    if(v.timer<=0){
+      if(gap(b)<5.4)vesperDodge(e);
+      else vesperAim(e,v.phase===2?.51:.63);
+    }
+  } else if(v.state==="dodge"){
+    const f=1-(1-t)**3;
+    b.set(v.fromX+(v.slip.x-v.fromX)*f,
+      v.fromY+(v.slip.y-v.fromY)*f+1.34*sin(t*pi),v.fromZ+(v.slip.z-v.fromZ)*f);
+    spread=.78;crouch=.40;
+    if(v.timer<=0)vesperAim(e,v.phase===2?.53:.62);
   }
   v.cue.visible=v.state==="open";
   if(v.cue.visible){
@@ -9569,15 +9711,125 @@ function belfryGateway(z, x, half, span, name) {
   return g;
 }
 
+// Fixed pigments: the illusion comes from geometry and inlay, not flashing.
+const carillonPaints=new Map();
+function carillonPaint(kind){
+  if(carillonPaints.has(kind))return carillonPaints.get(kind);
+  const n=kind==="ledge"?32:128, px=new Uint8Array(n*n*4);
+  const line=(u,v,x,y,xx,yy)=>{
+    const a=xx-x,b=yy-y,t=clamp(((u-x)*a+(v-y)*b)/(a*a+b*b),0,1);
+    return hypot(u-x-t*a,v-y-t*b);
+  };
+  for(let y=0,i=0;y<n;y++)for(let x=0;x<n;x++,i+=4){
+    const u=(x+.5)/n,v=(y+.5)/n,xx=u-.5,yy=v-.5;
+    const grit=((Math.imul(x+41,116219089)^Math.imul(y+71,273167071))>>>24)/255;
+    const age=.5+.24*sin(u*38+sin(v*18)*2.1)+.24*cos(v*22+u*58);
+    let light=false;
+    if(kind==="boltstone"){
+      const d=min(line(u,v,.13,.85,.82,.85),line(u,v,.82,.85,.26,.49),
+        line(u,v,.26,.49,.59,.49),line(u,v,.59,.49,.17,.13),line(u,v,.17,.13,.86,.13));
+      light=d<.038 || ((d>.061&&d<.076) && age>.31);
+      if(u<.045||u>.955)light=(y>>3)%2===0;
+    } else if(kind==="spiral"){
+      const r=hypot(xx,yy),th=Math.atan2(yy,xx);
+      light=r<.47 && cos(th*3+r*61+sin(th*3)*.52)>.12;
+      if(r>.449&&r<.463)light=true;
+    } else {
+      light=(abs(v-.19)<.063 || abs(v-.72)<.045) && (x%14!==0);
+    }
+    const mortar=(x%8===0&&age<.52)||(y%16===0&&grit<.74);
+    const tone=light?126+40*age+25*grit:23+22*age+14*grit;
+    px[i]=tone*(mortar?.66:1);
+    px[i+1]=tone*(mortar?.65:.966);
+    px[i+2]=tone*(mortar?.66:.917);
+    px[i+3]=255;
+  }
+  const map=new T.DataTexture(px,n,n);
+  map.colorSpace=T.SRGBColorSpace;map.magFilter=T.NearestFilter;map.minFilter=T.LinearMipmapLinearFilter;
+  map.generateMipmaps=map.needsUpdate=true;
+  const mat=new T.MeshLambertMaterial({map,flatShading:true});
+  mat.onBeforeCompile=radialFog;
+  mat.userData.pixels=px;mat.userData.patina=true;mat.userData.carillon=kind;
+  carillonPaints.set(kind,mat);
+  return mat;
+}
+const carillonPlane=new T.PlaneGeometry(1,1).rotateX(-pi/2);
+function carillonInlay(parent,geo,kind,x,y,z,w,h,d){
+  const m=new T.Mesh(geo,carillonPaint(kind));
+  m.position.set(x,y,z);m.scale.set(w,h,d);parent.add(m);return m;
+}
+function carillonDeck(name,x,y,z,w,d,surface){
+  const q=belfryDeck(name,x,y,z,w,d,nightstone);
+  q.carillonTier=true;
+  // No stacked walkable surfaces: each tier has its own real tread and riser.
+  q.a.clear();
+  box(q.a,nightstone,0,-.254,0,w,.51,d);
+  belfryPart(q.a,cube,"granite",0,-1.37,0,w-.018,1.82,d-.018);
+  carillonInlay(q.a,carillonPlane,surface,0,.027,0,w,1,d);
+  if(abs(x)<.05){
+    belfryPart(q.a,cube,"porcelain",0,-.116,d*.5+.011,w-.12,.12,.058);
+    belfryPart(q.a,cube,"forge",0,-.392,d*.5+.011,w-.045,.119,.047);
+  } else {
+    const facing=-Math.sign(x)*(w*.5+.012);
+    belfryPart(q.a,cube,"porcelain",facing,-.114,0,.053,.141,d-.12);
+    belfryPart(q.a,cube,"forge",facing,-.392,0,.047,.119,d-.045);
+  }
+  return q;
+}
+function carillonBasin(h,stage,passage){
+  const front=carillonDeck("Carillon lip",0,0,passage-1.6,27.0,3.2,"ledge");
+  const middle=carillonDeck("Carillon first descent",0,-.90,passage-4.25,23.6,2.1,"ledge");
+  const low=carillonDeck("Carillon second descent",0,-1.80,passage-6.40,20.9,2.2,"ledge");
+  const basin=carillonDeck("The Broken Carillon",0,-2.70,passage-19.0,18.3,23.0,"boltstone");
+  const slabs=[front,middle,low,basin];
+  for(let i=1;i<slabs.length;i++)belfryLink(slabs[i-1],slabs[i]);
+  belfryLink(stage,front);
+  // Side tiers run lower as they approach the centre. Staggered widths
+  // look like theatre balconies folded down into a tomb.
+  const sides=[];
+  for(const s of [-1,1]){
+    const inner=carillonDeck("Inner ambulatory",s*10.08,-1.80,basin.z,1.86,23.0,"ledge");
+    const outer=carillonDeck("Blind balcony",s*12.01,-.90,basin.z+.55,2.0,24.10,"ledge");
+    belfryLink(low,inner);belfryLink(middle,outer);
+    belfryLink(basin,inner);belfryLink(inner,outer);
+    slabs.push(inner,outer);sides.push(outer);
+    // Outer retaining walls taper with the steps; they never cross the camera's path.
+    const wall=group(stat,s*13.46,0,basin.z);
+    belfryPart(wall,cube,"granite",0,1.94,0,.94,5.95,24.1);
+    wharfBarrier(s*13.46,basin.z,.94,24.1,4.92);
+    for(const z of [-8,-1.2,5.9]){
+      const plaque=carillonInlay(wall,cube,"spiral",-s*.49,1.91,z,.115,3.43,3.62);
+      plaque.rotation.x=s*.051;
+    }
+  }
+  const back=group(stat,0,0,basin.z-basin.d*.5-.40);
+  belfryPart(back,cube,"granite",0,2.1,0,27,9.25,1.08);
+  for(const x of [-5.55,5.55]){
+    const disc=carillonInlay(back,cube,"spiral",x,2.45,.62,5.46,5.63,.19);
+    disc.rotation.z=x>0?.25:-.23;
+    const rim=belfryPart(back,hoop,"forge",x,2.45,.75,5.61,5.77,.67);
+    rim.rotation.z=disc.rotation.z;
+  }
+  h.basin={front,middle,low,pads:slabs,sides,zone:{x:0,y:basin.y,z:passage-15.06,w:27.2,d:30.3}};
+  return basin;
+}
+function carillonSupport(x,z){
+  const pads=belfryHall?.basin?.pads;
+  return pads?.find(q=>inside(q,x,z,.025)) ?? belfryHall?.reprise;
+}
+function vesperZone(e){
+  return e.q===belfryHall?.reprise ? belfryHall.basin.zone : e.q;
+}
+
 function vesperRooms(h,vestibule,edge) {
   const stage=belfryDeck("Vesper’s Showroom",0,0,edge-10,22,20,shrineStone);
   const passage=stage.z-stage.d*.5;
-  const reprise=belfryDeck("The Broken Carillon",0,0,passage-14,27,28,nightstone);
-  stage.save=true;reprise.save=true;
-  belfryLink(vestibule,stage);belfryLink(stage,reprise);
-  belfryMasonry(stage);belfryMasonry(reprise);
+  const reprise=carillonBasin(h,stage,passage);
+  stage.save=true;reprise.save=true;h.basin.front.save=true;
+  belfryLink(vestibule,stage);
+  belfryMasonry(stage);
   h.stage=stage;h.reprise=h.end=reprise;
-  const gate=belfryGateway(passage,0,3.8,reprise.w+1.4,"Carillon wall arch");
+  const gate=belfryGateway(passage,0,3.8,h.basin.zone.w+1.4,"Carillon wall arch");
   const block=wharfBarrier(0,passage,7.60,.79,7.4),a=group(world,0,0,passage);
   a.name="Rising Carillon wall";
   for(let i=0;i<5;i++)
@@ -9608,7 +9860,7 @@ function vesperRooms(h,vestibule,edge) {
       belfryPart(stand,cube,"pall",0,3.17,-.37,.90,2.11,.12);
     }
     for(let i=0;i<3;i++){
-      const g=group(stat,side*(reprise.w*.5-.99),0,reprise.z+8.0-i*7.9);
+      const g=group(stat,side*12.56,-.88,reprise.z+8.0-i*7.9);
       g.rotation.y=side*pi*.5;
       box(g,nightstone,0,.39,0,2.79,.78,1.90);
       for(const s of [-1,1]){
@@ -9622,15 +9874,8 @@ function vesperRooms(h,vestibule,edge) {
       for(let j=0;j<3;j++)
         belfryPart(g,cube,"forge",(j-1)*.48,6.35,0,.10,2.79,.15);
     }
-    lightPool(side*6.6,2.75,reprise.z+5.1,side<0?0xc99f8b:0xab84ae,16.9,12.4);
-    lightPool(side*5.4,2.48,reprise.z-6.1,side<0?0xa998bc:0xd9a171,16.0,12.4);
-  }
-  const dial=group(stat,0,.068,reprise.z);
-  for(const d of [5.52,4.85,1.4])
-    belfryPart(dial,hoop,d===4.85?"pall":"verde",0,0,0,d,d,.54).rotation.x=pi/2;
-  for(let i=0;i<12;i++){
-    const t=i*pi/6;
-    belfryPart(dial,gem,i%3?"forge":"verde",sin(t)*2.87,.016,cos(t)*2.87,.12,.038,.34).rotation.y=t;
+    lightPool(side*6.6,.6,reprise.z+5.1,side<0?0xc1bdce:0xaf9eae,17.4,12.8);
+    lightPool(side*5.4,.32,reprise.z-6.1,side<0?0xaeb6c5:0xb898a1,17.2,12.8);
   }
   for(const x of [-7.3,7.3])
     pickup(reprise,"heal",x,8.35).reserveAtFull=true;
@@ -9984,7 +10229,7 @@ function showWarden() {
     return;
   }
   if(e.vesper){
-    e.seal.visible=!inside(e.q,p.x,p.z,.12);
+    e.seal.visible=!inside(vesperZone(e),p.x,p.z,.12);
     if(!e.seal.visible){tag.hidden=true;return;}
   }
   const b = e.a.position,
@@ -10432,7 +10677,7 @@ function dangers(dt) {
     if (
       blocks.some((w) => (w.seal || b.y < w.y) && inside(w, b.x, b.z, 0)) ||
       platforms.some((q) => q.y > b.y && inside(q, b.x, b.z, 0)) ||
-      (m.source.vesper && !inside(m.source.q,b.x,b.z,.34))
+      (m.source.vesper && !inside(vesperZone(m.source),b.x,b.z,.34))
     )
       m.life = 0;
     else if (gap(b) < 0.76 && abs(p.y + 0.92 - b.y) < 1) {
@@ -11041,11 +11286,11 @@ const calmCamera=typeof matchMedia==="function" && matchMedia("(prefers-reduced-
 const vesperShot={stage:0,crane:0,x:0};
 function vesperFraming() {
   const e=level===3 && enemies.find(e=>e.vesper);
-  const v=e && inside(e.q,p.x,p.z,.15) && e.vesper;
+  const v=e && inside(vesperZone(e),p.x,p.z,.15) && e.vesper;
   const show=!!v;
   const sweeping=show && (v.state==="arm" || v.state==="echo" || v.state==="snap");
-  vesperShot.stage=show?1:0;
-  vesperShot.crane=show?(sweeping?1:v.state==="curtain"?.82:v.state==="leap"?.58:v.state==="hex"?.42:0):0;
+  vesperShot.stage=show?(v.phase===2?1.52:1):0;
+  vesperShot.crane=show?(sweeping?1:v.state==="curtain"?.82:v.state==="leap"?.74:v.state==="hex"?.50:v.press.t>=0?.91:v.phase===2?.43:0):0;
   vesperShot.x=sweeping && v.armed.axis==="x"?clamp((v.armed.x-p.x)*.18,-.92,.92)
     : show && (v.state==="leap" || v.state==="open") ? clamp(((v.target?.x??p.x)-p.x)*.14,-1.15,1.15) : 0;
   if(calmCamera){vesperShot.crane=0;vesperShot.x=0;}
@@ -11148,7 +11393,7 @@ function follow() {
   const r = touch ? 0.12 : 1;
   // Pitch down only below the recovery decks, where the departing lip
   // would otherwise hide the splash behind the player.
-  const sink = clamp((-1.65 - p.y) / 1.85, 0, 1);
+  const sink = clamp(((belfryHall?.basin && inside(belfryHall.basin.zone,p.x,p.z,.15)?-3.85:-1.65) - p.y) / 1.85, 0, 1);
   camera.position.set(
     x,
     camY + d * (0.72 + v.crane*.16 - v.wall*.185 - v.eclipse*.102 - v.trapHall*.064 + sink * 0.21 + (needleMouth && p.z < needleMouth.z ? 0.095 : 0)),
@@ -11972,10 +12217,10 @@ function illumination(n) {
   const size = [3, 6, 9].includes(n) ? 18 : 14;
   if(n===3 && belfryHall)
     for(const s of [-1,1]){
-      belfryPart(stat,cube,"granite",s*(goal.w*.5+.35),3.03,goal.z,.91,6.09,goal.d);
+      if(!belfryHall.basin)belfryPart(stat,cube,"granite",s*(goal.w*.5+.35),3.03,goal.z,.91,6.09,goal.d);
       belfryPart(stat,cube,"granite",s*4.83,3.15,goal.z-goal.d*.5-.48,9.52,6.33,.82);
     }
-  if(n!==10)box(stat, horizons[n], 0, size * 0.38, far + 0.36, size, size, 0.09);
+  if(n!==10 && !belfryHall?.basin)box(stat, horizons[n], 0, size * 0.38, far + 0.36, size, size, 0.09);
   for (let side of [-1, 1]) {
     if(n!==10)box(stat, crest, side * (size / 2 + 0.92), 4, far + 0.59, 1.65, 7, 0.14);
     haze(side * 2, 1.75, door.position.z, 0xff7c23, 4);
@@ -12780,7 +13025,7 @@ function decorateRoom() {
     candles(s * 4.36, 0, -2.62, 0.92);
     if (districts[level] === 0) {
       prop("rubble_half", s * 7.58, -1.49, -1.42, 0.95, s * 0.43);
-      pane(s * 4.72, 0.34, goal.z - goal.d / 2 + 0.3, 3.17, 5.47);
+      if(!belfryHall?.basin)pane(s * 4.72, 0.34, goal.z - goal.d / 2 + 0.3, 3.17, 5.47);
     } else if (districts[level] === 1) {
       prop("barrel_small_stack", x + s * 0.74, -0.54, -2.26, 1.09, s * 0.31);
       prop("box_stacked", s * 8, -1.54, -1.15, 0.87);
@@ -15416,7 +15661,7 @@ function display() {
   } else {
     follow();
     let e = enemies.find((v) => v.boss);
-    $("boss").hidden = !e || !inside(e.vesper?e.q:goal, p.x, p.z, 0.25);
+    $("boss").hidden = !e || !inside(e.vesper?vesperZone(e):goal, p.x, p.z, 0.25);
     $("boss").dataset.frog = frog?"yes":"no";
 
     if (!$("boss").hidden) {
@@ -15452,11 +15697,12 @@ function display() {
             ? "Ash the Unbound • " + (e.ash === "windup" ? e.sweep ? "Sweep · Back off" : "Thrust · Dodge sideways" :
               e.ash === "recover" ? "Flank now" : "Shielded · Strike his back")
             : e.vesper ? frog ? "FROG · Move + Jump · "+frogTime.toFixed(1)+"s"
-            : (e.vesper.phase===2?"Carillon • ":"Vesper • ") + ({
+            : (e.vesper.phase===2?"Carillon • ":"Vesper • ") +
+              (e.vesper.press.t>=.19 && e.vesper.press.t<1.15?"Get out of the square":({
               aim:"Parry the bolt",leap:"Watch the landing",arm:"Jump the lit track",
-              echo:"Second track!",snap:"Clear the spikes",open:"Strike now",
-              hex:"Hex · Leave the circle",curtain:"Follow her",awaitReprise:"Enter the Carillon"
-            }[e.vesper.state] || "Bell Thief")
+              echo:"Second track!",snap:"Clear the spikes",open:"Strike now",dodge:"Watch her feet",
+              hex:e.vesper.hexIntro?"Opening hex":"Hex · Leave the circle",curtain:"Follow her",awaitReprise:"Enter the Carillon"
+            }[e.vesper.state] || "Bell Thief"))
             : e.maul ? "The Brine Maul" + (coreOpen ? " • Fish exposed" :
               e.maul.state==="rebound" ? " • Second strike" : "") :
               fights[e.boss - 1] +

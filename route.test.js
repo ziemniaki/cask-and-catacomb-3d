@@ -201,6 +201,14 @@ function duelVesper(e) {
       joyX=tx;joyZ=gate.open?(p.z>gate.z+3&&abs(p.x)>2.6?-.45:-1):0;
       step(.01);continue;
     }
+    const press=v.press;
+    if(press.t>=0 && press.t<1.37 &&
+      abs(p.x-press.root.position.x)<2.13 && abs(p.z-press.root.position.z)<2.13){
+      const ax=p.x-press.root.position.x,az=p.z-press.root.position.z;
+      joyX=abs(ax)>abs(az)?(Math.sign(ax)||1):0;
+      joyZ=joyX?0:(Math.sign(az)||1);
+      step(.01);continue;
+    }
     const bell=v.bells.find(bell=>bell.root.visible && gap(bell.root.position)<2.06 &&
       v.bellFlight>bell.delay-.49 && v.bellFlight<bell.delay+.23);
     if(bell){
@@ -1908,11 +1916,19 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   start();load(3);
   const e=enemies.find(e=>e.vesper),v=e.vesper,q=e.q;
   check(v.tracks.length===4 && locked() && q===belfryHall.stage && v.state==="idle" &&
-    goal===belfryHall.reprise && goal.w*goal.d+q.w*q.d>1100 &&
+    goal===belfryHall.reprise && belfryHall.basin.pads.length===8 && goal.y===-2.70 &&
     solidAt(0,belfryHall.lift.z) && v.doll.spring.geometry===dollCurl);
   floor=q;p.set(0,q.y,q.z+2.55);vx=vz=0;health=12;immune=dash=0;resetView();follow();
   const lowCam=camera.position.y;
-  duelStep(e,.04);duelStep(e,.86);
+  duelStep(e,.04);
+  check(v.state==="hex" && v.hexIntro && v.hex.visible);
+  // Even dash invulnerability, jumping and attacking at the opening cannot
+  // skip the one introductory transformation.
+  action("dash");p.y=2.3;immune=4;
+  duelStep(e,v.timer+.012);
+  check(v.taughtHex && frogTime===2.65 && v.state==="entry" && dash===0);
+  clearFrog();p.y=q.y;immune=0;
+  duelStep(e,v.timer+.01);
   check(v.state==="aim" && v.aim.visible && !missiles.some(m=>m.source===e));
   duelStep(e,v.timer+.012);
   const trio=missiles.filter(m=>m.source===e);
@@ -1925,9 +1941,10 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   for(let i=0;i<60 && echoes.includes(center);i++)dangers(.01);
   check(e.hp===e.total-7 && !echoes.includes(center));
   attack=0;pending=null;
+  v.usesHex=false;
   duelStep(e,v.timer+.014);
   check(v.state==="hex" && v.hex.visible && !frogTime);
-  p.y=1.30;
+  p.y=1.55;
   duelStep(e,v.timer+.014);
   check(!frogTime && v.state==="leap" && v.landing.visible);
   p.y=0;
@@ -1956,7 +1973,10 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   p.set(0,q.y,q.z);
   duelStep(e,v.timer+.01);duelStep(e,.54);
   check(v.state==="open" && !v.tracks.some(h=>h.warning.visible||h.rack.visible) && v.cue.visible);
-  duelStep(e,v.timer+.01);duelStep(e,v.timer+.01);duelStep(e,v.timer+.01);
+  p.set(0,q.y,q.z);
+  duelStep(e,v.timer+.01);
+  if(v.state==="dodge")duelStep(e,v.timer+.01);
+  duelStep(e,v.timer+.01);duelStep(e,v.timer+.01);
   check(v.state==="feint" && v.decoy && v.landing.visible);
   const fake=v.decoy;
   duelStep(e,v.timer+.01);
@@ -1972,13 +1992,13 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   vesperLiftStep(.49);check(lift.a.position.y>1 && solidAt(0,lift.z));
   vesperLiftStep(.84);check(lift.open && !solidAt(0,lift.z));
   duelStep(e,1.66);check(v.state==="awaitReprise" && e.q===goal);
-  p.set(0,0,goal.z+8);floor=goal;duelStep(e,.02);
+  p.set(0,goal.y,goal.z+8);floor=goal;duelStep(e,.02);
   check(e.hp===49 && v.state==="entry" && v.tracks===v.trackSets[1] && locked());
   duelStep(e,v.timer+.01);duelStep(e,v.timer+.01);
   check(missiles.filter(m=>m.source===e).length===5);
   duelStep(e,v.timer+.01);
   check(v.state==="hex");
-  p.copy(v.hex.position);p.y=0;immune=dash=0;
+  p.copy(v.hex.position);p.y=goal.y;immune=dash=0;
   duelStep(e,v.timer+.01);
   check(frogTime===2.65 && v.state==="leap");
   action("dash");action("heavy");action("hit");slash();
@@ -1986,9 +2006,17 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   display();check(frogForm.visible && !hero.a.visible);
   hitStop=0;grace=.115;
   joyX=1;action("jump");step(.01);joyX=0;
-  check(frogTime>0 && p.y>0 && vx>0 && attack<=0);
+  check(frogTime>0 && p.y>goal.y && vx>0 && attack<=0);
   clearFrog();check(!frogForm.visible && hero.a.visible);
   duelStep(e,v.timer+.01);
+  check(v.press.t===0 && v.press.root.visible && v.press.warning.visible);
+  const press=v.press;
+  p.copy(press.root.position);p.y+=.21;immune=dash=0;health=12;
+  carillonPressStep(e,.72);check(!press.spent && health===12);
+  carillonPressStep(e,.42);check(press.spent && health===9);
+  immune=0;carillonPressStep(e,.05);check(health===9);
+  carillonPressStep(e,.65);check(press.t<0 && !press.root.visible);
+  vesperBellsStart(e);
   check(v.bellFlight>0 && v.bells.every(bell=>bell.root.visible && bell.mark.visible));
   const drop=v.bells[0];
   p.copy(drop.root.position);immune=dash=0;health=12;
@@ -1996,10 +2024,12 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   check(drop.hit && health===10);
   vesperBellsStep(e,1);
   check(!v.bellFlight && v.bells.every(bell=>!bell.root.visible));
-  p.copy(b);p.z+=1.02;floor=goal;
+  const shelf=carillonSupport(10.08,goal.z);
+  b.set(shelf.x,shelf.y,shelf.z);
+  p.copy(b);p.z+=1.02;floor=shelf;
   vesperShift(v,"open",2);e.hp=4;
   contact({hit:new Set(),radial:true},p,b);
-  check(!enemies.includes(e) && locked() && loot.some(l=>l.kind==="gift" && l.q===goal) &&
+  check(!enemies.includes(e) && locked() && loot.some(l=>l.kind==="gift" && l.q===shelf) &&
     !v.aim.parent && !v.landing.parent && v.trackSets.flat().every(h=>!h.rack.parent));
   console.log("Vesper: parry return, spring leap, frog controls, lift collision, both phases and relic passed");
 
@@ -2012,7 +2042,10 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   const h=belfryHall, [entry,choir,rest,jaws,stones,procession,threshold]=h.main;
   check(h.edge-goal.z>116 && h.blades.length===13 && h.shutters.length===3 && h.rocks.length===3);
   check(h.blades.some(b=>b.z>-6) && belfrySlabs.filter(t=>!t.parent).length===7 && belfrySlabs.filter(t=>t.parent).length===2);
-  check(goal===h.end && threshold.links.includes(h.stage) && h.stage.links.includes(goal) && goal.save && locked());
+  check(goal===h.end && threshold.links.includes(h.stage) && h.stage.links.includes(h.basin.front) &&
+    h.basin.low.links.includes(goal) && goal.save && locked());
+  check(h.basin.front.y===0 && h.basin.middle.y===-.90 && h.basin.low.y===-1.8 &&
+    h.basin.sides.every(q=>q.y>goal.y) && h.basin.zone.w>goal.w);
   check(h.blades.filter(blade=>blade.q===entry).length===2 &&
     h.blades.some(blade=>blade.q===stones) &&
     h.blades.some(blade=>abs(blade.q.z+4+10.5*tile)<.05));
