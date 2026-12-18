@@ -5924,7 +5924,7 @@ function load(n) {
       for (let i = 0; i < 4; i++)
         cyl(stat, ink, s * 4.52, 1.25, -3.6 + i * 0.39, 0.112, 2.52);
       cask(stat, s * tastingX, tastingZ);
-      cask(stat, s * 10.74, 2.4);
+      cask(stat, s * 10.74, s > 0 ? -1.54 : 2.4);
       lamp(stat, s * 3.9, -4.13);
     }
     for (const companion of tavernCats) cat(companion);
@@ -6876,6 +6876,78 @@ function footPier(x, z, top) {
   keepClear(x, z, 1.38, 1.38, top);
   fixtures.at(-1).pier = true;
 }
+// Two small vertical detours off the existing cats-and-gate axis. Both are
+// optional; their decks join the same navigation and collision as the hall.
+function tavernWings(home) {
+  const loft = platform(-10.2, 2.7, -10.6, 4.2, 4.8, "wood");
+  loft.hubRoom = "Ledger Loft";
+  box(stat, 0x343032, -10.2, 4.23, -12.86, 4.18, 3.06, 0.27);
+  pane(-10.2, 3.12, -12.64, 2.68, 2.53);
+  prop("shelf_large", -11.58, 3.35, -11.47, 0.82, pi / 2);
+  prop("shelf_large", -11.58, 4.0, -11.47, 0.82, pi / 2);
+  prop("chest_gold", -9.98, 2.7, -12.0, 0.76);
+  prop("chair", -11.2, 2.7, -10.47, 0.68, pi / 2);
+  prop("bottle_C_brown", -11.43, 3.78, -11.52, 0.55);
+  candles(-10.9, 3.6, -12.51, 0.65);
+  lightPool(-10.95, 4.14, -11.74, 0xef9f66, 12, 6);
+  keepClear(-9.98, -12.0, 1.15, 0.75, 3.54);
+  keepClear(-10.2, -12.86, 4.18, 0.27, 5.76);
+  for (const x of [-11.9, -10.8, -9.7, -8.6])
+    cyl(stat, ink, x, 3.02, -8.28, 0.105, 0.65);
+  box(stat, oak, -10.2, 3.34, -8.28, 4.04, 0.105, 0.14);
+  if (!home) {
+    pickup(loft, "coin", .65, .25);
+    pickup(loft, "coin", 0, -.48);
+    place(loft.x, loft.y, loft.z, 1.42,
+      "The Ledger Loft · Three mugs are paid for. A fourth entry reads: one wall, fresh mortar.");
+  }
+
+  const steps = [
+    platform(13.15, -0.44, 1.78, 2.3, 3.35, "wood"),
+    platform(15.25, -0.9, 1.78, 1.9, 3.35, "wood"),
+  ];
+  steps.forEach((q, i) => {
+    q.hubRoom = "Cooper’s stair " + (i + 1);
+    // End-grain strips fit entirely inside their own treads.
+    box(stat, brass, q.x - q.w / 2 + 0.09, q.y + 0.011, q.z, 0.13, 0.018, q.d - 0.15);
+    for (const side of [-1, 1])
+      box(stat, oak, q.x, q.y + 0.17, q.z + side * (q.d / 2 - 0.09), q.w - 0.03, 0.24, 0.13);
+  });
+  const nook = platform(18.9, -1.38, 1.78, 5.4, 5.86, "wood");
+  nook.hubRoom = "Cooper’s Wake";
+  const mouth = arch(stat, 11.88, 0, 1.78, 1.73, 2.45);
+  mouth.rotation.y = -pi / 2;
+  for (const side of [-1, 1]) {
+    const z = nook.z + side * 2.77;
+    box(stat, 0x343032, nook.x, nook.y + 0.54, z, 5.34, 1.08, 0.25);
+    box(stat, oak, nook.x, nook.y + 1.13, z, 5.36, 0.11, 0.34);
+    keepClear(nook.x, z, 5.34, 0.25, nook.y + 1.2);
+  }
+  box(stat, 0x343032, 21.49, nook.y + 1.7, nook.z, 0.32, 3.4, 5.77);
+  keepClear(21.49, nook.z, .32, 5.77, nook.y + 3.4);
+  // A reused wheel hoop is the rim of a man-sized barrel, not a portal.
+  const barrel = group(stat, 20.65, nook.y + 1.58, nook.z + 0.12);
+  barrel.rotation.y = -1.02;
+  for (let i = 0; i < 13; i++) {
+    const a = i * 2 * pi / 13;
+    box(barrel, i % 2 ? boards : oak, sin(a) * 1.48, cos(a) * 1.48,
+      -0.1, 0.74, 0.27, 1.22).rotation.z = -a;
+  }
+  mesh(barrel, hoop, brass, 0, 0, 0.47, 3.42, 3.42, 1.15);
+  mesh(barrel, hoop, ink, 0, 0, 0.51, 2.94, 2.94, 0.85);
+  cyl(barrel, timber, 0, 0, -0.58, 2.76, 0.12).rotation.x = pi / 2;
+  box(barrel, gold, .57, -.31, .29, .41, .105, .13);
+  prop("chair", 18.1, nook.y, 3.61, 0.82, -pi / 2);
+  prop("keg_decorated", 19.25, nook.y, -0.24, 0.62, -0.26);
+  candles(18.71, nook.y, -0.55, 0.95);
+  candles(20.37, nook.y, 3.9, 0.7);
+  lightPool(18.97, nook.y + 1.1, 2.58, 0xe9a062, 13, 6);
+  lightPool(12.54, 1.32, 1.78, 0xb9a997, 8, 4.6);
+  keepClear(20.75, nook.z, .92, 3.2, nook.y + 3.35);
+  place(18.65, nook.y, nook.z, 1.65,
+    "The Cooper’s Wake · Every cask has a latch on the outside. This one has a bolt on the inside.");
+}
+
 function taproom(home) {
   // The two wings connect to the galleries on either side of the old bridge.
   for (let s of [-1, 1]) {
@@ -6989,6 +7061,7 @@ function taproom(home) {
   }
   // Suspended memorial above the cellar.
   pane(0, 3.22, -15.69, 6.8, 6.8);
+  tavernWings(home);
 }
 function tankard(q) {
   const id = level - 1;
@@ -7057,6 +7130,60 @@ function waterwheel(x, y, z) {
   batch(axle);
   motion.push((t) => (axle.rotation.z = t * 0.42 * Math.sign(x)));
 }
+// The Vault is a drowned tollhouse. Stone stays neutral; candlelight picks
+// out iron, old tide marks and the ferry infrastructure rather than the floor.
+function vaultLandmarks() {
+  const savedSeed = seed;
+  for (const side of [-1, 1]) {
+    // Tall jambs flank the landing; the running lane through the arch stays open.
+    const x = side * 5.65;
+    const frame = arch(stat, x, -0.9, -4.7, 1.12, 3.27);
+    frame.rotation.y = -side * 0.43;
+    box(frame, prison, 0, 1.32, -0.22, 1.79, 3.1, 0.17);
+    box(frame, boards, 0, 0.14, 0.11, 1.98, 0.24, 0.2);
+    box(frame, brass, 0, 2.78, 0.16, 1.5, 0.08, 0.08);
+    prop("pillar_decorated", side * 6.36, -0.65, -7.58, 0.92, side * .24);
+    prop("rubble_half", side * 6.36, -1.54, -8.02, 0.85, side * .4);
+    candles(side * 4.8, 0, -2.91, 0.9);
+    lightPool(side * 4.96, 1.06, -4.35, 0xbd956d, 7.5, 6.4);
+    // Salt tide stripes on the pump shafts sit well away from every walkable top.
+    for (const z of [-19.5, -34.8, -47.6, -63]) {
+      const rail = group(stat, side * 9.84, -2.03, z);
+      rail.rotation.y = -side * pi / 2;
+      for (let i = -1; i <= 1; i++) {
+        box(rail, 0x494442, i * .89, .86, 0, .72, 4.2, .53);
+        box(rail, 0x7d695b, i * .89, .03, .27, .73, .1, .07);
+        box(rail, 0x53504a, i * .89, -.21, .29, .72, .12, .07);
+        cyl(rail, ink, i * .89, 3.12, .27, .065, 4.6);
+      }
+      mesh(rail, hoop, brass, 0, 1.98, .36, 1.5, 1.5, 1.0);
+    }
+    // Cracked ferry ribs and a bent bell down at the waterline.
+    const wreck = group(stat, side * 6.85, -2.78, -32.9);
+    wreck.rotation.y = side * .28;
+    wreck.rotation.z = side * .14;
+    box(wreck, timber, 0, -0.05, 0, 2.02, .25, 5.1);
+    for (let i = -2; i <= 2; i++)
+      for (const s of [-1, 1])
+        box(wreck, oak, s * .75, .41 + .08 * sin(i * 3), i * .76, .2, .96, .14)
+          .rotation.z = -s * .28;
+    prop("box_stacked", side * 7.4, -2.63, -32.87, .46, .18);
+    bones(wreck, 0, .13, -1.13);
+  }
+  const hanger = group(world, 8.85, 3.71, -27.8);
+  const bell = group(hanger, 0, -1.06, 0);
+  cyl(hanger, oak, 0, 1.18, 0, .07, 2.36);
+  tip(bell, 0x655449, 0, .05, 0, 1.06, 1.02);
+  cyl(bell, brass, 0, -.39, 0, 1.13, .09);
+  ball(bell, brass, 0, -.53, .05, .18);
+  batch(bell);
+  motion.push((t) => (bell.rotation.z = .11 * sin(t * 1.47)));
+  lightPool(8.15, .55, -29.8, 0xbb966f, 6.2, 5.5);
+  place(4.4, 0, -30.4, 1.55,
+    "The Drowned Tollhouse · The ferryman still rings once for every passenger he left underneath.");
+  seed = savedSeed;
+}
+
 function districtLife() {
   if (!level || level === 13) return;
   const district = districts[level];
@@ -7211,6 +7338,7 @@ function decorateRoom() {
       pane(8.93, 2.14, -17.5, 4.06, 5.32);
     }
   } else if (level === 2) {
+    vaultLandmarks();
     place(
       0,
       0,
@@ -7427,12 +7555,16 @@ function tavern() {
   // A 24-by-14 hall, with clear lanes beside the rug and two screened alcoves
   // behind the arrival point. Keep the raised cellar galleries and gate route.
   for (const side of [-1, 1]) {
-    box(stat, 0x343032, side * 11.91, 2.05, 2.15, 0.34, 4.1, 8.98);
+    // The east bay opens onto the cooper's stair, instead of a wall or a fake door.
+    const stretches = side < 0 ? [[2.15, 8.98]] : [[-1.08, 2.52], [5.14, 3.0]];
+    for (const [z, d] of stretches) {
+      box(stat, 0x343032, side * 11.91, 2.05, z, 0.34, 4.1, d);
+      keepClear(side * 11.91, z, 0.34, d, 4.1);
+    }
     box(stat, 0x343032, side * 6.85, 0.42, 6.86, 10.16, 0.84, 0.37);
     box(stat, oak, side * 6.85, 0.87, 6.86, 10.18, 0.11, 0.45);
-    keepClear(side * 11.91, 2.15, 0.34, 8.98, 4.1);
     keepClear(side * 6.85, 6.86, 10.16, 0.37, 0.93);
-    for (const z of [1.4, 5.9]) {
+    for (const z of side < 0 ? [1.4, 5.9] : [-1.4, 5.9]) {
       box(stat, oak, side * 11.58, 2.05, z, 0.37, 4.15, 0.42);
       lamp(stat, side * 11.25, z);
     }
@@ -9450,7 +9582,7 @@ function display() {
   originLight.value.copy(p);
   originLight.value.y += 0.9;
   scene.fog.density =
-    level === 0 || level === 13 ? 0.056 : lantern ? 0.061 : 0.096;
+    level === 0 || level === 13 ? 0.056 : lantern ? 0.061 : level === 2 ? 0.084 : 0.096;
   for (const animate of motion) animate(time);
   $("memory").hidden = mode !== "play" || whisper <= 0 || !!floor?.bell;
   if (mode === "menu") {

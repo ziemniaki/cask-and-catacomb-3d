@@ -471,6 +471,27 @@ for (const x of [-6.65, -5.85]) {
   check(floor === landing);
 }
 console.log("West gallery via the kegs passed");
+{
+  const loft = platforms.find((q) => q.hubRoom === "Ledger Loft");
+  check(plotReachable(loft));
+  go(loft, 0);
+  check(floor === loft && $("memory").textContent.includes("fresh mortar"));
+  load(0);
+  go({ x: 0, y: 0, z: 3.08 }, 0);
+  go({ x: 10.74, y: 0, z: 2.92 }, 0);
+  const stair = platforms.filter((q) => q.hubRoom?.startsWith("Cooper’s stair"));
+  const cellar = platforms.find((q) => q.hubRoom === "Cooper’s Wake");
+  check(stair.length === 2 && plotReachable(cellar));
+  for (const q of [...stair, cellar]) go(q, 0);
+  check(floor === cellar && $("memory").textContent.includes("bolt on the inside"));
+  for (const q of stair.slice().reverse()) go(q, 0);
+  go({ x: 10.74, y: 0, z: 2.92 }, 0);
+  check(floor === checkpoint && mode === "play");
+}
+function plotReachable(room) {
+  return room && pathTo(p, room);
+}
+console.log("Ledger Loft and Cooper’s Wake are reachable and the cellar has a walk-back route");
 let decks = 0,
   ledges = 0;
 for (let n = 1; n <= 12; n++) {

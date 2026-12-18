@@ -19,6 +19,8 @@ Use your shadow to judge landings. Red floors mark incoming attacks. Jump clear 
 
 The cat was lured below with a promise of wine and bricked in alive. The Faceless heard the scratching, broke the wall, and gave the survivor a place by the fire. What the cat does with the blade is their own choice. The setup takes its cue from Edgar Allan Poe’s *The Cask of Amontillado*. The rest is in small scraps of conversation off the Tavern’s main floor.
 
+The Tavern’s west gallery now climbs to a small ledger loft, and the east arch leads down to a cooper’s wake room. Both are optional. The Smuggler’s Vault keeps its grey pavers; amber dock lamps and the remains of a drowned tollhouse distinguish it from the Ossuary.
+
 ## The King’s tithe
 
 Three new routes cross the lava. The raised paths lead to a strongbox and a diamond. Finish without a fall before the timer expires for 350 bonus gold. The exit stays open if you miss the bonus. The longer route uses a separate personal-best clock so earlier times stay in browser storage.
