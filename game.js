@@ -1547,8 +1547,9 @@ function rimX(s) {
 }
 function nave() {
   // Continuous walls and pointed arcades disappear into the shaft.
-  const naveEnd = needleMouth ? needleMouth.z + 3.1 : extent.minZ - 1.9;
-  const tall = !needleMouth && extent.maxY > 6.5,
+  const naveEnd = needleMouth ? needleMouth.z + 3.1 : reliquaryWing?.edge ?? extent.minZ - 1.9;
+  const naveRim=s=>reliquaryWing?s*11.05:rimX(s);
+  const tall = !needleMouth && !reliquaryWing && extent.maxY > 6.5,
     wallH = tall ? extent.maxY * 2 + 44 : 56,
     wallY = tall ? extent.maxY / 2 - 12 : -12,
     colH = tall ? extent.maxY * 2 + 22 : 33,
@@ -1556,8 +1557,8 @@ function nave() {
   for (let s of [-1, 1]) {
     for (let j = 0; j < Math.ceil((extent.maxZ - extent.minZ) / 8) + 2; j++) {
       let z = extent.maxZ - j * 8,
-        x = rimX(s) + s * 2.6;
-      if (needleMouth && z < naveEnd) break;
+        x = naveRim(s) + s * 2.6;
+      if ((needleMouth || reliquaryWing) && z < naveEnd) break;
       box(stat, 0x1d1d25, x + s * 1.1, wallY, z, 1.5, wallH, 8.05);
       let col = group(stat, x, 0, z + 4);
       for (let k = -1; k <= 1; k++)
@@ -1592,7 +1593,7 @@ function nave() {
         mesh(banner, gem, gold, 0, 0.2, 0.063, 0.52, 2.92, 0.08);
       }
       if (j % 2 === 1) {
-        let xx = rimX(s) + s * 0.42,
+        let xx = naveRim(s) + s * 0.42,
           cageY = tall ? 5 : 0;
         for (let i = 0; i < 18; i++)
           mesh(
@@ -1626,7 +1627,7 @@ function nave() {
     for (let i = 0; extent.maxZ - i * 7 >= far; i++) {
       let z = extent.maxZ - i * 7;
       if (z < far) break;
-      let x = rimX(s) - s * 0.9;
+      let x = naveRim(s) - s * 0.9;
       cyl(stat, 0x28242a, x, -9, z, 1.49, 18);
       for (let j = 0; j < 3; j++)
         cyl(stat, 0x585057, x, -1 - j * 4, z, 1.92, 0.47);
@@ -1644,7 +1645,7 @@ function nave() {
             false,
           );
     }
-  if (!needleMouth) {
+  if (!needleMouth && !reliquaryWing) {
     box(
       stat,
       0x202028,
@@ -1822,6 +1823,275 @@ function sentry(e) {
   }
   batch(a);
 }
+function blackKnightRig(a, wardblade) {
+  const b=group(a,0,1.08,0), head=group(b,0,.91,.025), legs=[], arms=[];
+  const feather=wardblade?0x514342:0x642c30, tipMark=wardblade?0x9a8f69:0xa97158;
+  // Rib cage shows between split plates. Shared relic maps supply hammered
+  // iron, tarnished bone and ruined cloth, without another texture bank.
+  relicPart(b,knightCuirass,"iron",0,.45,-.069,1.40,1.12,.91);
+  for(const s of [-1,1]) {
+    const plate=relicPart(b,gem,"iron",s*.292,.575,.23,.54,.48,.175);
+    plate.rotation.y=s*.42;
+    plate.rotation.z=-s*.18;
+    for(let i=0;i<3;i++) {
+      const rib=relicPart(b,gem,"bone",s*(.154+i*.043),.19+.106*i,.259,
+        .31+.040*i,.061,.118);
+      rib.rotation.z=-s*.27;
+    }
+    const flap=relicPart(b,gem,"rag",s*.212,-.095,-.214,.453,.84,.15);
+    flap.rotation.z=-s*.11;
+    flap.rotation.x=.14+s*.07;
+  }
+  mesh(b,gem,tipMark,0,.615,.32,.115,.245,.031);
+  relicPart(b,tube,"rag",0,.042,-.011,.615,.17,.48);
+  relicPart(b,gem,"iron",0,.042,.257,.197,.173,.089);
+  batch(b);
+
+  relicPart(head,round,"iron",0,.072,-.07,.59,.65,.56);
+  const visor=relicPart(head,gem,"iron",0,.194,.165,.66,.29,.45);
+  visor.rotation.x=-.24;
+  relicPart(head,round,"bone",0,-.021,.17,.448,.464,.32);
+  relicPart(head,round,"bone",0,-.181,.239,.237,.124,.22);
+  for(const s of [-1,1]){
+    ball(head,0x21161c,s*.103,-.012,.302,.178,.117,.074,false);
+    ball(head,0x973b27,s*.106,-.009,.343,.066,.027,.017,false);
+    relicPart(head,gem,"iron",s*.242,-.053,.11,.203,.47,.199).rotation.z=s*.20;
+  }
+  for(const j of [-2,-1,0,1,2])
+    relicPart(head,cube,"bone",j*.039,-.137,.346,.028,.080,.027);
+  const crest=tip(head,feather,0,.394,-.126,wardblade?.18:.125,wardblade?.27:.45,.292);
+  crest.rotation.x=-.44;
+  batch(head);
+  b.add(head);
+
+  for(const s of [-1,1]){
+    const hip=group(a,s*.176,1.09,0), knee=group(hip,0,-.455,0);
+    relicPart(hip,tube,"bone",0,-.226,0,.157,.46,.165);
+    relicPart(hip,gem,"iron",0,-.199,.055,.266,.416,.239);
+    batch(hip);
+    relicPart(knee,round,"iron",0,-.01,.087,.239,.251,.26);
+    relicPart(knee,tube,"bone",0,-.259,0,.132,.52,.148);
+    relicPart(knee,gem,"iron",0,-.215,.051,.23,.481,.21);
+    const boot=relicPart(knee,gem,"iron",0,-.520,.092,.247,.202,.415);
+    boot.rotation.x=-.32;
+    batch(knee);
+    hip.add(knee);
+    legs.push({hip,knee,s});
+    const arm=group(b,s*.493,.65,-.048), elbow=group(arm,0,-.394,.008);
+    const w=wardblade?.42:.34;
+    relicPart(arm,round,"iron",s*.061,.024,-.009,w,.34,.43);
+    for(let i=0;i<2;i++)
+      relicPart(arm,gem,"iron",s*(.062+.044*i),-.10-.064*i,.04,w-.07*i,.263,.400-.047*i);
+    relicPart(arm,tube,"bone",0,-.211,.002,.147,.374,.153);
+    batch(arm);
+    relicPart(elbow,tube,"bone",0,-.204,.012,.123,.414,.135);
+    relicPart(elbow,gem,"iron",0,-.19,.062,.20,.419,.253);
+    relicPart(elbow,round,"bone",0,-.377,.028,.177,.176,.162);
+    batch(elbow);
+    arm.add(elbow);
+    arms.push({arm,elbow,s});
+  }
+  const blade=group(arms[1].elbow,0,-.393,.039);
+  cyl(blade,0x38302d,0,0,.092,.091,.41).rotation.x=pi/2;
+  relicPart(blade,gem,"iron",0,0,-.189,.169,.155,.224);
+  relicPart(blade,cube,"iron",0,0,.28,wardblade?.553:.395,.059,.096);
+  relicPart(blade,gem,"iron",0,0,.964,wardblade?.318:.228,.095,wardblade?1.52:1.75);
+  const fuller=relicPart(blade,gem,"iron",-.041,.049,.950,.111,.022,1.38);
+  fuller.rotation.y=-.026;
+  mesh(blade,gem,0x766c62,.115,.018,1.143,.047,.043,wardblade?1.039:1.21);
+  batch(blade);
+  return {b,head,legs,arms,blade};
+}
+
+function spawnBlackKnight(q,x,z,role="outrider") {
+  const wardblade=role==="wardblade", a=group(world,x,q.y,z);
+  const total=wardblade?20:16, phase=.33+(abs(x*.211+z*.177)%4.97);
+  const e={a, q, core:group(a), kind:"blackwatch", hp:total,total,coins:wardblade?42:36,
+    flash:0,freeze:0,cd:.66+.22*(phase%2),
+    blackKnight:{role:wardblade?"wardblade":"outrider",wardblade,state:"stalk",timer:0,
+      span:1,phase,dir:0,side:x<=q.x?-1:1,ax:0,az:-1,spent:false,dodgeWait:.62,
+      vx:0,vz:0,rig:blackKnightRig(a,wardblade)}};
+  a.name=wardblade?"Blackwatch Wardblade":"Blackwatch Outrider";
+  e.ice=mesh(a,gem,0x97e4ff,0,1.18,0,.76,2.4,.74,false);
+  e.ice.visible=false;
+  cyl(a,0x211c22,0,.024,0,1.009,.016,.78,false);
+  a.rotation.y=pi;
+  enemies.push(e);
+  return e;
+}
+function knightShift(k,state,span) {
+  k.state=state;
+  k.timer=k.span=span;
+}
+function knightCanStand(e,x,z,pad=.34) {
+  return inside(e.q,x,z,-pad) &&
+    !blocks.some(q=>(q.seal || q.y>e.q.y+.07)&&inside(q,x,z,pad)) &&
+    !fixtures.some(q=>q.top>e.q.y+.08&&inside(q,x,z,pad));
+}
+function knightWalk(e,x,z) {
+  const b=e.a.position;
+  if(knightCanStand(e,x,z)){
+    b.set(x,e.q.y,z);
+    return true;
+  }
+  return false;
+}
+function knightAimClear(e) {
+  if(!clearRay(e.a.position,p))return false;
+  const b=e.a.position;
+  // Fixed small sample count; fixtures are only checked before a dash
+  // and at its hit frame, not during every distant patrol tick.
+  for(let i=1;i<=5;i++)
+    if(fixtures.some(q=>q.top>b.y+.08 && inside(q,b.x+(p.x-b.x)*i/6,b.z+(p.z-b.z)*i/6,.115)))
+      return false;
+  return true;
+}
+function blackKnightInterrupt(e,hammer=false) {
+  const k=e.blackKnight;
+  if(k.state!=="wind" && k.state!=="strike")return;
+  if(e.mark)e.mark.visible=false;
+  e.cd=max(e.cd,hammer?1.64:1.25);
+  knightShift(k,"recover",.75);
+}
+function blackKnightPose(e,dt) {
+  const k=e.blackKnight, r=k.rig, t=clamp(1-k.timer/k.span,0,1);
+  const pace=min(1,hypot(k.vx,k.vz)/5), run=k.state==="stalk"||k.state==="evade";
+  const wind=k.state==="wind"?t:0, cut=k.state==="strike"?sin(t*pi*.88):0,
+    rest=k.state==="recover"?1-t:0;
+  k.phase+=dt*(run?2+16*pace:3);
+  r.b.position.y=1.08+abs(sin(k.phase))*pace*.05-wind*.16-rest*.043;
+  r.b.rotation.set(pace*.24-wind*.20+cut*.29+rest*.19,wind*(k.wardblade?-.72:-.2)+cut*(k.wardblade?.79:.06),
+    k.state==="evade"?k.side*.29:.043*sin(k.phase*.60));
+  for(const {hip,knee,s} of r.legs){
+    const step=run?s*sin(k.phase)*.69*pace:0;
+    hip.rotation.x=step-s*(wind*.27+cut*.30+rest*.16);
+    knee.rotation.x=max(0,-step)*.77+wind*.27+rest*.044;
+  }
+  const lead=r.arms[1], guard=r.arms[0];
+  lead.arm.rotation.set(-.37+.39*pace*sin(k.phase)-wind*.69-cut*1.07-rest*.31,
+    k.wardblade?-wind*.57+cut*.74:.09,-.19+wind*.42+cut*.42);
+  lead.elbow.rotation.x=-.58+wind*.23+cut*.40;
+  guard.arm.rotation.set(-.25-.52*pace*sin(k.phase)-wind*.22+cut*.47,0,.17+wind*.18+cut*.22);
+  guard.elbow.rotation.x=-.28-wind*.51+cut*.22;
+  r.blade.rotation.set(-.11+wind*.77-cut*.41,k.wardblade?(cut-wind)*.42:.07,.18-cut*.22);
+}
+function blackKnightStep(e,dt) {
+  const {a,q}=e, b=a.position, k=e.blackKnight, ward=k.wardblade;
+  const dx=p.x-b.x,dz=p.z-b.z,d=hypot(dx,dz), visible=d<14 && abs(p.y-b.y)<3;
+  e.freeze-=dt;
+  if(e.freeze>0)return;
+  k.timer-=dt;
+  k.dodgeWait=max(0,k.dodgeWait-dt);
+  e.cd-=dt;
+  if(!visible && k.state==="stalk"){
+    k.vx=k.vz=0;
+    return;
+  }
+  blackKnightPose(e,dt);
+  if(k.state==="recover") {
+    k.vx=k.vz=0;
+    if(k.timer<=0)knightShift(k,"stalk",.01);
+    return;
+  }
+  if(k.state==="wind") {
+    if(k.timer>0) {
+      e.mark.material.opacity=.58+.39*(1-k.timer/k.span);
+      return;
+    }
+    e.mark.visible=false;
+    k.spent=false;
+    knightShift(k,"strike",ward?.22:.27);
+    bossWake(b,ward?"sweep":"lane",ward?0xcd9271:0xd9ba93,ward?3.3:1.15,
+      ward?3.3:4.7,a.rotation.y);
+    strikeSound("iron",ward?.75:1.24,.27);
+    noiseSweep(ward?1820:2510,223,.29,.18);
+    return;
+  }
+  if(k.state==="strike") {
+    const v=ward?2.16:11.2;
+    const moved=knightWalk(e,b.x+k.ax*v*dt,b.z+k.az*v*dt);
+    const x=p.x-b.x,z=p.z-b.z,forward=x*k.ax+z*k.az,side=x*k.az-z*k.ax;
+    const close=ward?hypot(x,z)<3.15 && forward>.16*hypot(x,z):
+      abs(side)<.78 && forward>-.27 && forward<1.81;
+    if(!k.spent && close && inside(q,p.x,p.z,.12) && p.y>q.y-.28 && p.y<q.y+1.23 && knightAimClear(e)) {
+      k.spent=true;
+      perfect();
+      hurt(ward?3:2);
+    }
+    if(k.timer<=0 || !moved){
+      knightShift(k,"recover",ward?.92:.76);
+      e.cd=ward?1.34:1.12;
+    }
+    return;
+  }
+  const tx=dx/(d||1),tz=dz/(d||1);
+  const heading=Math.atan2(dx,dz);
+  const diff=heading-a.rotation.y, turn=Math.atan2(sin(diff),cos(diff));
+  a.rotation.y+=clamp(turn,-dt*(ward?4.65:6.8),dt*(ward?4.65:6.8));
+  if(k.state==="evade"){
+    if(!knightWalk(e,b.x+k.vx*dt,b.z+k.vz*dt)||k.timer<=0){
+      knightShift(k,"stalk",.01);
+      e.cd=max(e.cd,.29);
+    }
+    return;
+  }
+  if(!inside(q,p.x,p.z,.12)||!visible||!clearRay(b,p)){
+    k.vx=k.vz=0;
+    return;
+  }
+  // An outrider can sidestep a read swing, without any invulnerability.
+  const aimed=pending && sin(pending.aim)*-tx+cos(pending.aim)*-tz > .71;
+  if(!ward && aimed && attack>swingDuration*.36 && d>1.23 && d<3.48 && k.dodgeWait<=0) {
+    for(const s of [k.side,-k.side]){
+      const x=-tx*.24+tz*s,z=-tz*.24-tx*s;
+      if(!knightCanStand(e,b.x+x*1.54,b.z+z*1.54))continue;
+      k.side=s;
+      k.vx=x*7.95;
+      k.vz=z*7.95;
+      k.dodgeWait=2.48;
+      knightShift(k,"evade",.19);
+      return;
+    }
+  }
+  const range=ward?3.08:5.15, margin=ward?0:1.05;
+  const committed=enemies.some(v=>v!==e && v.q===q && v.blackKnight &&
+    (v.blackKnight.state==="wind" || v.blackKnight.state==="strike"));
+  if(!committed && e.cd<=0 && d<range && abs(turn)<.32 && abs(p.y-b.y)<1.17 &&
+    knightAimClear(e) && (!margin||knightCanStand(e,b.x+tx*margin,b.z+tz*margin))) {
+    // At the first flash the aim locks. No tracking during the lunge.
+    k.ax=tx||(!d?sin(a.rotation.y):0);
+    k.az=tz||(!d?cos(a.rotation.y):0);
+    k.dir=Math.atan2(k.ax,k.az);
+    a.rotation.y=k.dir;
+    knightShift(k,"wind",ward?.57:.47);
+    k.vx=k.vz=0;
+    const mark=e.mark??(e.mark=windMesh(world,ward?"sweep":"lane",ward?0xc37850:0xc2a675));
+    mark.position.set(b.x,q.y+.075,b.z);
+    mark.rotation.y=k.dir;
+    const edgeX=abs(k.ax)>.001?(q.x+Math.sign(k.ax)*q.w*.5-b.x)/k.ax:99,
+      edgeZ=abs(k.az)>.001?(q.z+Math.sign(k.az)*q.d*.5-b.z)/k.az:99;
+    mark.scale.set(ward?3.20:1.02,1,ward?3.20:clamp(min(edgeX,edgeZ),1.15,4.82));
+    mark.visible=true;
+    strikeSound("iron",ward?.64:.93,.21);
+    return;
+  }
+  // Stay mobile and spread. If the intended flank ends at a drop or a
+  // pillar, take the opposite flank instead of running into the wall.
+  const preferred=ward?2.72:3.26, pull=clamp((d-preferred)*1.10,-.44,1);
+  const pace=ward?4.75:6.12, around=d<7.7?(ward?.48:.73):.14;
+  let sx=0,sz=0;
+  for(const side of [k.side,-k.side,0]){
+    const x=tx*pull+tz*side*around,z=tz*pull-tx*side*around;
+    if(!knightWalk(e,b.x+x*pace*dt,b.z+z*pace*dt))continue;
+    if(side)k.side=side;
+    sx=x*pace;
+    sz=z*pace;
+    break;
+  }
+  k.vx=sx;
+  k.vz=sz;
+}
+
 function bladeAI(e, dt, b, d, seen) {
   const guard = e.kind === "guard";
   e.recovery = max(0, e.recovery - dt);
@@ -2488,6 +2758,7 @@ function contact(m, base, point) {
       }
     }
     const kill = e.hp <= 0;
+    if(e.blackKnight && !kill && (heavy || burst || m.counter || hammer))blackKnightInterrupt(e,hammer);
     if(e.tide) {
       if(kill) {
         removeTideMark(e);
@@ -3307,7 +3578,7 @@ function sweep(q) {
 }
 // Route over accessible cells. Breakable seals and jumps cost more than walking.
 function navDistance(a, q) {
-  return gapAt(a, q) + (q.ch === "=" || q.under || q.spire || q.coastZone ? abs((a.y ?? 0) - q.y) : 0);
+  return gapAt(a, q) + (q.ch === "=" || q.under || q.spire || q.coastZone || q.reliquary ? abs((a.y ?? 0) - q.y) : 0);
 }
 function pathTo(from, to) {
   const start = platforms.reduce((u, v) =>
@@ -3353,7 +3624,7 @@ function linkMap() {
     a.edges = [];
     for (let b of platforms) {
       if (a === b) continue;
-      if (a.spire || b.spire || a.harbor || b.harbor) {
+      if (a.spire || b.spire || a.harbor || b.harbor || a.reliquary || b.reliquary) {
         if (a.links?.includes(b)) a.edges.push({to:b, cost:1 + 0.13 * hypot(a.base-b.base,a.z-b.z)});
         continue;
       }
@@ -4664,8 +4935,8 @@ function porterStep(e, dt, b, d, seen) {
   }
 }
 let vents = [];
-function vent(q) {
-  const fire = districts[level] === 2;
+function vent(q,hot=false) {
+  const fire = hot || districts[level] === 2;
   const a = group(stat, q.x, q.y + 0.021, q.z),
     jet = group(world, q.x, q.y + 0.042, q.z);
   cyl(a, ink, 0, 0, 0, 2.52, 0.04);
@@ -4921,14 +5192,15 @@ function scenery() {
   for (let s of [-1, 1])
     for (let j = 0; j < length / 8; j++) {
       if (needleMouth && -5 - j * 8 < needleMouth.z + 4) break;
+      if (reliquaryWing && -5-j*8<reliquaryWing.edge+annexes[10].length*tile+3) break;
       if (
         !needleMouth && annexes[level] &&
         -5 - j * 8 < (quayStart
           ? quayStart.z + quayStart.d / 2
-          : goal.z + goal.d / 2 + annexes[level].length * tile) + 3
+          : reliquaryWing ? reliquaryWing.edge - 4 : goal.z + goal.d / 2 + annexes[level].length * tile) + 3
       )
         continue;
-      const a = group(stat, rimX(s) + s * 0.9, 0, -5 - j * 8);
+      const a = group(stat,(reliquaryWing ? s*11.05 : rimX(s)) + s * .9, 0, -5 - j * 8);
       if (district === 1) {
         for (let i = 0; i < 6; i++)
           ball(
@@ -7374,6 +7646,257 @@ function buildHarbor(start) {
   return buildSaltCliff(end);
 }
 
+let reliquaryWing=null;
+function reliquaryDeck(name,x,y,z,w,d,finish=0x686668) {
+  const q=platform(x,y,z,w,d,"crypt",finish);
+  q.reliquary=name;
+  q.links=[];
+  return q;
+}
+function reliquaryLip(q,tint=0x9b8165) {
+  for(const z of [-q.d*.5+.09,q.d*.5-.09])
+    box(q.a,tint,0,.013,z,q.w-.13,.025,.077);
+  for(const s of [-1,1])
+    box(q.a,0x514c4c,s*(q.w*.5-.12),.009,0,.071,.019,q.d-.13);
+}
+function reliquaryGear(name,x,y,z,w,d,spin) {
+  const a=group(world,x,y,z);
+  const q={x,y,z,w,d,a,base:x,baseY:y,baseZ:z,prevY:y,yaw:0,bottom:y-.55,
+    type:"iron",reliquary:name,links:[],spireMotion:spin ?
+      {x:0,z:0,y:.12,rate:.73,phase:.18,spin:.57} :
+      {x:.74,z:.22,y:.32,rate:1.04,phase:2.1,spin:0}};
+  platforms.push(q);
+  for(let i=0;i<6;i++)box(a,i%3===0?0x644032:timber,0,-.106,(i-2.5)*d/6,w,.212,d/6-.017);
+  box(a,0x28252a,0,-.23,0,w*.96,.17,d*.90);
+  box(a,brass,0,.018,0,.073,.028,d*.83);
+  for(const s of [-1,1]) {
+    box(a,0x9b8165,s*w*.42,.013,0,.081,.026,d-.21);
+    for(const z of [-d*.37,d*.37])
+      cyl(a,0x7d6a53,s*w*.42,.048,z,.097,.083);
+  }
+  batch(a);
+  needleMotion.push(q);
+  moveSpire(q,time);
+  // Countershaft and chains sit below the jump plane.
+  const g=group(stat,x,y-1.08,z);
+  cyl(g,0x514c4c,0,-2.36,0,.44,5.2);
+  cyl(g,0x28252a,0,-.34,0,1.31,.48);
+  for(const s of [-1,1]) {
+    const t=spin?0:s*1.7;
+    harborCord(g,t,0,s*.65,s*(spin?.95:1.78),-3.68,s*(spin?1.1:2.10),.094);
+  }
+  return q;
+}
+function reliquaryArch(q,w,z,height=5.1) {
+  const a=group(stat,q.x,q.y,z);
+  arch(a,0,0,0,w*.32,height);
+  for(const s of [-1,1]){
+    const x=s*w*.42;
+    box(a,0x4d4642,x,1.97,-.04,1.18,3.98,.93);
+    box(a,0x6a5246,x,3.96,-.04,1.32,.22,1.01);
+    box(a,0x514c4c,x,.215,-.04,1.39,.42,1.15);
+  }
+  return a;
+}
+function reliquaryRails(q,collision=false) {
+  for(const s of [-1,1]){
+    const x=q.x+s*(q.w*.5-.34), a=group(stat,x,q.y,q.z);
+    const n=max(1,Math.floor(q.d/4.15));
+    for(let i=0;i<n;i++){
+      const z=q.d*((i+.5)/n-.5);
+      box(a,i%3===1?ossuary:0x28252a,0,.43,z,.57,.86,q.d/n-.14);
+      box(a,0x514c4c,0,.91,z,.73,.145,q.d/n-.085);
+      box(a,0x4a4644,0,-1.35,z,.51,2.18,q.d/n*.25).rotation.z=s*.16;
+    }
+    if(collision)wharfBarrier(x,q.z,.66,q.d-.18,q.y+1.00);
+  }
+}
+function reliquaryRest(q,z=q.z) {
+  q.save=true;
+  pickup(q,"heal",q.w*.34,z-q.z).reserveAtFull=true;
+  for(const s of [-1,1])lamp(group(stat,0,q.y,0),q.x+s*(q.w*.5-.7),z-.47);
+}
+function makeBlackwatchGate(q) {
+  const z=q.z-q.d*.5+.88, a=group(stat,0,q.y,z), gate=group(world,0,q.y,z);
+  const half=2.85, top=5.11;
+  for(const s of [-1,1]){
+    const width=q.w*.5-half, x=s*(half+width*.5);
+    box(a,0x28252a,x,2.56,0,width,5.13,.77);
+    box(a,0x494442,x,.52,.015,width,.26,.81);
+    box(a,0x514c4c,x,4.97,.045,width,.31,.89);
+    box(a,0x6a5246,s*(half+.21),2.48,.21,.53,5.14,1.17);
+    wharfBarrier(x,z,width,.78,q.y+top);
+  }
+  for(let i=-6;i<=6;i++){
+    box(gate,0x514c4c,i*.425,2.48,0,.087,4.96,.14);
+    tip(gate,0x807064,i*.425,.20,0,.17,.35,.17).rotation.z=pi;
+  }
+  for(const y of [.57,2.38,4.19])box(gate,0x28252a,0,y,.07,5.62,.13,.23);
+  batch(gate);
+  return {q,gate,start:null,open:false,blocker:wharfBarrier(0,z,half*2,.41,q.y+top)};
+}
+function eclipseCourt(q) {
+  const a=group(stat,q.x,q.y,q.z), end=-q.d*.5+2.35;
+  reliquaryRails(q,true);
+  // Worn mosaic/bronze ribs are below spell and blade cues; the dais is flat.
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+    const tile=box(a,widowStar,i*2.35,.007,j*2.35+1.12,2.34,.014,2.34);
+    tile.rotation.y=((i+j)&1)*pi;
+  }
+  reliquaryArch(q,12,q.z+q.d*.5-1.10,4.78);
+  // A black sun in a recessed bronze window. The actual exit is in the
+  // gate below it, not in the ornament; leave the central floor clear.
+  const g=group(a,0,0,end-.72);
+  for(const s of [-1,1]){
+    box(g,0x242228,s*10.6,4.26,-.97,10.70,8.52,1.84);
+    box(g,0x514c4c,s*5.46,3.68,-.04,1.03,7.36,1.63);
+    box(g,0x6a5246,s*5.43,7.12,.06,1.35,.69,1.79);
+    for(const x of [8.8,12.76]){
+      const bay=arch(g,s*x,.48,.06,1.19,3.51);
+      box(bay,0x242228,0,1.91,.026,2.12,3.79,.16);
+      box(bay,crest,0,1.13,.14,.56,2.29,.082);
+      lamp(g,s*x-.51,1.14);
+    }
+    for(const z of [-6.4,6.6,12.2]){
+      const x=s*(q.w/2-.83);
+      const tower=group(a,x,0,z);
+      cyl(tower,ossuary,0,2.42,0,.88,4.92);
+      cyl(tower,0x514c4c,0,4.87,0,1.19,.25);
+      harborCord(tower,0,4.82,.15,s*.73,7.25,-.27,.083);
+      lamp(tower,-s*.59,.14);
+      lightPool(q.x+x-s*.96,q.y+2.01,q.z+z,0xbca67a,z>10?11.2:17,14.4);
+    }
+    for(const j of [0,1]) {
+      box(a,carpet,s*(q.w*.27+j*1.44),.025,3.91,.66,.036,17.4-j*1.89);
+    }
+    wharfBarrier(s*9.73,q.z+end-1.41,14.55,.65,q.y+5);
+  }
+  box(g,0x28252a,0,5.57,-.69,10.7,1.22,1.55);
+  const sig=group(g,0,8.15,-.04);
+  sig.name="The Eclipse window";
+  cyl(sig,0x141219,0,0,.061,4.81,.16).rotation.x=pi/2;
+  for(const [w,t] of [[5.65,0x8c6b51],[5.28,0x494442],[3.92,0x5b302a]])
+    mesh(sig,hoop,t,0,0,.20,w,w,.37,t!==0x8c6b51);
+  for(let i=0;i<12;i++){
+    const t=i*pi/6;
+    const ray=box(sig,i%3===0?0x977659:0x5b302a,sin(t)*2.68,cos(t)*2.68,.22,.11,.44,.11,i%3!==0);
+    ray.rotation.z=-t;
+  }
+  arch(g,0,0,-.04,2.76,3.64);
+  for(let i=0;i<18;i++){
+    const t=i*pi/9, x=sin(t), z=cos(t);
+    const r=6.66+(i%3===1?.44:0), c=i%3===0?0x90725a:0x5a4b46;
+    const stamp=box(a,c,x*r,.016,z*r+1.12,1.94,.027,.077);
+    stamp.rotation.y=t;
+  }
+  for(const d of [4.3,9.3,13.2]) {
+    box(a,0x6a5145,0,.015,d,.19,.026,.64);
+    box(a,0x6a5145,0,.016,d,.61,.026,.17);
+  }
+}
+function reliquaryKnight(q,x,z,role) {
+  const e=spawnBlackKnight(q,q.x+x,q.z+z,role);
+  e.eclipseGuard=true;
+  return e;
+}
+function buildReliquaryWing(edge) {
+  const at=d=>edge-d;
+  const legacy=platforms.find(q=>q.x===0 && abs(q.z-q.d*.5-edge)<.021) ?? platforms.at(-1);
+  const landing=reliquaryDeck("Nine Graves",0,0,at(6.5),12.2,13,vaultPaving);
+  const run=reliquaryDeck("Cinder Run",0,0,at(21),7.3,12,0x686668);
+  const span=reliquaryDeck("Ash Span",.72,.48,at(36.5),7.1,12.5,0x514c4c);
+  const split=reliquaryDeck("Split Seal",.20,.75,at(51.2),12.2,11.6,0x686668);
+  const hook=reliquaryDeck("Chain Hook",-3.12,1.86,at(61.1),3.75,4.26);
+  const lift=reliquaryGear("Orrery Shuttle",-3.3,3.23,at(68.22),3.70,4.70,false);
+  const hand=reliquaryGear("Clock Hand",4.56,2.18,at(61.72),2.70,5.30,true);
+  const ledge=reliquaryDeck("Backstep",4.23,3.80,at(69.0),3.40,3.85);
+  const post=reliquaryDeck("Last Choir Post",-.80,4.64,at(74.10),4.35,4.40,vaultPaving);
+  const gallery=reliquaryDeck("Blackwatch Gallery",0,4.80,at(86.7),20.6,17.2,shrineStone);
+  const iron=reliquaryDeck("Iron Threshold",0,5.66,at(100.80),3.65,3.66,0x514c4c);
+  const court=reliquaryDeck("Eclipse Court",0,5.66,at(125.1),32,36.4,vaultPaving);
+  for(const [a,b] of [[legacy,landing],[landing,run],[run,span],[span,split],[split,hook],[hook,lift],
+    [lift,post],[split,hand],[hand,ledge],[ledge,post],[post,gallery],[gallery,iron],[iron,court]]) {
+    a.links??=[];
+    harborLink(a,b);
+  }
+  for(const q of [landing,split,gallery])reliquaryRest(q,q.z+q.d*.26);
+  // Reserve the first half of each bridge as a safe run-up. The offset
+  // furnaces ask the player to choose a line, not stop at each gap.
+  for(const q of [run,span]) {
+    q.eclipseSprint=true;
+    q.crossing=true;
+    reliquaryLip(q);
+    for(const [x,z] of [[-1.21,.43],[1.24,-3.35]])
+      vent({x:q.x+x,y:q.y,z:q.z+z},true);
+    for(let i=0;i<3;i++){
+      pickup(q,"coin",0,-q.d*.5+.64-i*.96);
+      loot.at(-1).lift=[.22,.91,.76][i];
+    }
+  }
+  for(const q of [landing,split,gallery]){
+    reliquaryArch(q,min(q.w,12),q.z+q.d*.33);
+    reliquaryRails(q,q===gallery);
+  }
+  for(const q of [hook,ledge,post])reliquaryLip(q);
+  for(const side of [-1,1]) {
+    lamp(group(stat,0,gallery.y,0),side*8.15,gallery.z-3.54);
+    lightPool(side*7.40,gallery.y+1.92,gallery.z-2.55,0xebad69,16,14.8);
+    lamp(group(stat,0,post.y,0),post.x+side*1.76,post.z-.36);
+    // Suspended bronze bearings outline both branches without pretending to be ledges.
+    const z=at(67.10), x=side*9.19, frame=group(stat,x,3.98,z);
+    box(frame,0x28252a,0,2.82,-.56,.54,9.40,.53);
+    relicPart(frame,hoop,"iron",0,3.19,0,3.06,3.06,.48);
+    for(let i=0;i<5;i++){
+      const blade=box(frame,0x6a5246,0,3.19,.041,2.92,.088,.083);
+      blade.rotation.z=(i*pi)/5;
+    }
+  }
+  lightPool(post.x,post.y+1.65,post.z-.25,0xd3c394,10.4,13.3);
+  pickup(ledge,"diamond");
+  pickup(court,"heal",10.9,10.9).reserveAtFull=true;
+  crate(landing,4.57,3.81,true);
+  crate(gallery,-7.67,4.10,true);
+  grate(iron);
+  eclipseCourt(court);
+  const gate=makeBlackwatchGate(gallery);
+  const officers=[
+    reliquaryKnight(gallery,-3.3,-1.60,"outrider"),
+    reliquaryKnight(gallery,3.5,-4.17,"wardblade"),
+  ];
+  const protectors=[
+    reliquaryKnight(court,6.9,5.65,"outrider"),
+    reliquaryKnight(court,-6.7,1.48,"wardblade"),
+  ];
+  place(0,0,landing.z,2.58,"Nine Graves · The last procession tore up the road behind it.");
+  place(split.x,split.y,split.z+.65,2.6,"Split Seal · Left to the shuttle. Right to the turning hand.");
+  place(gallery.x,gallery.y,gallery.z+5.0,2.8,"Blackwatch Gallery · The gate answers to its two knights.");
+  place(0,court.y,court.z+12.1,3.2,"Eclipse Court · Take the Reliquary from the Blackwatch.");
+  reliquaryWing={edge,gate,officers,protectors,landing,run,span,split,hook,lift,hand,ledge,post,gallery,iron,court};
+  return court;
+}
+function reliquaryStep() {
+  const r=reliquaryWing, g=r?.gate;
+  if(!g||g.open)return;
+  if(g.start===null) {
+    if(r.officers.some(e=>enemies.includes(e)))return;
+    g.start=time;
+    say("Blackwatch gate rising");
+    strikeSound("iron",.46,.45);
+  }
+  const u=clamp((time-g.start)/.8,0,1);
+  g.gate.position.y=g.q.y+5.26*u*u*(3-2*u);
+  if(u===1){
+    for(const list of [fixtures,landings]){
+      const i=list.indexOf(g.blocker);
+      if(i>=0)list.splice(i,1);
+    }
+    g.open=true;
+  }
+}
+function reliquaryGuarded() {
+  return !!reliquaryWing?.protectors.some(e=>enemies.includes(e));
+}
+
 function buildDepth(n, duel) {
   let rows = plans[n];
   for (let i = 0; i < rows.length; i++)
@@ -7490,6 +8013,7 @@ function buildDepth(n, duel) {
   if (n === 7) return needleMaze(crossing);
   let edge = gauntlet(n, furnace(n, annex(n, crossing)));
   if (n === 2) edge = lanternSpillway(edge);
+  if (n === 10) return buildReliquaryWing(edge);
   const d =
     n === 4
       ? 24
@@ -7677,7 +8201,7 @@ function showWarden() {
       : innerHeight < 500
         ? "29%"
         : "22%";
-  tag.hidden = !inView && (level === 9 || compactHud() || notice > 0);
+  tag.hidden = !inView && (level === 9 || (reliquaryWing && p.z<reliquaryWing.edge) || compactHud() || notice > 0);
 }
 
 function objective() {
@@ -7688,6 +8212,12 @@ function objective() {
     return [near?.a.position || wharfBattle.deck, crew.length ?
       "Loading Wharf • "+crew.length+" remaining" : wharfBattle.wave===0 ?
       "Enter the Loading Wharf" : wharfBattle.wave===1 ? "Watch the hatches" : "Pier gate opening"];
+  }
+  const rw=reliquaryWing;
+  if(rw && floor) {
+    const crew=floor===rw.gallery&&!rw.gate.open ? rw.officers : floor===rw.court ? rw.protectors : null;
+    const guard=crew?.find(e=>enemies.includes(e));
+    if(guard)return [guard.a.position,"Blackwatch • Clear the knights"];
   }
   let e = enemies.find((v) => v.ward);
   if (e)
@@ -7846,6 +8376,7 @@ function climbAfter(e) {
   return true;
 }
 function walkFoe(e, x, z) {
+  if (e.blackKnight) return knightWalk(e,x,z);
   if (e.hop) return;
   let b = e.a.position;
   if (blocks.some((q) => inside(q, x, z, 0.36))) return;
@@ -8305,6 +8836,7 @@ function load(n, lobby = false) {
   needleMouth = null;
   needleMotion.length = harborTeeth.length = saltWallTraps.length = 0;
   wharfBattle = null;
+  reliquaryWing = null;
   harborMist.value = sky.material.uniforms.harborMist.value = n === 9 ? 1 : 0;
   labHall = lobby;
   labGates = [];
@@ -8428,7 +8960,7 @@ function load(n, lobby = false) {
       }
     }
     if (n === 10) {
-      pickup(end, "vault", 0, 1.7);
+      pickup(end, "vault", 0, -10.36);
       let relic = loot.at(-1).a;
       relic.clear();
       for (let i = 0; i < 3; i++)
@@ -8458,7 +8990,7 @@ function load(n, lobby = false) {
     }
     portal(end);
     door.position.z =
-      end.z - (n === 4 ? end.d / 2 - 2.4 : duel ? end.d / 2 - 2.2 : end.d === 15 ? 5.7 : 1.75);
+      end.z - (n === 10 ? end.d / 2 - 2.35 : n === 4 ? end.d / 2 - 2.4 : duel ? end.d / 2 - 2.2 : end.d === 15 ? 5.7 : 1.75);
   }
   if ([1, 4, 9].includes(n)) {
     pickup(start, "glaive", 3.12, -1.92);
@@ -8609,6 +9141,7 @@ const view = {
   wall: 0,
   climbX:0,
   climbY:0,
+  eclipse:0,
   peekX: 0,
   peekZ: 0,
   panX: 0,
@@ -8633,6 +9166,7 @@ function resetView() {
     wide: 0,
     wall: floor===goal ? 0 : saltWallView(p.x,p.y,p.z),
     climbX:climb.x,climbY:climb.y,
+    eclipse:floor?.reliquary==="Eclipse Court"?1:0,
     peekX: 0,
     peekZ: 0,
     panX: 0,
@@ -8687,13 +9221,14 @@ function track(dt) {
     v.climbX=smooth(v.climbX,climb.x,3.9);
     v.climbY=smooth(v.climbY,climb.y,4.3);
   }
+  if(floor)v.eclipse=smooth(v.eclipse,floor.reliquary==="Eclipse Court"?1:0,3.8);
   v.panX = smooth(v.panX, v.peekX, v.id == null ? 5 : 15);
   v.panZ = smooth(v.panZ, v.peekZ, v.id == null ? 5 : 15);
 }
 function follow() {
   const v = view,
     thin = clamp((0.9 - camera.aspect) / 0.46, 0, 1);
-  const d = 9.1 + thin * 2.08 + v.wide * 2.05 + v.wall * (4.26 + thin*.83) +
+  const d = 9.1 + thin * 2.08 + v.wide * 2.05 + v.wall * (4.26 + thin*.83) + v.eclipse*2.35 +
     (level === 0 || level === 13 ? 2.05 + thin * 3.65 : 0);
   const x = v.x * (1-.09*v.wall) + v.lead*(1-.46*v.wall) + v.panX + v.climbX*v.wall,
     z = v.z - v.ahead*(1-.69*v.wall) + v.panZ;
@@ -8703,12 +9238,12 @@ function follow() {
   const sink = clamp((-1.65 - p.y) / 1.85, 0, 1);
   camera.position.set(
     x,
-    camY + d * (0.72 - v.wall*.185 + sink * 0.21 + (needleMouth && p.z < needleMouth.z ? 0.095 : 0)),
-    z + d * (0.68 + v.wall*.14 - sink * 0.43),
+    camY + d * (0.72 - v.wall*.185 - v.eclipse*.102 + sink * 0.21 + (needleMouth && p.z < needleMouth.z ? 0.095 : 0)),
+    z + d * (0.68 + v.wall*.14 + v.eclipse*.075 - sink * 0.43),
   );
   camera.lookAt(
     x,
-    camY + .76 + v.high + v.wall*(2.15+v.climbY) - sink,
+    camY + .76 + v.high + v.wall*(2.15+v.climbY) + v.eclipse*2.88 - sink,
     z - (1.97 + 0.53 * thin) * (1 - sink),
   );
   camera.position.x += shock * sin(time * 130) * r;
@@ -9438,9 +9973,9 @@ function illumination(n) {
   }
   const far = extent.minZ - 1.9;
   const size = [3, 6, 9].includes(n) ? 18 : 14;
-  box(stat, horizons[n], 0, size * 0.38, far + 0.36, size, size, 0.09);
+  if(n!==10)box(stat, horizons[n], 0, size * 0.38, far + 0.36, size, size, 0.09);
   for (let side of [-1, 1]) {
-    box(stat, crest, side * (size / 2 + 0.92), 4, far + 0.59, 1.65, 7, 0.14);
+    if(n!==10)box(stat, crest, side * (size / 2 + 0.92), 4, far + 0.59, 1.65, 7, 0.14);
     haze(side * 2, 1.75, door.position.z, 0xff7c23, 4);
   }
   if (n === 9 || n === 8 || n === 5) {
@@ -9493,7 +10028,7 @@ function illumination(n) {
       box(
         stat,
         n === 10 ? crest : horizons[n],
-        rimX(s) + s * 0.54,
+        (reliquaryWing ? s*11.05 : rimX(s)) + s * .54,
         5.1,
         z,
         13,
@@ -10673,6 +11208,7 @@ const monsterProfiles = {
   bones:   [365, 1010, 2720, 0.83, 33, 0.20, 0.55],
   reaper:  [338, 1320, 3060, 0.62, 18, 0.23, 0.65],
   guard:   [237,  780, 1880, 0.65, 26, 0.25, 0.72],
+  blackwatch: [184, 651, 2040, 0.69, 21, 0.24, 0.86],
   zombie:  [123,  560, 1120, 0.36, 11, 0.29, 0.83],
   porter:  [ 76,  355,  720, 0.38,  8, 0.32, 1.04],
   bat:     [820, 2350, 3620, 0.38, 29, 0.17, 0.61],
@@ -10690,6 +11226,7 @@ const monsterProfiles = {
 };
 const monsterBank = new Map(), monsterChannels = new Set();
 function monsterVoice(e) {
+  if(e.blackKnight)return "blackwatch";
   if(e.tide)return e.tide.role;
   if (e.boss) return ["", "vesper", "ash", "meridian", "brood"][e.boss];
   if (e.porter) return "porter";
@@ -10708,7 +11245,7 @@ function monsterSample(id, death) {
     const r = j === 0 ? 0.93 : 0.87;
     return [2 * r * cos(2 * pi * f / rate), r * r, 0, 0];
   });
-  const skeleton = id === "bones" || id === "reaper" || id === "guard";
+  const skeleton = id === "bones" || id === "reaper" || id === "guard" || id === "blackwatch";
   const wet = id === "slime" || id === "drop" || id === "brood" || id==="veil" || id==="gill";
   const high = id === "bat" || id === "tick" || id === "wraith" || id==="veil";
   const squeal = id === "bull" || id === "brood";
@@ -11957,6 +12494,7 @@ function ashStep(e, dt) {
   strikeSound("iron", e.sweep ? 0.55 : 0.69, 0.19);
 }
 function duelStep(e, dt) {
+  if(e.blackKnight)return blackKnightStep(e,dt);
   if(e.maul)return brineMaulStep(e,dt);
   if(e.tide)return tideStep(e,dt);
   let { q, a, boss } = e,
@@ -12280,6 +12818,7 @@ function step(dt) {
     return;
   }
   if (level === 9) { harborSharks(); wharfStep(); saltWallStep(); }
+  if (level === 10) reliquaryStep();
   if (mode !== "play") return;
   if (
     heavyQueue > 0 &&
@@ -12356,7 +12895,7 @@ function step(dt) {
       }
     }
     if (l.reserveAtFull && health >= 12) continue;
-    if (l.kind === "vault" && (wardens || loot.some((v) => v.kind === "key")))
+    if (l.kind === "vault" && (wardens || reliquaryGuarded() || loot.some((v) => v.kind === "key")))
       continue;
     if (gap(b) > 0.94 || p.y < l.q.y - 0.18 || abs(p.y + 0.79 - b.y) > 1.58)
       continue;
@@ -12800,6 +13339,13 @@ function display() {
   scene.fog.density =
     level === 0 || level === 13 ? 0.062 : level === 2 ? 0.086 : level === 9 ? 0.101 : needleMouth && p.z < needleMouth.z + 3 ? 0.076 + 0.10 * fallFade : 0.098 + 0.10 * fallFade;
   if (level === 9) seaGateView();
+  if(reliquaryWing) {
+    const court=reliquaryWing.court;
+    const reach=clamp((reliquaryWing.edge-p.z)/12,0,1);
+    const nave=clamp((court.z+court.d*.5+4-p.z)/11,0,1);
+    scene.fog.density=.098-.027*reach-.019*nave;
+    scene.fog.color.setHex(nave>.42?0x29323a:0x2b2034);
+  }
   for (const animate of motion) animate(time);
   $("memory").hidden = mode !== "play" || whisper <= 0 || !!floor?.bell;
   if (mode === "menu") {
@@ -12900,7 +13446,8 @@ function display() {
     if (tempo > 0 && streak >= 2)
       hint = streak + " hits" + (rush > 0 ? "  •  Blood rush" : "");
     if (riposte > 0) hint = "Riposte  •  Slash";
-    if (floor?.runway) hint = floor.runway + " • Keep running";
+    if (floor?.eclipseSprint) hint = "Cinder Run • Jump from the bronze lip";
+    else if (floor?.runway) hint = floor.runway + " • Keep running";
     else if (floor?.counterweight) hint = floor.hoistCable ? "Salvage Cage • Jump off at the top" : "Counterweight • Ride up, then jump";
     else if (floor?.spireMotion?.spin) hint = "Turning cap • Jump from the centre";
     else if (floor?.spireMotion) hint = "Shuttle • Jump on the near pass";
@@ -12997,7 +13544,7 @@ function display() {
     q.a.visible = p.y > q.y - 2.28 || q.z < p.z - 5.3;
   }
   // Keep the simulation running beyond the fog, skip rendering distant actors.
-  const sight = needleMouth ? 36 : level === 0 || level === 13 ? 36 : 32;
+  const sight = reliquaryWing && p.z<reliquaryWing.edge-30 ? 42 : needleMouth ? 36 : level === 0 || level === 13 ? 36 : 32;
   for (const q of needleMotion) {
     q.a.visible = rangeXZ(q) < sight;
     if(q.hoistCable)q.hoistCable.visible=q.a.visible;

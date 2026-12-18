@@ -62,7 +62,67 @@ function spireJump(dst,allowWallShortcut=false) {
     p.toArray(), "target", [dst.x,dst.y,dst.z], "floor", floor?.needleIndex, "time",time);
   check(floor === dst);
 }
+function reachEclipse(dst) {
+  const src=floor, strikeOn=held;
+  held=false;
+  const dx=dst.x-src.x,dz=dst.z-src.z,L=hypot(dx,dz)||1;
+  if(!src.spireMotion && !dst.spireMotion && abs(src.y-dst.y)<.06 &&
+    (abs(dx)<(src.w+dst.w)*.5+.02 && abs(dz)<(src.d+dst.d)*.5+.02)) {
+    for(let i=0;i<330 && floor!==dst && mode==="play";i++){
+      joyX=dx/L;joyZ=dz/L;
+      step(.01);
+    }
+    joyX=joyZ=0;held=strikeOn;
+    check(floor===dst);
+    return;
+  }
+  // Start the jump from an actual foot of runway rather than assuming
+  // a standing double-jump can span a 12 m combat room.
+  if(!src.spireMotion) {
+    for(let i=0;i<240 && mode==="play" && floor===src;i++){
+      const target=dst.spireMotion ? spirePose(dst,time+.15,predictedSpire) : dst;
+      const x=target.x-p.x,z=target.z-p.z, d=hypot(x,z)||1;
+      joyX=x/d;joyZ=z/d;
+      if(!inside(src,p.x+joyX*.87,p.z+joyZ*.87,-.08))break;
+      step(.01);
+    }
+  }
+  joyX=joyZ=0;
+  spireJump(dst);
+  held=strikeOn;
+}
+function fightBlackwatch(q,crew) {
+  const original=held;
+  held=false;
+  for(let i=0;i<6000 && mode==="play";i++){
+    const live=crew.filter(e=>enemies.includes(e));
+    if(!live.length)break;
+    const target=live.reduce((a,e)=>!a || gap(e.a.position)<gap(a.a.position)?e:a,null);
+    const threat=live.find(e=>e.blackKnight?.state==="wind" && e.blackKnight.timer<.18 && gap(e.a.position)<5.4);
+    if(threat && dc<=0){
+      const k=threat.blackKnight;
+      for(const s of [-1,1]){
+        const x=s*k.az,z=-s*k.ax;
+        if(!inside(q,p.x+x*4.4,p.z+z*4.4,-1.23))continue;
+        joyX=x;joyZ=z;action("dash");break;
+      }
+    } else {
+      const b=target.a.position, x=b.x-p.x,z=b.z-p.z,d=hypot(x,z);
+      joyX=x/max(.95,d);joyZ=z/max(.95,d);
+      if(d<2.82 && attack<.03) {
+        if(target.blackKnight?.state==="wind" && d<2.38 && heavyQueue<=0)heavyQueue=.17;
+        else attackQueue=.16;
+      }
+    }
+    step(.01);
+  }
+  joyX=joyZ=0;held=original;
+  if(crew.some(e=>enemies.includes(e)))console.log("Blackwatch fight",q.reliquary,health,p.toArray(),
+    crew.map(e=>[e.a.name,e.hp,e.blackKnight?.state,e.a.position.toArray()]));
+  check(mode==="play" && !crew.some(e=>enemies.includes(e)));
+}
 function go(dst, n, campaign = false) {
+  if (n===10 && floor && dst.reliquary && floor!==dst) return reachEclipse(dst);
   if (n === 7 && (floor?.spire || floor?.spireApproach) && dst.links && floor !== dst &&
     (dst.spire || dst.spireApproach)) return spireJump(dst);
   if (n === 9 && floor?.coastZone === "cliff" && floor !== dst &&
@@ -253,6 +313,13 @@ for (let n = 0; n < 14; n++) {
     for (let i=0;i<route.length;i++) {
       if (level !== n || mode !== "play") break;
       go(route[i], n, true);
+      if(n===10 && floor===reliquaryWing.gallery && !reliquaryWing.gate.open) {
+        fightBlackwatch(floor,reliquaryWing.officers);
+        advance(110,()=>reliquaryWing.gate.open);
+        check(reliquaryWing.gate.open);
+      }
+      if(n===10 && floor===reliquaryWing.court && reliquaryGuarded())
+        fightBlackwatch(floor,reliquaryWing.protectors);
       // The wall supports deliberate jumps past a low ledge. Do not have the
       // campaign pilot walk back down if it is already on the next step.
       if(n===9 && floor?.wallShelf) i=max(i,route.indexOf(floor));
@@ -2173,4 +2240,61 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   load(0);
   check(!world.children.includes(foe.mark) && !enemies.some(e=>e.maul));
   console.log("Brine Maul: locked target, armor, directional fish hit, rebound and delayed surf passed");
+}
+
+{
+  for(const branch of ["shuttle","hand"]){
+    load(10);
+    const r=reliquaryWing;
+    check(r.court===goal && goal.w*goal.d>1100 && r.edge-goal.z>120 &&
+      [r.landing,r.split,r.gallery].every(q=>q.save) && !enemies.some(e=>e.boss) &&
+      abs(door.position.z-(goal.z-goal.d/2+2.35))<1e-6 && r.iron.reliquary==="Iron Threshold" &&
+      plates.some(v=>v.q===r.iron) && vents.filter(v=>v.fire && v.q.z<r.edge).length===4 &&
+      [r.officers,r.protectors].every(crew=>crew.length===2 &&
+        crew.every(e=>e.blackKnight && !e.boss) &&
+        new Set(crew.map(e=>e.blackKnight.role)).size===2));
+    held=false;
+    health=12;
+    floor=r.landing;
+    p.set(r.landing.x,r.landing.y,r.landing.z);
+    const crossing=[r.run,r.span,r.split,
+      ...(branch==="shuttle"?[r.hook,r.lift]:[r.hand,r.ledge]),r.post,r.gallery];
+    for(const q of crossing) {
+      go(q,10);
+      check(floor===q && !sinking);
+    }
+    const gate=r.gate;
+    check(checkpoint===r.gallery && !gate.open && fixtures.includes(gate.blocker));
+    let live=r.officers.filter(e=>enemies.includes(e));
+    check(live.length===2);
+    const runner=live.find(e=>e.blackKnight.role==="outrider"), ward=live.find(e=>e!==runner);
+    // Compare the two attack clocks in the occupied room; a second knight
+    // can't start a committed strike on top of the first.
+    runner.a.position.set(-.7,r.gallery.y,r.gallery.z-1.6);
+    ward.a.position.set(.9,r.gallery.y,r.gallery.z-.79);
+    p.set(0,r.gallery.y,r.gallery.z+1.6);
+    runner.a.rotation.y=Math.atan2(.7,3.2);
+    ward.a.rotation.y=Math.atan2(-.9,2.39);
+    runner.cd=ward.cd=0;
+    blackKnightStep(runner,.01);
+    blackKnightStep(ward,.01);
+    check(runner.blackKnight.state==="wind" && runner.mark.visible && ward.blackKnight.state!=="wind");
+    const dx=runner.blackKnight.ax,dz=runner.blackKnight.az;
+    p.x+=2.6;
+    blackKnightStep(runner,.53);
+    check(runner.blackKnight.state==="strike" && runner.blackKnight.ax===dx && runner.blackKnight.az===dz);
+    fightBlackwatch(r.gallery,r.officers);
+    advance(110,()=>gate.open);
+    check(gate.open && !fixtures.includes(gate.blocker) && !landings.includes(gate.blocker));
+    go(r.iron,10);go(r.court,10);
+    check(floor===r.court && reliquaryGuarded() && locked());
+    if(branch==="hand"){
+      p.set(0,r.court.y,r.court.z-10.36);
+      step(.01);
+      check(loot.some(l=>l.kind==="vault") && reliquaryGuarded());
+    }
+  }
+  load(0);
+  check(!reliquaryWing && !enemies.some(e=>e.blackKnight));
+  console.log("Eclipse Reliquary: both routes, rotating bridge, tactically staggered knights, physical gate and guarded relic passed");
 }

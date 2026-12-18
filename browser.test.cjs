@@ -561,6 +561,36 @@ async function check(webgl) {
         t.fish.visible && $("boss").dataset.coreOpen==="yes" && $("boss").textContent.includes("Fish exposed") &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }), "portrait Brine Maul renders textured shell, locked ascent, and exposed fish in both renderers");
+    assert.ok(await page.evaluate(() => {
+      load(10);
+      const r=reliquaryWing;
+      floor=r.gallery;
+      p.set(0,r.gallery.y,r.gallery.z+4.15);
+      resetView();
+      display();
+      const rooms= r.edge-r.court.z>120 && r.court.w*r.court.d>1100 && r.hand.spireMotion.spin &&
+        r.lift.spireMotion.x && r.hook.links.includes(r.lift) && r.ledge.links.includes(r.hand);
+      const roles=r.officers.every(e=>e.a.visible && e.blackKnight &&
+        e.a.children.some(c=>c.isGroup)) && $("boss").hidden && fixtures.includes(r.gate.blocker);
+      const ready=r.officers[0];
+      ready.a.position.set(-.55,r.gallery.y,r.gallery.z+.15);
+      p.set(0,r.gallery.y,r.gallery.z+3.45);
+      ready.a.rotation.y=Math.atan2(.55,3.3);
+      ready.cd=0;
+      blackKnightStep(ready,.01);
+      display();
+      const cue=ready.mark?.visible && ready.blackKnight.state==="wind";
+      floor=r.court;
+      p.set(0,r.court.y,r.court.z+9);
+      resetView();
+      display();
+      const window=masonry.some(bin=>bin.mesh.material.color?.getHex()===0x8c6b51 &&
+        bin.parts.some(({bounds})=>Math.abs(bounds.center.x)<.12 && bounds.center.y>r.court.y+7.5 &&
+          Math.abs(bounds.center.z-door.position.z)<1.3));
+      return rooms && roles && cue && window && !$("boss").textContent.includes("Blackwatch") &&
+        scene.fog.density<.063 && $("boss").hidden && reliquaryGuarded() &&
+        (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }), "portrait Eclipse Court, rotating route, and Blackwatch guard cues in both renderers");
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {
