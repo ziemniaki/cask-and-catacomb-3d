@@ -650,10 +650,12 @@ for (let n = 1; n <= 12; n++) {
   if (lofts.length) {
     check(floor === lofts[0]);
     held = true;
-    go(lofts[1], n);
+    for (const perch of lofts.slice(1)) {
+      go(perch, n);
+      check(floor === perch);
+    }
     held = false;
-    check(floor === lofts[1]);
-    ledges += 2;
+    ledges += lofts.length;
   }
   for (const net of nets) {
     respawn();
@@ -1200,7 +1202,11 @@ function measureScore(id, hpRatio, speed = 0, salt = 2, surge = false) {
       },
     );
   }
-  check(
+  if (id === 9 || id === 15) {
+    check(voices.size === 2 && voices.has(8) && voices.has(9));
+    check(events.filter(([, slot]) => slot === 9).length >
+      events.filter(([, slot]) => slot === 8).length);
+  } else check(
     voices.has(0) &&
       voices.has(4) &&
       voices.has(10) &&
@@ -1766,3 +1772,51 @@ for (const path of [
   check(!inside(rotor,rotor.x+cos(rotor.yaw)*1.1,rotor.z-sin(rotor.yaw)*1.1,0));
 }
 console.log("Needle Maze: main climb, both forks, height, wraiths, moving decks and rotating support passed");
+
+// Both harbor paths can be crossed under ordinary jump controls. The campaign
+// above fights Meridian and finishes through the real exit with hazards on.
+for (const path of [[1,2,3,4,5,8,9,10,11],[1,2,3,6,7,8,9,10,11]]) {
+  load(9);
+  check(blocks.length===0 && platforms.length===12 && harborTeeth.length===6 &&
+    enemies.some(e=>e.boss===3 && e.q===goal));
+  check(world.getObjectByName("Lethal floor").children[0].material===surfaceMaterial(pits[3]));
+  for (const e of enemies) world.remove(e.a);
+  enemies=[];
+  for (const h of harborTeeth) {world.remove(h.a,h.wake);}
+  harborTeeth.length=0; // Isolate both routes; test the trap timings below.
+  for (const i of path) {
+    go(platforms[i],9);
+    check(floor===platforms[i] && !sinking);
+    if (i===3 || i===8) check(checkpoint===platforms[i]);
+  }
+  check(floor===goal && checkpoint===goal);
+}
+load(9);
+health=12;immune=dash=0;
+const reef=harborTeeth[0];
+time=.73-reef.offset;
+p.set(reef.x,0,reef.z);
+harborSharks();
+check(!reef.a.visible && reef.wake.visible && health===12);
+time=1.54-reef.offset;
+const breach=harborSharkFrame(reef,time);
+p.set(breach.x+reef.sign,breach.y-.64,reef.z);
+harborSharks();
+check(reef.a.visible && !reef.wake.visible && health===10);
+immune=0;
+harborSharks();
+check(health===10); // No repeat contact on the same breach.
+time+=4.24;
+dash=.12;
+harborSharks();
+check(health===10);
+dash=0;
+p.y+=1.25;
+harborSharks();
+check(health===10);
+p.y=pitY-.01;
+advance(53);
+check(floor===checkpoint && health===8);
+load(0);
+check(!harborTeeth.length && !harborMist.value);
+console.log("Drowned Docks: both routes, water, warning, one bite, dash and high-jump evasion passed");

@@ -392,6 +392,13 @@ if (typeof Image !== "undefined" && location.protocol !== "file:") {
         c,
         surfaces.findIndex((set) => set.includes(c)),
       );
+    if (hullFinish) {
+      const grain = surfaceMaterial(0x644032);
+      hullFinish.map = grain.map;
+      hullFinish.userData.pixels = grain.userData.pixels;
+      hullFinish.color.copy(grain.color);
+      hullFinish.needsUpdate = true;
+    }
   };
   atlas.src = "sheet.webp";
 }
@@ -1712,14 +1719,15 @@ const sky = new T.Mesh(
     uniforms: {
       top: { value: new T.Vector3() },
       edge: { value: new T.Vector3() },
+      harborMist: { value: 0 },
     },
     vertexShader:
       "varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-    fragmentShader: `varying vec3 v;uniform vec3 top,edge;
+    fragmentShader: `varying vec3 v;uniform vec3 top,edge; uniform float harborMist;
  void main(){vec3 n=normalize(v);float t=n.y;
  vec3 c=mix(edge,top,smoothstep(-.56,.15,t));
  float f=sin(14.*n.x+7.*sin(n.z*11.))+sin(19.*n.z+sin(28.*n.x));
- c*=.64+.11*f;
+ c*=mix(.64+.11*f,1.0,harborMist);
  gl_FragColor=vec4(c,1.);}`,
   }),
 );
@@ -2553,7 +2561,7 @@ const names = [
   "The Red Gallery",
   "The Shadow Steps",
   "The Astral Engine",
-  "The Starless Orrery",
+  "The Drowned Docks",
   "The Reliquary",
   "The Royal Portal",
   "The Last Crossing",
@@ -3322,7 +3330,7 @@ function linkMap() {
     a.edges = [];
     for (let b of platforms) {
       if (a === b) continue;
-      if (a.spire || b.spire) {
+      if (a.spire || b.spire || a.harbor || b.harbor) {
         if (a.links?.includes(b)) a.edges.push({to:b, cost:1 + 0.13 * hypot(a.base-b.base,a.z-b.z)});
         continue;
       }
@@ -4701,7 +4709,7 @@ function cycleVents() {
 const cellarY = -3.44;
 function pitDepth(n) {
   const d = districts[n];
-  return d < 0 ? cellarY : n === 7 ? -18.5 : n === 2 ? -10.6 : [-6.6, -7.4, -4.25, -12.4][d];
+  return d < 0 ? cellarY : n === 7 ? -18.5 : n === 9 ? harborWaterY : n === 2 ? -10.6 : [-6.6, -7.4, -4.25, -12.4][d];
 }
 let pitY = cellarY;
 const sinkNames = [
@@ -4736,7 +4744,8 @@ function depths() {
   pool.name = cellar ? "Wine cellar floor" : "Lethal floor";
   const mat = surfaceMaterial(level === 2 ? vaultFlood : (pits[k] ?? boards));
   // One batched mesh, no extra lamps or transparency passes.
-  for (let x = Math.floor(extent.minX / 8) - 1; x <= Math.ceil(extent.maxX / 8) + 1; x++)
+  const apron = level === 9 ? 4 : 1;
+  for (let x = Math.floor(extent.minX / 8) - apron; x <= Math.ceil(extent.maxX / 8) + apron; x++)
     for (let j = 0; j < Math.ceil((extent.maxZ - extent.minZ) / 8) + 4; j++) {
       const z = extent.maxZ + 8 - j * 8;
       const a = new T.Mesh(poolPlane, mat);
@@ -4858,7 +4867,8 @@ function sinkStep(dt) {
   hero.model.socket(hero.body, 2);
   if (!sinking) {
     if (k !== 4) {
-      deathLine = abyss ? "The stars went out before you found the bottom." : sinkLines[k];
+      deathLine = abyss ? "The stars went out before you found the bottom." : level === 9
+        ? "The harbor keeps what falls under." : sinkLines[k];
       if (abyss) {
         // No body hit, splash or invisible surface. The blackout persists on defeat.
         health = max(0, health - 2);
@@ -4873,7 +4883,7 @@ function sinkStep(dt) {
       }
     }
     respawn();
-    say(k === 4 ? sinkLines[k] : (abyss ? "The Hollow" : sinkNames[k]) + " • −2 HP");
+    say(k === 4 ? sinkLines[k] : (abyss ? "The Hollow" : level === 9 ? "Drowned docks" : sinkNames[k]) + " • −2 HP");
   }
 }
 
@@ -5518,6 +5528,257 @@ function needleMaze(edge) {
   }
   return end;
 }
+const harborMist = {value:0}, harborMistRGB = [164,175,177], darkFogRGB=[9,6,10], harborWaterY = -2.72;
+const harborTeeth = [];
+
+function harborDeck(x,y,z,w,d,name) {
+  const a=group(stat,x,y,z), q={x,y,z,w,d,a,base:x,bottom:y-.41,type:"dock",harbor:name,links:[]};
+  platforms.push(q);
+  const rows=Math.round(d/.55), width=d/rows, boardsAcross=Math.max(1,Math.round(w/4.55));
+  for(let i=0;i<rows;i++) {
+    for(let j=0;j<boardsAcross;j++) {
+      const left = j===0 ? -w/2 : -w/2+w*j/boardsAcross + .71*sin(i*1.63+j);
+      const right = j===boardsAcross-1 ? w/2 : -w/2+w*(j+1)/boardsAcross + .71*sin(i*1.63+j+1);
+      const grain=(i+j*3)%7===2?0x644032:(i+j)%5===1?0x543a31:timber;
+      box(a,grain,(left+right)/2,-.096,(i+.5)*width-d/2,right-left-.013,.192,width-.014);
+    }
+  }
+  for(const s of [-1,1]) {
+    const xx=s*(w/2-.24), posts=Math.max(1,Math.floor(d/3.3));
+    box(a,0x42302b,xx,-.27,0,.29,.43,d);
+    for(let i=0;i<=posts;i++) {
+      const along=-d/2+.34+i*(d-.68)/posts;
+      cyl(a,oak,xx,-1.23,along,.38,3.8);
+      cyl(a,0x514c4c,xx,.16,along,.40,.11);
+      if(i%2===0) cyl(a,0x776455,xx,-.37,along,.41,.14);
+    }
+  }
+  return q;
+}
+
+// Low-poly clinker hull, reused by the moored ships and wrecks.
+function harborFace(vertices, uv) {
+  const g=new T.BufferGeometry();
+  g.setAttribute("position",new T.Float32BufferAttribute(vertices,3));
+  g.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  g.computeVertexNormals();
+  return g;
+}
+function harborHullGeometry() {
+  const v=[],uv=[], profile=[[-.5,.015,.42],[-.37,.34,.15],[-.12,.49,.05],[.16,.5,0],[.39,.42,.09],[.5,.20,.27]],
+    ribs=[[.26,-.95],[.61,-.63],[.92,-.28],[1,0]], tex=[[0,0],[1,0],[1,1],[0,1]];
+  for(const side of [-1,1]) for(let i=0;i<profile.length-1;i++)
+    for(let j=0;j<ribs.length-1;j++){
+      const point=(k,m)=>[profile[k][1]*ribs[m][0]*side,ribs[m][1]+profile[k][2],profile[k][0]];
+      const pts=[point(i,j),point(i+1,j),point(i+1,j+1),point(i,j+1)];
+      for(const k of (side>0?[0,1,2,0,2,3]:[0,2,1,0,3,2])){v.push(...pts[k]);uv.push(...tex[k]);}
+    }
+  return harborFace(v,uv);
+}
+const harborHull=harborHullGeometry(), harborSail=harborFace(
+  [-.52,.47,0,.51,.47,0,.34,-.14,.11, -.52,.47,0,.34,-.14,.11,-.19,-.45,.05,
+    -.52,.47,0,-.19,-.45,.05,-.36,-.17,.08, .51,.47,0,.50,-.31,0,.39,-.07,.08],
+  [0,1,1,1,.86,.27, 0,1,.86,.27,.39,0, 0,1,.39,0,.18,.24, 1,1,1,0,.9,.38]);
+let hullFinish, sailFinish;
+function harborCord(a,x,y,z,xx,yy,zz,r=.075) {
+  const down=new T.Vector3(xx-x,yy-y,zz-z);
+  const line=cyl(a,0x5d5145,(x+xx)/2,(y+yy)/2,(z+zz)/2,r,down.length());
+  line.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),down.normalize());
+}
+function harborWreck(x,z,yaw,wreck,scale=1) {
+  const a=group(stat,x,harborWaterY+.91,z);
+  a.rotation.set(wreck?-.15:.045,yaw,wreck?.29:-.09);
+  a.scale.setScalar(scale);
+  const hull=mesh(a,harborHull,0x644032,0,0,0,4.55,1.9,14.4);
+  // A separate finish keeps the texture cache shared with ordinary timber.
+  if (!hullFinish) {
+    hullFinish = surfaceMaterial(0x644032).clone();
+    hullFinish.side=T.DoubleSide;
+  }
+  hull.material = hullFinish;
+  if(!wreck)box(a,timber,0,-.28,.31,3.7,.16,10.48);
+  for(const s of [-1,1]) {
+    const bow=box(a,0x42302b,s*1.41,.29,-3.52,.16,.32,4.75);
+    bow.rotation.y=s*.34;
+    box(a,0x42302b,s*2.08,.29,1.65,.16,.32,5.45);
+    for(const z0 of [-3.6,-2.1,-.6,1.1,2.7,4.15]) {
+      const frame=box(a,0x705543,s*1.51,-.33,z0,.13,1.55,.22);
+      frame.rotation.z=-s*.69;
+    }
+  }
+  const mast=group(a,0,0,-1.1), height=wreck?5.3:7.7;
+  mast.rotation.z=wreck?-.48:.10;
+  cyl(mast,oak,0,height*.42,0,.28,height);
+  box(mast,0x514239,0,height*.67,0,4.5,.13,.22).rotation.z=-.12;
+  const sail=mesh(mast,harborSail,0x716359,0,height*.47,.03,wreck?3.7:4.15,wreck?2.45:3.58,1.32);
+  if (!sailFinish) {
+    sailFinish=sail.material.clone();
+    sailFinish.side=T.DoubleSide;
+  }
+  sail.material=sailFinish;
+  harborCord(a,0,height*.82,-1.1,-1.65,0,4.35);
+  harborCord(a,0,height*.82,-1.1,1.62,0,-4.18);
+  if(!wreck) {
+    cyl(a,0x42302b,0,1.76,3.35,.22,4.9);
+    box(a,0x514239,0,3.25,3.35,3.15,.14,.21);
+    cask(a,.72,2.15);
+  }
+  box(a,0x5b453a,0,.4,-7.11,.24,2.1,.31).rotation.x=-.48;
+}
+function harborShark(x,z,sign,offset) {
+  const a=group(world,x,harborWaterY,z), body=group(a);
+  ball(body,0x26373c,0,0,0,1.15,.78,2.88);
+  mesh(body,gem,0x425658,0,.12,.87,.99,.61,1.44);
+  mesh(body,gem,0x918b73,0,-.30,1.05,.86,.28,1.05);
+  box(body,0x1e1116,0,-.13,1.21,.83,.19,.63);
+  tip(body,0x3e5153,0,.52,-.29,.25,1.17,.94).rotation.x=-.44;
+  tip(body,0x354549,0,.24,-1.76,.18,1.41,.78).rotation.x=.48;
+  tip(body,0x354549,0,-.34,-1.67,.18,.90,.51).rotation.x=2.60;
+  for(const s of [-1,1]) {
+    mesh(body,gem,0x9b624c,s*.39,.16,1.31,.16,.088,.14,false);
+    tip(body,0x3e5153,s*.67,-.10,-.03,.28,1.01,.80).rotation.z=-s*1.2;
+    for(let i=0;i<3;i++) {
+      box(body,0x252327,s*(.37+i*.028),.02,.70-i*.15,.049,.35,.069).rotation.x=.42;
+      tip(body,0xc3b99a,s*(.09+i*.106),-.25,1.37-i*.058,.076,.18,.078).rotation.z=pi;
+    }
+  }
+  batch(body);
+  const wake=group(world,x-sign*3.93,harborWaterY+.037,z);
+  for(const [radius,tint] of [[1.14,0xd3ddce],[1.68,0x879e99]])
+    mesh(wake,hoop,tint,0,0,0,radius,radius,.14,false).rotation.x=pi/2;
+  for(let i=0;i<3;i++)
+    box(wake,0xaabfb6,-sign*i*.29,.011,(i-1)*.27,1.35-i*.26,.025,.048,false);
+  batch(wake);
+  a.visible=wake.visible=false;
+  harborTeeth.push({x,z,sign,offset,a,body,wake,cue:-1,bite:-1});
+}
+function harborSharkFrame(h,t) {
+  const span=4.24, loop=t+h.offset, cycle=Math.floor(loop/span), phase=loop-cycle*span;
+  const u=clamp((phase-1.10)/.88,0,1);
+  return {cycle,phase,u,x:h.x+h.sign*(-4.30+8.60*u),y:harborWaterY-.25+3.99*sin(pi*u)};
+}
+function harborSharks() {
+  for(const h of harborTeeth) {
+    if(abs(h.z-p.z)>24 || abs(h.x-p.x)>18) {
+      h.a.visible=h.wake.visible=false;
+      continue;
+    }
+    const f=harborSharkFrame(h,time);
+    const warning=f.phase>.32 && f.phase<1.10, active=f.u>0 && f.u<1;
+    const splash=f.phase>=1.98 && f.phase<2.31;
+    h.a.visible=active;
+    h.wake.visible=warning || splash;
+    if(splash) {
+      const t=(f.phase-1.98)/.33, swell=.42+1.23*sin(t*pi/2);
+      h.wake.position.x=h.x+h.sign*4.22;
+      h.wake.scale.set(swell,1,swell*.73);
+      if(h.splash!==f.cycle && gap(h)<13) {
+        h.splash=f.cycle;
+        noiseSweep(1160,210,.32,.19);
+      }
+    }
+    if(warning){
+      const size=.63+.24*sin((f.phase-.32)*21)+.4*f.phase;
+      h.wake.scale.set(size,1,size*.76);
+      h.wake.position.x=h.x-h.sign*(3.93-2.27*clamp((f.phase-.32)/.78,0,1));
+      if(h.cue!==f.cycle && f.phase>.56 && gap(h)<11){
+        h.cue=f.cycle;
+        noiseSweep(710,195,.42,.17);
+      }
+    }
+    if(!active)continue;
+    h.a.position.set(f.x,f.y,h.z);
+    h.a.rotation.y=h.sign*pi/2;
+    h.body.rotation.x=.70*cos(f.u*pi);
+    const jaw=f.x+h.sign*(.66+.39*sin(pi*f.u));
+    if(h.bite!==f.cycle && f.u>.18 && f.u<.82 && immune<=0 && dash<=0 &&
+      abs(p.x-jaw)<1.07 && abs(p.z-h.z)<.73 && abs(p.y+.64-f.y)<.99) {
+      h.bite=f.cycle;
+      noiseSweep(1480,130,.23,.34);
+      hurt(2);
+      if(health)say("Reefmaw • Wait for the splash");
+    }
+  }
+}
+function buildHarbor(start) {
+  const q=[start];
+  for(const [name,x,y,z,w,d] of [
+    ["Mooring",0,0,-8.5,5.4,9],["Breach",0,.12,-18.0,5.2,6.2],
+    ["Lantern Quay",-.65,0,-25.5,10.1,6.5],["Cargo Pier",-4.1,.20,-34.2,4.5,7.2],
+    ["The Keel",-4.4,.42,-43.0,4.9,6.3],["Loose Spar",3.3,.48,-33.5,3.45,6.5],
+    ["Smuggler’s Jetty",4.0,.63,-42.25,3.65,6.7],["Wreckers’ Rest",0,.12,-51.1,11.1,7.0],
+    ["Broken Wharf",2.0,.45,-59.9,4.3,6.2],["Gangplank",1.4,.20,-68.5,4.25,6.3],
+    ["The Bellwreck",0,0,-83.9,18.3,22.0],
+  ]) q.push(harborDeck(x,y,z,w,d,name));
+  const links=[[0,1],[1,2],[2,3],[3,4],[4,5],[5,8],[3,6],[6,7],[7,8],[8,9],[9,10],[10,11]];
+  for(const [i,j] of links){q[i].links.push(q[j]);q[j].links.push(q[i]);}
+  for(const i of [3,8]) {
+    const p=q[i];
+    p.save=true;
+    pickup(p,"heal",-p.w*.34,.86).reserveAtFull=true;
+    crate(p,p.w*.36,-p.d*.28,true);
+    for(const s of [-1,1])lamp(group(stat,0,p.y,0),p.x+s*p.w*.43,p.z+.6);
+  }
+  q[3].ch="h"; // The existing lantern pickup stays in the level.
+  bell(start);
+  toll(start);
+  // Ship's bell launches into the lookout and its hidden prize, over the gangway.
+  const lookout=group(world,0,3.98,-6.56);
+  const perch={x:0,y:3.98,z:-6.56,w:3.60,d:3.82,loft:true,a:lookout};
+  lofts.push(perch);
+  for(let j=-2;j<=2;j++)box(lookout,timber,0,-.13,j*.762,3.6,.26,.746);
+  for(const s of [-1,1]) {
+    box(lookout,oak,s*1.57,-.25,0,.25,.35,3.91);
+    harborCord(lookout,s*1.56,0,-1.7,s*2.15,3.68,1.53);
+    harborCord(lookout,s*1.56,0,1.7,s*2.15,3.68,1.53);
+    cyl(lookout,oak,s*2.15,.85,1.53,.21,5.68);
+  }
+  batch(lookout);
+  place(0,0,-.37,1.6,"Ship’s bell · Jump forward to the lookout.");
+  for(const [i,k,dx,dz] of [[1,"s",-.91,-1.6],[3,"guard",-2.34,-.6],[4,"s",.46,-.84],
+    [5,"reaper",-.47,.86],[7,"s",.47,-1.25],[8,"guard",-2.23,-.76],[10,"s",.72,-.74]]) {
+    spawnFoe(q[i],k,false,q[i].x+dx,q[i].z+dz);
+  }
+  for(let i=1;i<11;i++) {
+    const p=q[i], lip=p.d/2;
+    pickup(p,"coin",0,lip-.6);
+    pickup(p,"coin",0,-lip+.6);
+    if([1,4,8].includes(i))cask(group(stat,0,p.y,0),p.x+p.w*.32,p.z+lip-1.27);
+  }
+  pickup(q[7],"diamond",.9,-1.19);
+  chest(q[5],-1.3,.34);
+  place(0,0,-5.7,2.7,"The Drowned Docks · Watch for wakes before you jump.");
+  place(-.65,0,-24.4,3.1,"Lantern Quay · Cargo pier left. Narrow smuggler’s route right.");
+  place(0,.12,-50,3,"Wreckers’ Rest · The Bellwreck lies beyond the gangplank.");
+  for(const [x,z,sign,phase] of [[0,-14.5,1,.3],[-.55,-21.95,-1,1.4],[-4.3,-38.7,-1,2.1],
+    [3.7,-37.76,1,2.65],[1.6,-55.65,-1,.9],[1.45,-64.25,1,2.05]])harborShark(x,z,sign,phase);
+  harborWreck(-7.3,-7.2,.23,false,1.03);
+  harborWreck(10.2,-28.3,-.48,true,1.17);
+  harborWreck(-13,-38.7,.53,true,1.05);
+  harborWreck(11.9,-57.1,-.56,false,1.12);
+  harborWreck(-11.5,-81.4,.25,true,1.22);
+  const end=q.at(-1);
+  // Broken bulwarks on the outside, clear deck for the Meridian fight.
+  for(const s of [-1,1]) {
+    const xx=s*(end.w/2-.24);
+    for(let j=0;j<7;j++) {
+      const z=end.z-8.5+j*2.7;
+      box(stat,oak,xx,.91,z,.31,1.76+(j%3)*.43,.28).rotation.z=-s*(.23+(j%2)*.22);
+      if(j!==3)box(stat,0x4c3730,xx,.53,z-.73,.17,.35,1.85).rotation.x=.13*(j%3-1);
+    }
+    cask(stat,s*6.92,end.z+7.82);
+    lamp(stat,s*7.7,end.z-3.9);
+    const mast=group(stat,s*5.45,0,end.z-2.21);
+    cyl(mast,oak,0,2.1,0,.33,5.1).rotation.z=-s*.18;
+    box(mast,0x42302b,-s*.44,3.75,.004,3.41,.11,.14).rotation.z=s*.24;
+    harborCord(mast,s*.43,4.0,0,s*2.13,.37,4.1);
+    harborCord(mast,s*.43,4.0,0,-s*.26,.31,-4.75);
+    harborCord(stat,s*6.7,.4,end.z+7.2,s*8.6,2.2,end.z+5.25);
+  }
+  place(0,0,end.z+7.4,3.2,"The Bellwreck · Sister Meridian waits on the deck.");
+  return end;
+}
+
 function buildDepth(n, duel) {
   let rows = plans[n];
   for (let i = 0; i < rows.length; i++)
@@ -6236,6 +6497,7 @@ function dangers(dt) {
 const originLight = { value: new T.Vector3() };
 function radialFog(shader) {
   shader.uniforms.runnerWorld = originLight;
+  shader.uniforms.harborMist = harborMist;
   shader.vertexShader =
     "uniform vec3 runnerWorld;\nvarying vec3 radiusFromRunner;\n" +
     shader.vertexShader.replace(
@@ -6246,14 +6508,15 @@ function radialFog(shader) {
   `,
     );
   shader.fragmentShader =
-    "varying vec3 radiusFromRunner;\n" +
+    "uniform float harborMist;\nvarying vec3 radiusFromRunner;\n" +
     shader.fragmentShader.replace(
       "#include <fog_fragment>",
       `
   #ifdef USE_FOG
   float r=max(0., length(radiusFromRunner)-2.5);
   float veil=.985*exp(-fogDensity*fogDensity*r*r);
-  gl_FragColor.rgb=mix(fogColor*.19,gl_FragColor.rgb,veil);
+  vec3 mist=mix(fogColor*.19,vec3(.64314,.68627,.69412),harborMist);
+  gl_FragColor.rgb=mix(mist,gl_FragColor.rgb,veil);
   #endif
   `,
     );
@@ -6435,7 +6698,8 @@ function load(n, lobby = false) {
   finishPhrase();
   fallFade = 0;
   needleMouth = null;
-  needleMotion.length = 0;
+  needleMotion.length = harborTeeth.length = 0;
+  harborMist.value = sky.material.uniforms.harborMist.value = n === 9 ? 1 : 0;
   labHall = lobby;
   labGates = [];
   lantern = rekindled = false;
@@ -6481,9 +6745,10 @@ function load(n, lobby = false) {
   loot = [];
   enemies = [];
   notice = 0;
-  sky.material.uniforms.top.value.set(0.016, 0.017, 0.024);
+  const harborSky=harborMistRGB.map(x=>x/255);
+  sky.material.uniforms.top.value.set(...(n===9 ? harborSky : [0.016,0.017,0.024]));
   sky.material.uniforms.edge.value.set(
-    ...(n === 7 ? [0.128, 0.069, 0.092] : n >= 4 && n <= 6
+    ...(n === 9 ? harborSky : n === 7 ? [0.128, 0.069, 0.092] : n >= 4 && n <= 6
       ? [0.42, 0.045, 0.009]
       : n >= 7 && n < 13
         ? [0.026, 0.105, 0.15]
@@ -6496,7 +6761,8 @@ function load(n, lobby = false) {
 
   const hub = n === 0 || n === 13;
   let duel = [3, 6, 9].includes(n),
-    start = labHall ? buildLab() : platform(0, 0, 0, hub ? 24 : 10, hub ? 14 : 8);
+    start = labHall ? buildLab() : n === 9 ? harborDeck(0,0,0,10,8,"Arrival")
+      : platform(0, 0, 0, hub ? 24 : 10, hub ? 14 : 8);
   if (labHall) {
     sun.color.setHex(0xe4c69e);
     sun.intensity = 1.45;
@@ -6526,7 +6792,7 @@ function load(n, lobby = false) {
     platform(0, 0, -7.5, 3, 1, "wood");
     portal(platform(0, 0, -11, 8, 6));
   } else {
-    const end = buildDepth(n, duel);
+    const end = n === 9 ? buildHarbor(start) : buildDepth(n, duel);
     if (n === 4) pickup(end, "heal", 0, 8.2).reserveAtFull = true;
     else if (n === 7) pickup(end, "heal", 0, 0.66);
     treasure({ x: -3.8, z: -3.1, y: 0 });
@@ -6539,16 +6805,12 @@ function load(n, lobby = false) {
       markWarden(enemies.at(-1));
       end.save = true;
     }
-    if (duel) {
+    if (duel && n !== 9) {
       let emblem = group(stat, 0, end.y + 6, end.z - end.d / 2);
       if (n === 3) {
         cyl(emblem, gold, 0, 0, 0, 2.1, 2.2);
         cyl(emblem, oak, 0, -1.05, 0, 2.55, 0.19);
         ball(emblem, gold, 0, -1.21, 0, 0.7);
-      } else if (n === 9) {
-        for (let i = -1; i <= 1; i++)
-          mesh(emblem, hoop, gold, 0, 0, 0, 4.5).rotation.y = i * 0.91;
-        ball(emblem, 0x77fcff, 0, 0, 0, 1.84, 1.84, 1.84, false);
       } else {
         for (const i of [-1, 1])
           relicPart(emblem, cube, "iron", 0, 0, 0, 0.47, 4.6, 0.16).rotation.z = i * 0.65;
@@ -6638,7 +6900,7 @@ function load(n, lobby = false) {
       if (q) crate(q, Math.sign(q.x) * 1.24, -1.1, true);
     }
   }
-  if (!labHall) {
+  if (!labHall && n !== 9) {
     crossingBeasts(n);
     decorateRoom();
     dressRelics(n);
@@ -6650,8 +6912,7 @@ function load(n, lobby = false) {
   navigationAt = -1;
   linkMap();
   if (!labHall) {
-    nave();
-    scenery();
+    if (n !== 9) { nave(); scenery(); }
     depths();
     illumination(n);
   }
@@ -7444,6 +7705,17 @@ function illumination(n) {
   rim.intensity = 2.16;
   scene.fog.color.setHex(air);
   torch.color.setHex(0xffa456);
+  if (n === 9) {
+    sun.color.setHex(0xb9c5c7);
+    sun.intensity=1.19;
+    vaultLight.color.setHex(0xb0b9b8);
+    rim.color.setHex(0xa6bab8);
+    rim.intensity=1.2;
+    scene.fog.color.setHex(0xa4afb1);
+    for(const side of [-1,1])haze(side*1.85,1.75,door.position.z,0xe68b48,2.1);
+    levelLantern();
+    return;
+  }
   const far = extent.minZ - 1.9;
   const size = [3, 6, 9].includes(n) ? 18 : 14;
   box(stat, horizons[n], 0, size * 0.38, far + 0.36, size, size, 0.09);
@@ -7459,24 +7731,7 @@ function illumination(n) {
   }
   if (!n || n === 13) return;
   // Keep every combat decal below the telegraphs at y=.052.
-  if (n === 9) {
-    box(stat, inlay, 0, 0.009, goal.z, 13, 0.017, 13);
-    for (let j = 0; j < 12; j++) {
-      let a = (j * pi) / 6;
-      mesh(
-        stat,
-        gem,
-        0xffcd6b,
-        7.66 * sin(a),
-        0.018,
-        goal.z + 7.66 * cos(a),
-        0.21,
-        0.02,
-        0.71,
-        false,
-      ).rotation.y = a;
-    }
-  } else if (n === 6) {
+  if (n === 6) {
     box(stat, carpet, 0, 0.011, goal.z, 6, 0.02, 16);
     for (let s of [-1, 1])
       box(stat, brass, s * 3.1, 0.012, goal.z, 0.14, 0.02, goal.d);
@@ -7529,6 +7784,9 @@ function illumination(n) {
         cyl(stat, brass, rimX(s) + s * 0.36, 5, z + k * 6.57, 0.45, 14);
     }
   }
+  levelLantern();
+}
+function levelLantern() {
   const wick = platforms.find((q) => q.ch === "h") || platforms[0];
   pickup(wick, "lantern", wick.x > 0 ? -0.99 : 0.99, 0.74);
   const item = loot.at(-1);
@@ -9152,17 +9410,17 @@ const movements = [
     "..3.4.0",
   ),
   office(
-    "A dead star turns",
-    72,
-    37,
-    [0, 3, -3, 0, 1, -2, 4, -5],
-    "TLCLTCRPLCCIPCTR",
-    4,
-    21,
-    "K.....k.....s..k..",
-    "0..6..3..9..1..7..",
-    "0.....3..6.....9..",
-    "...c.....9..6....3",
+    "Lanterns Beneath the Tide",
+    76,
+    38,
+    [0, 0, 1, 0, 3, 5, 1, -2],
+    "LLCLLCCL",
+    8,
+    9,
+    "............",
+    "............",
+    "0...13..7...",
+    "............",
   ),
   office(
     "A debt of marrow",
@@ -9230,17 +9488,17 @@ const movements = [
     ".0.13..6.7",
   ),
   office(
-    "Meridian • The black office",
-    218,
-    37,
-    [0, -1, -2, -3, 0, 3, 1, -5],
-    "CBCBIBRBCBIBRBBB",
-    4,
-    21,
-    "K.ksKks.K.ksKkss",
-    "0060103600604310",
-    "0369c963147ad741",
-    "c9630369a741147a",
+    "Meridian • The Drowned Measure",
+    112,
+    38,
+    [0, 1, 0, -2, 3, 1, -5, 0],
+    "LLLLCCCC",
+    8,
+    9,
+    "............",
+    "............",
+    "010.3.71.0..",
+    "............",
   ),
 ];
 // The second strain and the broken cadence are written independently
@@ -9255,14 +9513,45 @@ const strains = [
   ["c.b876..4..31.", "1.0...6.4..10."],
   ["3...5..3....2..", "8.....7....1..."],
   ["31.06.7", "6.31.0."],
-  ["c...9...6...43..1.", "7..4..1.....0....."],
+  ["1..0...a.7..", "7...3...1..."],
   ["3.57.8b..c..", "b.875.431..0"],
   ["3..4..7.8.7.43.1", "0.1.3.4.61..0..."],
   ["0..1387.651.", "8.731...0..b"],
   ["310b8b758754", "3431010b.1.."],
   ["43.170.61.", "60.13.4.10"],
-  ["fdac9764369c9631", "7410369a7410.1.."],
+  ["a.81.3.10...", "7.0.13.1.0.."],
 ];
+// Only the acoustic flute and Flemish harpsichord from the shared sample
+// bank. Both the approach and Meridian use this pair, in the same 6/8.
+const harborTune = [
+  ["0...13..7...", "1..0...a.7..", "3..0..57.a..", "7...3...1...",
+   "7.8a...7.3..", "5...31..0...", "1...3...7.6.", "3..1..0....."],
+  ["010.3.71.0..", "a.81.3.10...", "737.81.a.7..", "7.0.13.1.0..",
+   "c.a8.7.3.1..", "7.67.31.0...", "1.37.671.0..", "3.10.1.0...."],
+];
+function harborMusic(m, id, bar, t, seed, fury, attack, note) {
+  const duel = id === 15, verse = bar % 8, turn = bar >= 2 && verse !== 0 && seed % 4 === 1;
+  const phrase = harborTune[Number(duel)][verse];
+  const digit = phrase[t], key = m.tonic + 24;
+  if (digit !== ".") {
+    let len = 1;
+    while (phrase[t + len] === ".") len++;
+    const accent = t === 0 || t === 6;
+    const pitch = key + parseInt(digit, 16) + (turn && t === 0 ? 12 : 0);
+    const grace = (fury || attack || turn) && len >= 2 && t > 0 && t % 2 === 0;
+    if (grace) note(9, pitch - 1, 0.14, 0.32);
+    note(9, pitch, (accent ? 0.43 : 0.34) * (duel ? 0.88 : 1),
+      min(duel ? 4.1 : 4.6, len - (grace ? 0.37 : 0.13)), grace ? 0.31 : 0);
+  }
+  const bass = m.tonic + 12 + m.bass[verse];
+  // Dry jack accents mark the long beat; never sustain a keyboard bed.
+  if ((t === 6 && (duel || verse % 2 === 1)) || (t === 0 && verse !== 0))
+    note(8, bass, duel ? 0.19 : 0.123, 1.38, 0.02);
+  if ((duel && t === 9) || (!duel && t === 10 && verse % 4 === 2)) {
+    note(8, bass + 7, duel ? 0.142 : 0.097, 1.15, 0.04);
+    if (fury || attack) note(8, bass + 12, 0.082, 0.75, 0.4);
+  }
+}
 function scoreTick(s, depth, speed, healthRatio, play) {
   const duel = s.duel,
     id = duel ? 12 + duel : depth,
@@ -9296,6 +9585,10 @@ function scoreTick(s, depth, speed, healthRatio, play) {
       : midi;
     play(s, at + dt * late, slot, rate, amp, dt * beats);
   };
+  if (id === 9 || id === 15) {
+    harborMusic(m, id, bar, t, seed, fury, attack, note);
+    return;
+  }
   // Every four bars: call, answer, development and a suspended close.
   // Duels break up the phrase with a displaced answer after the cut.
   const [answer, cadence] = strains[id];
@@ -9325,8 +9618,7 @@ function scoreTick(s, depth, speed, healthRatio, play) {
     if (!empty) note(0, pedal + 12, m.colour === 0 ? 0.049 : 0.117, N * 1.11);
     if (id === 4 || id === 8) note(11, id === 4 ? 0.54 : 1.04, 0.179, half);
     if (id === 2 && bar % 2) note(19, 1.94 / (dt * N), 0.107, N);
-    if (id === 9) note(20, key + 12 + [0, 3, 6, 9][bar % 4], 0.133, N * 1.53);
-    if (id === 10) note(1, bass, 0.181, N);
+      if (id === 10) note(1, bass, 0.181, N);
     if (scene === "T" || bar % 4 === 0)
       note(17, 0.63 + 0.03 * (id % 6), 0.112, N * 1.65);
     if (scene === "T" || (duel === 1 && bar % 2 === 0))
@@ -9428,8 +9720,6 @@ function scoreTick(s, depth, speed, healthRatio, play) {
     if (duel === 1 && t % 3 === 0)
       note(8, bass + 24 + [0, 7, 12, 11][t / 3], 0.134, 2);
     if (duel === 2 && t === 4) note(11, 0.8, 0.148, 2);
-    if (duel === 3 && t % 4 === 0)
-      note(23, key + 24 + [12, 9, 6, 3][t / 4], 0.112, 5);
     if (t === N - 1 && (fury || bar % 3 === 2)) {
       for (let j = 0; j < 3; j++) note(14, 1.14 + 0.24 * j, 0.196, 0.32, j / 3);
     }
@@ -9484,6 +9774,8 @@ function music() {
       conduct();
       return;
     }
+    // The harbor stays acoustic even when its sample bank is unavailable.
+    if (level === 9) return;
     // Sparse emergency pedal if the download or decoder is unavailable.
     if (time >= next && !bankRequest) {
       next = time + 1.54;
@@ -10262,6 +10554,7 @@ function step(dt) {
     hitPool();
     return;
   }
+  if (level === 9) harborSharks();
   if (mode !== "play") return;
   if (
     heavyQueue > 0 &&
@@ -10776,7 +11069,7 @@ function display() {
   $("fallShade").style.opacity = fallFade;
   if (level === 7) scene.fog.color.setHex(0x26161f).lerp(voidBlack, fallFade);
   scene.fog.density =
-    level === 0 || level === 13 ? 0.062 : level === 2 ? 0.086 : needleMouth && p.z < needleMouth.z + 3 ? 0.076 + 0.10 * fallFade : 0.098 + 0.10 * fallFade;
+    level === 0 || level === 13 ? 0.062 : level === 2 ? 0.086 : level === 9 ? 0.101 : needleMouth && p.z < needleMouth.z + 3 ? 0.076 + 0.10 * fallFade : 0.098 + 0.10 * fallFade;
   for (const animate of motion) animate(time);
   $("memory").hidden = mode !== "play" || whisper <= 0 || !!floor?.bell;
   if (mode === "menu") {
@@ -10856,6 +11149,7 @@ function display() {
                 : "Return to the Tavern"
               : e
                 ? "Defeat " + fights[e.boss - 1]
+                : level === 9 ? "Watch the wake • Jump after the breach"
                 : contours[level]?.length
                   ? "Gold rims • Jump onto the stonework"
                   : level === 1
@@ -10916,7 +11210,7 @@ function display() {
         labBoss(gate.n) ? " · Heavy: start / Slash: boss" : " · Heavy to enter")
         : "The Index · Approach a numbered portal";
     }
-    if (sinking) hint = level === 7 ? "" : sinkNames[pitKind];
+    if (sinking) hint = level === 7 ? "" : level === 9 ? "Drowned docks" : sinkNames[pitKind];
     if (hint !== lastMobileHint) {
       lastMobileHint = hint;
       mobileHintAge = 0;
@@ -11011,6 +11305,7 @@ function display() {
   drawScenery(sight);
   showWarden();
   sky.position.copy(camera.position);
+  dust.visible = level !== 9;
   dust.position.copy(camera.position);
   dust.rotation.y = time * 0.024;
   streaks.forEach((v, i) => {
@@ -11282,6 +11577,7 @@ function createRenderer() {
         dy = m[13] - p.y;
       const r = Math.max(0, Math.hypot(dx, dz, dy - 0.9) - 2.5);
       const fog = mat.fog ? 1 - 0.985 * Math.exp(-((r * scene.fog.density) ** 2)) : 0;
+      const [fr,fg,fb] = level===9 ? harborMistRGB : darkFogRGB;
       const warm = mat.isMeshBasicMaterial
         ? 0
         : clamp(1 - (dx * dx + dz * dz + dy * dy) / (torch.distance ** 2), 0, 1) *
@@ -11341,16 +11637,16 @@ function createRenderer() {
               size;
         let k = l * (1 - fog),
           rgb = pack(
-            color.r * k + fog * 9,
-            color.g * k + fog * 6,
-            color.b * k + fog * 10,
+            color.r * k + fog * fr,
+            color.g * k + fog * fg,
+            color.b * k + fog * fb,
           );
         if (geo.userData.rgb) {
           let c = geo.userData.rgb;
           rgb = pack(
-            c[u] * k + fog * 9,
-            c[u + 1] * k + fog * 6,
-            c[u + 2] * k + fog * 10,
+            c[u] * k + fog * fr,
+            c[u + 1] * k + fog * fg,
+            c[u + 2] * k + fog * fb,
           );
         }
         let dz1 = (z1 - z) / area,
@@ -11394,9 +11690,9 @@ function createRenderer() {
                 );
                 const at = 4 * (ty * res + tx);
                 pixels[j] = pack(
-                  tex[at] * k * kr * pr + fog * 9,
-                  tex[at + 1] * k * kg * pg + fog * 6,
-                  tex[at + 2] * k * kb * pb + fog * 10,
+                  tex[at] * k * kr * pr + fog * fr,
+                  tex[at + 1] * k * kg * pg + fog * fg,
+                  tex[at + 2] * k * kb * pb + fog * fb,
                 );
               } else pixels[j] = rgb;
             }
@@ -11423,7 +11719,7 @@ function createRenderer() {
           edge = sky.material.uniforms.edge.value;
         for (let i = 0; i < h; i++) {
           let t = min(1, (i / h) * 1.8),
-            r = max(0, i / h - 0.55);
+            r = level===9 ? 0 : max(0, i / h - 0.55);
           pixels.fill(
             pack(
               255 * (top.x * (1 - t) + edge.x * t) - r * 36,

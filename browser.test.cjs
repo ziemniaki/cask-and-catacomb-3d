@@ -400,6 +400,25 @@ async function check(webgl) {
         Math.abs(f.x) < 0.8 && Math.abs(f.y) < 0.88 &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }), "portrait Observatory, moving counterweight and elevated exit render");
+    assert.ok(await page.evaluate(() => {
+      load(9);
+      const h=harborTeeth[0], q=platforms[1];
+      floor=q;
+      p.set(q.x,q.y,q.z);
+      resetView();
+      time=.70-h.offset;
+      harborSharks();
+      display();
+      const warns=h.wake.visible && !h.a.visible && harborMist.value===1 &&
+        scene.fog.color.getHex()===0xa4afb1 && scene.fog.density>0.10;
+      time=1.54-h.offset;
+      harborSharks();
+      display();
+      const pool=world.getObjectByName("Lethal floor");
+      const glOk=!renderer.isWebGLRenderer || !renderer.getContext().getError();
+      return warns && glOk && !blocks.length &&
+        pool.children[0].material.map===swatches[19].map && h.a.visible && !h.wake.visible;
+    }), "Drowned Docks water, pale fog and shark breach render in portrait");
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {
