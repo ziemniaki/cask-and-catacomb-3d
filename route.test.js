@@ -1940,15 +1940,17 @@ for (const path of [[1,2,3,4,5,8,9,10,12,13,14,18,19,20,11],[1,2,3,6,7,8,9,10,12
     if (i===5 || i===10 || i===12) check(checkpoint===rock[i]);
   }
   const route=path.includes(4) ? wall : [
-    ...wall.slice(0,4),niches[0],...wall.slice(4,8),niches[1],niches[2],...wall.slice(9)];
+    ...wall.slice(0,4),niches[0],...wall.slice(4,6),niches[1],niches[2],...wall.slice(7)];
   for(const q of [...route,goal]) {
     go(q,9);
     check(floor===q && !sinking);
     if(q===wall[5])check(checkpoint===q);
   }
   check(floor===goal && checkpoint===goal && door.position.y===goal.y);
-  check(Math.max(...wall.map(q=>q.z))-Math.min(...wall.map(q=>q.z))<2.85 &&
-    goal.y-rock[12].y>20);
+  check(Math.max(...wall.map(q=>q.z))-Math.min(...wall.map(q=>q.z))>4.5 &&
+    goal.y-rock[12].y>20 && wall[6].counterweight &&
+    wall[6].spireMotion.y>2.5);
+  check(route.every((q,i)=>!i || q.links.includes(route[i-1])));
   if(path.includes(4)) {
     checkpoint=wall[5];
     const battle=wharfBattle;
@@ -2014,6 +2016,38 @@ load(0);
 check(!harborTeeth.length && !harborMist.value);
 console.log("Drowned Docks: keep, both wharf waves, cliff routes, timed shark bite and evasion passed");
 
+load(9);
+{
+  const climb=saltWallRun.map(name=>platforms.find(q=>q.harbor===name));
+  const [refuge,cage,beam]=climb.slice(5,8);
+  const a={};
+  // Each adjacent pair leaves a real horizontal jump lane rather than an
+  // invisible stacked ceiling. The vertical cage is the deliberate exception.
+  const walk=climb.filter(q=>q!==cage);
+  for(let i=1;i<walk.length;i++){
+    const [u,v]=[walk[i-1],walk[i]];
+    if(v.y-u.y>2.65)continue;
+    const gx=abs(u.x-v.x)-(u.w+v.w)*.5,gz=abs(u.z-v.z)-(u.d+v.d)*.5;
+    check(max(gx,gz)>.18 && hypot(max(0,gx),max(0,gz))<2.1);
+  }
+  const clock=-cage.spireMotion.phase/cage.spireMotion.rate;
+  const high=spirePose(cage,clock,a).y;
+  check(spirePose(cage,clock+.38,a).y===high &&
+    high-spirePose(cage,clock+pi/cage.spireMotion.rate,a).y>5.15);
+  floor=refuge;
+  p.set(refuge.x+.7,refuge.y,refuge.z);
+  checkpoint=refuge;
+  go(cage,9);
+  const offset=p.y-cage.y, initial=cage.y;
+  advance(600,()=>cage.y>=cage.baseY+cage.spireMotion.y-.045);
+  check(floor===cage && abs(p.y-cage.y-offset)<.015 && cage.y-initial>2 &&
+    abs(cage.hoistCable.scale.y-(cage.hoistCable.position.y-cage.y-.65))<.025);
+  go(beam,9);
+  check(floor===beam && checkpoint===refuge && !sinking);
+  p.set(refuge.x,pitY-.02,refuge.z);
+  advance(54);
+  check(floor===refuge && !sinking);
+}
 load(9);
 const drop=saltWallTraps.find(h=>!h.roll);
 health=12;immune=dash=0;

@@ -5398,7 +5398,7 @@ function spirePose(q, t, out) {
   const d = q.spireMotion, w = t * d.rate + d.phase;
   out.x = q.base + d.x * sin(w);
   out.z = q.baseZ + d.z * sin(w);
-  out.y = q.baseY + d.y * sin(w + pi / 2);
+  out.y = q.baseY + d.y * (d.dwell ? clamp(d.dwell*cos(w),-1,1) : sin(w + pi / 2));
   out.yaw = d.spin ? w * d.spin : 0;
   return out;
 }
@@ -5415,6 +5415,12 @@ function moveSpire(q, t) {
   q.a.position.set(q.x = pose.x, q.y = pose.y, q.z = pose.z);
   q.a.rotation.y = q.yaw = pose.yaw;
   q.bottom = q.y - 0.55;
+  if(q.hoistCable){
+    q.hoistCable.scale.y=max(.1,q.hoistCable.position.y-q.y-.65);
+    const crest=q.y>q.baseY+q.spireMotion.y-.04;
+    if(crest&&!q.atCrest&&floor===q)strikeSound("bellPlate",.70,.20);
+    q.atCrest=crest;
+  }
 }
 function needleDeck(x,y,z,w,d,kind,i) {
   const a = group(kind ? world : stat,x,y,z);
@@ -6139,9 +6145,9 @@ function saltCourt(court) {
   pickup(court,"heal",5.91,7.29).reserveAtFull=true;
 }
 const saltWallTraps = [];
-const saltWallRun = ["Ragged Step","Under the Chute","West Shoulder","Mason’s Walk","Chain Landing",
-  "Winch Refuge","Outer Brace","Crossbeam","Wind Arch","Breakwater Beam","West Crenel","Wall Crown"];
-const saltWallSide = ["Shoring Plank","Lower Bell Niche","Cache Skein"];
+const saltWallRun = ["Salt Gate","Under the Chute","West Shoulder","Sill of Teeth","Chain Landing",
+  "Winch Refuge","Salvage Cage","Crossbeam","Bell Lip","Keeper’s Walk","West Crenel","Wall Crown"];
+const saltWallSide = ["Shoring Plank","Ratline","Cracked Counterstep"];
 function wallShelf(name,x,y,z,w,d,wood=false) {
   let q;
   if(wood) {
@@ -6174,41 +6180,150 @@ function wallShelf(name,x,y,z,w,d,wood=false) {
   return q;
 }
 function saltWallBackdrop() {
-  const z=-153.63-drownedReach;
-  // An unbroken battered stone curtain with buttresses and scar marks.
-  // The curtain supports the court; its visual crest stops below the
-  // paving instead of projecting a solid bar above the arena floor.
-  box(stat,0x1d1d25,0,20.19,z,25.7,42.47,2.52);
+  const z=-153.63-drownedReach, wall=group(stat,0,0,z);
+  const slate=0x1d1d25, stone=0x28252a, soot=0x242228, scale=0x514c4c;
+  // Actual cliff collision stays untouched. Remodel only the sea-facing
+  // stone skin: a continuous backing, with the highest visual crest kept
+  // below the court coping. Every detail is recessed behind the jump line.
+  box(wall,slate,0,20.19,-.80,25.7,42.47,.96);
   wharfBarrier(0,z+.59,25.1,1.66,42.08);
-  for(let i=0;i<11;i++) {
-    const y=1+i*3.86, stagger=i%2?.91:-.84;
-    for(let j=0;j<6;j++) {
-      const x=(j-2.5)*3.78+stagger;
-      box(stat,j%3===i%3?ossuary:0x242327,x,y,z+1.31,3.72,3.79,.15);
+  const ashlar=(x,w,y0,y1,step,seed)=>{
+    const rows=Math.max(1,Math.ceil((y1-y0)/step)), h=(y1-y0)/rows;
+    if(w<.19 || h<.10)return;
+    const cols=Math.max(1,Math.round(w/2.56)), d=w/cols;
+    for(let i=0;i<rows;i++) {
+      let left=x-w/2;
+      for(let j=0;j<cols;j++){
+        const right=j===cols-1?x+w/2:x-w/2+d*(j+1)+.34*sin((i+seed)*4.37+j*3.1);
+        const tone=(i*3+j+seed)%7===0?scale:(i+j*3+seed)%5===0?stone:slate;
+        const stepFace=i%2?.025:-.009;
+        box(wall,tone,(left+right)*.5,y0+h*(i+.5),1.20+stepFace,
+          right-left-.035,h-.036,.37);
+        left=right;
+      }
     }
-    if(i>2)box(stat,0x494442,0,y-1.82,z+1.42,24.7,.15,.23);
+  };
+  const course=(x,y,w,depth=.46)=>{
+    box(wall,soot,x,y-.16,1.08,w,.22,depth+.20);
+    box(wall,scale,x,y,1.13,w,.16,depth+.26);
+  };
+  const archStones=(cx,spring,r,ry,base)=>{
+    for(let i=0;i<13;i++){
+      const t=pi*i/12;
+      box(wall,i%4===0?scale:stone,cx+r*cos(t),spring+ry*sin(t),1.055,
+        .40,.80,.62).rotation.z=t-pi*.5;
+    }
+    for(const s of [-1,1]){
+      const x=cx+s*r;
+      for(let i=0;i<4;i++){
+        const h=(spring-base)/4;
+        box(wall,i===0?scale:stone,x,base+(i+.5)*h,1.06,.40,h-.03,.63);
+      }
+    }
+  };
+  // Sea foot: coarse darker masonry and three massive weathered piers.
+  for(const [x,w,s] of [[-8.55,8.48,2],[0,8.58,4],[8.55,8.48,7]])
+    ashlar(x,w,-1.03,20.1,2.77,s);
+  for(const [x,lean] of [[-11.21,-1],[11.19,1],[.09,0]]){
+    const base=box(wall,stone,x,9.12,.91,1.77,20.16,.83);
+    base.rotation.z=lean*.015;
+    for(const y of [5.24,15.10,19.93])course(x,y,2.04,.45);
   }
+  course(0,19.98,25.2);
+  // Lower chapter: two flooded lancets and the salvagers' tally recess.
+  ashlar(-11.30,2.96,20.14,41.34,2.62,3);
+  ashlar(11.25,3.04,20.14,41.34,2.62,1);
+  ashlar(-7.74,4.07,20.14,23.04,1.50,4);
+  ashlar(-7.74,4.07,27.28,41.34,2.06,5);
+  ashlar(-2.01,7.36,20.14,28.10,2.02,6);
+  ashlar(7.21,5.02,20.14,27.34,2.12,6);
+  ashlar(7.21,5.02,38.00,41.34,1.81,3);
+  ashlar(3.21,2.78,20.14,41.34,1.81,1);
+  ashlar(-5.96,.79,27.28,41.34,1.83,6);
+  for(const [x,y,r] of [[-7.72,24.30,.72],[7.38,29.52,1.35]]){
+    box(wall,0x15151a,x,y+.31,.31,r*1.86,3.06,1.21);
+    archStones(x,y+.67,r,.98,y-1.10);
+    for(let i=-1;i<=1;i++)
+      box(wall,0x655346,x+i*r*.43,y+.22,.913,.076,2.27,.14);
+    course(x,y-1.04,r*2+.69,.44);
+  }
+  // Upper chapter: the belfry bay is read as true depth, not a floating
+  // decal. The ragged bell hangs in front of soot and behind its frame.
+  const bellX=-1.52;
+  box(wall,0x16141a,bellX,32.64,-.25,7.82,8.54,.23);
+  archStones(bellX,32.77,3.60,4.11,28.70);
   for(const s of [-1,1]) {
-    for(let i=0;i<3;i++) {
-      const y=3.35+i*13.39;
-      const foot=box(stat,0x494442,s*(11.7-i*.16),y,z+1.03,1.64,13.43,4.87-i*.58);
-      foot.rotation.x=.07;
-      box(stat,ossuary,s*(11.7-i*.16),y+6.32,z+2.25,1.94,.37,2.99-i*.50);
-    }
-    for(let j=0;j<4;j++) {
-      const z0=z+1.51;
-      const a=arch(stat,s*9.39,23.65+j*4.73,z0,.73,1.18);
-      box(a,0x222027,0,1.16,.06,1.03,1.86,.13);
-      box(a,0x6a5246,0,1.01,.16,.075,1.37,.055,false);
-    }
+    const x=bellX+s*4.04;
+    box(wall,stone,x,33.56,1.02,.58,10.06,.68);
+    course(x,28.62,.92,.53);
+    course(x,38.25,.84,.49);
+    for(let i=0;i<4;i++)box(wall,0x4d4644,x,29.46+i*2.07,1.37,.37,.11,.15);
   }
-  for(const x of [-7.05,1.94,-5.7]) {
-    box(stat,0x4c3730,x,40.96,z+2.05,1.31,.89,1.48);
-    box(stat,0x83715e,x,41.45,z+2.05,1.57,.14,1.69);
-    harborCord(stat,x-.48,40.93,z+2.45,x+.39,38.25,z+2.61,.108);
+  ashlar(bellX,7.06,37.18,41.34,1.94,1);
+  course(bellX,28.48,8.67,.43);
+  const loft=group(wall,bellX,32.00,-.06);
+  loft.rotation.set(.080,-.145,.124);
+  const copperProfile=[
+    [2.26,-1.75],[2.25,-1.59],[1.94,-1.43],[1.54,-1.03],
+    [1.32,-.32],[1.21,.55],[1.14,1.08],[.76,1.52],[.46,1.72],[.13,1.76],
+  ].map(([x,y])=>new T.Vector2(x,y));
+  // An incomplete lathe leaves a real missing bite in the bronze.
+  const shell=new T.LatheGeometry(copperProfile,18,1.10,5.79);
+  relicPart(loft,shell,"amber",0,0,0,1.16,1.07,.469);
+  const skirt=new T.LatheGeometry([
+    new T.Vector2(2.18,-1.77),new T.Vector2(2.29,-1.75),new T.Vector2(2.30,-1.61),new T.Vector2(2.24,-1.58),
+  ],18,1.10,5.79);
+  relicPart(loft,skirt,"iron",0,0,0,1.16,1.07,.469);
+  cyl(loft,0x5c5143,-.13,-.98,0,.135,2.42).rotation.z=.055;
+  ball(loft,0x3e4543,-.199,-2.16,.05,.35,.55,.31);
+  // Oxide streak and split traced along the front arc at varying depth.
+  const chips=[[.92,1.30,.44],[.71,.89,.53],[1.04,.41,.58],[.87,-.05,.63],
+    [1.25,-.60,.70],[.99,-1.03,.82],[1.48,-1.58,.99]];
+  for(let i=1;i<chips.length;i++){
+    const [x,y,d]=chips[i-1],[u,v,e]=chips[i];
+    const scar=box(loft,i%3===0?0x292a2a:0x263336,(x+u)*.5,(y+v)*.5,(d+e)*.5,
+      .082+.027*i,hypot(x-u,y-v),.034);
+    scar.rotation.z=-Math.atan2(u-x,v-y);
+  }
+  for(const s of [-1,1]){
+    const x=bellX+s*.47;
+    harborCord(wall,x,35.42,1.13,x+.06,33.89,.145,.12);
+    box(wall,0x543a31,x,35.38,1.08,.76,.19,.61);
+  }
+  // Winch chapter: a fixed remnant of the dry mechanism, behind the
+  // player's working ferry. Separate from all interactive ropes and lifts.
+  box(wall,0x171719,7.24,34.01,.26,4.64,6.51,.85);
+  for(const s of [-1,1]){
+    const x=7.24+s*2.20;
+    box(wall,stone,x,33.07,1.04,.48,10.25,.62);
+    box(wall,0x543a31,x,35.70,1.24,.19,4.35,.20);
+    course(x,36.64,.81,.45);
+    harborCord(wall,7.24+s*1.42,34.41,1.29,7.24+s*1.55,29.06,1.29,.155);
+  }
+  const pulley=group(wall,7.24,34.95,1.06);
+  for(const radius of [3.69,2.76,.86])
+    relicPart(pulley,hoop,"iron",0,0,0,radius,radius,1.51);
+  for(let i=0;i<9;i++){
+    const t=i*pi*2/9;
+    const spoke=box(pulley,i%3===1?0x624234:0x543a31,sin(t)*.86,cos(t)*.86,.05,.176,1.58,.23);
+    spoke.rotation.z=-t;
+    if(i!==3 && i!==4)
+      box(pulley,0x6a5246,sin(t)*1.78,cos(t)*1.78,.08,.23,.49,.25).rotation.z=-t;
+  }
+  box(wall,0x4e3d33,7.23,37.01,1.13,4.76,.24,.49);
+  // Salt drips, soot runs and spalled undersills are deliberately sparse.
+  for(const [x,y,h,w] of [[-10.17,27.3,6.4,.33],[-6.58,23.9,5.01,.17],
+    [-2.26,26.49,4.82,.22],[-1.85,23.19,5.24,.37],[3.57,30.52,4.8,.24],
+    [4.08,24.21,3.84,.17],[10.62,32.92,5.1,.23]]){
+    const drip=box(wall,soot,x,y,1.394,w,h,.018);
+    drip.rotation.z=.021*sin(x*2.7);
+  }
+  for(const [x,y,w] of [[-9.78,21.13,1.48],[-8.26,27.17,1.86],[-6.02,37.49,1.34],
+    [2.66,24.29,1.72],[2.98,36.29,.97],[9.90,30.91,1.34]]){
+    box(wall,scale,x,y,1.259,w,.27,.25).rotation.z=.10*sin(x+y);
   }
 }
-function saltWallHazard({x,z,top,bottom,offset,period,span=1.22,roll=false}) {
+function saltWallHazard({x,z,top,bottom,offset,period,span=1.22,roll=false,travel=6.56}) {
   const a=group(world,x,top,z), warn=group(world,x,top,z);
   if(roll) {
     const c=group(a);
@@ -6241,13 +6356,13 @@ function saltWallHazard({x,z,top,bottom,offset,period,span=1.22,roll=false}) {
     chalk.push(mark);
   }
   a.visible=warn.visible=false;
-  saltWallTraps.push({x,z,top,bottom,offset,period,span,roll,a,warn,chalk,fired:-1,hit:-1});
+  saltWallTraps.push({x,z,top,bottom,offset,period,span,roll,travel,a,warn,chalk,fired:-1,hit:-1});
 }
 function saltWallTrapPose(h,t,out) {
   const clock=t+h.offset, cycle=Math.floor(clock/h.period), phase=clock-cycle*h.period;
   const u=clamp((phase-.94)/h.span,0,1);
   out.cycle=cycle;out.phase=phase;out.u=u;
-  out.x=h.x+(h.roll?6.56*u:0);
+  out.x=h.x+(h.roll?h.travel*u:0);
   out.y=h.roll?h.top - max(0,u-.84)**2*99 : h.top-(h.top-h.bottom)*u*u;
   return out;
 }
@@ -6286,23 +6401,77 @@ function saltWallStep() {
     }
   }
 }
+function saltHoist(name,x,y,z,w,d) {
+  const a=group(world,x,y,z), q={x,y,z,w,d,a,base:x,baseY:y,baseZ:z,prevY:y,yaw:0,
+    bottom:y-.55,type:"wallPlank",harbor:name,coastZone:"cliff",wallShelf:true,links:[],
+    counterweight:true,spireMotion:{x:0,z:0,y:2.60,rate:.92,phase:pi,spin:0,dwell:1.28}};
+  platforms.push(q);
+  for(let i=0;i<6;i++)box(a,i%3===0?0x644032:timber,0,-.11,(i-2.5)*d/6,w,.22,d/6-.018);
+  box(a,0x42302b,0,-.27,0,w*.96,.21,d*.84);
+  for(const s of [-1,1]){
+    for(const z0 of [-d*.41,d*.41]) {
+      box(a,0x494442,s*w*.42,.23,z0,.13,.91,.12);
+      cyl(a,0x8c6b51,s*w*.42,.66,z0,.20,.11);
+    }
+    box(a,0x514c4c,s*w*.42,.48,0,.098,.13,d*.84);
+    box(a,0x8c6b51,s*w*.31,.018,0,.057,.034,d*.92);
+  }
+  batch(a);
+  const gantry=group(stat,x,38.04,z), lineTop=37.95;
+  for(const s of [-1,1]){
+    box(gantry,0x42302b,s*w*.41,0,-.58,.27,.39,3.54);
+    harborCord(gantry,s*w*.41,.09,.63,s*w*.41,1.08,-1.85,.114);
+    cyl(gantry,oak,s*w*.41,-5.95,-1.54,.21,11.8);
+    cyl(gantry,0x5d5145,s*w*.41,.22,-.16,.65,.14).rotation.z=pi/2;
+  }
+  box(gantry,0x514c4c,0,.19,-.31,w+.20,.22,.21);
+  const lines=group(world,x,lineTop,z);
+  for(const s of [-1,1])
+    cyl(lines,0x5d5145,s*w*.42,-.50,s*d*.37,.075,1);
+  batch(lines);
+  q.hoistCable=lines;
+  needleMotion.push(q);
+  moveSpire(q,time);
+  return q;
+}
+function wallLamp(q,side,front=false) {
+  const a=group(stat,0,q.y,0), x=q.x+side*(q.w*.5-.34),z=q.z+(front?.29:-.34);
+  cyl(a,0x514c4c,x,.30,z,.082,.62);
+  lamp(a,x,z);
+}
+function wallWaymark(q,side=1) {
+  const g=group(q.a,side*q.w*.26,.025,q.d*.28);
+  if(q.climbNext)g.rotation.y=Math.atan2(q.climbNext.x-q.x,q.climbNext.z-q.z)+pi;
+  for (const s of [-1,1])
+    box(g,0x9b8165,s*.16,.011,0,.40,.022,.071,false).rotation.y=-s*.69;
+}
 function buildSaltWall(base) {
   const specs=[
-    [-2.65,22.95,-148.90,4.70,2.98,false],[-7.15,24.50,-148.58,3.28,2.90,true],
-    [-8.40,26.24,-150.62,3.48,2.80,false],[-3.82,27.68,-149.35,6.45,3.02,true],
-    [2.05,29.24,-149.70,4.61,2.85,false],[7.00,30.77,-148.56,5.85,3.13,true],
-    [8.85,32.53,-150.40,3.70,2.69,false],[4.78,34.06,-149.76,4.66,3.15,true],
-    [-.20,35.65,-150.35,5.15,2.96,false],[-5.81,37.12,-150.43,5.14,3.08,true],
-    [-7.90,38.88,-151.00,3.66,2.55,false],[-3.23,40.50,-151.18,5.08,2.52,false],
-    [.38,28.46,-146.78,3.25,2.67,true],[1.60,34.98,-146.34,3.25,2.67,true],
-    [-2.34,36.07,-147.14,3.04,2.66,false],
+    [-1.60,22.68,-149.70,4.10,2.66,false],[-6.00,24.45,-149.95,4.00,3.20,true],
+    [-8.50,26.12,-146.30,3.70,2.85,false],[-4.10,27.65,-146.60,3.55,3.32,true],
+    [.15,28.55,-149.06,3.50,2.80,false],[4.94,29.36,-149.60,4.40,3.45,true],
+    [8.95,31.97,-149.45,2.80,2.78,true],[5.38,34.98,-150.04,3.02,2.62,true],
+    [1.40,36.56,-150.35,3.40,2.68,false],[-3.10,37.52,-149.15,4.05,3.40,true],
+    [-7.43,39.13,-150.68,3.40,2.62,false],[-2.80,40.76,-151.00,3.92,2.60,false],
+    [-1.14,28.08,-145.03,2.25,2.51,true],[6.05,31.17,-145.74,2.70,2.68,true],
+    [3.05,32.98,-146.72,2.50,2.70,false],
   ];
-  const shelves=specs.map((a,i)=>wallShelf([...saltWallRun,...saltWallSide][i],a[0],a[1],a[2]-drownedReach,...a.slice(3)));
+  const labels=[...saltWallRun,...saltWallSide];
+  const shelves=specs.map(([x,y,z,w,d,wood],i)=>i===6 ? saltHoist(labels[i],x,y,z-drownedReach,w,d) :
+    wallShelf(labels[i],x,y,z-drownedReach,w,d,wood));
+  base.climbNext=shelves[0];
   harborLink(base,shelves[0]);
-  for(let i=1;i<12;i++)harborLink(shelves[i-1],shelves[i]);
-  for(const [a,b] of [[3,12],[12,4],[7,13],[13,14],[14,9]])harborLink(shelves[a],shelves[b]);
+  for(let i=1;i<12;i++){
+    harborLink(shelves[i-1],shelves[i]);
+    shelves[i-1].climbNext=shelves[i];
+  }
+  shelves[12].climbNext=shelves[4];
+  shelves[13].climbNext=shelves[14];
+  shelves[14].climbNext=shelves[7];
+  for(const [a,b] of [[3,12],[12,4],[5,13],[13,14],[14,7]])harborLink(shelves[a],shelves[b]);
   const court=coastStone(0,42.08,-163.15-drownedReach,19.1,21.5,"Salt Court","court");
   harborLink(shelves[11],court);
+  shelves[11].climbNext=court;
   saltWallBackdrop();
   base.save=true;
   const rest=shelves[5];
@@ -6310,21 +6479,20 @@ function buildSaltWall(base) {
   pickup(base,"heal",.91,.56).reserveAtFull=true;
   pickup(rest,"heal",-.91,.54).reserveAtFull=true;
   pickup(shelves[14],"diamond",.21,.61);
-  for(let i=0;i<12;i++)if(i!==5)pickup(shelves[i],"coin",0,.43);
-  for(const q of [base,rest]) {
-    for(const s of [-1,1])lamp(group(stat,0,q.y,0),q.x+s*q.w*.41,q.z+.61);
-  }
-  for(const [i,kind,offset] of [[4,"s",1.33],[8,"s",1.45],[5,"reaper",.38]]) {
-    const q=shelves[i], e=spawnFoe(q,kind,false,q.x+offset,q.z-.68);
-    e.saltSentry=q;
-    e.cd=i===4?1.52:1.75;
-  }
-  saltWallHazard({x:-6.37,z:-148.98-drownedReach,top:32.95,bottom:22.45,offset:1.65,period:5.48});
-  saltWallHazard({x:1.90,z:-150.04-drownedReach,top:39.08,bottom:27.10,offset:2.62,period:5.94});
-  saltWallHazard({x:-5.91,z:-150.48-drownedReach,top:42.13,bottom:34.04,offset:.87,period:6.25});
-  saltWallHazard({x:-6.95,z:-148.65-drownedReach,top:28.27,bottom:26.3,offset:1.11,period:5.38,span:1.61,roll:true});
-  place(base.x,base.y,base.z,1.74,"The Saltwall · Climb sideways. Dust warns of falling stone.");
-  place(rest.x,rest.y,rest.z,1.65,"Winch Refuge · The court is directly overhead.");
+  for(const q of [base,rest,shelves[11]])for(const s of [-1,1])wallLamp(q,s,true);
+  for(const i of [0,2,4,7,9,10])wallWaymark(shelves[i],i===0||i>7?-1:1);
+  for(const i of [0,2,4,7,8,10])pickup(shelves[i],"coin",0,.43);
+  const sentry=shelves[9], e=spawnFoe(sentry,"s",false,sentry.x-1.10,sentry.z-.62);
+  e.saltSentry=sentry;
+  e.cd=1.84;
+  saltWallHazard({x:-6.08,z:-149.95-drownedReach,top:30.54,bottom:22.3,offset:1.65,period:6.25});
+  saltWallHazard({x:-8.96,z:-146.69-drownedReach,top:32.34,bottom:24.85,offset:3.72,period:6.71});
+  saltWallHazard({x:1.56,z:-150.50-drownedReach,top:41.41,bottom:34.74,offset:.87,period:6.35});
+  saltWallHazard({x:-5.68,z:-145.80-drownedReach,top:28.24,bottom:27.5,offset:1.11,period:5.72,
+    span:1.08,roll:true,travel:3.50});
+  place(base.x,base.y,base.z,1.78,"The Drowned Bell · Follow the worn bronze marks.");
+  place(rest.x,rest.y,rest.z,1.85,"Winch Refuge · Board the cage low, or take the broken stairs.");
+  place(shelves[8].x,shelves[8].y,shelves[8].z,1.35,"The Bell Lip · It rang once without a clapper.");
   place(court.x,court.y,court.z+6.6,3.1,"Salt Court · Something inside the stone is breathing.");
   saltCourt(court);
   return court;
@@ -6332,22 +6500,22 @@ function buildSaltWall(base) {
 
 function buildSaltCliff(wreck) {
   const shelves=[
-    ["Tide Stair",0,0,-97.70,6.7,5.60],
-    ["Lower Scar",-2.2,1.7,-103.7,4.1,3.55],
-    ["Rockfall Shelf",-5.4,3.5,-108,2.9,2.95],
-    ["Iron Cramp",-2.2,5.68,-112.0,2.57,2.65],
-    ["The Lean",-0.1,7.48,-115.95,2.86,2.71],
-    ["Wallwatch",3.9,9.28,-120.18,6.30,5.17],
-    ["Gull’s Step",1.3,10.99,-125.34,2.82,2.60],
-    ["Broken Brace",-2.05,12.88,-129.3,2.67,2.65],
-    ["The Wind Cut",-5.02,14.58,-133.25,2.81,2.74],
-    ["The Thin Scar",-1.56,16.45,-137.12,2.59,2.74],
-    ["Gate Sill",2.0,18.16,-141.30,6.02,4.85],
-    ["Spur",4.78,19.76,-145.9,2.94,3.18],
-    ["High Threshold",1.72,21.5,-149.76,3.46,3.16],
-    ["Gull’s Cache",5.58,11.86,-129.1,2.90,2.54],
-    ["Drip Shelf",4.31,13.43,-133.3,2.72,2.48],
-    ["Old Drain",2.58,15.77,-137.0,2.73,2.43],
+    ["Tide Stair",0,0,-97.40,7.15,5.82],
+    ["Lower Scar",-1.36,1.47,-103.7,4.85,4.30],
+    ["Rockfall Shelf",-4.55,3.12,-108.82,3.66,3.10],
+    ["Iron Cramp",-5.25,4.99,-112.74,3.52,3.12],
+    ["The Lean",-2.07,6.51,-116.49,4.25,3.08],
+    ["Wallwatch",2.5,8.0,-121.15,8.18,5.90],
+    ["Gull’s Step",.42,9.7,-126.44,4.45,3.4],
+    ["Broken Brace",-3.17,11.65,-130.31,4.02,3.2],
+    ["The Wind Cut",-6.12,13.43,-134.32,3.64,3.16],
+    ["The Thin Scar",-3.37,15.34,-138.14,3.10,3.06],
+    ["Gate Sill",1.24,17.13,-142.17,6.76,3.45],
+    ["Spur",4.56,19.10,-145.49,3.04,2.66],
+    ["High Threshold",.50,21.10,-145.90,4.53,3.60],
+    ["Gull’s Cache",5.39,10.48,-129.3,3.14,2.96],
+    ["Drip Shelf",5.78,12.58,-133.55,3.02,2.78],
+    ["Old Drain",4.10,14.68,-138.01,3.77,3.15],
   ].map(p=>coastStone(p[1],p[2],p[3]-drownedReach,p[4],p[5],p[0],"cliff"));
   harborLink(wreck,shelves[0]);
   for(let i=1;i<=12;i++)harborLink(shelves[i-1],shelves[i]);
@@ -6369,8 +6537,10 @@ function buildSaltCliff(wreck) {
     [11.8,-146.5,23.5,9.12,12.9,1],[-8.26,-152.8,21.1,8.75,9.5,-1],
     [-6.91,-163.2,21.9,10.65,21.5,-1],[6.79,-166.2,21.88,10.81,19.6,1],
   ])cliffFace(x,z-drownedReach,height,w,d,lean);
-  place(0,0,wreck.z-6.2,3.1,"The Bellwreck · Take the tide stair to the castle wall.");
-  for(const [i,s] of [[1,"The Salt Scar · Follow the pale ledges. Double-jump late."],
+  wallLamp(shelves[1],1);
+  wallLamp(shelves[9],-1);
+  place(0,0,wreck.z-6.2,3.1,"The Bellwreck · The Drowned Bell hangs high above the tide.");
+  for(const [i,s] of [[1,"The Salt Scar · The lit shelves lead to the winch."],
     [5,"Wallwatch · A dry ledge above the surf."],[10,"Gate Sill · The wall climb begins above the next footholds."]]) {
     const p=shelves[i];
     place(p.x,p.y,p.z,1.75,s);
@@ -8425,7 +8595,7 @@ function catchLip(x, z) {
 function saltWallView(x,y,z) {
   if(level!==9)return 0;
   z+=drownedReach;
-  const t=clamp((y-19.2)/2.75,0,1)*clamp((-143.2-z)/4.3,0,1)*clamp((z+156.0)/4.5,0,1);
+  const t=clamp((y-18.2)/3.45,0,1)*clamp((-140.3-z)/5.2,0,1)*clamp((z+156.45)/4.5,0,1);
   return t*t*(3-2*t);
 }
 const view = {
@@ -8437,12 +8607,22 @@ const view = {
   high: 0,
   wide: 0,
   wall: 0,
+  climbX:0,
+  climbY:0,
   peekX: 0,
   peekZ: 0,
   panX: 0,
   panZ: 0,
 };
+const climbFocus={x:0,y:0};
+function climbFraming(q) {
+  const next=q?.climbNext;
+  climbFocus.x=next?clamp((next.x-q.x)*.34,-1.62,1.62):0;
+  climbFocus.y=next?(next.y-q.y>2.65?.87:.42):0;
+  return climbFocus;
+}
 function resetView() {
+  const climb=climbFraming(floor);
   Object.assign(view, {
     x: p.x,
     z: p.z,
@@ -8452,6 +8632,7 @@ function resetView() {
     high: 0,
     wide: 0,
     wall: floor===goal ? 0 : saltWallView(p.x,p.y,p.z),
+    climbX:climb.x,climbY:climb.y,
     peekX: 0,
     peekZ: 0,
     panX: 0,
@@ -8501,6 +8682,11 @@ function track(dt) {
     4,
   );
   v.wall = smooth(v.wall,floor===goal ? 0 : saltWallView(p.x,p.y,p.z),floor===goal ? 7.1 : 3.7);
+  if(floor) {
+    const climb=climbFraming(floor);
+    v.climbX=smooth(v.climbX,climb.x,3.9);
+    v.climbY=smooth(v.climbY,climb.y,4.3);
+  }
   v.panX = smooth(v.panX, v.peekX, v.id == null ? 5 : 15);
   v.panZ = smooth(v.panZ, v.peekZ, v.id == null ? 5 : 15);
 }
@@ -8509,7 +8695,7 @@ function follow() {
     thin = clamp((0.9 - camera.aspect) / 0.46, 0, 1);
   const d = 9.1 + thin * 2.08 + v.wide * 2.05 + v.wall * (4.26 + thin*.83) +
     (level === 0 || level === 13 ? 2.05 + thin * 3.65 : 0);
-  const x = v.x * (1-.13*v.wall) + v.lead + v.panX,
+  const x = v.x * (1-.09*v.wall) + v.lead*(1-.46*v.wall) + v.panX + v.climbX*v.wall,
     z = v.z - v.ahead*(1-.69*v.wall) + v.panZ;
   const r = touch ? 0.12 : 1;
   // Pitch down only below the recovery decks, where the departing lip
@@ -8522,7 +8708,7 @@ function follow() {
   );
   camera.lookAt(
     x,
-    camY + 0.76 + v.high + v.wall*2.15 - sink,
+    camY + .76 + v.high + v.wall*(2.15+v.climbY) - sink,
     z - (1.97 + 0.53 * thin) * (1 - sink),
   );
   camera.position.x += shock * sin(time * 130) * r;
@@ -12715,7 +12901,7 @@ function display() {
       hint = streak + " hits" + (rush > 0 ? "  •  Blood rush" : "");
     if (riposte > 0) hint = "Riposte  •  Slash";
     if (floor?.runway) hint = floor.runway + " • Keep running";
-    else if (floor?.counterweight) hint = "Counterweight • Ride up, then jump";
+    else if (floor?.counterweight) hint = floor.hoistCable ? "Salvage Cage • Jump off at the top" : "Counterweight • Ride up, then jump";
     else if (floor?.spireMotion?.spin) hint = "Turning cap • Jump from the centre";
     else if (floor?.spireMotion) hint = "Shuttle • Jump on the near pass";
     else if (floor?.spire) hint = "Widow’s Needle Maze • Double-jump late";
@@ -12812,7 +12998,10 @@ function display() {
   }
   // Keep the simulation running beyond the fog, skip rendering distant actors.
   const sight = needleMouth ? 36 : level === 0 || level === 13 ? 36 : 32;
-  for (const q of needleMotion) q.a.visible = rangeXZ(q) < sight;
+  for (const q of needleMotion) {
+    q.a.visible = rangeXZ(q) < sight;
+    if(q.hoistCable)q.hoistCable.visible=q.a.visible;
+  }
   for (const q of platforms)
     if (q.type === "bridge")
       q.a.visible =

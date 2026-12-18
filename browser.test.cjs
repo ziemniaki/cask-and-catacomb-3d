@@ -443,7 +443,12 @@ async function check(webgl) {
       resetView();
       display();
       const screen = p.clone().add(new THREE.Vector3(0,1,0)).project(camera);
-      const above=platforms.find(q=>q.harbor==="Crossbeam").a.position.clone().project(camera);
+      const upper=platforms.find(q=>q.harbor==="Crossbeam");
+      const cage=platforms.find(q=>q.harbor==="Salvage Cage");
+      const above=upper.a.position.clone().project(camera);
+      const nearCage=cage.a.position.clone().project(camera);
+      const paths=cage.hoistCable.visible && q.links.includes(cage) && q.climbNext===cage &&
+        cage.links.includes(upper) && Math.abs(nearCage.x)<.88 && Math.abs(nearCage.y)<.96;
       const wide = view.wall>.8 && Math.abs(above.x)<.92 && Math.abs(above.y)<.96;
       const lip=platforms.find(q=>q.harbor==="Under the Chute");
       p.set(lip.x,lip.y,lip.z);
@@ -462,7 +467,7 @@ async function check(webgl) {
       p.set(0,goal.y,goal.z+6.6);
       resetView();
       display();
-      return wide && readable && goal.y>42 && view.wall<.002 && harborMist.value===1 && goal.coastZone==="court" &&
+      return wide && paths && readable && goal.y>42 && view.wall<.002 && harborMist.value===1 && goal.coastZone==="court" &&
         Math.abs(screen.x)<.8 && Math.abs(screen.y)<.8 &&
         door.position.y===goal.y && !$("boss").hidden &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
