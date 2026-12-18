@@ -209,14 +209,40 @@ async function check(webgl) {
         const pool = world.getObjectByName("Lethal floor");
         const material = pool.children[0].material;
         maps.add(material.map);
-        const u = material.map.offset.x;
-        time += 0.24;
-        display();
-        if (!material.isMeshBasicMaterial || material.map.offset.x === u ||
-            pool.children.length > 2 || (pool.children[1]?.count || 0) > 9) return false;
+        if (!material.isMeshPhongMaterial || pool.children.length > 2 ||
+            (pool.children[1]?.count || 0) > 9) return false;
+        if (n === 5 && (material !== surfaceMaterial(pits[2]) ||
+          material.map !== swatches[18].map || material.emissiveMap !== material.map)) return false;
       }
       return maps.size === 5;
-    }), "five distinct fogged underfloor palettes scroll on shared batches");
+    }), "original atlas floor materials including the emissive lava");
+    if (webgl) assert.ok(await page.evaluate(async () => {
+      load(1);
+      const old = [audio, master, muted, next, orchestra];
+      const ctx = new OfflineAudioContext(1, 48000 * 1.5, 48000);
+      audio = ctx;
+      master = audio.createGain();
+      master.connect(ctx.destination);
+      muted = false;
+      orchestra = null;
+      next = time + 2;
+      timbres.delete("bellPlate");
+      floor = platforms.find(q => q.bell);
+      p.set(floor.x, floor.y, floor.z);
+      grace = 0.12;
+      action("jump");
+      step(0.01);
+      const launch = vy > 14 && timbres.has("bellPlate");
+      timbres.delete("bellPlate");
+      [audio, master, muted, next, orchestra] = old;
+      const samples = (await ctx.startRendering()).getChannelData(0);
+      const rms = (lo, hi) => Math.sqrt(
+        samples.slice(lo * 48000, hi * 48000).reduce((sum, v) => sum + v * v, 0) /
+        ((hi - lo) * 48000),
+      );
+      return launch && rms(0, 0.1) > 0.018 && rms(0.24, 0.48) > 0.004 &&
+        rms(1.3, 1.45) < 0.00001;
+    }), "bell launches play a weighty strike with a decaying metal tail");
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {

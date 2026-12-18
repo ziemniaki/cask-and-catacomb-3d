@@ -2608,16 +2608,13 @@ function platform(x, y, z, w, d, type = "stone", finish = null) {
 function pickup(q, kind = "coin", dx = 0, dz = 0) {
   let a = group(world, q.x + dx, q.y + 0.85, q.z + dz);
   if (kind === "diamond") {
-    // A cut storm-blue diamond, with one bright facet in a tarnished setting.
-    relicPart(a, cutDiamond(), "diamond", 0, 0.04, 0, 1, 1, 1).rotation.y = pi / 6;
-    a.userData.flash = mesh(a, gem, 0x85e2ef, 0.294, 0.31, 0.245, 0.073, 0.22, 0.042, false);
-    a.userData.flash.rotation.z = 0.58;
-    relicPart(a, tube, "iron", 0, -0.55, 0, 0.64, 0.11, 0.58);
-    for (let i = 0; i < 3; i++) {
-      const claw = group(a);
-      claw.rotation.y = i * (2 * pi / 3);
-      relicPart(claw, cube, "iron", 0.38, -0.30, 0, 0.076, 0.42, 0.083).rotation.z = 0.43;
-    }
+    // The prize reads from its crown, open table, sharp pavilion and flash.
+    a.add(new T.Mesh(cutDiamond(), diamondPaint()));
+    const flash = a.userData.flash = group(a, 0.39, 0.38, 0.28);
+    flash.rotation.z = 0.20;
+    mesh(flash, gem, 0xe9f9ff, 0, 0, 0, 0.032, 0.39, 0.03, false);
+    mesh(flash, gem, 0x9fe5ff, 0, 0, 0.004, 0.26, 0.029, 0.03, false);
+    flash.scale.setScalar(0.52);
   } else if (kind === "coin") {
     cyl(a, crown, 0, 0, 0, 0.71, 0.084, 0.71).rotation.x = pi / 2;
   } else if (kind === "wing") {
@@ -4567,7 +4564,11 @@ function cycleVents() {
     }
   }
 }
-const cellarY = -3.44, lethalY = -5.40;
+const cellarY = -3.44;
+function pitDepth(n) {
+  const d = districts[n];
+  return d < 0 ? cellarY : n === 2 ? -10.6 : [-6.6, -7.4, -4.25, -12.4][d];
+}
 let pitY = cellarY;
 const sinkNames = [
   "The Bone Tithe",
@@ -4588,104 +4589,20 @@ let sinking = 0,
   deathLine = "",
   pitKind = 0;
 const poolPlane = new T.PlaneGeometry(1, 1).rotateX(-pi / 2);
-const underPaint = new Map();
-// Dark matte base, half-lit material, and its own narrow hot colour.
-// The flooded Vault gets drowned brass rather than the Bile Sluice's green.
-const underPalettes = [
-  [[11,10,14],[34,29,30],[139,76,45]],
-  [[12,18,11],[42,61,23],[156,184,68]],
-  [[18,9,10],[60,19,14],[255,134,30]],
-  [[8,10,22],[22,31,53],[88,156,182]],
-  null,
-  [[12,11,20],[40,31,43],[172,125,71]],
-];
-function underMaterial(kind) {
-  if (underPaint.has(kind)) return underPaint.get(kind);
-  const n = 128, pixels = new Uint8Array(n * n * 4);
-  const mix = (x, y, t) => x + (y - x) * t;
-  const noise = (x, y) => ((Math.imul(x + 717, 33853) ^ Math.imul(y + 343, 48907)) & 255) / 255;
-  // Periodic cell edges. Bake them once so molten rock needs no fragment noise.
-  const cells = Array.from({length: 16}, (_, i) => [
-    (i % 4 + 0.23 + 0.55 * noise(i, 2)) / 4,
-    (Math.floor(i / 4) + 0.22 + 0.52 * noise(i, 7)) / 4,
-  ]);
-  const [base, mid, ember] = underPalettes[kind];
-  for (let v = 0, i = 0; v < n; v++)
-    for (let u = 0; u < n; u++, i += 4) {
-      const x = u / n, y = v / n;
-      const grain = noise(u, v) * 0.17 + noise(u >> 2, v >> 2) * 0.24;
-      const a = 2 * pi * x, b = 2 * pi * y;
-      let body, hot;
-      if (kind === 0 || kind === 2) {
-        const xx = x + 0.019 * sin(3 * b + 0.6 * cos(2 * a)),
-          yy = y + 0.019 * cos(3 * a + b);
-        let near = Infinity, next = Infinity;
-        for (const [cx, cy] of cells) {
-          let dx = xx - cx, dy = yy - cy;
-          dx -= Math.round(dx);
-          dy -= Math.round(dy);
-          const d = dx * dx + dy * dy;
-          if (d < near) { next = near; near = d; }
-          else if (d < next) next = d;
-        }
-        const seam = Math.sqrt(next) - Math.sqrt(near);
-        body = 0.32 + grain + 0.16 * sin(6 * a - 2 * b);
-        const fire = kind === 2;
-        hot = (1 - smooth(clamp(seam * (fire ? 22 : 47), 0, 1))) *
-          (fire ? 0.55 + 0.45 * noise(u >> 2, v >> 2) : 0.11 + grain * 0.82);
-      } else if (kind === 1) {
-        // Bile blisters, with dark centres and sulphur collecting at their rims.
-        let film = 0;
-        for (const [cx, cy] of cells) {
-          let dx = x - cx, dy = y - cy;
-          dx -= Math.round(dx);
-          dy -= Math.round(dy);
-          const radius = 0.041 + 0.069 * noise(Math.floor(cx * 83), Math.floor(cy * 89));
-          const d = hypot(dx * 0.89, dy * 1.16) / radius;
-          film = max(film, max(0, 1 - abs(d - 0.78) * 2.45) ** 2);
-        }
-        const slick = 0.5 + 0.5 * sin(2 * a + b + 1.35 * cos(2 * b - a));
-        body = 0.21 + grain + 0.28 * slick;
-        hot = min(0.81, film * (0.36 + 0.45 * slick) + max(0, slick - 0.73) * 0.35);
-      } else {
-        const wake = 0.5 + 0.5 * sin(3 * a + 2 * b + 1.3 * sin(a - 2 * b) + 0.81 * cos(3 * b));
-        const cross = 0.5 + 0.5 * sin(2 * a - 3 * b + 1.65 * cos(a + b));
-        const pools = 0.5 + 0.5 * cos(a - b + 1.41 * sin(2 * a));
-        body = 0.11 + grain + 0.26 * pools;
-        hot = kind === 3
-          ? max(0, (wake * (0.45 + 0.55 * cross) - 0.65) / 0.35) ** 3 * 0.87
-          : max(0, (max(wake, cross * 0.91) - 0.79) / 0.21) ** 2 * (0.15 + 0.43 * pools);
-      }
-      for (let j = 0; j < 3; j++) pixels[i + j] = mix(mix(base[j], mid[j], body), ember[j], hot);
-      pixels[i + 3] = 255;
-    }
-  const map = new T.DataTexture(pixels, n, n);
-  map.colorSpace = T.SRGBColorSpace;
-  map.wrapS = map.wrapT = T.RepeatWrapping;
-  map.magFilter = T.NearestFilter;
-  map.minFilter = T.LinearMipmapLinearFilter;
-  map.generateMipmaps = map.needsUpdate = true;
-  const material = new T.MeshBasicMaterial({ map });
-  material.userData = { pixels, patina: true, underlight: 1 };
-  underPaint.set(kind, material);
-  return material;
-}
 function depths() {
   const d = districts[level];
   const k = pitKind = d < 0 ? 4 : d, cellar = k === 4;
-  pitY = cellar ? cellarY : lethalY;
+  pitY = pitDepth(level);
   const y = pitY, pool = group(world);
   pool.name = cellar ? "Wine cellar floor" : "Lethal floor";
-  const variant = level === 2 ? 5 : k;
-  const mat = cellar ? surfaceMaterial(boards) : underMaterial(variant);
-  if (!cellar) mat.map.offset.set(0, 0);
+  const mat = surfaceMaterial(level === 2 ? vaultFlood : (pits[k] ?? boards));
   // One batched mesh, no extra lamps or transparency passes.
   for (let x = Math.floor(extent.minX / 8) - 1; x <= Math.ceil(extent.maxX / 8) + 1; x++)
     for (let j = 0; j < Math.ceil((extent.maxZ - extent.minZ) / 8) + 4; j++) {
       const a = new T.Mesh(poolPlane, mat);
       a.position.set(x * 8, y, extent.maxZ + 8 - j * 8);
       a.scale.set(8, 1, 8);
-      if (cellar) a.rotation.y = ((x + j) % 2) * pi;
+      a.rotation.y = ((x + j) % 2) * pi;
       pool.add(a);
     }
   batch(pool);
@@ -4695,13 +4612,13 @@ function depths() {
         cask(group(stat, 0, y, 0), side * (4.44 + 0.48 * sin(i * 2)), -5 - i * 1.93);
     return;
   }
-  const count = [0, 6, 9, 5][k];
-  const accents = [0, level === 2 ? 0xad8750 : 0xa6c541, 0xff7c28, 0x61b4bc];
+  const count = level === 2 ? 0 : [0, 4, 9, 0][k];
+  if (!count) return;
+  const accents = [0, 0xa6c541, 0xff7c28];
   const sparks = count ? new T.InstancedMesh(
     k === 1 ? round : gem, surfaceMaterial(accents[k], false), count,
   ) : null;
   const matrix = new T.Matrix4();
-  const drift = [0.008, 0.036, 0.023, -0.025, 0, 0.019][variant];
   if (sparks) {
     sparks.instanceMatrix.setUsage(T.DynamicDrawUsage);
     sparks.frustumCulled = false;
@@ -4713,11 +4630,6 @@ function depths() {
     const next = Math.floor(t * 10) / 10;
     if (next === tick) return;
     tick = next;
-    mat.map.offset.set((tick * drift) % 1, (tick * (k === 2 ? 0.012 : 0.024)) % 1);
-    const pulse = 0.88 + 0.08 * sin(tick * (k === 2 ? 2.45 : 1.23));
-    mat.color.setScalar(pulse);
-    mat.userData.underlight = Math.sqrt(pulse);
-    if (!sparks) return;
     for (let i = 0; i < count; i++) {
       const life = (i * 0.618 + tick * (k === 2 ? 0.68 : 0.34)) % 1;
       const size = sin(life * pi) * (k === 1 ? 0.24 : 0.14);
@@ -6398,7 +6310,7 @@ function struckSample(id) {
   if (timbres.has(id)) return timbres.get(id);
   const rate = 24000,
     keys = id === "jack",
-    len = keys || id === "last" ? 1.84 : 0.83;
+    len = keys || id === "last" ? 1.84 : id === "bellPlate" ? 1.25 : 0.83;
   const buf = audio.createBuffer(1, Math.floor(rate * len), rate),
     a = buf.getChannelData(0);
   let seed = 127;
@@ -6501,6 +6413,19 @@ function struckSample(id) {
         mode(f * k, v * g, d, t);
     }
     grit(0.073, 0.22, 0.46, 0.138);
+  } else if (id === "bellPlate") {
+    grit(0, 0.11, 0.63, 0.22);
+    mode(77, 0.83, 0.047);
+    mode(126, 0.36, 0.065);
+    for (const [f, v, d] of [
+      [172, 0.47, 0.34], [269, 0.34, 0.26], [343, 0.26, 0.34],
+      [352, 0.17, 0.32], [513, 0.23, 0.11], [829, 0.12, 0.15],
+      [1187, 0.071, 0.074], [1871, 0.054, 0.032],
+    ]) mode(f, v, d, 0.014);
+    for (const [t, v] of [[0.069, 0.32], [0.121, 0.21], [0.199, 0.11]]) {
+      grit(t, 0.041, v, 0.5);
+      mode(721 - 960 * t, v * 0.37, 0.028, t);
+    }
   } else if (id === "iron") {
     grit(0, 0.084, 0.78, 0.85);
     for (const [f, v, d] of [
@@ -6637,7 +6562,6 @@ const patinas = {
   bone: [[54, 46, 42], [126, 111, 92], [180, 161, 133]],
   cordial: [[53, 14, 25], [127, 35, 46], [180, 62, 72]],
   wax: [[45, 28, 29], [96, 48, 47], [152, 74, 61]],
-  diamond: [[16, 29, 42], [39, 93, 112], [107, 175, 185]],
   nick: [[148, 143, 162], [202, 195, 207], [228, 213, 203]],
   grime: [[88, 88, 88], [206, 206, 206], [255, 255, 255]],
 };
@@ -6651,7 +6575,6 @@ function relicMaterial(kind) {
       const seam = (u + (v >> 4) + (hash(u >> 3, 0) >> 6)) % 11;
       if (kind === "oak" && seam <= 1) t *= seam ? 0.55 : 0.26;
       if (hash(u >> 2, v >> 1) > 226) t *= 0.62;
-      if (kind === "diamond") t = 0.30 + t * 0.53;
       if (kind !== "oak" && hash(u, v) > 246) t = 0.96;
       const lo = t < 0.5 ? 0 : 1, m = t * 2 - lo;
       for (let k = 0; k < 3; k++) pixels[i + k] = c[lo][k] * (1 - m) + c[lo + 1][k] * m;
@@ -6671,9 +6594,6 @@ function relicMaterial(kind) {
   if (kind === "nick") {
     // A tiny cool highlight, never a point light or a fog bypass.
     mat.emissive.setHex(0x30293b);
-  } else if (kind === "diamond") {
-    mat.emissive.setHex(0x174352);
-    mat.emissiveMap = map;
   }
   relicPaint.set(kind, mat);
   return mat;
@@ -6685,13 +6605,49 @@ function relicPart(parent, geo, finish, x, y, z, w, h, d) {
   parent.add(a);
   return a;
 }
-function cutDiamond() {
-  if (!relicGeometry.has("cutDiamond")) {
-    const profile = [[0, -0.54], [0.47, 0.16], [0.47, 0.22], [0.245, 0.50], [0, 0.50]];
-    relicGeometry.set("cutDiamond",
-      new T.LatheGeometry(profile.map(([r, y]) => new T.Vector2(r, y)), 6));
+let diamondFinish;
+function diamondPaint() {
+  if (!diamondFinish) {
+    diamondFinish = new T.MeshBasicMaterial({ vertexColors: true });
+    diamondFinish.onBeforeCompile = radialFog;
   }
-  return relicGeometry.get("cutDiamond");
+  return diamondFinish;
+}
+function cutDiamond() {
+  if (relicGeometry.has("cutDiamond")) return relicGeometry.get("cutDiamond");
+  const positions = [], shades = [], bytes = [], color = new T.Color();
+  // Stagger the table and girdle cuts so the bright triangles break up as it
+  // turns. The dark pavilion reflects a few bright wedges, not stone grain.
+  const point = (r, y, i) => [r * cos(i * pi / 4), y, r * sin(i * pi / 4)];
+  const bottom = [0, -0.61, 0], middle = [0, 0.49, 0];
+  const crown = [0x93d4e5,0xc0e2ed,0x6799bb,0xa5dfeb,0xd9eef2,0x5886a9,0x4292ac,0x8ac5d8];
+  const facets = [0x12304e,0x36739c,0x12283f,0x5ca7c5,0x153753,0x254967,0x91cfe2,0x21435e];
+  function face(a, b, c, hex) {
+    color.setHex(hex);
+    for (const v of [a, b, c]) {
+      positions.push(...v);
+      shades.push(color.r, color.g, color.b);
+      bytes.push(hex >> 16, (hex >> 8) & 255, hex & 255);
+    }
+  }
+  for (let i = 0; i < 8; i++) {
+    const p0 = point(0.54, 0.14, i), p1 = point(0.54, 0.14, i + 1);
+    const t0 = point(0.295, 0.49, i + 0.5), t1 = point(0.295, 0.49, i + 1.5);
+    const split = point(0.24, -0.27, i + 0.5);
+    face(middle, t1, t0, i < 4 ? 0xbadbe7 : 0x9dc9de);
+    face(p0, t0, p1, crown[i]);
+    face(p1, t0, t1, facets[(i + 1) % 8]);
+    face(p0, p1, split, facets[i]);
+    face(p0, split, bottom, facets[(i + 3) % 8]);
+    face(split, p1, bottom, facets[(i + 2) % 8]);
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("color", new T.Float32BufferAttribute(shades, 3));
+  geo.userData.rgb = Uint8Array.from(bytes);
+  geo.computeVertexNormals();
+  relicGeometry.set("cutDiamond", geo);
+  return geo;
 }
 function wornShield(a) {
   if (!relicGeometry.has("shield")) {
@@ -9316,12 +9272,18 @@ function step(dt) {
     jumps = grace > 0 ? 1 : 2;
     grace = buffer = 0;
     vy = jumps === 1 ? 10 : 9;
-    if (floor?.net || (floor?.bell && gap(floor) < 1.64)) {
+    const bellJump = floor?.bell && gap(floor) < 1.64;
+    if (floor?.net || bellJump) {
       vy = floor.net ? 17 : 15;
       dc = 0;
       ring(p, light, 2.6);
-      tone(383, 363, 0.82, "sine", 0.26);
-      tone(765, 741, 0.54);
+      if (bellJump) {
+        const freshlyStruck = time - (floor.lastBellStrike ?? -Infinity) < 0.13;
+        strikeSound("bellPlate", 0.98 + 0.025 * sin(floor.z), freshlyStruck ? 0.16 : 0.23);
+      } else {
+        tone(383, 363, 0.82, "sine", 0.26);
+        tone(765, 741, 0.54);
+      }
     }
     if (jumps === 2) {
       roll = 0.45;
@@ -9333,7 +9295,7 @@ function step(dt) {
       }
     }
     floor = null;
-    tone(jumps === 1 ? 121 : 190, 53, 0.16, "triangle");
+    if (!bellJump) tone(jumps === 1 ? 121 : 190, 53, 0.16, "triangle");
   }
   boost = clamp(boost + dt * (len > 0.84 ? 0.78 : -3.7), 0, 1);
   let speed =
@@ -9429,7 +9391,10 @@ function step(dt) {
         if (vy < -5) {
           landing = 1;
           dc = max(0, dc - 0.32);
-          tone(90, 36, 0.12, "triangle", 0.09);
+          if (q.bell && gap(q) < 1.64) {
+            q.lastBellStrike = time;
+            strikeSound("bellPlate", 0.80, 0.11);
+          } else tone(90, 36, 0.12, "triangle", 0.09);
         }
         if (plunge) {
           plunge = false;
@@ -9523,7 +9488,11 @@ function step(dt) {
     if (l.kind === "diamond") {
       l.a.rotation.x = 0.18 * sin(time * 3);
       const flash = l.a.userData.flash;
-      if (flash) flash.scale.y = 0.11 + 0.18 * max(0, sin(time * 4.8 + b.z)) ** 4;
+      if (flash) {
+        const flare = max(0, sin(time * 3.75 + b.z)) ** 7;
+        flash.visible = flare > 0.12;
+        flash.scale.setScalar(0.43 + flare * 0.71);
+      }
     }
     if (l.reserveAtFull && health >= 12) continue;
     if (l.kind === "vault" && (wardens || loot.some((v) => v.kind === "key")))
@@ -9590,7 +9559,7 @@ function step(dt) {
     } else if (l.kind === "heal") tone(270, 780, 0.31, "sine", 0.11);
     else if (l.kind === "coin") {
       ring(b, light, 0.4);
-      strikeSound("silver", 0.91 + 0.036 * ((goldCount / 10) % 5), 0.095);
+      strikeSound("silver", l.q.bell ? 0.76 : 0.91 + 0.036 * ((goldCount / 10) % 5), l.q.bell ? 0.053 : 0.095);
     } else tone(1250, 1190, 0.24, "sine", 0.032);
   }
   remember(dt);
@@ -10385,10 +10354,7 @@ function createRenderer() {
       const depth = -e[14],
         size = matrix.getMaxScaleOnAxis(),
         patina = mat.userData.patina,
-        pigment = mat.userData.pigment && geo.userData.rgb,
-        underlight = mat.userData.underlight,
-        scrollX = underlight ? mat.map.offset.x : 0,
-        scrollY = underlight ? mat.map.offset.y : 0;
+        pigment = mat.userData.pigment && geo.userData.rgb;
       if (
         depth + size < 0.1 ||
         depth - size > 44 ||
@@ -10396,11 +10362,10 @@ function createRenderer() {
         abs(e[13]) > (depth * h) / (2 * f) + size * 1.6
       )
         return;
-      const colorCode = underlight ? 0xffffff : mat.color.getHex();
+      const colorCode = mat.color.getHex();
       let color = cache.get(colorCode);
       if (!color) {
-        color = (underlight ? new T.Color(0xffffff) : mat.color.clone())
-          .convertLinearToSRGB().multiplyScalar(255);
+        color = mat.color.clone().convertLinearToSRGB().multiplyScalar(255);
         cache.set(colorCode, color);
       }
       const v = geo.attributes.position.array,
@@ -10481,7 +10446,7 @@ function createRenderer() {
                     ny * matrix.elements[4] +
                     nz * matrix.elements[8]))) /
               size;
-        let k = l * (1 - fog) * (underlight || 1),
+        let k = l * (1 - fog),
           rgb = pack(
             color.r * k + fog * 9,
             color.g * k + fog * 6,
@@ -10520,8 +10485,8 @@ function createRenderer() {
                 const w1 = (t * z1) / (area * d),
                   w2 = (s * z2) / (area * d),
                   w0 = 1 - w1 - w2;
-                const u0 = w0 * uv[l] + w1 * uv[m] + w2 * uv[n] + scrollX,
-                  v0 = w0 * uv[l + 1] + w1 * uv[m + 1] + w2 * uv[n + 1] + scrollY;
+                const u0 = w0 * uv[l] + w1 * uv[m] + w2 * uv[n],
+                  v0 = w0 * uv[l + 1] + w1 * uv[m + 1] + w2 * uv[n + 1];
                 const tx = clamp(
                   Math.floor(res * (patina ? u0 - Math.floor(u0) : u0)),
                   0,

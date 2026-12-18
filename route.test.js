@@ -143,7 +143,7 @@ for (const n of [0, 1, 2, 4, 5, 7, 13]) {
   const matrix = new T.Matrix4();
   pool.children[0].getMatrixAt(0, matrix);
   check(matrix.elements[13] === Math.fround(pitY));
-  check(cellar ? pitY === cellarY : pitY < cellarY - 1 &&
+  check(cellar ? pitY === cellarY : pitY < cellarY &&
     landings.every((q) => q.y > pitY));
   check(pool.children.length <= 2 && (pool.children[1]?.count || 0) <= 9);
   p.set(0, pitY - 0.01, checkpoint.z);
@@ -153,8 +153,10 @@ for (const n of [0, 1, 2, 4, 5, 7, 13]) {
   check(health === (cellar ? 12 : 10) && p.y === checkpoint.y);
   health = 12;
 }
+check(pitDepth(7) < pitDepth(2) && pitDepth(2) < pitDepth(4) &&
+  pitDepth(4) < pitDepth(5) && pitDepth(5) < pitDepth(0));
 load(0);
-console.log("Replay, dash, pause and fall damage passed");
+console.log("Replay, dash, pause and varied pit depths passed");
 // Character, inventory and clock regressions outside the uninterrupted route.
 p.set(-tastingX, 0, tastingZ);
 step(0.01);
@@ -725,7 +727,7 @@ for (const [n, k] of [
   floor = null;
   p.z = pos;
   vy = -3;
-  advance(80, () => sinking > 0);
+  advance(125, () => sinking > 0);
   check(sinking > 0 && health === 12 && !shadow.visible);
   advance(55);
   check(!sinking && floor === bank && health === 10);
@@ -928,7 +930,9 @@ for (let n of Object.keys(runs)) {
   floor = null;
   p.y = -3.5;
   vy = -10;
-  advance(70);
+  advance(100, () => sinking > 0);
+  check(sinking > 0 && p.y === pitY);
+  advance(55);
   check(health === 10 && floor === bank);
 }
 console.log("Six archer runs, drops and checkpoint returns passed");
