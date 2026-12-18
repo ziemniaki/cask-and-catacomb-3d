@@ -801,12 +801,16 @@ console.log(
 for (let n = 1; n <= 12; n++) {
   load(n);
   check(!lantern);
+  display();
+  const unlit = [torch.distance, torch.intensity, scene.fog.density];
   const l = loot.find((l) => l.kind === "lantern");
   p.set(l.a.position.x, l.q.y, l.a.position.z);
   floor = l.q;
   advance(2);
   display();
-  check(lantern && torch.distance === 15 && beltLight.visible);
+  check(lantern && beltLight.visible && torch.distance > unlit[0] &&
+    torch.distance <= 10 && torch.intensity > unlit[1] &&
+    scene.fog.density === unlit[2] && scene.fog.density >= 0.085);
   if (annexes[n]) {
     const rooms = platforms.filter((q) => q.annex);
     check(

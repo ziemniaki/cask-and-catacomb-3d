@@ -832,8 +832,7 @@ function ribs(upper, lower, hips) {
   batch(upper);
   batch(hips);
 }
-// A single low contrast thread map lets vertex-painted props and the
-// moving explorer retain their colour palettes and existing draw calls.
+// Subtle cloth grain for the explorer; props have their own diffuse patina.
 function wearDetail(source) {
   const cn = document.createElement("canvas");
   cn.width = cn.height = 128;
@@ -847,7 +846,7 @@ function wearDetail(source) {
   ctx.putImageData(im, 0, 0);
   const map = new T.CanvasTexture(cn);
   map.wrapS = map.wrapT = T.RepeatWrapping;
-  for (const mat of [propPaint, hero.model.skin.material]) {
+  for (const mat of [hero.model.skin.material]) {
     mat.map = map;
     mat.needsUpdate = true;
   }
@@ -1388,15 +1387,11 @@ function vampireBat(a, wings) {
   batch(torso);
 }
 function cask(g, x, z) {
-  let a = group(g, x, 0.59, z);
-  cyl(a, oak, 0, 0, 0, 1.01, 1.18);
-  cyl(a, 0xb36a2d, 0, 0.59, 0, 0.85, 0.025);
-  for (let y of [-0.47, 0, 0.47]) cyl(a, 0x38334a, 0, y, 0, 1.06, 0.105);
-  for (let i = 0; i < 10; i++) {
-    let b = group(a);
-    b.rotation.y = (i * pi) / 5;
-    box(b, 0x5a281d, 0, 0, 0.49, 0.025, 1.16, 0.025);
-  }
+  const a = group(g, x, 0.59, z);
+  relicPart(a, tube, "oak", 0, 0, 0, 1.01, 1.18, 1.01);
+  relicPart(a, tube, "oak", 0, 0.59, 0, 0.85, 0.025, 0.85);
+  for (let y of [-0.47, 0, 0.47])
+    relicPart(a, tube, "iron", 0, y, 0, 1.06, 0.088, 1.06);
 }
 let seed = 1;
 function rand() {
@@ -1404,12 +1399,12 @@ function rand() {
   return seed / 2147483647;
 }
 function lamp(g, x, z) {
-  if (g !== door) lightPool(x, 1.78 + g.position.y, z, 0xff8124, 22, 10);
+  if (g !== door) lightPool(x, 1.78 + g.position.y, z, 0xff943f, 10.5, 6.5);
   cyl(g, ink, x, 0.74, z, 0.095, 1.5);
   for (let y of [1.18, 1.48]) cyl(g, gold, x, y, z, 0.31, 0.065);
   for (let s of [-1, 1]) tip(g, ink, x + s * 0.123, 1.56, z, 0.108, 0.54);
-  ball(g, 0xff420e, x, 1.71, z, 0.24, 0.55, 0.26, false);
-  tip(g, 0xffbb60, x, 1.89, z, 0.17, 0.55, 0.19, false).rotation.z = 0.21;
+  ball(g, 0xca491c, x, 1.71, z, 0.21, 0.39, 0.22, false);
+  tip(g, 0xffb467, x, 1.83, z, 0.13, 0.39, 0.15, false).rotation.z = 0.21;
 }
 function arch(g, x, y, z, r, h) {
   const frame = group(g, x, y, z);
@@ -2613,17 +2608,15 @@ function platform(x, y, z, w, d, type = "stone", finish = null) {
 function pickup(q, kind = "coin", dx = 0, dz = 0) {
   let a = group(world, q.x + dx, q.y + 0.85, q.z + dz);
   if (kind === "diamond") {
-    // A long-cut sapphire held in an open gilt claw.
-    mesh(a, gem, 0x1f698f, 0, 0, 0, 0.79, 1.28, 0.79);
-    mesh(a, gem, 0x91f7ff, 0, 0.126, 0, 0.68, 1.02, 0.68, false).rotation.y =
-      pi / 4;
-    for (let i = 0; i < 4; i++) {
-      let arm = group(a);
-      arm.rotation.y = (i * pi) / 2;
-      tip(arm, gold, 0.295, -0.283, 0, 0.145, 0.69, 0.156).rotation.z = -0.49;
+    // A chipped moonstone pinned into a blackened iron reliquary.
+    relicPart(a, chippedStone(), "moonstone", 0, 0.06, 0, 0.88, 1.36, 0.71).rotation.z = 0.13;
+    relicPart(a, gem, "nick", 0.023, 0.14, 0.24, 0.085, 0.74, 0.16).rotation.z = -0.21;
+    relicPart(a, tube, "iron", 0, -0.46, 0, 0.73, 0.18, 0.64);
+    for (let i = 0; i < 3; i++) {
+      const claw = group(a);
+      claw.rotation.y = i * (2 * pi / 3);
+      relicPart(claw, cube, "iron", 0.32, -0.24, 0, 0.12, 0.44, 0.12).rotation.z = -0.24;
     }
-    cyl(a, gold, 0, -0.51, 0, 0.34, 0.106);
-    mesh(a, hoop, 0xe4b879, 0, 0, 0, 1.01, 1.55, 0.53);
   } else if (kind === "coin") {
     cyl(a, crown, 0, 0, 0, 0.71, 0.084, 0.71).rotation.x = pi / 2;
   } else if (kind === "wing") {
@@ -2644,10 +2637,10 @@ function pickup(q, kind = "coin", dx = 0, dz = 0) {
           false,
         ).rotation.z = side * (-1.72 + 0.28 * i);
   } else if (kind === "heal") {
-    ball(a, 0x960c22, 0, -0.086, 0, 0.771, 0.762, 0.76);
-    ball(a, 0xff3048, 0, -0.153, 0, 0.742, 0.529, 0.737, false);
-    cyl(a, 0x995b39, 0, 0.34, 0, 0.23, 0.41);
-    for (let y of [0.22, 0.419, -0.372]) cyl(a, gold, 0, y, 0, 0.379, 0.078);
+    relicPart(a, round, "cordial", 0, -0.092, 0, 0.77, 0.76, 0.76);
+    relicPart(a, tube, "rag", 0, 0.34, 0, 0.23, 0.41, 0.23);
+    for (const y of [0.22, 0.42, -0.37])
+      relicPart(a, tube, "iron", 0, y, 0, 0.38, 0.078, 0.38);
     for (let side of [-1, 1]) {
       box(a, light, 0, -0.091, side * 0.389, 0.075, 0.344, 0.024, false);
       box(a, light, 0, -0.061, side * 0.389, 0.255, 0.075, 0.024, false);
@@ -5903,7 +5896,7 @@ function radialFog(shader) {
       `
   #ifdef USE_FOG
   float r=max(0., length(radiusFromRunner)-2.5);
-  float veil=exp(-fogDensity*fogDensity*r*r);
+  float veil=.985*exp(-fogDensity*fogDensity*r*r);
   gl_FragColor.rgb=mix(fogColor*.19,gl_FragColor.rgb,veil);
   #endif
   `,
@@ -6027,8 +6020,9 @@ function load(n) {
       let relic = loot.at(-1).a;
       relic.clear();
       for (let i = 0; i < 3; i++)
-        mesh(relic, hoop, gold, 0, 0, 0, 1.72).rotation.y = (i * pi) / 3;
-      mesh(relic, gem, 0xff983b, 0, 0, 0, 0.84, 1.46, 0.84, false);
+        relicPart(relic, hoop, "iron", 0, 0, 0, 1.72, 1.72, 1.72).rotation.y = (i * pi) / 3;
+      relicPart(relic, gem, "amber", 0, 0, 0, 0.84, 1.46, 0.84);
+      relicPart(relic, gem, "nick", 0, 0.08, 0.31, 0.12, 0.86, 0.21);
     }
     for (let s of [-1, 1]) {
       lamp(stat, s * (end.w / 2 - 0.6), end.z + end.d / 2 - 0.7);
@@ -6096,6 +6090,7 @@ function load(n) {
   }
   crossingBeasts(n);
   decorateRoom();
+  dressRelics(n);
   rafters(n);
   if (n === 3) belfrySpire();
   landings = [...fixtures, ...lofts, ...platforms, ...nets];
@@ -6557,7 +6552,125 @@ const propPaint = new T.MeshLambertMaterial({
   vertexColors: true,
   flatShading: true,
 });
+// Tiny deterministic diffuse maps, shared by every prop: nearest texels up
+// close, mipmaps at speed. Unlit texture detail survives the Canvas fallback.
+const relicPaint = new Map(), relicGeometry = new Map();
+const patinas = {
+  iron: [[31, 31, 35], [68, 64, 67], [129, 95, 72]],
+  oak: [[34, 24, 23], [84, 55, 39], [149, 103, 68]],
+  glass: [[26, 35, 32], [58, 76, 63], [117, 129, 97]],
+  amber: [[40, 27, 24], [83, 53, 38], [151, 110, 63]],
+  rag: [[51, 40, 34], [105, 86, 66], [170, 144, 107]],
+  bone: [[54, 46, 42], [126, 111, 92], [180, 161, 133]],
+  cordial: [[53, 14, 25], [127, 35, 46], [180, 62, 72]],
+  wax: [[45, 28, 29], [96, 48, 47], [152, 74, 61]],
+  moonstone: [[59, 57, 75], [121, 119, 144], [188, 184, 198]],
+  nick: [[148, 143, 162], [202, 195, 207], [228, 213, 203]],
+  grime: [[88, 88, 88], [206, 206, 206], [255, 255, 255]],
+};
+function relicMaterial(kind) {
+  if (relicPaint.has(kind)) return relicPaint.get(kind);
+  const c = patinas[kind], n = 64, pixels = new Uint8Array(n * n * 4);
+  const hash = (x, y) => ((Math.imul(x + 13, 374761393) ^ Math.imul(y + 17, 668265263)) >>> 5) & 255;
+  for (let v = 0, i = 0; v < n; v++)
+    for (let u = 0; u < n; u++, i += 4) {
+      let t = (hash(u >> 2, v >> 2) / 255) * 0.38 + hash(u, v) / 255 * 0.29 + 0.20;
+      const seam = (u + (v >> 4) + (hash(u >> 3, 0) >> 6)) % 11;
+      if (kind === "oak" && seam <= 1) t *= seam ? 0.55 : 0.26;
+      if (hash(u >> 2, v >> 1) > 226) t *= 0.62;
+      if (kind === "moonstone" && (u + (v >> 1) + (hash(v >> 2, 1) >> 6)) % 19 <= 1) t = 0.22;
+      if (kind !== "oak" && hash(u, v) > 246) t = 0.96;
+      const lo = t < 0.5 ? 0 : 1, m = t * 2 - lo;
+      for (let k = 0; k < 3; k++) pixels[i + k] = c[lo][k] * (1 - m) + c[lo + 1][k] * m;
+      pixels[i + 3] = 255;
+    }
+  // DataTexture's first row is the bottom edge; Canvas samples the same way.
+  const map = new T.DataTexture(pixels, n, n);
+  map.colorSpace = T.SRGBColorSpace;
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.magFilter = T.NearestFilter;
+  map.minFilter = T.LinearMipmapLinearFilter;
+  map.generateMipmaps = map.needsUpdate = true;
+  const mat = new T.MeshLambertMaterial({ map, flatShading: true });
+  mat.userData.pixels = pixels;
+  mat.userData.patina = true;
+  mat.onBeforeCompile = radialFog;
+  if (kind === "nick") {
+    // A tiny cool highlight, never a point light or a fog bypass.
+    mat.emissive.setHex(0x30293b);
+  }
+  relicPaint.set(kind, mat);
+  return mat;
+}
+function relicPart(parent, geo, finish, x, y, z, w, h, d) {
+  const a = new T.Mesh(geo, relicMaterial(finish));
+  a.position.set(x, y, z);
+  a.scale.set(w, h, d);
+  parent.add(a);
+  return a;
+}
+function chippedStone() {
+  if (!relicGeometry.has("stone")) {
+    const geo = gem.clone(), pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      pos.setXYZ(i, x + max(0, y) * 0.22, y * (z > 0 ? 1 : 0.87) + x * 0.16, z - y * 0.13);
+    }
+    geo.computeVertexNormals();
+    relicGeometry.set("stone", geo);
+  }
+  return relicGeometry.get("stone");
+}
+function wornShield(a) {
+  if (!relicGeometry.has("shield")) {
+    const shape = new T.Shape();
+    shape.moveTo(-0.49, 0.61);
+    for (const [x, y] of [[-0.45,0.89], [0.48,0.93], [0.5,0.64], [0.37,0.55],
+      [0.48,0.50], [0.3,0.21], [-0.03,0.02], [-0.33,0.24]])
+      shape.lineTo(x, y);
+    shape.closePath();
+    const geo = new T.ExtrudeGeometry(shape, { depth: 0.075, bevelEnabled: false });
+    grainUV(geo, geo.attributes.position.array, 1);
+    relicGeometry.set("shield", geo);
+  }
+  const geo = relicGeometry.get("shield"), board = group(a);
+  board.rotation.set(-0.15, 0.06, 0.19);
+  relicPart(board, geo, "iron", 0, 0, 0, 1, 1, 1);
+  relicPart(board, geo, "oak", 0, 0.105, 0.067, 0.84, 0.84, 0.61);
+  for (const [x, y] of [[-0.37,0.80], [0.37,0.84], [-0.28,0.40], [0.04,0.17]])
+    relicPart(board, round, "iron", x, y, 0.12, 0.09, 0.09, 0.06);
+  relicPart(board, cube, "wax", -0.015, 0.56, 0.115, 0.075, 0.47, 0.014).rotation.z = 0.35;
+  relicPart(board, cube, "wax", -0.044, 0.62, 0.116, 0.30, 0.072, 0.014).rotation.z = -0.17;
+  const sword = group(a, 0.25, 0.68, 0.18);
+  sword.rotation.z = -0.69;
+  relicPart(sword, gem, "iron", 0, 0.21, 0, 0.19, 0.62, 0.11);
+  relicPart(sword, cube, "iron", 0, -0.04, 0, 0.38, 0.065, 0.104);
+  relicPart(sword, tube, "rag", 0, -0.17, 0, 0.094, 0.25, 0.094);
+}
+function stopperedBottle(a, finish) {
+  if (!relicGeometry.has("bottle")) {
+    const profile = [[0,0],[.118,0],[.153,.035],[.157,.365],[.129,.445],[.051,.502],
+      [.049,.622],[.065,.628],[.065,.672],[.044,.673],[0,.673]];
+    relicGeometry.set("bottle", new T.LatheGeometry(profile.map(([x,y]) => new T.Vector2(x,y)), 7));
+  }
+  relicPart(a, relicGeometry.get("bottle"), finish, 0, 0, 0, 1, 1, 1);
+  relicPart(a, tube, "rag", 0, 0.67, 0, 0.095, 0.104, 0.095);
+  relicPart(a, cube, "wax", 0.011, 0.49, 0.058, 0.075, 0.16, 0.027).rotation.z = -0.24;
+}
 function prop(name, x, y, z, size = 1, angle = 0, parent = stat) {
+  if (name === "sword_shield_broken" || name.startsWith("bottle_")) {
+    const a = group(parent, x, y, z);
+    a.scale.setScalar(size);
+    a.rotation.y = angle;
+    if (name === "sword_shield_broken") wornShield(a);
+    else stopperedBottle(a, name.includes("green") ? "glass" : "amber");
+    return a;
+  }
+  if (!propPaint.map) {
+    const grime = relicMaterial("grime");
+    propPaint.map = grime.map;
+    propPaint.userData = { ...grime.userData, pigment: true };
+  }
   let geometry = furnishing.get(name);
   if (!geometry) {
     const [pos, color, faces] = props[name],
@@ -6566,9 +6679,11 @@ function prop(name, x, y, z, size = 1, angle = 0, parent = stat) {
     let tint = new Float32Array(raw.length),
       c = new T.Color();
     for (let i = 0; i < raw.length; i += 3) {
-      raw[i] *= 0.84;
-      raw[i + 1] *= 0.76;
-      raw[i + 2] *= 0.74;
+      const gray = 0.25 * raw[i] + 0.55 * raw[i + 1] + 0.20 * raw[i + 2];
+      const wood = name.startsWith("barrel") || name.startsWith("keg") || name.startsWith("chest");
+      raw[i] = (wood ? 0.74 : 0.84) * (gray * 0.49 + raw[i] * 0.51);
+      raw[i + 1] = (wood ? 0.69 : 0.76) * (gray * 0.62 + raw[i + 1] * 0.38);
+      raw[i + 2] = (wood ? 0.62 : 0.74) * (gray * 0.53 + raw[i + 2] * 0.47);
       c.setRGB(
         raw[i] / 255,
         raw[i + 1] / 255,
@@ -6712,12 +6827,12 @@ function haze(x, y, z, color, size, owner) {
   light.position.set(x, y, z);
   world.add(light);
   motion.push((t) => {
-    const d = hypot(p.z - z, p.x - x);
-    light.visible = d < 26 && (!owner || owner.parent !== null);
+    const d = hypot(p.z - z, p.x - x, p.y + 0.9 - y);
+    light.visible = d < 15 && (!owner || owner.parent !== null);
     if (!light.visible) return;
     m.opacity =
-      clamp(1 - d / (lantern ? 24 : 16), 0, 0.81) *
-      (0.83 + 0.08 * sin(t * 9 + x));
+      Math.exp(-((max(0, d - 2.5) * scene.fog.density) ** 2)) *
+      max(0, 1 - d / 15) * (0.58 + 0.06 * sin(t * 9 + x));
     light.scale.setScalar(size * (1 + 0.043 * sin(t * 12 + z)));
   });
 }
@@ -6837,10 +6952,10 @@ function lanternModel(a, scale) {
 function firelight() {
   beltLight.visible = lantern;
   torch.position.set(p.x - 0.86, p.y + 2.18, p.z + 1.04);
-  torch.distance = lantern ? 15 : 7.6;
+  torch.distance = lantern ? 9.5 : 6.8;
   torch.intensity =
-    (level === 1 && pour === 1 ? 6 : 14) +
-    (lantern ? 22 : 0) +
+    (level === 1 && pour === 1 ? 4.5 : 8.5) +
+    (lantern ? 7.5 : 0) +
     sin(time * 17) * 0.56 +
     sin(time * 9) * 0.81;
   // Share one local light across candle banks. Blend nearby flames so
@@ -6888,7 +7003,7 @@ function firelight() {
 }
 function lightPool(x, y, z, c, strength, r) {
   wicks.push({ x, y, z, tint: new T.Color(c), strength, r });
-  haze(x, y, z, c, 4);
+  haze(x, y, z, c, min(2.85, r * 0.42));
 }
 function blaze(x, y, z, w) {
   const flame = group(world, x, y, z);
@@ -7394,6 +7509,61 @@ function districtLife() {
   }
 }
 
+// Dressing is keyed to actual map tiles and kept against the outside edge.
+// These models are visual only: no platforms, blockers, pickups, or lights.
+const relicSites = {
+  1: [[1, 0, "ossuary"], [4, 4, "ossuary"], [12, 0, "ossuary"]],
+  2: [[1, 4, "tally"], [4, 0, "tally"], [13, 4, "tally"], [16, 0, "tally"]],
+  4: [[0, 3, "sealed"], [5, 0, "sealed"], [5, 4, "sealed"]],
+  8: [[1, 0, "relay"], [3, 4, "relay"], [12, 4, "relay"]],
+};
+function dressRelics(n) {
+  for (const [row, col, kind] of relicSites[n] || []) {
+    const plan = plans[n][row],
+      side = col < plan.length / 2 ? -1 : 1,
+      x = (col - (plan.length - 1) / 2) * tile,
+      z = -4 - (row + 0.5) * tile;
+    const q = platforms.find(q => q.x === x && q.z === z && q.type === "crypt");
+    if (!q || !".x".includes(q.ch)) continue;
+    const a = group(stat, x + side * (tile * 0.5 - 0.48), q.y, z + 0.36);
+    a.rotation.y = -side * 0.95;
+    if (kind === "ossuary") {
+      // Ironbound bone tray and three chipped, hollow-eyed skulls.
+      relicPart(a, cube, "oak", 0, 0.11, 0, 0.95, 0.22, 0.61);
+      for (let j = -1; j <= 1; j++) {
+        const skull = group(a, j * 0.28, 0.22, j === 0 ? -0.07 : 0.09);
+        skull.rotation.y = j * 0.24;
+        relicPart(skull, round, "bone", 0, 0.21, 0, 0.38, 0.39, 0.34);
+        relicPart(skull, cube, "bone", 0, 0.062, 0.078, 0.24, 0.13, 0.203);
+        for (const eye of [-1, 1])
+          ball(skull, 0x160f12, eye * 0.072, 0.19, 0.151, 0.083, 0.081, 0.049, false);
+      }
+    } else if (kind === "tally") {
+      // The quay's tollmen hammered confiscation marks into tarred timber.
+      for (const k of [-1, 1])
+        relicPart(a, cube, "iron", k * 0.38, 0.61, 0, 0.11, 1.22, 0.13);
+      relicPart(a, cube, "oak", 0, 0.87, 0.06, 0.91, 0.45, 0.11);
+      for (let j = -2; j <= 2; j++)
+        relicPart(a, cube, "rag", j * 0.11, 0.87, 0.13, 0.023, 0.16, 0.012).rotation.z = 0.14;
+      relicPart(a, cube, "rag", -0.035, 0.87, 0.136, 0.48, 0.022, 0.012).rotation.z = -0.24;
+      relicPart(a, hoop, "iron", 0.29, 0.53, 0.08, 0.27, 0.33, 0.34);
+    } else if (kind === "sealed") {
+      // Opaque pitch-sealed jars, distinct from red healing cordials.
+      for (const j of [-1, 0, 1]) {
+        const x = j * 0.34, d = j === 0 ? 0.62 : 0.45;
+        relicPart(a, round, "amber", x, d * 0.43, j * 0.14, d, d, d);
+        relicPart(a, tube, "iron", x, d * 0.80, j * 0.14, 0.18, 0.15, 0.18);
+        relicPart(a, cube, "rag", x, d * 0.65, j * 0.14 + d * 0.47, 0.085, 0.15, 0.023);
+      }
+    } else {
+      // Dead relay from the Astral Engine, not an interactable switch.
+      relicPart(a, cube, "iron", 0, 0.13, 0, 0.79, 0.26, 0.58);
+      relicPart(a, cube, "iron", 0, 0.62, 0, 0.27, 1.07, 0.35);
+      relicPart(a, hoop, "iron", 0, 1.14, 0, 0.7, 0.77, 0.8);
+      relicPart(a, gem, "glass", 0, 1.09, 0, 0.3, 0.53, 0.26).rotation.z = 0.21;
+    }
+  }
+}
 function decorateRoom() {
   districtLife();
   if (!level || level === 13) {
@@ -9687,7 +9857,7 @@ function display() {
   originLight.value.copy(p);
   originLight.value.y += 0.9;
   scene.fog.density =
-    level === 0 || level === 13 ? 0.056 : lantern ? 0.061 : level === 2 ? 0.084 : 0.096;
+    level === 0 || level === 13 ? 0.062 : level === 2 ? 0.086 : 0.098;
   for (const animate of motion) animate(time);
   $("memory").hidden = mode !== "play" || whisper <= 0 || !!floor?.bell;
   if (mode === "menu") {
@@ -9860,7 +10030,7 @@ function display() {
     q.a.visible = p.y > q.y - 2.28 || q.z < p.z - 5.3;
   }
   // Keep the simulation running beyond the fog, skip rendering distant actors.
-  const sight = lantern ? 44 : 32;
+  const sight = level === 0 || level === 13 ? 36 : 32;
   for (const q of platforms)
     if (q.type === "bridge")
       q.a.visible =
@@ -10137,7 +10307,9 @@ function createRenderer() {
         tex = mat.userData.pixels,
         res = tex ? mat.map.image.width : 0;
       const depth = -e[14],
-        size = matrix.getMaxScaleOnAxis();
+        size = matrix.getMaxScaleOnAxis(),
+        patina = mat.userData.patina,
+        pigment = mat.userData.pigment && geo.userData.rgb;
       if (
         depth + size < 0.1 ||
         depth - size > 44 ||
@@ -10170,10 +10342,11 @@ function createRenderer() {
         dz = m[14] - p.z,
         dy = m[13] - p.y;
       const r = Math.max(0, Math.hypot(dx, dz, dy - 0.9) - 2.5);
-      const fog = mat.fog ? 1 - Math.exp(-((r * scene.fog.density) ** 2)) : 0;
+      const fog = mat.fog ? 1 - 0.985 * Math.exp(-((r * scene.fog.density) ** 2)) : 0;
       const warm = mat.isMeshBasicMaterial
         ? 0
-        : clamp(1 - (dx * dx + dz * dz + dy * dy) / (lantern ? 170 : 55), 0, 1);
+        : clamp(1 - (dx * dx + dz * dz + dy * dy) / (torch.distance ** 2), 0, 1) *
+          (torch.intensity / 23);
       const tint = sun.color;
       const kr = 0.76 + 0.24 * tint.r + 0.34 * warm,
         kg = 0.76 + 0.24 * tint.g + 0.15 * warm,
@@ -10243,6 +10416,9 @@ function createRenderer() {
         }
         let dz1 = (z1 - z) / area,
           dz2 = (z2 - z) / area;
+        const pr = pigment ? pigment[u] / 255 : 1,
+          pg = pigment ? pigment[u + 1] / 255 : 1,
+          pb = pigment ? pigment[u + 2] / 255 : 1;
         for (let row = top; row <= bottom; row++) {
           let t = (row - y) * cx - (left - x) * cy,
             s = (left - x) * by - (row - y) * bx;
@@ -10263,24 +10439,25 @@ function createRenderer() {
                 const w1 = (t * z1) / (area * d),
                   w2 = (s * z2) / (area * d),
                   w0 = 1 - w1 - w2;
+                const u0 = w0 * uv[l] + w1 * uv[m] + w2 * uv[n],
+                  v0 = w0 * uv[l + 1] + w1 * uv[m + 1] + w2 * uv[n + 1];
                 const tx = clamp(
-                  Math.floor(res * (w0 * uv[l] + w1 * uv[m] + w2 * uv[n])),
+                  Math.floor(res * (patina ? u0 - Math.floor(u0) : u0)),
                   0,
                   res - 1,
                 );
                 const ty = clamp(
                   Math.floor(
-                    res *
-                      (1 - w0 * uv[l + 1] - w1 * uv[m + 1] - w2 * uv[n + 1]),
+                    res * (patina ? v0 - Math.floor(v0) : 1 - v0),
                   ),
                   0,
                   res - 1,
                 );
                 const at = 4 * (ty * res + tx);
                 pixels[j] = pack(
-                  tex[at] * k * kr + fog * 9,
-                  tex[at + 1] * k * kg + fog * 6,
-                  tex[at + 2] * k * kb + fog * 10,
+                  tex[at] * k * kr * pr + fog * 9,
+                  tex[at + 1] * k * kg * pg + fog * 6,
+                  tex[at + 2] * k * kb * pb + fog * 10,
                 );
               } else pixels[j] = rgb;
             }
