@@ -601,7 +601,7 @@ async function check(webgl) {
     }), "portrait Brine Maul renders textured shell, locked ascent, and exposed fish in both renderers");
     assert.ok(await page.evaluate(() => {
       load(3);
-      const h=belfryHall, b=h.blades[0], s=h.shutters[0], r=h.rocks[0];
+      const h=belfryHall, b=h.blades.find(b=>b.q===h.main[1]), s=h.shutters[0], r=h.rocks[0];
       const stand=(q,x,z)=>{
         floor=q;p.set(x,q.y,z);immune=10;resetView();
       };
@@ -617,9 +617,29 @@ async function check(webgl) {
       time=r.period+r.cue+.19-r.offset;
       belfryMoveShutters();belfryStep();display();
       const track=r.warn.visible && r.a.visible;
-      return cut && signal && track && h.end===goal && !($("boss").textContent.includes("Vesper") && !$("boss").hidden) &&
+      const tile=belfrySlabs[0];
+      stand(tile.q,tile.q.x,tile.q.z);
+      belfrySlabStep(.01);
+      belfrySlabStep(tile.delay*.34);
+      display();
+      const cracked=tile.state==="cracking" && tile.q.a.visible && tile.chips.every(g=>g.a.geometry.attributes.uv);
+      belfrySlabStep(tile.delay);
+      belfrySlabStep(.73);
+      display();
+      const open=tile.down && !tile.q.a.visible && !belfrySupport(tile.q,tile.q.x,tile.q.z,.109);
+      const mimic=enemies.find(e=>e.mimic);
+      const pos=mimic.a.position;
+      stand(mimic.q,pos.x,pos.z+2.49);
+      display();
+      const closed=mimic.a.visible && mimic.mimic.mode==="dormant" && !mimic.mimic.art;
+      wakeBelfryMimic(mimic);
+      belfryMimicStep(mimic,.2);
+      display();
+      const monster=mimic.a.visible && mimic.mimic.art.eyes.length===2 &&
+        mimic.mimic.chest.lid.rotation.x<-.3;
+      return cut && signal && track && cracked && open && closed && monster && h.end===goal && !($("boss").textContent.includes("Vesper") && !$("boss").hidden) &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
-    }), "portrait Belfry blades, moving walls and rolling stone warning render in both modes");
+    }), "portrait Belfry moving traps, collapsing slabs and the mimic render in both modes");
     assert.ok(await page.evaluate(() => {
       load(10);
       const r=reliquaryWing;

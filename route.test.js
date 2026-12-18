@@ -121,6 +121,39 @@ function fightBlackwatch(q,crew) {
     crew.map(e=>[e.a.name,e.hp,e.blackKnight?.state,e.a.position.toArray()]));
   check(mode==="play" && !crew.some(e=>enemies.includes(e)));
 }
+// Use the telegraphs rather than spending all the health before Vesper.
+function evadeBelfry() {
+  const b=belfryHall;
+  if(!b||!floor||abs(joyZ)<.52)return;
+  const speed=max(6.6,abs(vz));
+  const heading=Math.sign(joyZ);
+  for(const shutter of b.shutters){
+    const distance=(shutter.z-p.z)*heading;
+    if(distance<.96 || distance>1.91)continue;
+    const soon=belfryShutterPose(shutter,time+distance/speed,{});
+    if(abs(p.x-soon.x)<shutter.width*.5+.7 && abs(p.y-shutter.q.y)<.8){
+      joyX=joyZ=0;
+      return;
+    }
+  }
+  for(const boulder of b.rocks){
+    const distance=(boulder.z-p.z)*heading;
+    if(distance<1.38 || distance>2.34 || abs(p.y-boulder.a.position.y) > 3.2)continue;
+    const soon=boulder.pose(time+distance/speed);
+    if(soon.active || soon.warning){
+      action("jump");
+      return;
+    }
+  }
+  const blade=b.blades.find(h=>{
+    const distance=(h.z-p.z)*heading;
+    if(distance<1.06 || distance>2.09 || abs(p.y-h.q.y)>.33)return false;
+    const swing=belfrySwing(h,time+distance/speed);
+    return abs(p.x-(h.x+belfryBladeRadius*sin(swing)))<1.72;
+  });
+  if(blade)action(dc<=0?"dash":"jump");
+}
+
 function go(dst, n, campaign = false) {
   if (n===10 && floor && dst.reliquary && floor!==dst) return reachEclipse(dst);
   if (n === 7 && (floor?.spire || floor?.spireApproach) && dst.links && floor !== dst &&
@@ -136,7 +169,7 @@ function go(dst, n, campaign = false) {
     abs(dst.z - from.z) > (from.d + dst.d) / 2 + 1;
   const lip = longRun ? from.z + direction * (from.d / 2 - 0.72) : 0;
   let jumped = false;
-  for (let i = 0; i < (longRun ? 450 : 330) && mode === "play" && level === n; i++) {
+  for (let i = 0; i < (longRun ? 450 : n===3 && campaign ? 650 : 330) && mode === "play" && level === n; i++) {
     let xx = dst.x - p.x,
       zz = dst.z - p.z,
       dist = hypot(xx, zz);
@@ -149,7 +182,10 @@ function go(dst, n, campaign = false) {
     } else if (!longRun && leap && floor && i === 5) action("jump");
     if ((leap || longRun) && !floor && vy < 0.1 && jumps === 1 && dist > 2.25)
       action("jump");
-    if (campaign) evadeCharge();
+    if (campaign) {
+      evadeCharge();
+      if(n===3)evadeBelfry();
+    }
     step(0.01);
   }
   joyX = joyZ = 0;
@@ -1817,7 +1853,8 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   start();
   load(3);
   const h=belfryHall, [entry,choir,rest,jaws,stones,procession,threshold]=h.main;
-  check(h.edge-goal.z>116 && h.blades.length===5 && h.shutters.length===3 && h.rocks.length===3);
+  check(h.edge-goal.z>116 && h.blades.length===9 && h.shutters.length===3 && h.rocks.length===3);
+  check(h.blades.some(b=>b.z>-6) && belfrySlabs.filter(t=>!t.parent).length===7 && belfrySlabs.filter(t=>t.parent).length===2);
   check(goal===h.end && threshold.links.includes(goal) && goal.save && locked());
   check(h.main.filter(q=>q.save).length===3 &&
     pathTo(p,goal).filter(q=>h.main.includes(q)).length===7);
@@ -1826,11 +1863,11 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   const stand=(q,x,z,y=q.y)=>{
     floor=q;p.set(x,y,z);vx=vy=vz=0;health=12;immune=dash=0;
   };
-  const blade=h.blades[0], hitTime=(12*pi-blade.phase)*blade.period/(2*pi);
+  const blade=h.blades.find(t=>t.q===choir), hitTime=(12*pi-blade.phase)*blade.period/(2*pi);
   stand(choir,blade.x,blade.z);
   time=hitTime;
   belfryBladeStep(blade);
-  check(health===10 && blade.warn.visible && Math.abs(blade.a.rotation.z)<.001);
+  check(health===9 && blade.warn.visible && Math.abs(blade.a.rotation.z)<.001);
   stand(choir,blade.x,blade.z);
   time=hitTime+blade.period*.25;
   belfryBladeStep(blade);
@@ -1851,7 +1888,7 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   const leading=shutter.shell.x-shutter.side*(shutter.width*.5+.37);
   stand(jaws,leading,shutter.z);
   belfryStep();
-  check(health===10);
+  check(health===9);
   const rock=h.rocks[0], cue=rock.period*7+rock.cue+.20-rock.offset;
   stand(stones,stones.x,rock.z);
   time=cue;rock.step();
@@ -1865,12 +1902,59 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   stand(stones,hit.x,rock.z,stones.y+1.77);
   rock.step();
   check(health===12 && h.rocks[1].sign===-rock.sign);
+  const slab=belfrySlabs.find(t=>!t.parent && t.q.z>-18);
+  stand(slab.q,slab.q.x,slab.q.z);
+  belfrySlabStep(.01);
+  check(slab.state==="cracking" && !slab.down && belfrySupport(slab.q,p.x,p.z,.109));
+  belfrySlabStep(slab.delay+.01);
+  check(slab.down && !floor && !belfrySupport(slab.q,p.x,p.z,.109));
+  step(.03);
+  check(!floor && p.y<slab.q.y);
+  p.z+=8;
+  belfrySlabStep(.70);
+  check(!slab.q.a.visible && slab.state==="gone");
+  belfrySlabStep(3);
+  check(slab.q.a.visible && slab.state==="whole");
+  const strip=belfrySlabs.find(t=>t.parent===procession);
+  check(!belfrySupport(procession,strip.q.x,strip.q.z,.109) && belfrySupport(strip.q,strip.q.x,strip.q.z,.109));
+
+  const frog=enemies.find(e=>e.mimic);
+  const c=frog.a.position;
+  stand(frog.q,c.x,c.z+1.50);
+  const coins=goldCount;
+  plunder(.16);
+  check(frog.mimic.mode==="dormant" && frog.mimic.chest.open===0 && goldCount===coins && !frog.mimic.art);
+  contact({hit:new Set(),aim:pi},new T.Vector3(c.x,c.y+.69,c.z+.3),
+    new T.Vector3(c.x,c.y+.83,c.z-.1));
+  check(frog.mimic.mode==="rise" && frog.hp===frog.total && !chests.includes(frog.mimic.chest) &&
+    frog.mimic.art.eyes.length===2 && frog.mimic.art.legs.length===2);
+  const before=c.clone();
+  p.set(c.x-3.24,c.y,c.z+.44);
+  let jumped=false, landed=false;
+  for(let i=0;i<220 && !landed;i++){
+    belfryMimicStep(frog,.01);
+    if(frog.mimic.mode==="hop" && c.y>.39)jumped=true;
+    if(jumped && frog.mimic.mode==="rest")landed=true;
+  }
+  check(jumped && landed && c.distanceTo(before)>1.2 && inside(frog.q,c.x,c.z));
+  const m=frog.mimic, angle=frog.a.rotation.y;
+  stand(frog.q,c.x+sin(angle)*1.02,c.z+cos(angle)*1.02);
+  m.spent=false;
+  belfryMimicSnap(frog);
+  check(health===9);
+  immune=0;
+  belfryMimicSnap(frog);
+  check(health===9);
+  stand(frog.q,c.x+sin(angle)*1.02,c.z+cos(angle)*1.02,frog.q.y+1.7);
+  m.spent=false;
+  belfryMimicSnap(frog);
+  check(health===12);
   // Walk the actual new route using the normal game physics and all live traps.
   stand(entry,entry.x,entry.z+1.0);
   time=6.37;
   for(const q of [...h.main.slice(1),goal]){
-    go(q,3);
-    check(floor===q && mode==="play");
+    go(q,3,true);
+    check((floor===q || floor?.belfrySlab?.parent===q) && mode==="play");
   }
   check(checkpoint===goal && health>0);
   stand(procession,h.reward[0].x,h.reward[0].z+2.1);
@@ -1878,8 +1962,8 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   for(const q of h.reward.slice(0,3))spireJump(q);
   check(floor===h.reward[2] && p.y>3.5);
   load(4);
-  check(!belfryHall && fixtures.every(q=>!q.belfryShutter));
-  console.log("Belfry Hall: blade arcs, shutter cues and collision, rolling stones, reachable route and reset passed");
+  check(!belfryHall && !belfrySlabs.length && !enemies.some(e=>e.mimic) && fixtures.every(q=>!q.belfryShutter));
+  console.log("Belfry: entrance hazards, collapsing support, mimic activation and jumps, harder hall and reset passed");
 }
 
 // Run the whole Spillway with the stick held forward, without stopping on
