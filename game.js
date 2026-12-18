@@ -14342,6 +14342,62 @@ function finishPhrase() {
   for (const source of score.active) source.stop(min(source.stopAt, t + 0.12));
   score = null;
 }
+// The Empty Register: nothing but two stops of the same sampled pipe
+// organ. Irregular pleas over a pedal, no beat, drums, or sprint layer.
+// Sections overlap just enough to hear the space after the pipes close.
+const needleRegistrations=[
+  [12.4, [[0,1,40,.34,13.2],[2.65,0,59.02,.16,8.2],[6.14,0,65.02,.088,7.0]]],
+  [13.7, [[.28,1,39,.32,13.9],[4.18,0,57,.16,11.3],[8.16,0,58.98,.09,7.6]]],
+  [11.8, [[2.28,0,52,.23,10.3],[6.12,0,61.98,.103,6.6]]],
+  [14.2, [[.16,1,42,.35,14.4],[2.82,0,54,.16,9.7],[8.34,0,67.99,.097,6.5]]],
+  [11.1, [[.57,1,40,.29,10.4],[4.30,0,51.98,.183,7.55]]],
+  [14.8, [[.88,1,37,.36,13.0],[3.58,0,55,.165,9.9],[7.94,0,64.03,.095,9.2]]],
+  [12.1, [[2.62,0,53,.195,9.0],[5.98,0,59.99,.108,8.4]]],
+  [15.2, [[.34,1,35,.29,14.4],[6.25,0,60.02,.126,7.8]]],
+];
+function needleOrganTick(s,play){
+  const i=s.index++, at=s.at, turn=i%needleRegistrations.length;
+  const [span,chord]=needleRegistrations[turn];
+  const h=(Math.imul(s.salt+11467,1664525)+Math.imul(i,1013904223))>>>0;
+  s.at+=span+((h>>>20)%17)*.077;
+  for(let j=0;j<chord.length;j++){
+    const [late,slot,midi,amp,len]=chord[j];
+    const variation=i>0 && j>0 && ((h>>>(j*7))&7)===2?(turn===2||turn===6?1:-1):0;
+    const rate=(440*2**((midi+variation-69)/12))/tuning[slot];
+    play(s,at+late+(j?((h>>>(j+9))&7)*.068:0),slot,rate,amp,len);
+  }
+}
+let needlePipeBank;
+const needlePipes=[];
+function needlePipe(slot){
+  if(needlePipeBank!==orchestra){needlePipeBank=orchestra;needlePipes.length=0;}
+  if(needlePipes[slot])return needlePipes[slot];
+  const sr=orchestra.sampleRate, src=orchestra.getChannelData(0);
+  const start=Math.floor(sr*(offsets[slot]+.65));
+  // Loop the stable body of the real organ sample. Match the fundamental
+  // cycle count and overlap back into the pick-up before the loop starts.
+  const n=Math.round(sr*Math.round(1.34*tuning[slot])/tuning[slot]);
+  const m=Math.floor(sr*.19), buffer=audio.createBuffer(1,n,sr), wave=buffer.getChannelData(0);
+  for(let i=0;i<n;i++){
+    const t=clamp((i-n+m)/(m-1),0,1);
+    const f=t*t*(3-2*t);
+    wave[i]=f?src[start+i]*(1-f)+src[start+i-n]*f:src[start+i];
+  }
+  return needlePipes[slot]=buffer;
+}
+function heldNeedlePipe(s,at,slot,rate,amp,len){
+  const src=audio.createBufferSource(), gain=audio.createGain(), end=at+len;
+  src.buffer=needlePipe(slot);
+  src.loop=true;src.playbackRate.value=rate;
+  gain.gain.setValueAtTime(0,at);
+  gain.gain.linearRampToValueAtTime(amp,at+min(2.6,.33*len));
+  gain.gain.linearRampToValueAtTime(amp*.89,end-min(4.55,.49*len));
+  gain.gain.exponentialRampToValueAtTime(.00008,end);
+  src.connect(gain);gain.connect(s.out);gain.connect(s.echo);
+  s.active.add(src);src.onended=()=>s.active.delete(src);
+  src.stopAt=end+.004;src.start(at);src.stop(src.stopAt);
+}
+
 function newScore(duel) {
   finishPhrase();
   const out = audio.createGain(),
@@ -14352,17 +14408,18 @@ function newScore(duel) {
     : level === 11 || level === 12
       ? 0.84
       : level === 7
-        ? 1.12
+        ? .77
         : 1;
   out.gain.value *= musicGain;
   out.connect(master);
   echo.buffer = stoneRoom();
-  wet.gain.value = duel ? 0.26 : 0.48;
+  wet.gain.value = duel ? 0.26 : level===7 ? .64 : 0.48;
   echo.connect(wet).connect(out);
   score = {
     out,
     echo,
     duel,
+    organ:!duel && level===7,
     active: new Set(),
     index: 0,
     at: audio.currentTime + 0.018,
@@ -14372,6 +14429,7 @@ function newScore(duel) {
 function soundNote(s, at, slot, rate, amp, len) {
   // Scheduled sources still belong to the transport until onended.
   // Reserve a voice only if the previous source overlaps this onset.
+  if(s.organ){if(s.active.size<18)heldNeedlePipe(s,at,slot,rate,amp,len);return;}
   if (s.active.size >= 56) return;
   if (s.active.size >= 36) {
     let count = 0;
@@ -14519,7 +14577,7 @@ const movements = [
     "..3..4.76..31.",
   ),
   office(
-    "The unburied",
+    "The Empty Register",
     70,
     40,
     [0, 0, -2, -5, 0, 0, 1, -2],
@@ -14688,6 +14746,7 @@ function harborMusic(m, id, bar, t, seed, fury, attack, note) {
   }
 }
 function scoreTick(s, depth, speed, healthRatio, play) {
+  if(depth===7 && !s.duel){needleOrganTick(s,play);return;}
   const duel = s.duel,
     id = duel ? 12 + duel : depth,
     m = movements[id],
@@ -14731,7 +14790,6 @@ function scoreTick(s, depth, speed, healthRatio, play) {
     bar % 4
   ];
   const descant = bar % 4 === 2 ? cadence : m.reply;
-  const empty = id === 7 && !attack && !run && bar % 2 === 1;
   const semitone = (ch) => parseInt(ch, 16);
   if (cut) {
     // Let the reverb swallow a beat, then suck the room backwards.
@@ -14750,7 +14808,7 @@ function scoreTick(s, depth, speed, healthRatio, play) {
       N * 1.19,
     );
     const pedal = id === 10 ? bass : key;
-    if (!empty) note(0, pedal + 12, m.colour === 0 ? 0.049 : 0.117, N * 1.11);
+    note(0, pedal + 12, m.colour === 0 ? 0.049 : 0.117, N * 1.11);
     if (id === 4 || id === 8) note(11, id === 4 ? 0.54 : 1.04, 0.179, half);
     if (id === 2 && bar % 2) note(19, 1.94 / (dt * N), 0.107, N);
       if (id === 10) note(1, bass, 0.181, N);
@@ -14777,7 +14835,6 @@ function scoreTick(s, depth, speed, healthRatio, play) {
   const hit = m.drum[t];
   if (
     (!duel || t === 0) &&
-    !empty &&
     (hit === "K" || (hit === "k" && (!quiet || t === half)))
   ) {
     note(10, hit === "K" ? 0.86 : 1.04, hit === "K" ? 0.36 : 0.243, 5);
@@ -14791,7 +14848,7 @@ function scoreTick(s, depth, speed, healthRatio, play) {
   // Ostinati articulate roots, the upper parts stay in the local mode.
   // At the Engine, the five-step crank walks through a seven-step bar.
   const low = id === 8 ? "06013"[i % 5] : m.ostinato[t];
-  if (!empty && low !== "." && (!quiet || t === 0 || run)) {
+  if (low !== "." && (!quiet || t === 0 || run)) {
     const pitch = bass + semitone(low);
     note(iron ? 7 : 6, pitch, iron ? 0.216 : 0.194, iron ? 1.6 : 2.46);
     if (poly && !duel && t % 2 === 0) note(8, pitch + 12, 0.102, 1.83, 0.08);
@@ -14910,8 +14967,8 @@ function music() {
       conduct();
       return;
     }
-    // The harbor stays acoustic even when its sample bank is unavailable.
-    if (level === 9) return;
+    // These two movements do not substitute the generic synth on a failed bank.
+    if (level === 7 || level === 9) return;
     // Sparse emergency pedal if the download or decoder is unavailable.
     if (time >= next && !bankRequest) {
       next = time + 1.54;
@@ -15887,6 +15944,7 @@ function menu(state) {
   stopHarborSurf();
   if (level && mode === "play" && !labSession) syncClock();
   mode = state;
+  $("buildVersion").hidden = state !== "menu";
   $("retry").hidden = state !== "pause";
   $("recover").hidden = state !== "pause" || !!sinking;
   labButtons();
@@ -16628,13 +16686,13 @@ function listeningRoom() {
     level = id > 12 ? (id - 12) * 3 : id;
     change.onchange = () => {
       const extra = change.selectedIndex === 1 ? (id > 12 ? 22 : 10) : 0;
-      note.textContent =
+      note.textContent = id===7 ? movements[id].title + " · Organ only, unmetered" :
         movements[id].title + " · " + (movements[id].bpm + extra) + " BPM";
     };
     change.replaceChildren();
     for (const name of id > 12
       ? ["Duel", "Final fury"]
-      : ["Explore", "Sprint", "Hit streak"])
+      : id===7 ? ["Organ ambient"] : ["Explore", "Sprint", "Hit streak"])
       change.add(new Option(name));
     change.onchange();
     finishPhrase();
@@ -16663,7 +16721,7 @@ function listeningRoom() {
     if (timer) {
       // Enter at the next pair of bars so even the long lament
       // auditions a different orchestration immediately.
-      const pair = 2 * movements[id].n;
+      const pair = id===7 ? 2 : 2 * movements[id].n;
       const nextSection = Math.floor(score.index / pair) + 1;
       newScore(max(0, id - 12));
       score.index = pair * nextSection;

@@ -1474,7 +1474,10 @@ function measureScore(id, hpRatio, speed = 0, salt = 2, surge = false) {
       },
     );
   }
-  if (id === 9 || id === 15) {
+  if(id===7){
+    check(voices.size===2 && voices.has(0) && voices.has(1));
+    check(events.length/(16*N)<3);
+  } else if (id === 9 || id === 15) {
     check(voices.size === 2 && voices.has(8) && voices.has(9));
     check(events.filter(([, slot]) => slot === 9).length >
       events.filter(([, slot]) => slot === 8).length);
@@ -1493,7 +1496,10 @@ for (let id = 1; id <= 15; id++) {
   const { duration, pattern } = measureScore(id, 1);
   scores.add(pattern);
   check(pattern !== measureScore(id, 1, 0, 391).pattern);
-  if (id <= 12) {
+  if(id===7){
+    const moving=measureScore(id, .25, 1, 2, true);
+    check(moving.duration===duration && moving.pattern===pattern);
+  } else if (id <= 12) {
     check(measureScore(id, 1, 1).duration < duration);
     check(pattern !== measureScore(id, 1, 0, 2, true).pattern);
   } else check(measureScore(id, 0.3).duration < duration);

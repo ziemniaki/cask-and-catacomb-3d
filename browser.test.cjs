@@ -25,6 +25,8 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
+    assert.equal(await page.locator("#buildVersion").textContent(),"v67");
+    assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
       muted = true;
@@ -216,6 +218,25 @@ async function check(webgl) {
       }
       return maps.size === 5;
     }), "original atlas floor materials including the emissive lava");
+    if(webgl)assert.ok(await page.evaluate(async () => {
+      load(7);
+      const old=[audio,master,muted,orchestra];
+      const ctx=new OfflineAudioContext(2,24000*17,24000);
+      audio=ctx;master=ctx.createGain();master.connect(ctx.destination);
+      muted=false;
+      orchestra=await ctx.decodeAudioData(await (await fetch("consort.mp3?v=16")).arrayBuffer());
+      newScore(0);score.salt=2;
+      scoreTick(score,7,1,.1,soundNote);
+      const live=[...score.active];
+      const organ=score.organ && live.length===3 && live.every(s=>s.loop &&
+        (s.buffer===needlePipes[0] || s.buffer===needlePipes[1]));
+      const clip=await ctx.startRendering(), samples=clip.getChannelData(0), right=clip.getChannelData(1);
+      const rms=(a,b)=>Math.sqrt(samples.slice(a*24000,b*24000).reduce((sum,v)=>sum+v*v,0)/((b-a)*24000));
+      const clean=rms(3,5)>.005 && rms(9,11)>.004 && rms(16,17)<.002 &&
+        samples.every(v=>Number.isFinite(v) && Math.abs(v)<.88) && samples.some((v,i)=>Math.abs(v-right[i])>.001);
+      score=null;[audio,master,muted,orchestra]=old;
+      return organ && clean;
+    }), "Needle Maze renders sustained organ pipes, stereo room, and a quiet tail");
     if (webgl) assert.ok(await page.evaluate(async () => {
       load(1);
       const old = [audio, master, muted, next, orchestra];

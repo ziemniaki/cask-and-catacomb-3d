@@ -52,6 +52,16 @@
         display: flex;
         align-items: center;
       }
+      #buildVersion {
+        position: absolute;
+        bottom: max(14px, env(safe-area-inset-bottom));
+        right: max(16px, env(safe-area-inset-right));
+        font: 11px/1.15 ui-monospace, monospace;
+        letter-spacing: 0.11em;
+        color: #dec3a0;
+        opacity: .85;
+        pointer-events: none;
+      }
       #menu {
         text-align: center;
         width: 53%;
@@ -913,6 +923,7 @@
       </div>
     </div>
     <div id="veil">
+      <small id="buildVersion" aria-label="Version 67">v67</small>
       <div id="menu">
         <div id="crest">✦</div>
         <h1 id="title"><span>Cask &amp;</span><span>Catacomb</span></h1>
@@ -953,6 +964,6 @@
     <script src="three.min.js"></script>
     <script src="actors.js?v=13"></script>
     <script src="props.js?v=8"></script>
-    <script src="game.js?v=66"></script>
+    <script src="game.js?v=67"></script>
   </body>
 </html>

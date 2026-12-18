@@ -165,7 +165,7 @@ The original optional tower becomes three compulsory encounters. Each relic also
 
 [Enter the Choir Loft](https://ziemniaki.github.io/cask-and-catacomb-3d/?music) for the 12 floor movements and three duels. Choose an action during playback. New variation reseeds the next section. Use `?music=1` through `?music=15` to open a particular piece. The Tavern and Homecoming keep their original theme and synthesis.
 
-In the Ossuary, organ and voices hold a dissonance over a slow procession. The Smuggler’s Vault rocks in compound time. The Shadow Steps leave entire bars without a drum. The Astral Engine cycles five bass pitches against seven upper steps. A descending bass under the Reliquary returns with different upper voices. Later the opening lament surfaces in the sprint home.
+In the Ossuary, organ and voices hold a dissonance over a slow procession. The Smuggler’s Vault rocks in compound time. The Needle Maze has an unmetered, organ-only ambient score. The Astral Engine cycles five bass pitches against seven upper steps. A descending bass under the Reliquary returns with different upper voices. Later the opening lament surfaces in the sprint home.
 
 Each movement has a harmonic ground, rhythmic grid, opening statement, answer, development and cadence. The form controls instrumental entries, breaks and returns. The sequencer can invert the melody, displace the answering line or ornament it. A scraped gong signals nearby major threats. Sprinting adds subdivisions and a hit streak brings in distorted strings. Vesper has a triple bell figure, Ash a broken five-beat cycle and the Drowned Docks use an acoustic flute and harpsichord consort. Below 42% boss health the music accelerates by 22 BPM and the kick breaks into rapid triplets.
 
