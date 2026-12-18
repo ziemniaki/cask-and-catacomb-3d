@@ -55,6 +55,43 @@ function go(dst, n, campaign = false) {
   }
   joyX = joyZ = 0;
 }
+function duelAsh(ash) {
+  const b = ash.a.position, q = ash.q;
+  held = false;
+  for (let i = 0; i < 5200 && mode === "play" && enemies.includes(ash); i++) {
+    const vx0 = p.x - b.x, vz0 = p.z - b.z, distance = hypot(vx0, vz0);
+    const heading = Math.atan2(vx0, vz0);
+    const turn = ash.a.rotation.y + pi - heading;
+    let delta = Math.atan2(sin(turn), cos(turn));
+    const behind = !shieldCovers(ash, b, distance);
+    const orbit = behind ? 1.88 : 2.85;
+    let angle = heading + clamp(delta, -0.81, 0.81);
+    let tx = b.x + orbit * sin(angle), tz = b.z + orbit * cos(angle);
+    const fits = (x,z) => abs(x) < q.w * 0.5 - 0.42 && abs(z - q.z) < q.d * 0.5 - 0.42;
+    if (!fits(tx,tz)) {
+      angle = heading - (Math.sign(delta) || 1) * 0.70;
+      tx = b.x + orbit * sin(angle);
+      tz = b.z + orbit * cos(angle);
+    }
+    tx = clamp(tx, -q.w / 2 + 0.44, q.w / 2 - 0.44);
+    tz = clamp(tz, q.z - q.d / 2 + 0.44, q.z + q.d / 2 - 0.44);
+    if (behind && distance < 2.6 && attack <= 0.018) {
+      joyX = -vx0 / max(1.0, distance);
+      joyZ = -vz0 / max(1.0, distance);
+      attackQueue = 0.17;
+    } else {
+      const d = max(0.82,hypot(tx - p.x,tz - p.z));
+      joyX = (tx - p.x) / d;
+      joyZ = (tz - p.z) / d;
+    }
+    if (ash.ash === "windup" && ash.timer < 0.15 && !behind && dc <= 0 &&
+      fits(p.x + joyX * 3.3, p.z + joyZ * 3.3)) action("dash");
+    step(0.01);
+  }
+  joyX = joyZ = 0;
+  check(!enemies.includes(ash) && mode === "play" && health > 0);
+  held = true;
+}
 for (let n = 0; n < 14; n++) {
   check(level === n);
   // Only the Broodmother's deeper arena needs the new portal inset.
@@ -85,9 +122,10 @@ for (let n = 0; n < 14; n++) {
       if (level !== n || mode !== "play") break;
       go(q, n, true);
     }
-    if (level === n && mode === "play") go(target, n, true);
+    if (level === n && mode === "play" && enemy?.boss !== 2) go(target, n, true);
     if (level === n && enemy && enemies.includes(enemy)) {
-      if (enemy.boss === 4) {
+      if (enemy.boss === 2) duelAsh(enemy);
+      else if (enemy.boss === 4) {
         for (let t = 0; t < 4500 && level === n && mode === "play" && enemies.includes(enemy); t++) {
           if (enemy.state === "open") {
             const dx0 = enemy.a.position.x - p.x,
@@ -910,6 +948,40 @@ p.set(0, 0, 3.2);
 foeStep(turningSentry, 0.1);
 check(turningSentry.a.position.z > -1.56 && turningSentry.a.position.z < -1.52);
 console.log("Melee skeleton attacks, fast march, slow turn and rear-only shield passed");
+{
+  load(6);
+  const a = enemies.find(e => e.boss === 2), b = a.a.position;
+  floor = goal;
+  a.a.rotation.y = 0;
+  p.set(b.x, b.y, b.z + 2.3);
+  const before = a.hp;
+  straightHit(a, { hammer:true, heavy:true, radial:true });
+  check(a.hp === before && !a.recoil && a.shieldUntil > time);
+  a.timer = 0;
+  ashStep(a, 0.01);
+  check(a.ash === "windup" && a.mark.userData.wind === "lane");
+  const yaw = a.a.rotation.y;
+  p.z = b.z - 1.8;
+  straightHit(a);
+  check(a.hp < before && a.ash === "windup");
+  const hp = health;
+  a.timer = 0;
+  ashStep(a, 0.01);
+  check(health === hp && a.a.rotation.y === yaw && a.ash === "recover" &&
+    bossWakes.at(-1)?.a.userData.wind === "lane");
+  p.set(b.x + 0.1, b.y, b.z + 2.2);
+  a.ash = "pursuit";
+  a.count = 2;
+  a.timer = 0;
+  ashStep(a, 0.01);
+  check(a.ash === "windup" && a.mark.userData.wind === "sweep");
+  health = 12;
+  immune = dash = 0;
+  a.timer = 0;
+  ashStep(a, 0.01);
+  check(health === 9 && bossWakes.at(-1).profile === "sweep");
+}
+console.log("Ash's shield, punish window, locked spear lane and sweep passed");
 load(1);
 const poleItem = loot.find((l) => l.kind === "glaive");
 p.copy(poleItem.a.position);

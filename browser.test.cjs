@@ -282,6 +282,30 @@ async function check(webgl) {
       return stagger && killed && signatures.size === examples.length * 2 &&
         mix.some(x => Math.abs(x) > 0.12);
     }), "all enemy voices are distinct and cached, with separate playable hit and death clips");
+    assert.ok(await page.evaluate(() => {
+      load(6);
+      const ash = enemies.find(e => e.boss === 2);
+      const b = ash.a.position;
+      p.set(b.x, b.y, b.z + 3);
+      floor = goal;
+      ash.a.rotation.y = 0;
+      ash.timer = 0;
+      ashStep(ash, 0.01);
+      resize();
+      display();
+      const mark = ash.mark;
+      const wind = mark?.userData.wind === "lane" && mark.geometry.attributes.position.count < 320 &&
+        (renderer.isWebGLRenderer ? mark.material.map === swatches[54].map : !!mark.geometry.userData.rgb);
+      const readable = document.getElementById("boss").textContent.includes("Dodge sideways");
+      ash.timer = 0;
+      ashStep(ash, 0.01);
+      display();
+      const sweep = bossWakes.length === 1 && bossWakes[0].a.userData.wind === "lane";
+      load(4);
+      const queen = enemies.find(e => e.boss === 4);
+      return wind && readable && sweep && !bossWakes.length &&
+        queen.snapRing.children[0].userData.wind === "circle";
+    }), "Ash's textured telegraph and released wake render with a bounded mesh");
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {

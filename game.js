@@ -1079,7 +1079,8 @@ function actor(parent, role) {
 }
 function releaseActor(o) {
   if (o.geometry?.userData.rig) o.geometry.dispose();
-  if (o.material !== propPaint && o.geometry?.userData.rgb) {
+  if (o.userData.wind) o.material.dispose();
+  if (o.material !== propPaint && o.geometry?.userData.rgb && !o.geometry.userData.sharedWind) {
     o.geometry.dispose();
     o.material.dispose();
   }
@@ -2156,7 +2157,8 @@ function shieldCovers(e, b, d) {
 }
 function parryShield(e, b, heavy) {
   const x = sin(e.a.rotation.y), z = cos(e.a.rotation.y);
-  shieldImpact.set(b.x + x * 0.83, b.y + 0.33, b.z + z * 0.83);
+  const reach = e.boss === 2 ? 1.08 : 0.83;
+  shieldImpact.set(b.x + x * reach, b.y + (e.boss === 2 ? 0.61 : 0.33), b.z + z * reach);
   blood(shieldImpact, 5, 0xffcf82);
   e.shieldUntil = time + 0.15;
   shock = max(shock, heavy ? 0.08 : 0.046);
@@ -2293,7 +2295,7 @@ function contact(m, base, point) {
     )
       continue;
     m.hit.add(e);
-    if (e.kind === "guard" && shieldCovers(e, b, d)) {
+    if ((e.kind === "guard" || e.boss === 2) && shieldCovers(e, b, d)) {
       parryShield(e, b, heavy);
       continue;
     }
@@ -2373,7 +2375,7 @@ function contact(m, base, point) {
       if (e.phase === 2 && !e.frenzy && e.hp > 0 && e.hp <= e.total * 0.5) {
         e.frenzy = true;
         shock = 0.24;
-        ring(b, 0xff3026, 4.6);
+        bossWake(b, "circle", 0xaa4528, 4.6);
         blood(b, 18, 0xb8ff3c);
         strikeSound("groan", 0.42, 0.85);
         strikeSound("gurgle", 0.65, 0.72, 0.04);
@@ -2422,7 +2424,10 @@ function contact(m, base, point) {
     if (!kill) continue;
     enemies.splice(i--, 1);
     end--;
-    if (e.mark) world.remove(e.mark);
+    if (e.mark) {
+      e.mark.traverse((o) => { if (o.userData.wind) o.material.dispose(); });
+      world.remove(e.mark);
+    }
 
     if (e.seal) e.seal.visible = false;
     if (e.boss === 4) {
@@ -2690,39 +2695,88 @@ function pickup(q, kind = "coin", dx = 0, dz = 0) {
   loot.push(item);
   return item;
 }
+function ashKnight(e, rig) {
+  const a = e.a;
+  rig.a.scale.set(1.86, 1.68, 1.65);
+  rig.blade.clear();
+  const face = group(rig.head, 0, 0.065, 0.33);
+  relicPart(face, round, "iron", 0, 0.004, 0.013, 0.60, 0.51, 0.24);
+  relicPart(face, gem, "iron", 0, -0.14, 0.067, 0.43, 0.52, 0.23);
+  relicPart(face, gem, "iron", 0, -0.032, 0.17, 0.12, 0.39, 0.075);
+  for (const l of rig.limbs) {
+    const plate = relicPart(l.shoulder, round, "iron", l.s * 0.061, 0.02, 0.017, 0.63, 0.39, 0.62);
+    plate.rotation.z = l.s * 0.25;
+  }
+  for (const x of [-0.121, 0.121]) {
+    box(face, ink, x, 0.035, 0.116, 0.164, 0.048, 0.024, false).rotation.z = -x * 1.7;
+    box(face, 0xb75027, x, 0.036, 0.131, 0.097, 0.019, 0.012, false).rotation.z = -x * 1.7;
+    relicPart(rig.head, cone, "iron", x * 1.79, 0.31, -0.03, 0.18, 0.56, 0.21).rotation.z = -x * 2.2;
+  }
+  relicPart(rig.body, cube, "iron", 0, 0.39, -0.245, 0.64, 0.7, 0.16);
+  // A burnt, split reliquary on the back reads as the open seam.
+  for (let j=-2; j<=2; j++)
+    box(rig.body, j === 0 ? 0xc36a43 : 0x8d4932, j * 0.039, 0.35 + j * 0.09,
+      -0.334, 0.055, 0.16, 0.016, false).rotation.z = 0.33 - j * 0.16;
+  const shield = e.shield = group(a, -0.11, 1.51, 0.88);
+  shield.name = "Ash's burnt shield";
+  const shape = new T.Shape();
+  shape.moveTo(-0.88, 0.82);
+  for (const [x,y] of [[-0.58,1.05],[0.68,1.02],[0.85,0.70],[0.69,0.61],[0.81,0.51],
+    [0.68,-0.45],[0.10,-1.16],[-0.58,-0.62],[-0.84,-0.25]]) shape.lineTo(x,y);
+  shape.closePath();
+  const geo = new T.ExtrudeGeometry(shape, {depth:0.135, bevelEnabled:false});
+  grainUV(geo, geo.attributes.position.array, 0.87);
+  relicPart(shield, geo, "iron", 0, 0, 0, 1, 1, 1);
+  relicPart(shield, geo, "oak", 0, 0, 0.12, 0.82, 0.87, 0.37);
+  for (const [x,y,z] of [[-0.61,0.72,0.13],[0.59,0.77,0.13],[-0.56,-0.38,0.13],[0.12,-0.83,0.16]])
+    relicPart(shield, round, "iron", x,y,z,0.18,0.18,0.12);
+  for (let i=0;i<3;i++)
+    relicPart(shield, cube, "rag", -0.24 + i * 0.21, 0.24 - i * 0.2, 0.18, 0.42, 0.073, 0.021).rotation.z = 0.52;
+  batch(shield);
+  e.shieldCue = mesh(shield, gem, 0xffbb79, 0, 0.29, 0.21, 0.58, 0.38, 0.035, false);
+  e.shieldCue.visible = false;
+  e.spear = group(a, 1.02, 1.38, 0.16);
+  relicPart(e.spear, tube, "oak", 0, 0, 0.7, 0.115, 3.95, 0.115).rotation.x = pi / 2;
+  for (const z of [-0.95, -0.35, 1.76, 2.45])
+    relicPart(e.spear, tube, "iron", 0, 0, z, 0.175, 0.19, 0.175).rotation.x = pi / 2;
+  relicPart(e.spear, gem, "iron", 0, 0, 2.78, 0.30, 0.14, 1.14);
+  mesh(e.spear, gem, 0xc18565, -0.10, 0.016, 2.92, 0.062, 0.068, 0.77);
+  batch(e.spear);
+  e.ash = "pursuit";
+  e.timer = 1.1;
+  e.maxAttack = 0;
+  e.spent = false;
+  e.cool = 0;
+  e.recover = 0;
+  e.total = e.hp = 46;
+  place(0, e.q.y, e.q.z + e.q.d / 2 - 2.2, 3.2,
+    "Ash never lowers the shield. Let him commit to a strike, then get behind him.");
+}
 function enemy(q, boss = 0) {
   let a = group(world, q.x, q.y, q.z),
     wings = [];
   if (boss) {
     let b = knight(
       a,
-      [gold, red, 0x52dbff][boss - 1],
-      [0x453c32, ink, 0x39464d][boss - 1],
+      [gold, 0x4c2025, 0x52dbff][boss - 1],
+      [0x453c32, 0x3f3b39, 0x39464d][boss - 1],
     );
     a.userData.rig = b;
     b.a.scale.setScalar(1.35);
-    for (let i = -1; i <= 1; i++) tip(a, gold, i * 0.38, 2.63, 0, 0.25, 0.5);
+    if (boss !== 2)
+      for (let i = -1; i <= 1; i++) tip(a, gold, i * 0.38, 2.63, 0, 0.25, 0.5);
   } else {
     vampireBat(a, wings);
   }
   let hp = boss ? 18 + 9 * boss : 4;
+  const e = { q, a, boss, wings, hp, total: hp, cd:1.55, flash:0, count:0, mark:null };
   if (boss) {
     const rig = a.userData.rig;
+    if (boss === 2) ashKnight(e, rig);
     batch(rig.head);
     batch(rig.blade);
   }
-  enemies.push({
-    q,
-    a,
-    boss,
-    wings,
-    hp,
-    total: hp,
-    cd: 1.55,
-    flash: 0,
-    count: 0,
-    mark: null,
-  });
+  enemies.push(e);
 }
 function portal(q) {
   goal = q;
@@ -3931,11 +3985,11 @@ function abbess(q) {
     e.motes.push(mote);
   }
   swarm.visible = false;
-  // Floor telegraphs: expanding shockwave, glowing core bullseye, crimson snap blast, and bile moat.
+  // The Broodmother's attack boundary is a broken stream of venom; the
+  // separate gold core marker still means safe to dash in and punish.
   const mark = (e.mark = group(world, 0, 0.105, q.z - 1.5));
-  mesh(mark, hoop, 0xe55022, 0, 0, 0, 1, 1, 0.95, false).rotation.x = pi / 2;
-  mesh(mark, hoop, 0xb8ff3c, 0, 0.03, 0, 0.92, 0.92, 1, false).rotation.x =
-    pi / 2;
+  const wave = windMesh(mark, "circle", 0xbc942d);
+  wave.scale.set(0.5, 1, 0.5);
   mark.visible = false;
   const signal = (e.openSignal = group(a, 0, 4.35, 0));
   const pointer = mesh(signal, cone, 0xffe185, 0, 0, 0, 0.64, 0.76, 0.64, false);
@@ -3947,12 +4001,11 @@ function abbess(q) {
     pi / 2;
   coreRing.visible = false;
   const snapRing = (e.snapRing = group(world, 0, 0.115, q.z - 1.5));
-  mesh(snapRing, hoop, 0xff2638, 0, 0, 0, 1, 1, 1.35, false).rotation.x =
-    pi / 2;
-  cyl(snapRing, 0x801018, 0, -0.02, 0, 0.98, 0.02, 0.98, false);
+  const snapEdge = windMesh(snapRing, "circle", 0xda7848);
+  snapEdge.scale.set(0.5, 1, 0.5);
   snapRing.visible = false;
   const moat = (e.moat = group(world, 0, 0.045, q.z - 1.5));
-  mesh(moat, hoop, 0x76b828, 0, 0, 0, 6.2, 6.2, 4.6, false).rotation.x = pi / 2;
+  windMesh(moat, "circle", 0x9ba543).scale.set(4.25, 1, 4.25);
   for (let i = 0; i < 12; i++) {
     const t = (i * pi) / 6;
     cyl(moat, sludge, cos(t) * 3.05, 0, sin(t) * 3.05, 2.05, 0.05, 2.05, false);
@@ -4039,7 +4092,7 @@ function startBroodTransform(e, b) {
     e.snapRing.visible = e.moat.visible = false;
   shock = 0.28;
   hitStop = 0.08;
-  ring(b, 0xb8ff3c, 5.2);
+  bossWake(b, "circle", 0xad923d, 5.2);
   blood(b, 24, 0x9acf37);
   blood(b, 14, boards);
   for (let i = 0; i < 8; i++) {
@@ -4154,7 +4207,7 @@ function abbessStep(e, b, d, dt) {
       e.hp = e.total = 64;
       e.state = "stalk";
       e.timer = 0.85;
-      ring(b, 0xb8ff3c, 5.5);
+      bossWake(b, "circle", 0xad923d, 5.5);
       shock = 0.22;
       strikeSound("groan", 0.46, 0.85);
       say("Broodmother Unbound • True form revealed!");
@@ -4319,7 +4372,7 @@ function abbessStep(e, b, d, dt) {
       e.coreRing.scale.set(6.6, 1, 6.6);
       e.moat.visible = true;
       e.moat.position.set(b.x, e.q.y + 0.045, b.z);
-      ring(b, 0x6bff8a, 3.2);
+      bossWake(b, "circle", 0x9aa24c, 3.2);
       strikeSound("gurgle", 0.72, 0.55);
     }
     return;
@@ -4342,7 +4395,7 @@ function abbessStep(e, b, d, dt) {
   }
   if (e.state === "snap") {
     e.snapRing.position.set(b.x, e.q.y + 0.115, b.z);
-    e.snapRing.visible = Math.floor(time * 24) % 2 === 0;
+    e.snapRing.rotation.y += dt * 1.8;
     if (e.timer <= 0) {
       e.snapRing.visible = false;
       e.moat.visible = false;
@@ -4350,7 +4403,7 @@ function abbessStep(e, b, d, dt) {
         perfect();
         hurt(frenzy ? 2 : 1);
       }
-      ring(b, 0xff4822, 3.8);
+      bossWake(b, "circle", 0xe57845, 3.8);
       strikeSound("iron", 0.62, 0.62);
       strikeSound("body", 0.54, 0.75);
       shock = 0.14;
@@ -5391,23 +5444,17 @@ function dropWall(w) {
   blood(at, 19, 0xb09778);
 }
 function markWarden(e) {
-  const height = e.beast ? 3.46 : e.boss ? 3.38 : e.slime ? 1.83 : 2.55;
+  const height = e.boss === 2 ? 4.15 : e.beast ? 3.46 : e.boss ? 3.38 : e.slime ? 1.83 : 2.55;
   const seal = (e.seal = group(e.a, 0, height, 0));
   seal.userData.baseHeight = height;
-  const circle = mesh(
-    e.a,
-    hoop,
-    0xffbc45,
-    0,
-    0.063,
-    0,
-    e.beast || e.boss ? 2.45 : 1.75,
-    e.beast || e.boss ? 2.45 : 1.75,
-    0.71,
-    false,
-  );
-  circle.rotation.x = pi / 2;
-  circle.material.fog = false;
+  // Ordinary wardens keep their locator. Boss arenas already have a HUD;
+  // no bright gold floor ring to confuse with the attack footprint.
+  if (!e.boss) {
+    const circle = mesh(e.a, hoop, 0xffbc45, 0, 0.063, 0,
+      e.beast ? 2.45 : 1.75, e.beast ? 2.45 : 1.75, 0.71, false);
+    circle.rotation.x = pi / 2;
+    circle.material.fog = false;
+  }
   const radiant = (shape, x, y, w, h, tint) => {
     const part = mesh(seal, shape, tint, x, y, 0, w, h, w, false);
     part.material.fog = false;
@@ -5459,6 +5506,7 @@ function showWarden() {
     d < 21;
   const closeBoss = e.boss && inside(goal, p.x, p.z, 0.25);
   // The boss panel takes over on entering a duel.
+  e.seal.visible = !closeBoss;
   tag.hidden = !!closeBoss;
   if (tag.hidden) return;
   const text = name + " · " + Math.ceil(d) + "m";
@@ -5931,7 +5979,8 @@ function load(n) {
   motion = [];
   fixtures = [];
   whisper = 0;
-  corpses.length = waves.length = 0;
+  for (const w of bossWakes) w.a.material.dispose();
+  corpses.length = waves.length = bossWakes.length = 0;
   echoes = [];
   chests = [];
   crucible = null;
@@ -6023,9 +6072,15 @@ function load(n) {
         for (let i = -1; i <= 1; i++)
           mesh(emblem, hoop, gold, 0, 0, 0, 4.5).rotation.y = i * 0.91;
         ball(emblem, 0x77fcff, 0, 0, 0, 1.84, 1.84, 1.84, false);
-      } else
-        for (let i of [-1, 1])
-          box(emblem, red, 0, 0, 0, 0.69, 4.6, 0.18).rotation.z = i * 0.65;
+      } else {
+        for (const i of [-1, 1])
+          relicPart(emblem, cube, "iron", 0, 0, 0, 0.47, 4.6, 0.16).rotation.z = i * 0.65;
+        for (const side of [-1, 1]) {
+          const x = side * (end.w * 0.5 + 0.2);
+          gibbet(x, -0.06, end.z + 4.3, side * -1.35);
+          prop("banner_patternA_red", x, 3.4, end.z - 4.7, 1.23, side * -1.3);
+        }
+      }
     }
     if (n === 10) {
       pickup(end, "vault", 0, 1.7);
@@ -8031,6 +8086,89 @@ function noiseSweep(from, to, duration, volume) {
   src.start(t, 0.27);
   src.stop(t + duration);
 }
+const windGeometries = new Map(), bossWakes = [];
+function windMesh(parent, profile, tint, hot = false) {
+  const key = profile + ":" + tint + ":" + hot;
+  let geometry = windGeometries.get(key);
+  if (!geometry) {
+    const xyz = [], uv = [], rgb = [], raw = [], c = new T.Color(tint);
+    const srgb = [(tint >> 16) & 255, (tint >> 8) & 255, tint & 255];
+    const add = (point, u, v, value) => {
+      xyz.push(...point); uv.push(u, v);
+      rgb.push(c.r * value, c.g * value, c.b * value);
+      raw.push(...srgb.map(f => f * Math.sqrt(value)));
+    };
+    const ribbon = (fn, width, n, value) => {
+      const row = (j, side) => {
+        const f = j / n;
+        return fn(f, side * width * (0.03 + 0.97 * sin(pi * f) ** 0.72));
+      };
+      for (let j = 0; j < n; j++) {
+        const a = row(j, -1), b = row(j, 1), d = row(j + 1, -1), e = row(j + 1, 1);
+        const t = j / n, v = (j + 1) / n;
+        add(a, 0, t, value); add(b, 1, t, value); add(e, 1, v, value);
+        add(a, 0, t, value); add(e, 1, v, value); add(d, 0, v, value);
+      }
+    };
+    if (profile === "lane") {
+      for (let j = 0; j < 8; j++) {
+        const x = (j - 3.5) * 0.25, edge = j === 0 || j === 7;
+        ribbon((f, w) => [
+          x * (0.95 - f * 0.09) + w + 0.046 * sin(f * 9 + j),
+          hot ? 0.24 + 0.31 * sin(f * pi) + j * 0.022 : 0,
+          (edge ? -0.07 : (j % 3) * 0.14 - 0.06) + f * (edge ? 1.07 : 0.77),
+        ], edge ? 0.10 : 0.086, 6, edge ? 0.99 : 0.48 + 0.25 * sin(j * 2));
+      }
+    } else {
+      const sweep = profile === "sweep", count = sweep ? 5 : 8;
+      for (let j = 0; j < count; j++) {
+        const begin = sweep ? -1.30 + j * 0.54 : (j * 2 * pi) / count;
+        const arc = sweep ? 0.67 : 0.68 + 0.09 * sin(j * 5);
+        for (let k = 0; k < 2; k++) {
+          const r = k ? 0.72 + 0.09 * sin(j * 3) : 0.93;
+          ribbon((f, w) => {
+            const a = begin + f * arc + (k ? 0.25 : 0),
+              q = r + w + 0.048 * sin(f * 6 + j * 0.72);
+            return [q * sin(a), hot ? 0.20 + 0.28 * sin(pi * f) + k * 0.14 : k * 0.014, q * cos(a)];
+          }, k ? 0.073 : 0.10, 5, k ? 0.44 : 0.94);
+        }
+      }
+    }
+    geometry = new T.BufferGeometry();
+    geometry.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
+    geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+    geometry.setAttribute("color", new T.Float32BufferAttribute(rgb, 3));
+    geometry.userData.rgb = Uint8Array.from(raw);
+    geometry.userData.sharedWind = true;
+    geometry.computeVertexNormals();
+    windGeometries.set(key, geometry);
+  }
+  const m = new T.MeshBasicMaterial({ vertexColors:true, side:T.DoubleSide });
+  m.onBeforeCompile = radialFog;
+  if (renderer.isWebGLRenderer && swatches[54]) {
+    m.map = swatches[54].map;
+    m.transparent = true;
+    m.depthWrite = false;
+    m.blending = T.AdditiveBlending;
+    m.opacity = hot ? 0.98 : 0.83;
+  }
+  const a = new T.Mesh(geometry, m);
+  a.userData.wind = profile;
+  parent.add(a);
+  return a;
+}
+function bossWake(pos, profile, tint, x, z = x, yaw = 0) {
+  if (bossWakes.length === 4) {
+    const old = bossWakes.shift().a;
+    world.remove(old);
+    old.material.dispose();
+  }
+  const a = windMesh(world, profile, tint, true);
+  a.position.set(pos.x, pos.y + 0.12, pos.z);
+  a.rotation.y = yaw;
+  a.scale.set(x * 0.72, 0.8, z * 0.72);
+  bossWakes.push({a, x, z, yaw, life:0.31, profile});
+}
 function ring(pos, c, radius) {
   const a = mesh(
     world,
@@ -8173,6 +8311,20 @@ function aftermath(dt) {
     v.life -= dt;
     v.visible = v.life > 0;
     v.material.opacity = 0.86 * max(0, v.life / 0.128);
+  }
+  for (let i = bossWakes.length - 1; i >= 0; i--) {
+    const w = bossWakes[i];
+    w.life -= dt;
+    if (w.life <= 0) {
+      world.remove(w.a);
+      w.a.material.dispose();
+      bossWakes.splice(i, 1);
+      continue;
+    }
+    const f = w.life / 0.31, grow = 1.12 - 0.40 * f;
+    w.a.scale.set(w.x * grow, f * 1.32, w.z * grow);
+    if (w.profile !== "lane") w.a.rotation.y = w.yaw + (1 - f) * 0.48;
+    w.a.material.opacity = f * f;
   }
   for (let w of waves.slice()) {
     w.life -= dt;
@@ -9185,12 +9337,92 @@ function beastStep(e, dt, b, d) {
   else wraithStep(e, dt, b, d);
 }
 
+function ashStep(e, dt) {
+  const {a, q} = e, b = a.position, rig = a.userData.rig;
+  if (!inside(q, p.x, p.z, 0.25)) return;
+  const enraged = e.hp <= e.total * 0.5, dx = p.x - b.x, dz = p.z - b.z,
+    dist = hypot(dx, dz), f = sin(a.rotation.y), z = cos(a.rotation.y);
+  const xBound = q.w * 0.5 - 1.48, zBound = q.d * 0.5 - 1.48;
+  const move = (x, y) => {
+    b.x = clamp(x, -xBound, xBound);
+    b.z = clamp(y, q.z - zBound, q.z + zBound);
+  };
+  e.timer -= dt;
+  const braced = e.shieldUntil > time;
+  e.shieldCue.visible = braced;
+  e.shield.position.z = braced ? 0.76 : 0.88;
+  const winding = e.ash === "windup";
+  const load = winding ? clamp(1 - e.timer / e.maxAttack, 0, 1) : 0;
+  const recover = e.ash === "recover" ? clamp(e.timer / e.recover, 0, 1) : 0;
+  rig.body.rotation.x = winding ? -0.11 * load : recover * 0.16;
+  for (const l of rig.limbs) {
+    l.hip.rotation.x = e.ash === "pursuit" && dist > 2.7 ? l.s * 0.54 * sin(time * 12.6) : l.s * 0.19;
+    l.knee.rotation.x = 0.18 + load * 0.29;
+    l.shoulder.rotation.x = -0.58 - load * 0.31 + recover * 0.16;
+  }
+  e.spear.position.set(1.02, 1.38 - 0.14 * load, 0.16 - 0.61 * load + recover * 1.12);
+  e.spear.rotation.set(-0.10 + load * 0.15, e.sweep ? -load * 1.15 + recover * 1.36 : -0.08, 0);
+  if (winding) {
+    if (e.mark && e.mark.material.transparent)
+      e.mark.material.opacity = 0.52 + load * 0.45;
+    if (e.timer > 0) return;
+    const mark = e.mark, sweep = e.sweep;
+    const forwardDist = dx * f + dz * z, side = dx * z - dz * f;
+    const hit = sweep ? dist < 4.5 && forwardDist > 0.26 * dist :
+      abs(side) < 1.02 && forwardDist >= -0.48 && forwardDist < 6.45;
+    if (hit && p.y < q.y + 1.22 && p.y > q.y - 0.32) {
+      perfect();
+      hurt(sweep ? 3 : 2);
+    }
+    bossWake(mark.position, sweep ? "sweep" : "lane", 0xe7a576,
+      sweep ? 4.5 : 1.08, sweep ? 4.5 : 6.45, a.rotation.y);
+    world.remove(mark);
+    mark.material.dispose();
+    e.mark = null;
+    e.spearTravel = sweep ? 0 : 2.9;
+    e.ash = "recover";
+    e.recover = e.timer = sweep ? 1.1 : enraged ? 0.70 : 0.89;
+    noiseSweep(sweep ? 1580 : 2320, 147, sweep ? 0.38 : 0.27, 0.23);
+    strikeSound("iron", sweep ? 0.59 : 0.79, 0.32);
+    return;
+  }
+  if (e.ash === "recover") {
+    if (e.spearTravel > 0) {
+      const glide = min(e.spearTravel, 21 * dt);
+      move(b.x + f * glide, b.z + z * glide);
+      e.spearTravel -= glide;
+    }
+    if (e.timer <= 0) {
+      e.ash = "pursuit";
+      e.timer = enraged ? 0.30 : 0.46;
+    }
+    return;
+  }
+  const miss = Math.atan2(dx, dz) - a.rotation.y;
+  const bearing = Math.atan2(sin(miss), cos(miss));
+  const turn = enraged ? 1.91 : 1.58;
+  a.rotation.y += clamp(bearing, -turn * dt, turn * dt);
+  if (dist > 2.68 && abs(bearing) < 0.68) {
+    const pace = enraged ? 4.6 : 3.65;
+    move(b.x + f * pace * dt, b.z + z * pace * dt);
+  }
+  if (dist > 6.7 || abs(bearing) > 0.28 || e.timer > 0) return;
+  e.sweep = (e.count++ % 3 === (enraged ? 1 : 2)) && dist < 4.9;
+  e.ash = "windup";
+  e.maxAttack = e.timer = e.sweep ? 0.81 : enraged ? 0.55 : 0.69;
+  const mark = e.mark = windMesh(world, e.sweep ? "sweep" : "lane", 0xbd784b);
+  mark.position.set(b.x, q.y + 0.095, b.z);
+  mark.rotation.y = a.rotation.y;
+  mark.scale.set(e.sweep ? 4.5 : 1.05, 1, e.sweep ? 4.5 : 6.45);
+  strikeSound("iron", e.sweep ? 0.55 : 0.69, 0.19);
+}
 function duelStep(e, dt) {
   let { q, a, boss } = e,
     b = a.position,
     dist = gap(b);
   if (e.tick) return flyTick(e, b, dist, dt);
   if (e.boss === 4) return abbessStep(e, b, dist, dt);
+  if (e.boss === 2) return ashStep(e, dt);
   if (e.beast) {
     beastStep(e, dt, b, dist);
     return;
@@ -9225,11 +9457,10 @@ function duelStep(e, dt) {
       l.s < 0 ? -0.74 - wind * 1.92 - cut * 0.36 : sin(time * 10) * 0.46;
   }
   rig.blade.rotation.set(-0.53 + cut * 1.28, -0.48 + cut * 1.43, 0);
-  let speed = boss === 2 ? 3.9 : 2;
+  const speed = 2;
   if (e.cd > 0.74) {
-    let side = boss === 2 ? sin(time * 5) : 0;
     b.x = clamp(
-      b.x + dt * speed * ((p.x - b.x) / (dist + 0.1) + side),
+      b.x + dt * speed * (p.x - b.x) / (dist + 0.1),
       -q.w / 2 + 1,
       q.w / 2 - 1,
     );
@@ -9242,42 +9473,23 @@ function duelStep(e, dt) {
   } else if (e.cd > 0) {
     if (!e.mark) {
       e.count++;
-      let lane = boss === 2 || (boss === 1 && e.count % 3 !== 0);
-      let r = boss === 3 ? 2.45 : 3.85;
-      let mark = (e.mark = group(
-        world,
-        boss === 3 ? p.x : b.x,
-        q.y + 0.052,
-        boss === 3 ? p.z : b.z,
-      ));
-      if (lane) {
-        mark.rotation.y = Math.atan2(p.x - b.x, p.z - b.z);
-        box(mark, 0xff2647, 0, 0, 2.8, 1.82, 0.05, 6.6, false);
-      } else {
-        cyl(mark, 0xf84156, 0, 0, 0, r * 2, 0.04, r * 2, false);
-        mesh(
-          mark,
-          hoop,
-          0xffd937,
-          0,
-          0.04,
-          0,
-          2 * r,
-          0.91 * r,
-          2 * r,
-          false,
-        ).rotation.x = pi / 2;
-      }
+      const lane = boss === 1 && e.count % 3 !== 0;
+      const r = boss === 3 ? 2.45 : 3.85;
+      const mark = e.mark = windMesh(world, lane ? "lane" : "circle", boss === 3 ? 0xc5ac91 : 0xc97b53);
+      mark.position.set(boss === 3 ? p.x : b.x, q.y + 0.09, boss === 3 ? p.z : b.z);
+      mark.rotation.y = lane ? Math.atan2(p.x - b.x, p.z - b.z) : e.count * 0.37;
+      mark.scale.set(lane ? 0.91 : r, 1, lane ? 6.1 : r);
       e.lane = lane;
       e.radius = r;
       tone(220, 520, 0.49);
     }
   } else if (e.mark) {
     let m = e.mark,
-      rel = m.worldToLocal(p.clone());
+      zx = p.x - m.position.x, zz = p.z - m.position.z,
+      f = sin(m.rotation.y), z = cos(m.rotation.y);
     if (
       (e.lane
-        ? abs(rel.x) < 0.91 && rel.z > -0.5 && rel.z < 6.1
+        ? abs(zx * z - zz * f) < 0.91 && zx * f + zz * z > -0.5 && zx * f + zz * z < 6.1
         : gap(m.position) < e.radius) &&
       p.y < q.y + 1
     ) {
@@ -9291,7 +9503,10 @@ function duelStep(e, dt) {
       b.x = sin(e.count * 2) * 4;
       b.z = q.z + cos(e.count * 2) * 3;
     }
+    bossWake(m.position, e.lane ? "lane" : "circle", boss === 3 ? 0xe2c6ad : 0xe2a276,
+      e.lane ? 0.91 : e.radius, e.lane ? 6.1 : e.radius, m.rotation.y);
     world.remove(m);
+    m.material.dispose();
     e.mark = null;
     tone(110, 40, 0.35);
   } else if (e.cd < -0.96) e.cd = e.hp < e.total / 2 ? 1.15 : 1.72;
@@ -10048,7 +10263,10 @@ function display() {
                         ? "Dodge slam!"
                         : "Jump / Dash ring!"
                       : "Armored • Wait for split")
-          : fights[e.boss - 1] +
+          : e.boss === 2
+            ? "Ash the Unbound • " + (e.ash === "windup" ? e.sweep ? "Sweep · Back off" : "Thrust · Dodge sideways" :
+              e.ash === "recover" ? "Flank now" : "Shielded · Strike his back")
+            : fights[e.boss - 1] +
             " • " +
             (e.wave
               ? "Jump!"
