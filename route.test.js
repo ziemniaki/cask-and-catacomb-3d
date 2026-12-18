@@ -193,7 +193,7 @@ function go(dst, n, campaign = false) {
 function duelVesper(e) {
   const b=e.a.position,v=e.vesper;
   held=false;
-  for(let i=0;i<10500&&mode==="play"&&enemies.includes(e);i++){
+  for(let i=0;i<13500&&mode==="play"&&enemies.includes(e);i++){
     let x=b.x-p.x,z=b.z-p.z;
     if(v.state==="curtain" || v.state==="awaitReprise"){
       const gate=belfryHall.lift;
@@ -217,8 +217,9 @@ function duelVesper(e) {
       if(floor)action("jump");
       step(.01);continue;
     }
-    if(v.state==="hex" && gap(v.hex.position)<2.55){
-      x=p.x-v.hex.position.x||1;z=p.z-v.hex.position.z;
+    const curse=v.state==="malice"?v.curseMarks[v.curseKind]:v.state==="hex"?v.hex:null;
+    if(curse && gap(curse.position)<3.05){
+      x=p.x-curse.position.x||1;z=p.z-curse.position.z;
       const d=max(.3,hypot(x,z));joyX=x/d;joyZ=z/d;
       if(floor && v.timer<.36)action("jump");
       step(.01);continue;
@@ -1993,7 +1994,7 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   vesperLiftStep(.84);check(lift.open && !solidAt(0,lift.z));
   duelStep(e,1.66);check(v.state==="awaitReprise" && e.q===goal);
   p.set(0,goal.y,goal.z+8);floor=goal;duelStep(e,.02);
-  check(e.hp===49 && v.state==="entry" && v.tracks===v.trackSets[1] && locked());
+  check(e.hp===76 && e.total===vesperHealth[1] && v.state==="entry" && v.tracks===v.trackSets[1] && locked());
   duelStep(e,v.timer+.01);duelStep(e,v.timer+.01);
   check(missiles.filter(m=>m.source===e).length===5);
   duelStep(e,v.timer+.01);
@@ -2024,7 +2025,32 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   check(drop.hit && health===10);
   vesperBellsStep(e,1);
   check(!v.bellFlight && v.bells.every(bell=>!bell.root.visible));
-  const shelf=carillonSupport(10.08,goal.z);
+  // Half-health fog, occasional same-hue light, and both movement hexes.
+  e.hp=e.total*.6;carillonLightingStep(.5);
+  check(!carillonAir.fog && !carillonAir.light);
+  e.hp=e.total*.5;carillonLightingStep(.5);
+  const oldTime=time;
+  time=v.lightingAt+.5;carillonLightingStep(.5);display();
+  check(carillonAir.fog>.85 && carillonAir.light>.95 &&
+    scene.fog.density>.114 && sun.intensity<.10 && glow.color.getHex()===carillonAir.tint.getHex());
+  time=v.hueUntil+.5;carillonLightingStep(.5);display();
+  check(!carillonAir.light && carillonAir.fog>.89 && rim.intensity>2.1);
+  time=oldTime;
+
+  floor=goal;p.set(0,goal.y,goal.z);dash=0;
+  vesperCurseCast(e,"slow");check(v.curseMarks.slow.visible);
+  duelStep(e,v.timer+.012);
+  check(!v.curseMarks.slow.visible && vesperCurse.kind==="slow" && vesperCurse.time===3.8);
+  joyX=1;joyZ=0;dc=0;action("dash");
+  check(abs(dx-22*(relics>=2?1.12:1)*.77)<.01 && abs(dz)<.01);
+  dash=0;
+  vesperCurseCast(e,"compass");
+  duelStep(e,v.timer+.015);
+  const drift=movementIntent();
+  check(vesperCurse.kind==="compass" && vesperCurse.time===3.3 && abs(drift.z)>.51 && drift.x>.83);
+  dc=0;action("dash");check(abs(dz)>11);
+  joyX=joyZ=dash=0;clearVesperCurse();
+  const shelf=carillonSupport(goal.w*.5+1,goal.z);
   b.set(shelf.x,shelf.y,shelf.z);
   p.copy(b);p.z+=1.02;floor=shelf;
   vesperShift(v,"open",2);e.hp=4;
@@ -2042,6 +2068,18 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
 
 }
 
+// Platform side sweeps are height-aware on any floor; they do not
+// become transparent in a low room, or extend invisibly through the pit.
+{
+  start();load(2);
+  const rock=platform(80,-1.30,80,2.4,2.6,"crypt");
+  p.set(77.8,-2.62,80);
+  check(solidAt(80,80));moveAlong("x",4.4);
+  check(abs(p.x-(80-1.2-.115))<.003);
+  p.set(77.8,rock.bottom-2.30,80);
+  check(!solidAt(80,80));moveAlong("x",4.4);check(p.x>82);
+}
+
 // The trap palace extends the viaduct without moving the Belfry's old routes.
 {
   start();
@@ -2052,7 +2090,21 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   check(goal===h.end && threshold.links.includes(h.stage) && h.stage.links.includes(h.basin.front) &&
     h.basin.low.links.includes(goal) && goal.save && locked());
   check(h.basin.front.y===0 && h.basin.middle.y===-.90 && h.basin.low.y===-1.8 &&
-    h.basin.sides.every(q=>q.y>goal.y) && h.basin.zone.w>goal.w);
+    h.basin.sides.every(q=>q.y>goal.y) && h.basin.zone.w===34.2 && h.basin.zone.d===38.8);
+  // Both diagonals across every stair return must still have real support.
+  for(let x=-16.95;x<=16.95;x+=.31)
+    for(let d=.10;d<38.70;d+=.28)
+      check(h.basin.pads.some(q=>inside(q,x,h.lift.z-d,.002)));
+  for(const s of [-1,1]){
+    p.set(s*(goal.w*.5-1.04),goal.y,goal.z);
+    const inner=carillonSupport(s*(goal.w*.5+1),goal.z);
+    check(solidAt(inner.x,inner.z) && blocksBody(inner,goal.y));
+    moveAlong("x",s*2.7);
+    check(abs(p.x)<goal.w*.5 && abs(abs(p.x)-(goal.w*.5-.115))<.003);
+    p.y=inner.y+.17;moveAlong("x",s*1);
+    check(abs(p.x)>goal.w*.5+.5);
+  }
+  floor=platforms[0];p.set(floor.x,floor.y,floor.z);
   check(h.blades.filter(blade=>blade.q===entry).length===2 &&
     h.blades.some(blade=>blade.q===stones) &&
     h.blades.some(blade=>abs(blade.q.z+4+10.5*tile)<.05));

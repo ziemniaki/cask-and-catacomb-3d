@@ -723,8 +723,15 @@ async function check(webgl) {
       for(let i=0;i<54;i++)track(.02);
       display();
       const returned=hero.a.visible && !frogForm.visible && camera.position.y>lowEye+4;
+      const full=e.hp===76;
+      e.hp=e.total*.50;carillonLightingStep(.8);time=v.lightingAt+.6;carillonLightingStep(.8);
+      display();
+      const colors=carillonAir.light>.99 && carillonAir.fog>.99 && rim.intensity<.02 && scene.fog.density>.115;
+      vesperCurseCast(e,"compass");vesperCurseHit(e,"compass");display();
+      const curse=$("boss").dataset.hex==="compass" && $("boss").textContent.includes("COMPASS");
+      const paving=boltPaving.attributes.uv.array.some(n=>n===5);
       return aim && hex && leap && frog && crane && armed && open && ledge && returned &&
-        h.lift.open && e.q===goal && e.hp===49 && shadow && slam &&
+        h.lift.open && e.q===goal && full && shadow && slam && colors && curse && paving &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }), "portrait Vesper keeps the runner and trap in frame in both renderers");
 
