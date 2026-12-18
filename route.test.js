@@ -1853,9 +1853,14 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   start();
   load(3);
   const h=belfryHall, [entry,choir,rest,jaws,stones,procession,threshold]=h.main;
-  check(h.edge-goal.z>116 && h.blades.length===9 && h.shutters.length===3 && h.rocks.length===3);
+  check(h.edge-goal.z>116 && h.blades.length===13 && h.shutters.length===3 && h.rocks.length===3);
   check(h.blades.some(b=>b.z>-6) && belfrySlabs.filter(t=>!t.parent).length===7 && belfrySlabs.filter(t=>t.parent).length===2);
   check(goal===h.end && threshold.links.includes(goal) && goal.save && locked());
+  check(h.blades.filter(blade=>blade.q===entry).length===2 &&
+    h.blades.some(blade=>blade.q===stones) &&
+    h.blades.some(blade=>abs(blade.q.z+4+10.5*tile)<.05));
+  check([h.entryGate,h.duelGate].every(g=>!solidAt(0,g.position.z) && solidAt(4.1,g.position.z)));
+  check(cooperStaves?.attributes.uv.count===120 && belfryPaint.get("cooper")?.map.image.width===32);
   check(h.main.filter(q=>q.save).length===3 &&
     pathTo(p,goal).filter(q=>h.main.includes(q)).length===7);
   check(pathTo(p,h.reward[2]).includes(h.reward[0]) &&
@@ -1928,6 +1933,10 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
     new T.Vector3(c.x,c.y+.83,c.z-.1));
   check(frog.mimic.mode==="rise" && frog.hp===frog.total && !chests.includes(frog.mimic.chest) &&
     frog.mimic.art.eyes.length===2 && frog.mimic.art.legs.length===2);
+  const paint=new Set();
+  frog.a.traverse(o=>{if(o.isMesh)paint.add(o.material.userData.belfry);});
+  check(["toad","tooth","maw"].every(k=>paint.has(k)) &&
+    frog.mimic.art.pulp.geometry===mimicTongue);
   const before=c.clone();
   p.set(c.x-3.24,c.y,c.z+.44);
   let jumped=false, landed=false;

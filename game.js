@@ -1645,7 +1645,9 @@ function nave() {
             false,
           );
     }
-  if (!needleMouth && !reliquaryWing) {
+  // The old end-wall used naveEnd, which on the Belfry is now the
+  // *entrance* to the trap wing. It rendered a full-width false wall.
+  if (!needleMouth && !reliquaryWing && !belfryHall) {
     box(
       stat,
       0x202028,
@@ -8173,6 +8175,10 @@ function belfryFinish(kind) {
     grain:[[22,17,17],[54,41,38],[94,69,53]],
     granite:[[29,26,32],[77,70,72],[125,113,106]],
     pall:[[23,16,19],[70,36,38],[103,57,51]],
+    cooper:[[25,17,14],[69,43,30],[128,88,60]],
+    toad:[[19,23,20],[56,67,48],[117,113,77]],
+    maw:[[28,12,16],[91,38,38],[148,79,63]],
+    tooth:[[37,24,22],[118,103,75],[179,166,121]],
   };
   const ramp=ramps[kind];
   const rust=[103,49,32],blackRust=[61,31,26],blood=[67,23,23],dry=[44,19,23];
@@ -8223,6 +8229,31 @@ function belfryFinish(kind) {
       else if(fibre<2.8)shine+=.19;
       if(speck>.77 && v>48)shine+=.14;
       stain=.24*clamp(1.7*(patch+speck-.91),0,1);
+    } else if(kind==="cooper"){
+      const warp=u+sin(v*.125+u*.16)*2.1+(patch-.45)*5.8;
+      shine=.15+.32*patch+.15*grit+.29*noise(warp*.44,v*.042);
+      if((warp+70)%9<1.6)shine*=.49;
+      if(u<6||u>60)shine*=.49;
+      if(v<5||v>60)shine*=.70;
+      if(speck>.70 && grit>.55)shine+=.18;
+      ox=clamp((broad*.6+speck*.55-.61)*2.8,0,.59);
+      rustColor=[40,47,37];
+    } else if(kind==="toad"){
+      const tuft=(u+(.56*sin(v*.46)+patch)*8)%11;
+      shine=.16+.40*patch+.16*grit+.18*speck;
+      if(speck>.59 && grit>.47)shine+=.25;
+      if(tuft<2.1 || (grit<.21&&patch>.5))shine*=.53;
+      ox=clamp((broad+patch*.65-.72)*1.69,0,.77);
+      rustColor=speck>.63?[115,92,55]:[70,52,47];
+    } else if(kind==="maw"){
+      shine=.18+.40*patch+.19*speck+.12*grit;
+      if((u+2*sin(v*.18)+64)%10<2.2 && broad>.36)shine*=.58;
+      if(speck>.71 && grit>.50)shine+=.20;
+      stain=.64*clamp((patch+speck-.85)*1.82,0,1);
+    } else if(kind==="tooth"){
+      shine=.28+.38*(v/64)+.22*speck+.13*grit;
+      ox=.65*clamp(1.35-v/35 + broad*.33,0,1);
+      rustColor=[75,38,30];
     } else if(kind==="granite"){
       const ridge=(v+u*.31+sin(u*.20+v*.18)*2.2+(broad-.5)*8+64)%11.2;
       if(ridge<1.13 && speck>.27)shine*=.55;
@@ -8823,57 +8854,77 @@ function spawnBelfryMimic(q,chest) {
   enemies.push(e);
   return e;
 }
+let mimicThroat,mimicTongue,mimicBrow;
 function belfryMimicArt(e) {
+  mimicThroat??=tideProfile("z",[[0,-.04,-.53,.14,.12],[.037,-.07,-.38,.49,.30],
+    [.02,-.10,.04,.62,.40],[-.03,-.05,.46,.74,.36],[-.015,.04,.65,.63,.27],
+    [.023,.12,.76,.34,.15],[0,.106,.81,.024,.016]],9,.21);
+  mimicTongue??=tideProfile("z",[[0,0,-.52,.04,.03],[-.08,0,-.33,.23,.09],
+    [.02,-.025,-.03,.22,.077],[.04,-.02,.29,.17,.069],[-.1,-.052,.61,.091,.044],
+    [-.15,-.084,.72,.01,.011]],7,.21);
+  mimicBrow??=tideProfile("z",[[0,-.04,-.26,.024,.025],[-.03,-.03,-.18,.19,.15],
+    [0,0,0,.26,.23],[.023,.022,.17,.225,.185],[.02,-.04,.25,.13,.114],
+    [-.023,-.05,.29,.026,.034]],8,.3);
   const {a}=e, chest=e.mimic.chest;
   const parts=a.children.slice(), shell=group(a);
   shell.add(...parts);
   chest.coins.visible=false;
   const gums=group(shell);
-  tideMesh(gums,round,"flesh",0,.799,.148,1.30,.365,.81);
-  ball(gums,0x211423,0,.864,.386,1.19,.212,.405);
-  const pulp=tideMesh(gums,round,"flesh",.16,.889,.538,.328,.109,.533);
-  pulp.rotation.y=.35;
+  belfryPart(gums,mimicThroat,"toad",0,.514,.137,1,.80,.97);
+  belfryPart(gums,mimicThroat,"maw",0,.765,-.10,.93,.53,1.05);
+  ball(gums,0x170d10,0,.904,.379,1.25,.25,.55);
+  const pulp=belfryPart(shell,mimicTongue,"maw",.11,.838,.592,.88,1,.53);
+  pulp.rotation.y=.28;
+  belfryPart(chest.lid,mimicThroat,"maw",0,-.02,.41,.95,.46,.72).rotation.x=pi;
+  for(const side of [-1,1]){
+    for(let i=0;i<4;i++){
+      const w=belfryPart(gums,round,i===3?"maw":"toad",side*(.66-.028*i),.73-i*.083,.66-.078*i,
+        .21,.18,.24);
+      w.rotation.z=side*.51;
+    }
+    belfryPart(chest.lid,cone,"tooth",side*.57,-.16,.91,.134,.362,.155).rotation.z=pi-side*.32;
+  }
   // The familiar lid is still the upper jaw. The two rows deliberately
   // interleave, so quick snaps read even when the mouth nearly shuts.
   for(let i=0;i<9;i++){
-    const x=(i-4)*.143, long=i%3===0;
-    tideMesh(gums,cone,"bone",x,.921+abs(x)*.011,.471-abs(x)*.079,
+    const x=(i-4)*.143+.037*sin(i*8.6), long=i%3===0;
+    belfryPart(gums,cone,"tooth",x,.921+abs(x)*.011,.471-abs(x)*.079,
       long?.127:.090,long?.24:.153,long?.111:.084).rotation.z=.22*sin(i*3.1);
-    const fang=tideMesh(chest.lid,cone,"bone",x+.032,-.103,.973-abs(x)*.083,
+    const fang=belfryPart(chest.lid,cone,"tooth",x+.032,-.103,.973-abs(x)*.083,
       long?.119:.086,long?.274:.143,.108);
     fang.rotation.z=pi+.19*cos(i*2.7);
   }
-  tideMesh(gums,round,"gill",0,.64,.44,1.10,.45,.48).rotation.x=.20;
+  belfryPart(gums,round,"maw",0,.64,.44,1.10,.45,.48).rotation.x=.20;
   batch(gums);
   // The lifted shell reads as a crooked frog, not just an animated box.
   const eyes=[], legs=[], fore=[];
   for(const s of [-1,1]){
-    const eye=group(shell,s*.79,1.16,.41);
-    tideMesh(eye,round,"hide",-s*.088,-.147,-.046,.247,.49,.241).rotation.z=-s*.47;
-    tideMesh(eye,round,"hide",0,0,0,.421,.421,.372);
-    tideMesh(eye,round,"flesh",s*.047,-.021,.063,.366,.323,.318);
+    const eye=group(shell,s*.74,1.085+(s>0?.058:-.047),.43+(s>0?.027:-.041));
+    belfryPart(eye,round,"toad",-s*.078,-.143,-.045,.279,.53,.287).rotation.z=-s*.46;
+    belfryPart(eye,mimicBrow,"toad",0,.036,.009,1.23,1.04,1.02).rotation.z=s*.27;
+    belfryPart(eye,round,"maw",s*.056,-.051,.083,.392,.344,.346);
     ball(eye,0x241d24,s*.023,.022,.171,.306,.210,.169);
-    ball(eye,0xa9985d,s*.037,.022,.235,.216,.135,.066,false);
-    box(eye,0x28191f,s*.032,.022,.272,.124,.026,.022,false).rotation.z=s*.16;
-    mesh(eye,gem,0xd4c187,s*.069,.049,.289,.052,.026,.029,false);
+    belfryPart(eye,round,"tooth",s*.037,.029,.258,.242,.166,.094);
+    box(eye,0x20161a,s*.037,.021,.308,.187,.035,.022,false).rotation.z=s*.09;
+    mesh(eye,gem,0xc3a375,s*.069,.068,.302,.048,.024,.027,false);
     batch(eye);eyes.push(eye);
     const hip=group(shell,s*.735,.073,-.235), shin=group(hip,s*.23,-.187,-.087);
-    tideMesh(hip,round,"hide",s*.234,-.048,-.109,.762,.597,.714).rotation.z=-s*.53;
-    tideMesh(hip,round,"flesh",s*.197,-.081,-.065,.538,.414,.571).rotation.y=s*.44;
+    belfryPart(hip,round,"toad",s*.234,-.048,-.109,.872,.647,.822).rotation.z=-s*.53;
+    belfryPart(hip,round,"maw",s*.197,-.081,-.065,.538,.414,.571).rotation.y=s*.44;
     for(let i=0;i<3;i++)
-      tideMesh(hip,gem,"bone",s*(.33+.047*i),.010-i*.085,.011-i*.047,.067,.115,.124);
+      belfryPart(hip,gem,"tooth",s*(.33+.047*i),.010-i*.085,.011-i*.047,.067,.115,.124);
     batch(hip);
-    tideMesh(shin,round,"hide",s*.157,-.139,.072,.296,.363,.574).rotation.x=.63;
+    belfryPart(shin,round,"toad",s*.157,-.139,.072,.296,.363,.574).rotation.x=.63;
     for(let i=0;i<3;i++){
-      const web=tideMesh(shin,gem,"flesh",s*(.157+i*.064),-.30,.195+i*.015,.124,.066,.247);
+      const web=belfryPart(shin,gem,"maw",s*(.157+i*.064),-.30,.195+i*.015,.124,.066,.247);
       web.rotation.y=s*(.11+i*.24);
-      tideMesh(shin,cone,"bone",s*(.14+i*.080),-.29,.302+i*.031,.064,.149,.061).rotation.x=1.48;
+      belfryPart(shin,cone,"tooth",s*(.14+i*.080),-.29,.302+i*.031,.064,.149,.061).rotation.x=1.48;
     }
     batch(shin);hip.add(shin);legs.push({hip,shin,s});
     const arm=group(shell,s*.619,.14,.352);
-    tideMesh(arm,round,"hide",s*.181,-.179,.092,.230,.579,.225).rotation.z=s*.44;
+    belfryPart(arm,round,"toad",s*.181,-.179,.092,.230,.579,.225).rotation.z=s*.44;
     for(let i=0;i<3;i++)
-      tideMesh(arm,gem,"flesh",s*(.26+i*.055),-.444,.182-i*.053,.107,.079,.215);
+      belfryPart(arm,gem,"maw",s*(.26+i*.055),-.444,.182-i*.053,.107,.079,.215);
     batch(arm);fore.push({arm,s});
   }
   return {shell,gums,pulp,eyes,legs,fore};
@@ -8988,7 +9039,8 @@ function belfryMimicStep(e,dt) {
   shell.position.y=lift*(1-.37*crouch)+bounce;
   shell.rotation.x=-.11*crouch+(m.mode==="hop"?.22*cos(pi*t):0);
   m.chest.lid.rotation.x=-mouth;
-  pulp.scale.z=.53*(.79+.31*mouth);
+  pulp.scale.z=.29+.40*mouth+(m.mode==="snap"?.22*sin(pi*t):0);
+  pulp.rotation.y=.28+.13*sin(time*11)*mouth;
   for(const eye of eyes)eye.rotation.x=-.04+.093*sin(time*6);
   for(const {hip,shin,s} of legs){
     hip.rotation.set(.21*crouch+(m.mode==="hop"?.57*sin(pi*t):0),0,s*(.18+.45*crouch));
@@ -9014,7 +9066,33 @@ function earlyBelfryTraps() {
   grate(cell(0,4));
   grate(cell(4,9));
   grate(cell(9,5));
+  const shrineBridge=cell(10,5);
+  belfryPendulum(shrineBridge,.25,shrineBridge.z-.71,2.78,3.1,2);
   place(first.x,first.y,first.z+2.18,2.1,"Fractured stone · Keep moving when it cracks.");
+}
+
+function belfryGateway(z, x, half, span, name) {
+  const g=group(stat,x,0,z);
+  g.name=name;
+  for(const s of [-1,1]){
+    const outer=span*.5-half;
+    wharfBarrier(x+s*(half+outer*.5),z,outer,1.10,5.60);
+    belfryPart(g,cube,"granite",s*(half+outer*.5),2.8,0,outer,5.6,1.12);
+    belfryPart(g,cube,"granite",s*(half+.13),2.47,.60,.29,4.94,.37);
+    for(const y of [.24,1.27,3.98])
+      belfryPart(g,cube,"granite",s*(half+.13),y,.63,.54,.17,.59);
+    for(let i=0;i<6;i++){
+      const a=(i+.28)/6*pi/2;
+      const tangent=hypot(half*sin(a),1.63*cos(a))*pi/12;
+      const angle=Math.atan2(half*sin(a),1.63*cos(a));
+      belfryPart(g,cube,"granite",s*half*cos(a),3.81+1.63*sin(a),.45,.53,tangent+.035,.66).rotation.z=s*angle;
+    }
+    lamp(g,s*(half+.41),.79);
+    lightPool(x+s*(half-.53),1.90,z+.95,0xe6a45e,13.2,8.2);
+  }
+  belfryPart(g,cube,"granite",0,5.45,.44,.72,.56,.73);
+  belfryPart(g,gem,"verde",0,5.43,.843,.30,.39,.115);
+  return g;
 }
 
 function buildBelfryHall(edge) {
@@ -9037,7 +9115,9 @@ function buildBelfryHall(edge) {
   const stones=room("The Marble Chute",.46,12.7,17.4,0x797473);
   const gallery=room("The Clockmaker’s Procession",1.14,13.3,25.2,shrineStone);
   const vestibule=room("Vesper’s Threshold",0,11.8,9,pallidStone);
-  for(const q of b.main)belfryMasonry(q,q===rest||q===vestibule?q.d*.35:0);
+  for(const q of b.main)belfryMasonry(q,q===rest?q.d*.35:0);
+  b.entryGate=belfryGateway(edge-.18,0,2.50,entry.w+1.28,"Open Belfry gateway");
+  b.duelGate=belfryGateway(cursor+.20,0,2.85,vestibule.w+1.28,"Open Vesper gateway");
   // The colored light lives in the courtyards, leaving the active amber
   // signs visually distinct in the dark machinery.
   lightPool(entry.x,1.78,entry.z+.7,0xa786b3,12.6,9.5);
@@ -9049,7 +9129,9 @@ function buildBelfryHall(edge) {
   belfryMedallion(rest);
   belfryMedallion(vestibule);
   earlyBelfryTraps();
-  belfryRest(entry,-1,"Hall of Traps · The blade rises before it swings back.");
+  belfryRest(entry,-1,"Hall of Traps · Cross the blades one at a time.");
+  belfryPendulum(entry,-.69,entry.z+.43,1.46,3.28);
+  belfryPendulum(entry,.92,entry.z-3.10,3.64,3.00);
   belfryRest(rest,1,"Shutter Court · Amber lamps warn before the stone moves.");
   belfryRest(vestibule,-1,"Vesper’s Threshold · The machinery falls silent.");
   place(stones.x,0,stones.z+6.6,2.55,"The Marble Chute · Listen for the stone to break loose.");
@@ -9061,6 +9143,7 @@ function buildBelfryHall(edge) {
   belfryShutter(jaws,jaws.z-3.52,1,2.41,8.2);
   b.rocks.push(makeBelfryBoulder(stones,{x:stones.x-stones.w*.52,z:stones.z+3.72,sign:1,offset:.77,travel:stones.w*1.04}));
   b.rocks.push(makeBelfryBoulder(stones,{x:stones.x+stones.w*.52,z:stones.z-3.79,sign:-1,offset:2.96,travel:stones.w*1.04,dropHeight:1.75,damage:3}));
+  belfryPendulum(stones,stones.x-.59,stones.z-.06,2.36,3.12);
   belfryPendulum(gallery,gallery.x+.40,gallery.z+6.67,1.5,2.93);
   belfryShutter(gallery,gallery.z+.77,1,2.24,8.65);
   b.rocks.push(makeBelfryBoulder(gallery,{x:gallery.x-gallery.w*.52,z:gallery.z-4.45,sign:1,offset:.48,travel:gallery.w*1.04,dropHeight:1.45,damage:3}));
@@ -11028,7 +11111,89 @@ function stopperedBottle(a, finish) {
   relicPart(a, tube, "rag", 0, 0.67, 0, 0.095, 0.104, 0.095);
   relicPart(a, cube, "wax", 0.011, 0.49, 0.058, 0.075, 0.16, 0.027).rotation.z = -0.24;
 }
+// Authored 12-stave cooper work, with open cracks and visibly loose hoops.
+let cooperStaves, cooperRings;
+function cooperShell(){
+  if(cooperStaves)return cooperStaves;
+  const xyz=[], uv=[], indices=[];
+  const layers=[[.07,.59],[.25,.68],[.81,.80],[1.36,.74],[1.77,.57]];
+  for(let i=0;i<12;i++){
+    const wobble=1+.026*sin(i*8.7), chip=sin(i*13.7);
+    for(let j=0;j<layers.length;j++){
+      const [y,r]=layers[j];
+      for(const side of [-1,1]){
+        const a=(i+side*(.483-.008*sin(i*4.9)))*pi/6;
+        xyz.push(r*wobble*sin(a),y+(j===4?.045*chip:j===0?.016*chip:0),r*wobble*cos(a));
+        uv.push((side+1)*.5,j/4);
+      }
+      if(j){const k=xyz.length/3-4;indices.push(k,k+1,k+3,k,k+3,k+2);}
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute("position",new T.Float32BufferAttribute(xyz,3));
+  geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  return cooperStaves=geo;
+}
+function cooperCask(a){
+  const c=group(a,.36,0,-.12);
+  c.name="Rotsplit cask";
+  c.rotation.set(.035,-.18,.094);
+  belfryPart(c,cooperShell(),"cooper",0,0,0);
+  // Recessed lid, visibly made of nailed planks rather than one shiny cap.
+  belfryPart(c,tube,"grain",0,1.636,0,1.12,.14,1.12);
+  for(let i=-2;i<=2;i++){
+    const x=i*.202;
+    belfryPart(c,cube,"cooper",x,1.728+.009*sin(i*7),0,.193,.050,2*Math.sqrt(.535**2-x*x));
+  }
+  for(const z of [-.28,.27]) {
+    const iron=belfryHardware(c,0,1.767,z,.754,.034,.067);
+    iron.rotation.y=.095;
+    for(const x of [-.315,.315])belfryPart(c,round,"verde",x,1.786,z,.049,.036,.047);
+  }
+  const bunghole=belfryPart(c,tube,"forge",-.126,1.765,-.094,.130,.039,.127);
+  bunghole.rotation.x=.095;
+  if(!cooperRings){
+    const band=(shape,angle)=>new T.LatheGeometry(shape.map(([x,y])=>new T.Vector2(x,y)),12,0,angle).rotateY(pi/12);
+    cooperRings=[band([[.688,.229],[.719,.237],[.743,.380],[.712,.389]],pi*2),
+      band([[.756,1.211],[.790,1.223],[.776,1.355],[.744,1.368]],pi*2*.934)];
+  }
+  for(const geo of cooperRings)belfryPart(c,geo,"forge",0,0,0);
+  for(const y of [.30,1.287])for(let i=0;i<7;i++){
+    const t=i*.86, r=y<1?.735:.786;
+    belfryPart(c,round,"verde",r*sin(t),y+.018*sin(i*8),r*cos(t),.082,.071,.082);
+  }
+  const strap=belfryHardware(c,-.196,1.254,.744,.087,.205,.046);
+  strap.rotation.z=.27;
+  // Broken packing case and a stoppered bottle; no fresh white banding or bright glass.
+  const boxlet=group(a,-.88,0,.16);
+  boxlet.rotation.y=.25;
+  belfryPart(boxlet,cube,"grain",0,.494,0,.89,.97,.86);
+  for(const k of [-1,0,1]){
+    belfryPart(boxlet,cube,"cooper",k*.291,.48,.443,.277,.935,.052);
+    belfryPart(boxlet,cube,"cooper",k*.296,.994,0,.279,.055,.85);
+  }
+  for(const y of [.14,.84]){
+    belfryHardware(boxlet,0,y,.484,.916,.10,.060);
+    for(const x of [-.35,.35])belfryPart(boxlet,round,"verde",x,y,.526,.063,.065,.037);
+  }
+  belfryPart(boxlet,cube,"cooper",.03,.49,.478,.115,.96,.092).rotation.z=-.66;
+  const bottle=group(a,-.26,.012,.91);
+  bottle.scale.setScalar(.66);
+  stopperedBottle(bottle,"glass");
+  const fallen=group(a,.74,.114,.76);
+  fallen.rotation.set(pi/2,0,.27);
+  fallen.scale.setScalar(.55);
+  stopperedBottle(fallen,"amber");
+}
 function prop(name, x, y, z, size = 1, angle = 0, parent = stat) {
+  if(name==="barrel_small_stack") {
+    const a=group(parent,x,y,z);
+    a.scale.setScalar(size);
+    a.rotation.y=angle;
+    cooperCask(a);
+    return a;
+  }
   if (name === "sword_shield_broken" || name.startsWith("bottle_")) {
     const a = group(parent, x, y, z);
     a.scale.setScalar(size);
@@ -11230,6 +11395,11 @@ function illumination(n) {
   }
   const far = extent.minZ - 1.9;
   const size = [3, 6, 9].includes(n) ? 18 : 14;
+  if(n===3 && belfryHall)
+    for(const s of [-1,1]){
+      belfryPart(stat,cube,"granite",s*(goal.w*.5+.35),3.03,goal.z,.91,6.09,goal.d);
+      belfryPart(stat,cube,"granite",s*4.83,3.15,goal.z-goal.d*.5-.48,9.52,6.33,.82);
+    }
   if(n!==10)box(stat, horizons[n], 0, size * 0.38, far + 0.36, size, size, 0.09);
   for (let side of [-1, 1]) {
     if(n!==10)box(stat, crest, side * (size / 2 + 0.92), 4, far + 0.59, 1.65, 7, 0.14);
