@@ -9536,6 +9536,82 @@ function belfryMoveShutters() {
     }
   }
 }
+// A small spring-loaded iron rose at the former crate pile. Its warning
+// ring is the actual footprint; the ledge center stays clear year-round.
+function belfryRoseSpike(q,x,z) {
+  const bed=group(stat,x,q.y,z);
+  bed.name="Rose-window spike socket";
+  belfryPart(bed,tube,"forge",0,.055,0,1.42,.13,1.42);
+  belfryPart(bed,tube,"granite",0,.075,0,1.18,.14,1.18);
+  const lip=belfryPart(bed,hoop,"verde",0,.145,0,1.48,1.48,.46);
+  lip.rotation.x=pi*.5;
+  for(let i=0;i<6;i++){
+    const angle=i*pi/3;
+    belfryPart(bed,round,"verde",sin(angle)*.57,.156,cos(angle)*.57,.094,.069,.094);
+    belfryPart(bed,cube,"forge",sin(angle)*.31,.155,cos(angle)*.31,.08,.105,.48).rotation.y=angle;
+  }
+  const a=group(world,x,q.y+.12,z);
+  a.name="The iron rose";
+  for(let i=0;i<6;i++){
+    const t=i*pi/3;
+    const steel=belfryPart(a,cone,"fang",sin(t)*.43,.49,cos(t)*.43,.195,.98,.195);
+    steel.rotation.set(cos(t)*.19,0,-sin(t)*.19);
+    belfryPart(a,tube,"forge",sin(t)*.41,.10,cos(t)*.41,.21,.23,.21);
+  }
+  belfryPart(a,cone,"oldCut",0,.62,0,.24,1.24,.24);
+  batch(a);
+  a.scale.y=.12;
+  const warn=group(world,x,q.y+.042,z);
+  const rim=mesh(warn,hoop,0xe89c54,0,0,0,1.74,1.74,.22,false);
+  rim.rotation.x=pi*.5;
+  for(let i=0;i<4;i++){
+    const t=i*pi/2+.786;
+    mesh(warn,gem,0xffbb75,sin(t)*.63,.02,cos(t)*.63,.10,.045,.10,false);
+  }
+  batch(warn);
+  warn.visible=false;
+  const h={a,warn,q,x,z,period:3.64,offset:.46,cue:.85,fire:1.55,
+    heard:NaN,fired:NaN,hit:NaN,frame:{}};
+  belfryHall.roses.push(h);
+  return h;
+}
+function belfryRosePose(h,t,out) {
+  const clock=t+h.offset, cycle=Math.floor(clock/h.period),phase=clock-cycle*h.period;
+  out.cycle=cycle;
+  out.warning=phase>=h.cue&&phase<h.fire;
+  out.height=clamp(min((phase-h.fire)/.14,(2.25-phase)/.21),0,1);
+  out.danger=out.height>.31;
+  return out;
+}
+function belfryRoseStep(h) {
+  if(abs(p.y-h.q.y)>5.0 || gap(h)>18){
+    h.a.visible=h.warn.visible=false;
+    return;
+  }
+  const f=belfryRosePose(h,time,h.frame);
+  h.a.visible=true;
+  h.a.scale.y=.12+.88*f.height;
+  h.warn.visible=f.warning;
+  if(f.warning){
+    h.warn.scale.setScalar(1+.037*sin(time*27));
+    if(gap(h)<8 && h.heard!==f.cycle){
+      h.heard=f.cycle;
+      strikeSound("iron",.78,.18);
+    }
+  }
+  if(f.danger && h.fired!==f.cycle && gap(h)<8){
+    h.fired=f.cycle;
+    strikeSound("iron",1.17,.23);
+    noiseSweep(1340,255,.21,.16);
+  }
+  const y=p.y-h.q.y;
+  if(!f.danger || h.hit===f.cycle || gap(h)>.86 ||
+    y<-.22 || y>.18+1.23*f.height)return;
+  if(dash>0){perfect();return;}
+  if(immune>0)return;
+  h.hit=f.cycle;
+  hurt(2);
+}
 function belfryStep() {
   if(!belfryHall)return;
   for(const h of belfryHall.blades)belfryBladeStep(h);
@@ -9551,6 +9627,7 @@ function belfryStep() {
     }
   }
   for(const h of belfryHall.rocks)h.step();
+  for(const h of belfryHall.roses)belfryRoseStep(h);
 }
 // Belfry only: an inclined iron cradle releases a stone from x along the
 // given sign. Every mechanism is scenery, not a blocking fixture.
@@ -10274,7 +10351,7 @@ function vesperRooms(h,vestibule,edge) {
 function buildBelfryHall(edge) {
   // The old Last Belfry and Vesper’s Viaduct are unchanged. The new
   // sequence leads to the same Vesper duel, relic and exit rules.
-  const b=belfryHall={edge,blades:[],shutters:[],rocks:[],main:[],reward:[]};
+  const b=belfryHall={edge,blades:[],shutters:[],rocks:[],roses:[],main:[],reward:[]};
   const legacy=platforms.find(q=>q.x===0 && abs(q.z-q.d*.5-edge)<.021) ?? platforms.at(-1);
   let cursor=edge;
   const room=(name,x,w,d,finish)=>{
@@ -13685,7 +13762,6 @@ function belfrySpire() {
     ["sword_shield_broken", 4, 2, -1.55, -1.5, 0.62, 0.5],
     ["rubble_half", 8, 8, -1.55, 1.45, 0.55, 0.8],
     ["barrel_small_stack", 11, 8, -1.55, -1.45, 0.62, 0.35],
-    ["box_stacked", 16, 1, 1.55, 1.45, 0.44, -0.3],
     ["sword_shield_broken", 18, 6, 1.55, -1.55, 0.65, -0.4],
     ["rubble_half", 22, 3, -1.55, -1.45, 0.58, 0.9],
     ["barrel_small_stack", 26, 5, 1.55, -1.45, 0.62, -0.4],
@@ -13693,6 +13769,8 @@ function belfrySpire() {
     const q = cell(row, col);
     if (q) prop(name, q.x + dx, q.y, q.z + dz, sz, angle);
   }
+  const roseLedge=cell(16,1);
+  if(roseLedge)belfryRoseSpike(roseLedge,roseLedge.x+1.55,roseLedge.z+1.45);
   for (const s of [-1, 1])
     gibbet(s * 22.8, 11.4, -4 - 16.5 * tile, -s * 1.25, true);
   // Floating golden coin arcs tracing the tricky sky-gaps & moving ferries.

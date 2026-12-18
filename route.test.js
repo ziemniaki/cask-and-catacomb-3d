@@ -2831,3 +2831,34 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   leaveLab();
   console.log("Public demo: fresh lockout, real Speedrun unlock and untimed Casual isolation passed");
 }
+
+{
+  load(3);
+  const [rose]=belfryHall.roses, saved=time;
+  check(belfryHall.roses.length===1 && rose.x===rose.q.x+1.55 && rose.z===rose.q.z+1.45);
+  check(!fixtures.some(q=>q.x===rose.x && q.z===rose.z));
+  const tick=(phase,cycle=0)=>{
+    time=phase-rose.offset+rose.period*cycle;
+    belfryStep();
+  };
+  p.set(rose.x,rose.q.y,rose.z);health=12;immune=dash=0;
+  tick(1.09);
+  check(rose.warn.visible && rose.a.scale.y<.14 && health===12);
+  tick(1.82);
+  check(!rose.warn.visible && rose.a.scale.y>.98 && health===10);
+  immune=0;tick(1.88);
+  check(health===10);
+  p.set(rose.q.x,rose.q.y,rose.q.z);
+  tick(1.82,1);
+  check(health===10);
+  p.set(rose.x,rose.q.y+1.65,rose.z);
+  tick(1.82,2);
+  check(health===10);
+  p.y=rose.q.y;dash=.16;riposte=0;tick(1.82,3);
+  check(health===10 && riposte>.70);
+  dash=0;tick(2.55,3);
+  check(rose.a.scale.y<.14 && !rose.warn.visible);
+  time=saved;load(2);
+  check(!belfryHall && rose.a.parent!==world);
+  console.log("Rose-window spikes: exact ledge, warning, motion, one hit, safe route, jump/dash and unload passed");
+}
