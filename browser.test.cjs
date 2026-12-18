@@ -343,6 +343,25 @@ async function check(webgl) {
     await page.tap("#labLeave");
     assert.ok(await page.evaluate(() => level === 0 && !labHall && !labSession &&
       goldCount === 91 && floor.hubRoom === "Cooper’s Wake"));
+    assert.ok(await page.evaluate(() => {
+      load(7);
+      const q = platforms.find(q => q.needleIndex === 12);
+      floor = q;
+      p.set(q.x, q.y, q.z);
+      resetView();
+      resize();
+      display();
+      const frame = new THREE.Vector3(q.x, q.y + 0.9, q.z).project(camera);
+      const far = goal.a.position.clone().project(camera);
+      const mover = needleMotion.find(q => q.needleIndex === 15);
+      const y = mover.y, angle = mover.yaw;
+      step(0.01);
+      display();
+      return Math.abs(frame.x) < 0.86 && Math.abs(frame.y) < 0.89 &&
+        camera.position.y > 30 && goal.y - pitY > 50 &&
+        Number.isFinite(far.y) && mover.y !== y && mover.yaw !== angle &&
+        scene.fog.density < 0.08 && (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }), "portrait camera, tall void, and rotating deck render on Level 7");
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {

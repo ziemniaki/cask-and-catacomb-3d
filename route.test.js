@@ -27,7 +27,33 @@ function advance(t, stop, campaign = false) {
     step(0.01);
   }
 }
+const predictedSpire = {x:0,y:0,z:0,yaw:0};
+function spireJump(dst) {
+  const source = floor;
+  let jumped = false, doubled = false;
+  for (let i=0; i<270 && mode === "play" && level === 7; i++) {
+    if (floor === dst) break;
+    if (jumped && floor && floor !== source && floor !== dst) break;
+    if (jumped && p.y < Math.min(source?.y ?? dst.y,dst.y) - 1.8) break;
+    const target = dst.spireMotion ? spirePose(dst, time + 0.13, predictedSpire) : dst;
+    const x = target.x - p.x - vx * 0.047,
+      z = target.z - p.z - vz * 0.047, d = Math.max(0.94,hypot(x,z));
+    joyX = x / d;
+    joyZ = z / d;
+    if (!jumped && floor) { action("jump"); jumped = true; }
+    else if (!doubled && jumps === 1 && vy < 0.64 && !floor) {
+      action("jump"); doubled = true;
+    }
+    step(0.01);
+  }
+  joyX = joyZ = 0;
+  if (floor !== dst) console.log("Needle miss", source?.needleIndex, dst.needleIndex,
+    p.toArray(), "target", [dst.x,dst.y,dst.z], "floor", floor?.needleIndex, "time",time);
+  check(floor === dst);
+}
 function go(dst, n, campaign = false) {
+  if (n === 7 && (floor?.spire || floor?.spireApproach) && dst.links && floor !== dst &&
+    (dst.spire || dst.spireApproach)) return spireJump(dst);
   let from = floor;
   let leap =
     from &&
@@ -874,8 +900,8 @@ for (let n = 1; n <= 12; n++) {
   if (annexes[n]) {
     const rooms = platforms.filter((q) => q.annex);
     check(
-      rooms.filter((q) => q.save).length === 2 &&
-        Math.max(...rooms.map((q) => q.y)) >= 2,
+      rooms.filter((q) => q.save).length === (n === 7 ? 3 : 2) &&
+        Math.max(...rooms.map((q) => q.y)) >= (n === 7 ? 35 : 2),
     );
   }
   if ([3, 6, 9].includes(n)) check(goal.w * goal.d > 300);
@@ -1642,6 +1668,13 @@ for (const n of [3,4,6,9]) {
   check(level === n && floor === goal && checkpoint === goal && labSession.boss &&
     enemies.some(e => e.boss));
 }
+openLab();
+floor = goal;
+const seven = labGates[6];
+p.set(seven.x, seven.y, seven.z);
+action("hit");
+check(level === 7 && checkpoint === needleMouth && floor === needleMouth && labSession.boss);
+launchLab(9, true);
 menu("lost");
 start();
 check(level === 9 && labSession.boss && checkpoint === goal);
@@ -1659,3 +1692,39 @@ check(!labSession && !labHall && !labGates.length && platforms.length === regula
   goldCount === 57 && pet === 2 && pour === 1 && health === 9 &&
   loot.length === savedLootList.size && loot.every(l => savedLootList.has(labLootKey(l))));
 console.log("Hidden latch, thirteen level portals, four boss shortcuts, retry, finish and Tavern restoration passed");
+
+// Isolate the atrium and force the main path, including every moving deck,
+// plus both optional branches. Freeze nothing and use real input for the jumps.
+for (const path of [
+  Array.from({length:19}, (_,i) => i),
+  [0,1,2,19,20,5,6,7,8,9,21,22,11,12],
+]) {
+  load(7);
+  const crowns = platforms.filter(q => q.spire);
+  check(crowns.length === 23 && needleMotion.length === 4 && goal.y > 35 && goal.y - pitY > 50);
+  check(enemies.filter(e => e.spireGuard).length === 4 && enemies.some(e => e.ward && e.q === goal));
+  check(needleMouth.links.some(q => q.spireApproach) && pathTo(needleMouth, goal));
+  for (const e of enemies) world.remove(e.a);
+  enemies = [];
+  wardens = 1; // Keep the exit locked while testing landings in isolation.
+  checkpoint = needleMouth;
+  respawn();
+  for (const id of path.slice(1)) spireJump(crowns[id]);
+  check(floor === crowns[path.at(-1)] && mode === "play");
+}
+{
+  load(7);
+  const rotor = needleMotion.find(q => q.spireMotion.spin);
+  const start = time;
+  moveSpire(rotor,start);
+  floor = rotor;
+  const local = 1.18;
+  p.set(rotor.x + sin(rotor.yaw) * local,rotor.y,rotor.z + cos(rotor.yaw) * local);
+  check(inside(rotor,p.x,p.z,0));
+  const spin = rotor.yaw;
+  moveSpire(rotor,start+0.6);
+  check(rotor.yaw !== spin && inside(rotor,p.x,p.z,0) && abs(p.y-rotor.y)<0.001);
+  check(abs(p.x-(rotor.x+sin(rotor.yaw)*local))<0.003);
+  check(!inside(rotor,rotor.x+cos(rotor.yaw)*1.1,rotor.z-sin(rotor.yaw)*1.1,0));
+}
+console.log("Needle Maze: main climb, both forks, height, wraiths, moving decks and rotating support passed");

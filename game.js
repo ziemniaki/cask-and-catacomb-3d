@@ -1484,12 +1484,16 @@ function measureLevel() {
     maxZ = -Infinity,
     maxY = 0;
   for (const q of landings) {
-    const half = q.w / 2 + (q.type === "move" ? 1.38 : 0);
-    minX = min(minX, q.x - half);
-    maxX = max(maxX, q.x + half);
-    minZ = min(minZ, q.z - q.d / 2);
-    maxZ = max(maxZ, q.z + q.d / 2);
-    maxY = max(maxY, q.y);
+    const span = q.spireMotion,
+      half = span?.spin ? hypot(q.w,q.d) / 2 : q.w / 2,
+      depth = span?.spin ? half : q.d / 2;
+    const x = span ? q.base : q.x, z = span ? q.baseZ : q.z, y = span ? q.baseY : q.y;
+    const ax = span?.x || (q.type === "move" ? 1.38 : 0), az = span?.z || 0;
+    minX = min(minX, x - half - ax);
+    maxX = max(maxX, x + half + ax);
+    minZ = min(minZ, z - depth - az);
+    maxZ = max(maxZ, z + depth + az);
+    maxY = max(maxY, y + (span?.y || 0));
   }
   return { minX, maxX, minZ, maxZ, maxY };
 }
@@ -1498,7 +1502,8 @@ function rimX(s) {
 }
 function nave() {
   // Continuous walls and pointed arcades disappear into the shaft.
-  const tall = extent.maxY > 6.5,
+  const naveEnd = needleMouth ? needleMouth.z + 3.1 : extent.minZ - 1.9;
+  const tall = !needleMouth && extent.maxY > 6.5,
     wallH = tall ? extent.maxY * 2 + 44 : 56,
     wallY = tall ? extent.maxY / 2 - 12 : -12,
     colH = tall ? extent.maxY * 2 + 22 : 33,
@@ -1507,6 +1512,7 @@ function nave() {
     for (let j = 0; j < Math.ceil((extent.maxZ - extent.minZ) / 8) + 2; j++) {
       let z = extent.maxZ - j * 8,
         x = rimX(s) + s * 2.6;
+      if (needleMouth && z < naveEnd) break;
       box(stat, 0x1d1d25, x + s * 1.1, wallY, z, 1.5, wallH, 8.05);
       let col = group(stat, x, 0, z + 4);
       for (let k = -1; k <= 1; k++)
@@ -1570,7 +1576,7 @@ function nave() {
       }
     }
   }
-  const far = extent.minZ - 1.9;
+  const far = naveEnd;
   for (let s of [-1, 1])
     for (let i = 0; extent.maxZ - i * 7 >= far; i++) {
       let z = extent.maxZ - i * 7;
@@ -1593,35 +1599,38 @@ function nave() {
             false,
           );
     }
-  box(
-    stat,
-    0x202028,
-    (extent.minX + extent.maxX) / 2,
-    wallY,
-    far - 1,
-    extent.maxX - extent.minX + 14,
-    wallH,
-    1.5,
-  );
-  arch(stat, 0, -3, far, 4.55, 9);
-  if (level === 1 || level === 6) altar(stat, 0, 7, far + 0.5, 8.45);
-  for (let s of [-1, 1]) {
-    arch(stat, s * 7.7, -5, far, 2.25, 10);
-    for (let i = 0; i < 5; i++)
-      box(
-        stat,
-        0x8c1d11,
-        s * 7.7 + i * 0.52 - 1,
-        1,
-        far,
-        0.29,
-        10 - abs(i - 2),
-        0.11,
-        false,
-      );
+  if (!needleMouth) {
+    box(
+      stat,
+      0x202028,
+      (extent.minX + extent.maxX) / 2,
+      wallY,
+      far - 1,
+      extent.maxX - extent.minX + 14,
+      wallH,
+      1.5,
+    );
+    arch(stat, 0, -3, far, 4.55, 9);
+    if (level === 1 || level === 6) altar(stat, 0, 7, far + 0.5, 8.45);
+    for (let s of [-1, 1]) {
+      arch(stat, s * 7.7, -5, far, 2.25, 10);
+      for (let i = 0; i < 5; i++)
+        box(
+          stat,
+          0x8c1d11,
+          s * 7.7 + i * 0.52 - 1,
+          1,
+          far,
+          0.29,
+          10 - abs(i - 2),
+          0.11,
+          false,
+        );
+    }
   }
   for (let q of platforms) {
     if (
+      q.spire ||
       q.type === "bridge" ||
       q.type === "move" ||
       q.type === "crypt" ||
@@ -2691,7 +2700,7 @@ function pickup(q, kind = "coin", dx = 0, dz = 0) {
         ).rotation.z = -s * 0.85;
     }
   }
-  const item = { a, q, kind, dx };
+  const item = { a, q, kind, dx, dz };
   loot.push(item);
   return item;
 }
@@ -3227,7 +3236,7 @@ function sweep(q) {
 }
 // Route over accessible cells. Breakable seals and jumps cost more than walking.
 function navDistance(a, q) {
-  return gapAt(a, q) + (q.ch === "=" || q.under ? abs((a.y ?? 0) - q.y) : 0);
+  return gapAt(a, q) + (q.ch === "=" || q.under || q.spire ? abs((a.y ?? 0) - q.y) : 0);
 }
 function pathTo(from, to) {
   const start = platforms.reduce((u, v) =>
@@ -3272,7 +3281,12 @@ function linkMap() {
   for (let a of platforms) {
     a.edges = [];
     for (let b of platforms) {
-      if (a === b || b.y - a.y > 2.65) continue;
+      if (a === b) continue;
+      if (a.spire || b.spire) {
+        if (a.links?.includes(b)) a.edges.push({to:b, cost:1 + 0.13 * hypot(a.base-b.base,a.z-b.z)});
+        continue;
+      }
+      if (b.y - a.y > 2.65) continue;
       let x = abs(a.base - b.base) - (a.w + b.w) / 2,
         z = abs(a.z - b.z) - (a.d + b.d) / 2;
       if ((x > -0.01 && z > -0.01) || max(x, z) > tile + 0.02) continue;
@@ -4647,7 +4661,7 @@ function cycleVents() {
 const cellarY = -3.44;
 function pitDepth(n) {
   const d = districts[n];
-  return d < 0 ? cellarY : n === 2 ? -10.6 : [-6.6, -7.4, -4.25, -12.4][d];
+  return d < 0 ? cellarY : n === 7 ? -18.5 : n === 2 ? -10.6 : [-6.6, -7.4, -4.25, -12.4][d];
 }
 let pitY = cellarY;
 const sinkNames = [
@@ -4679,8 +4693,10 @@ function depths() {
   // One batched mesh, no extra lamps or transparency passes.
   for (let x = Math.floor(extent.minX / 8) - 1; x <= Math.ceil(extent.maxX / 8) + 1; x++)
     for (let j = 0; j < Math.ceil((extent.maxZ - extent.minZ) / 8) + 4; j++) {
+      const z = extent.maxZ + 8 - j * 8;
+      if (needleMouth && z < needleMouth.z) continue; // Only the approach has a visible shaft bed.
       const a = new T.Mesh(poolPlane, mat);
-      a.position.set(x * 8, y, extent.maxZ + 8 - j * 8);
+      a.position.set(x * 8, y, z);
       a.scale.set(8, 1, 8);
       a.rotation.y = ((x + j) % 2) * pi;
       pool.add(a);
@@ -4781,8 +4797,9 @@ function scenery() {
   const quayStart = level === 2 ? platforms.find((q) => q.annex) : null;
   for (let s of [-1, 1])
     for (let j = 0; j < length / 8; j++) {
+      if (needleMouth && -5 - j * 8 < needleMouth.z + 4) break;
       if (
-        annexes[level] &&
+        !needleMouth && annexes[level] &&
         -5 - j * 8 < (quayStart
           ? quayStart.z + quayStart.d / 2
           : goal.z + goal.d / 2 + annexes[level].length * tile) + 3
@@ -5222,6 +5239,144 @@ function lanternSpillway(edge) {
   return edge;
 }
 
+const needleColumn = new T.CylinderGeometry(0.5, 0.34, 1, 6);
+const needleSteps = [
+  // x, crest height, distance beyond the last Shadow Steps bridge, cap width/depth
+  [0,0,2.7,7.8,5.4],
+  [-2.8,1.55,7.3,2.36,2.28], [0.85,3.98,10.6,2.03,1.96],
+  [4.0,6.52,13.8,1.84,1.82], [2.4,8.35,18.05,2.1,2.12,"slide"],
+  [-1.6,10.85,21.2,1.97,1.82], [-4.2,12.25,24.8,5.65,4.4],
+  [-1.1,14.55,29.3,1.94,1.78], [2.1,16.9,32.4,1.76,1.72],
+  [5.25,18.45,35.6,1.64,3.28,"turn"], [2.8,20.80,39.6,1.82,1.74],
+  [-0.65,22.95,42.5,1.65,1.70], [-4.35,24.1,45.9,5.5,4.5],
+  [-1.6,25.9,50.4,1.78,1.66], [1.9,27.7,53.35,2.08,1.96,"slide"],
+  [4.65,29.55,57.1,1.61,3.27,"turn"], [1.15,31.8,61.1,1.75,1.7],
+  [-1.7,34.3,64.7,1.69,1.62], [0,35.7,70.3,9.0,8.4],
+  // The left split skips the low shuttle at the cost of a long diagonal jump.
+  [-3.05,5.3,12.9,1.85,1.68], [-4.6,8.35,16.65,1.72,1.76],
+  // The right split is more exposed, with a wraith at the fork.
+  [7.6,20.3,39.1,1.85,1.74], [3.65,22.60,43.2,1.72,1.65],
+];
+const needleMotion = [];
+let needleMouth = null;
+const moveSample = {x:0,y:0,z:0,yaw:0};
+function spirePose(q, t, out) {
+  const d = q.spireMotion, w = t * d.rate + d.phase;
+  out.x = q.base + d.x * sin(w);
+  out.z = q.baseZ + d.z * sin(w);
+  out.y = q.baseY + d.y * sin(w + pi / 2);
+  out.yaw = d.spin ? w * d.spin : 0;
+  return out;
+}
+function moveSpire(q, t) {
+  const pose = spirePose(q, t, moveSample);
+  q.prevY = q.y;
+  if (floor === q) {
+    const rx = p.x - q.x, rz = p.z - q.z, turn = pose.yaw - q.yaw;
+    const c = cos(turn), s = sin(turn);
+    moveAlong("x", pose.x + rx * c + rz * s - p.x);
+    moveAlong("z", pose.z - rx * s + rz * c - p.z);
+    p.y += pose.y - q.y;
+  }
+  q.a.position.set(q.x = pose.x, q.y = pose.y, q.z = pose.z);
+  q.a.rotation.y = q.yaw = pose.yaw;
+  q.bottom = q.y - 0.55;
+}
+function needleDeck(x,y,z,w,d,kind,i) {
+  const a = group(kind ? world : stat,x,y,z);
+  const dock = [0,6,12,18].includes(i), spur = i > 18;
+  const q = {x,y,z,w,d,a, type:"needle", spire:true, needleIndex:i, base:x, baseY:y, baseZ:z,
+    bottom:y - (dock ? 1.65 : 0.87), yaw:0, prevY:y, links:[], annex:true};
+  platforms.push(q);
+  const rim = spur ? 0x749a99 : kind ? 0xcbb695 : 0xc3a475;
+  box(a, kind ? 0x455462 : paving[3], 0,-0.175,0,w,0.35,d);
+  box(a, 0x38313d, 0,-0.27,0,w * 0.91,0.26,d * 0.91);
+  for (const sign of [-1,1]) {
+    box(a,rim, sign * (w * 0.5 - 0.044),0.013,0,0.070,0.024,d-0.09,false);
+    box(a,rim,0,0.013,sign * (d * 0.5 - 0.044),w-0.09,0.024,0.070,false);
+  }
+  if (kind) {
+    const phase = i === 4 ? -0.85 : i === 14 ? 0.74 : i * 0.71;
+    q.spireMotion = kind === "slide"
+      ? {x:i === 4 ? 1.48 : 1.72, z:i === 4 ? 0.33 : 0.52, y:i === 4 ? 0.45 : 0.67, rate:1.04, phase, spin:0}
+      : {x:0.31, z:0.43, y:i === 9 ? 0.46 : 0.61, rate:1.12, phase, spin:i === 9 ? 0.54 : -0.69};
+    for (const sign of [-1,1]) {
+      box(a, brass,0,-0.43,sign * d * 0.36, w * 0.74,0.19,0.24);
+      mesh(a,gem, kind === "slide" ? 0xe7be86 : 0x9fc0c8,0,0.26,sign * d * 0.38,0.13,0.39,0.13,false);
+    }
+    batch(a);
+    needleMotion.push(q);
+    moveSpire(q, time);
+  } else {
+    const reach = 10.1 + y + (i % 3) * 1.68;
+    mesh(a, needleColumn, dock ? basalt : 0x252631, 0,-reach * 0.5 - 0.12,0,
+      w * (dock ? 0.41 : 0.8), reach, d * (dock ? 0.47 : 0.8));
+    mesh(a,needleColumn,0x514b59,0,-0.91,0,w*0.89,1.06,d*0.88);
+    for (const s of [-1,1]) {
+      const beam = box(a, 0x675a64, s * w * 0.24,-reach * 0.27,0.22 * d,0.085,reach * 0.48,0.068);
+      beam.rotation.z = s * -0.015;
+    }
+  }
+  if (!dock) pickup(q,spur ? "diamond" : "coin");
+  return q;
+}
+function needleMaze(edge) {
+  const approach = platforms.find(q => q.x === 0 && abs(q.z - edge - tile * 0.5) < 0.01);
+  const steps = needleSteps.map(([x,y,d,w,h,kind],i) => needleDeck(x,y,edge-d,w,h,kind,i));
+  needleMouth = steps[0];
+  approach.spireApproach = true;
+  approach.links = [needleMouth];
+  needleMouth.links.push(approach);
+  const pairs = [[2,19],[19,20],[20,5],[9,21],[21,22],[22,11]];
+  for (let i=0;i<18;i++) pairs.push([i,i+1]);
+  for (const [a,b] of pairs) {
+    steps[a].links.push(steps[b]);
+    steps[b].links.push(steps[a]);
+  }
+  for (const i of [0,6,12]) {
+    const q = steps[i];
+    q.save = true;
+    const text = [
+      "The Widow’s Needle Maze · Double-jump late. Brass rims mark solid tops.",
+      "First refuge · Wait for the shuttle. Aim for the centre of rotating caps.",
+      "Second refuge · The next shuttle rises as it crosses. Watch its return.",
+    ][i === 0 ? 0 : i === 6 ? 1 : 2];
+    place(q.x,q.y,q.z,2.0,text);
+    for (const s of [-1,1]) lamp(group(stat,0,q.y,0),q.x+s * q.w * 0.36,q.z + q.d * 0.31);
+    if (i) {
+      pickup(q,"heal", -q.w * 0.27, 0.93).reserveAtFull = true;
+      const e = haunt(q);
+      e.a.position.set(q.x + q.w * 0.26,q.y,q.z - q.d * 0.36);
+      e.spireGuard = q;
+      e.cd = 0.9;
+    }
+  }
+  {
+    const e = haunt(steps[21]);
+    e.spireGuard = e.q;
+    e.cd = 1.25;
+  }
+  const end = steps[18], warden = haunt(end,false,true);
+  warden.spireGuard = end;
+  warden.cd = 1.05;
+  arch(stat,0,end.y,end.z-3.85,2.35,4.5);
+  for (let i=0;i<4;i++) {
+    const z = edge - 12 - i * 15, y = 2 + i * 7.7;
+    const s = i % 2 ? -1 : 1;
+    // Broken instrument hoops and pinpricks far outside the playable route.
+    for (const j of [-1,1]) {
+      const x = s * (11.8 + j * 2.4);
+      const ring = mesh(stat,hoop, j > 0 ? 0x465468 : 0x5c5364,x,y,z,8.4,8.4,0.78);
+      ring.rotation.set(0.68 + j * 0.63,s * 0.67,j * 0.38 + i * 0.51);
+      mesh(stat,gem,0x8e969f,x + j * 3.2,y + 1.6,z + j * 2.9,0.13,0.24,0.14,false);
+    }
+    for (let j=0;j<8;j++)
+      mesh(stat,gem,j % 3 ? 0x7d8d9f : 0xaca181,
+        s * (8.5 + 6.8 * (0.5 + 0.5 * sin(i*19+j*9.7))),
+        y - 10 + 3.9 * sin(j*3.1),z + j * 1.21 - 5,0.09,0.13,0.09,false);
+  }
+  return end;
+}
 function buildDepth(n, duel) {
   let rows = plans[n];
   for (let i = 0; i < rows.length; i++)
@@ -5334,10 +5489,9 @@ function buildDepth(n, duel) {
       if (ch === "." && rand() < 0.09) pickup(q, "coin");
       if (ch === "m") pickup(q, "coin");
     }
-  let edge = gauntlet(
-    n,
-    furnace(n, annex(n, brokenCrossing(n, -4 - rows.length * tile))),
-  );
+  const crossing = brokenCrossing(n, -4 - rows.length * tile);
+  if (n === 7) return needleMaze(crossing);
+  let edge = gauntlet(n, furnace(n, annex(n, crossing)));
   if (n === 2) edge = lanternSpillway(edge);
   const d =
     n === 4
@@ -5362,7 +5516,7 @@ function buildDepth(n, duel) {
 // Sweep one component at a time. Never eject toward the interior seam
 // between adjacent blocks. Lifts use the same sweep as a dash.
 function blocksBody(q, y) {
-  return q.y > y + 0.06 && (q.bottom == null || q.bottom < y + 2.25);
+  return !q.spireMotion && q.y > y + 0.06 && (q.bottom == null || q.bottom < y + 2.25);
 }
 function solids(visit) {
   for (const w of fixtures) if (p.y < w.top - 0.06) visit(w, 0.19);
@@ -5449,7 +5603,7 @@ function markWarden(e) {
   seal.userData.baseHeight = height;
   // Ordinary wardens keep their locator. Boss arenas already have a HUD;
   // no bright gold floor ring to confuse with the attack footprint.
-  if (!e.boss) {
+  if (!e.boss && !(level === 7 && e.beast === "ash")) {
     const circle = mesh(e.a, hoop, 0xffbc45, 0, 0.063, 0,
       e.beast ? 2.45 : 1.75, e.beast ? 2.45 : 1.75, 0.71, false);
     circle.rotation.x = pi / 2;
@@ -5488,7 +5642,7 @@ function showWarden() {
       : e.boss
         ? fights[e.boss - 1]
         : e.beast
-      ? "Minotaur"
+      ? e.beast === "ash" ? "Ash Wraith" : "Minotaur"
       : e.slime
         ? "Plague Warden"
         : e.kind === "s"
@@ -5974,6 +6128,7 @@ function lightField(root) {
 let labHall = false, labSession = null, labGates = [];
 const cooperLatch = {x: 19.65, y: -1.38, z: 1.78};
 const labBoss = (n) => n === 3 || n === 4 || n === 6 || n === 9;
+const labShortcut = (n) => n === 7 || labBoss(n);
 function labLabel(n) {
   return n === 13 ? "13 · The Tavern (finale)" : n + " · " + names[n];
 }
@@ -6017,9 +6172,9 @@ function buildLab() {
     a.rotation.y = -side * pi / 2;
     arch(a, 0, 0.01, 0, 0.64, 1.58);
     box(a, ink, 0, 0.98, 0.08, 1.30, 1.86, 0.14);
-    box(a, labBoss(n) ? 0x884a33 : 0x405e56, 0, 1.06, 0.16, 0.77, 1.54, 0.035, false);
+    box(a, labShortcut(n) ? 0x884a33 : 0x405e56, 0, 1.06, 0.16, 0.77, 1.54, 0.035, false);
     for (const k of [-1,1])
-      mesh(a, gem, labBoss(n) ? 0xcd8050 : 0x8db7a1, k * 0.16, 1.08, 0.19,
+      mesh(a, gem, labShortcut(n) ? 0xcd8050 : 0x8db7a1, k * 0.16, 1.08, 0.19,
         0.14, 0.89 - 0.07 * k, 0.04, false);
     labNumber(a,n);
     // Flat engraved step, not a blocking or damaging portal.
@@ -6088,7 +6243,7 @@ function useCooperDoor() {
 }
 function launchLab(n, boss = false) {
   if (!labSession || !Number.isInteger(n) || n < 1 || n > 13 ||
-      (boss && !labBoss(n))) return false;
+      (boss && !labShortcut(n))) return false;
   labSession.n = n;
   labSession.boss = boss;
   // Match the guaranteed story upgrades upon first reaching each floor.
@@ -6098,7 +6253,7 @@ function launchLab(n, boss = false) {
   splitText = "";
   load(n);
   if (boss) {
-    checkpoint = goal;
+    checkpoint = n === 7 ? needleMouth : goal;
     respawn();
   }
   clockAt = performance.now();
@@ -6137,6 +6292,8 @@ function finishLabMenu() {
 }
 function load(n, lobby = false) {
   finishPhrase();
+  needleMouth = null;
+  needleMotion.length = 0;
   labHall = lobby;
   labGates = [];
   lantern = rekindled = false;
@@ -6270,7 +6427,7 @@ function load(n, lobby = false) {
       relicPart(relic, gem, "nick", 0, 0.08, 0.31, 0.12, 0.86, 0.21);
     }
     for (let s of [-1, 1]) {
-      lamp(stat, s * (end.w / 2 - 0.6), end.z + end.d / 2 - 0.7);
+      lamp(end.spire ? group(stat,0,end.y,0) : stat, s * (end.w / 2 - 0.6), end.z + end.d / 2 - 0.7);
       if (duel)
         for (let i = 0; i < 3; i++) {
           let x = s * (end.w / 2 + 0.24),
@@ -6465,7 +6622,7 @@ function track(dt) {
   v.z = clamp(smooth(v.z, p.z, 20), p.z - 0.68, p.z + 0.68);
   v.lead = smooth(v.lead, side * (portrait ? 1.18 : 1.75), 5.4);
   const runway = floor?.vaultRun;
-  v.ahead = smooth(v.ahead, north * (north < 0 ? 3.9 : runway ? 2.85 : 1.42), 6.4);
+  v.ahead = smooth(v.ahead, north * (north < 0 ? 3.9 : runway ? 2.85 : floor?.spire ? 1.82 : 1.42), 6.4);
   if (floor) v.ground = floor.y;
   const plane = clamp(v.ground, p.y - 1.42, p.y + 1.15);
   camY = clamp(smooth(camY, max(-2, plane), 6.2), p.y - 2.22, p.y + 2.06);
@@ -6512,7 +6669,7 @@ function follow() {
   const sink = clamp((-1.65 - p.y) / 1.85, 0, 1);
   camera.position.set(
     x,
-    camY + d * (0.72 + sink * 0.21),
+    camY + d * (0.72 + sink * 0.21 + (needleMouth && p.z < needleMouth.z ? 0.095 : 0)),
     z + d * (0.68 - sink * 0.43),
   );
   camera.lookAt(
@@ -7196,7 +7353,7 @@ function illumination(n) {
     }
   }
   // The city's seal marks the route of the procession.
-  if (accounts[n])
+  if (accounts[n] && !needleMouth)
     for (let q of platforms) {
       if (q.annex && q.save)
         box(
@@ -7212,7 +7369,7 @@ function illumination(n) {
     }
 
   const room = platforms.filter((q) => q.annex);
-  if (room.length) {
+  if (room.length && !needleMouth) {
     // A vista on the side of the stair the player faces on approach.
     for (let s of [-1, 1]) {
       const z = room[Math.floor(room.length * (s < 0 ? 0.36 : 0.68))].z;
@@ -9210,7 +9367,12 @@ function hurt(d) {
   } else strikeSound("gasp", 1 + 0.063 * sin(time * 13), 0.55, 0.016);
 }
 function inside(q, x, z, r = 0.14) {
-  return abs(x - q.x) < q.w / 2 + r && abs(z - q.z) < q.d / 2 + r;
+  const dx = x - q.x, dz = z - q.z;
+  if (q.spireMotion?.spin) {
+    const c = cos(q.yaw), s = sin(q.yaw);
+    return abs(dx * c - dz * s) < q.w / 2 + r && abs(dx * s + dz * c) < q.d / 2 + r;
+  }
+  return abs(dx) < q.w / 2 + r && abs(dz) < q.d / 2 + r;
 }
 function gap(a) {
   return hypot(p.x - a.x, p.z - a.z);
@@ -9357,12 +9519,20 @@ function wraithStep(e, dt, b, d) {
     }
     return;
   }
+  const anchor = e.spireGuard;
+  if (anchor && (gap(anchor) > 10 || abs(p.y - anchor.y) > 5.2)) {
+    b.x += (anchor.x - b.x) * min(1, dt * 2.5);
+    b.z += (anchor.z - b.z) * min(1, dt * 2.5);
+    b.y += (anchor.y - b.y) * min(1, dt * 2.5);
+    return;
+  }
+  const groundedTarget = !anchor || (floor && !floor.spireMotion);
   if (d > 14 || p.y < -1.96) return;
   const x = (p.x - b.x) / (d || 1),
     z = (p.z - b.z) / (d || 1);
   e.a.rotation.y = Math.atan2(x, z);
   if (e.state === "withdraw" && e.timer <= 0) shift(e, "hunt", 0);
-  if (e.state === "hunt" && e.cd <= 0 && d > 3 && d < 10 && clearRay(b, p)) {
+  if (groundedTarget && e.state === "hunt" && e.cd <= 0 && d > 3 && d < 10 && clearRay(b, p)) {
     e.cd = 2.2;
     for (const side of [sin(e.phase) > 0 ? 1 : -1, sin(e.phase) > 0 ? -1 : 1]) {
       const dest = new T.Vector3(
@@ -9394,7 +9564,7 @@ function wraithStep(e, dt, b, d) {
     }
   }
   if (!clearRay(b, p)) return;
-  if (e.state === "hunt" && d < 1.41 && abs(b.y - p.y) < 1.12) {
+  if (groundedTarget && e.state === "hunt" && d < 1.41 && abs(b.y - p.y) < 1.12) {
     ring(b, 0xc0ebe1, 1.62);
     shift(e, "rake", 0.31);
     return;
@@ -9750,6 +9920,7 @@ function step(dt) {
   dashWindow = dash > 0 ? max(dashWindow, 0.45) : max(0, dashWindow - dt);
   grace -= dt;
   buffer -= dt;
+  for (const q of needleMotion) moveSpire(q, time);
   for (let q of platforms)
     if (q.type === "move") {
       let x = q.base + sin(time * 1.48 + (q.drift || 0)) * 1.38;
@@ -9885,7 +10056,7 @@ function step(dt) {
   for (let q of landings)
     if (
       inside(q, p.x, p.z, 0.109) &&
-      old >= q.y - 0.002 &&
+      old >= (q.spireMotion ? min(q.prevY, q.y) : q.y) - 0.002 &&
       (!floor || q.y > floor.y)
     ) {
       if (vy <= 0 && p.y <= q.y) {
@@ -9974,6 +10145,7 @@ function step(dt) {
   for (let l of loot.slice()) {
     let b = l.a.position;
     b.x = l.q.x + l.dx;
+    if (l.q.spireMotion) b.z = l.q.z + l.dz;
     b.y = l.q.y + (l.lift || 0) + 0.92 + 0.14 * sin(time * 4 + b.z);
     l.a.rotation.y = time * 2.6;
     if (
@@ -10299,7 +10471,7 @@ function action(k) {
   if (k === "heavy" && useCooperDoor()) return true;
   if (labHall && (k === "heavy" || k === "hit")) {
     const gate = nearLabGate();
-    if (gate && (k === "heavy" || labBoss(gate.n))) launchLab(gate.n, k === "hit");
+    if (gate && (k === "heavy" || labShortcut(gate.n))) launchLab(gate.n, k === "hit");
     return true;
   }
   if (k === "heavy") heavyQueue = 0.28;
@@ -10432,7 +10604,7 @@ function display() {
   originLight.value.copy(p);
   originLight.value.y += 0.9;
   scene.fog.density =
-    level === 0 || level === 13 ? 0.062 : level === 2 ? 0.086 : 0.098;
+    level === 0 || level === 13 ? 0.062 : level === 2 ? 0.086 : needleMouth && p.z < needleMouth.z + 3 ? 0.076 : 0.098;
   for (const animate of motion) animate(time);
   $("memory").hidden = mode !== "play" || whisper <= 0 || !!floor?.bell;
   if (mode === "menu") {
@@ -10528,6 +10700,9 @@ function display() {
       hint = streak + " hits" + (rush > 0 ? "  •  Blood rush" : "");
     if (riposte > 0) hint = "Riposte  •  Slash";
     if (floor?.runway) hint = floor.runway + " • Keep running";
+    else if (floor?.spireMotion?.spin) hint = "Turning cap • Jump from the centre";
+    else if (floor?.spireMotion) hint = "Shuttle • Jump on the near pass";
+    else if (floor?.spire) hint = "Widow’s Needle Maze • Double-jump late";
     else if (floor?.annex) hint = accounts[level][0];
     else if (floor?.crossing || floor?.bank)
       hint = "Follow the coins • Double jump";
@@ -10564,7 +10739,8 @@ function display() {
     }
     if (labHall) {
       const gate = nearLabGate();
-      hint = gate ? labLabel(gate.n) + (labBoss(gate.n) ? " · Heavy: start / Slash: boss" : " · Heavy to enter")
+      hint = gate ? labLabel(gate.n) + (gate.n === 7 ? " · Heavy: start / Slash: maze" :
+        labBoss(gate.n) ? " · Heavy: start / Slash: boss" : " · Heavy to enter")
         : "The Index · Approach a numbered portal";
     }
     if (sinking) hint = sinkNames[pitKind];
@@ -10614,7 +10790,8 @@ function display() {
     q.a.visible = p.y > q.y - 2.28 || q.z < p.z - 5.3;
   }
   // Keep the simulation running beyond the fog, skip rendering distant actors.
-  const sight = level === 0 || level === 13 ? 36 : 32;
+  const sight = needleMouth ? 36 : level === 0 || level === 13 ? 36 : 32;
+  for (const q of needleMotion) q.a.visible = rangeXZ(q) < sight;
   for (const q of platforms)
     if (q.type === "bridge")
       q.a.visible =
