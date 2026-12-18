@@ -15,6 +15,13 @@ A single-player, third-person platform adventure. Start at the Tavern, greet Fri
 
 Use your shadow to judge landings. Red floors mark incoming attacks. Jump clear or dash through them, then close in during recovery for 1.5× damage. Walk onto each blue relic to unlock the portal. A fall into a dungeon pit costs 2 HP. Landing on a lower deck is free. Side passages hold optional 500-gold diamonds. The best successful haul stays in this browser.
 
+## Choose a mode in the Tavern
+
+- **Speedrun:** Take the main crypt gate for the full timed campaign. The clock starts when you enter Level 1. Your best time and haul are kept in this browser.
+- **Casual:** Follow the lit right-hand stairs to the big cask. Press **Heavy** on mobile (or **L** on keyboard) to enter the Level Gallery and replay a level untimed. Each level unlocks when you first reach it in Speedrun. Casual sessions do not affect unlocks, Speedrun records, or your Tavern inventory.
+
+At an unlocked portal, use **Heavy** to start the level. Some portals also offer **Slash** to jump directly to a boss or a platforming section. Pause to return to the Level Gallery or the Tavern.
+
 ## A room for the living
 
 The cat was lured below with a promise of wine and bricked in alive. The Faceless heard the scratching, broke the wall, and gave the survivor a place by the fire. What the cat does with the blade is their own choice. The setup takes its cue from Edgar Allan Poe’s *The Cask of Amontillado*. The rest is in small scraps of conversation off the Tavern’s main floor.
@@ -103,7 +110,7 @@ The Iron Sword cuts twice for 3 damage, then brings down a 6-damage overhead str
 | --- | --- | --- | --- |
 | Skeleton archer | 7 | 12 | Step off its sight line or start a swing within 115 ms before contact to deflect the shot and recover your dash. |
 | Reaper | 8 | 17 | Sidestep the approach, then jump the wide slash or interrupt it. |
-| Shield bearer | 13 | 24 | Frontal light hits deal 1 damage. Flank, break guard with Heavy or dash past the thrust and strike during recovery. |
+| Shield bearer | 13 | 24 | Front hits do no damage. Dash past the shield and strike from behind. |
 | Zombie | 9 | 10 | Step aside during the wind-up. A heavy attack can interrupt its lunge. |
 | Sludge | 8 | 11 | Leave the pool and finish the two smaller blobs. Jump or dash to avoid the poison. |
 | Tick-Drone | 6 | 32 | It rises and clicks before a straight dive. Sidestep after the click. |
@@ -147,7 +154,7 @@ Based on [Cask & Catacomb](https://github.com/ziemniaki/cask-and-catacomb/tree/5
 | −3 | Dame Vesper | Spur, +8% speed and −15% dash cooldown |
 | −4 | The Gullet Abbess | 300 gold and a strongbox |
 | −6 | Ash the Unbound | Sash, +12% dash speed |
-| −9 | Sister Meridian | Lens, +4% speed and −12% attack cooldown |
+| −9 | The Brine Maul | Brine Lens, +4% speed and −12% attack cooldown |
 
 The Gullet Abbess alternates pulses at her feet and at your last position. Jump the expanding ring and attack while her ribs fold in. She borrows Ash’s duel score and guards the exit independently of the relics.
 
@@ -159,7 +166,7 @@ The original optional tower becomes three compulsory encounters. Each relic also
 
 In the Ossuary, organ and voices hold a dissonance over a slow procession. The Smuggler’s Vault rocks in compound time. The Shadow Steps leave entire bars without a drum. The Astral Engine cycles five bass pitches against seven upper steps. A descending bass under the Reliquary returns with different upper voices. Later the opening lament surfaces in the sprint home.
 
-Each movement has a harmonic ground, rhythmic grid, opening statement, answer, development and cadence. The form controls instrumental entries, breaks and returns. The sequencer can invert the melody, displace the answering line or ornament it. A scraped gong signals nearby major threats. Sprinting adds subdivisions and a hit streak brings in distorted strings. Vesper has a triple bell figure, Ash a broken five-beat cycle and Meridian a descending diminished chord against the rising line. Below 42% boss health the music accelerates by 22 BPM and the kick breaks into rapid triplets.
+Each movement has a harmonic ground, rhythmic grid, opening statement, answer, development and cadence. The form controls instrumental entries, breaks and returns. The sequencer can invert the melody, displace the answering line or ornament it. A scraped gong signals nearby major threats. Sprinting adds subdivisions and a hit streak brings in distorted strings. Vesper has a triple bell figure, Ash a broken five-beat cycle and the Drowned Docks use an acoustic flute and harpsichord consort. Below 42% boss health the music accelerates by 22 BPM and the kick breaks into rapid triplets.
 
 Web Audio decodes a 673 kB local bank and sends selected voices through a shared 1.83-second stereo impulse response. The scheduler looks ahead 119 ms and limits overlapping voices to 36. A sparse synthesized pedal covers decoding failures. Combat effects run on a separate dry path.
 

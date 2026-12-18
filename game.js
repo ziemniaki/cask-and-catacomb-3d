@@ -8734,8 +8734,31 @@ function lightField(root) {
   });
 }
 
-// A separate scene behind a normally inert piece of Tavern scenery.
-let labHall = false, labSession = null, labGates = [];
+// Casual replays don’t mutate the live Speedrun’s inventory or records.
+let labHall = false, labSession = null, labGates = [], furthestReached=0;
+const reachedKey="cask-catacomb-3d-reached-v1";
+function loadReached() {
+  let valid=0;
+  try {
+    const saved=Number(localStorage.getItem(reachedKey));
+    if(Number.isInteger(saved) && saved>=0 && saved<=13)valid=saved;
+  } catch {}
+  try {
+    // A recorded final split proves a completed run from before Casual existed.
+    const old=JSON.parse(localStorage.getItem("astral-clock-v10"));
+    if(old?.best>0 && old.recordSplits?.[13]>0)return 13;
+  } catch {}
+  return valid;
+}
+
+function rememberReached(n) {
+  if(labSession || !Number.isInteger(n) || n<=furthestReached || n>13)return false;
+  furthestReached=n;
+  try { localStorage.setItem(reachedKey,String(n)); } catch {}
+  return true;
+}
+const casualAvailable=n=>Number.isInteger(n) && n>=1 && n<=furthestReached;
+furthestReached=loadReached();
 const cooperLatch = {x: 19.65, y: -1.38, z: 1.78};
 const labBoss = (n) => n === 3 || n === 4 || n === 6 || n === 9;
 const labShortcut = (n) => n === 7 || labBoss(n);
@@ -8761,8 +8784,8 @@ function labNumber(parent, n) {
 function buildLab() {
   const passage = platform(0, 0, 8.8, 3.8, 7.4, "wood");
   const gallery = platform(0, 0, -7.45, 14.2, 25.1);
-  passage.hubRoom = "The Unlisted Door";
-  gallery.hubRoom = "The Index";
+  passage.hubRoom = "Cooper’s Passage";
+  gallery.hubRoom = "Level Gallery";
   for (const side of [-1,1]) {
     const x = side * 1.92;
     box(stat, 0x343032, x, 1.78, 8.8, 0.30, 3.56, 7.39);
@@ -8782,14 +8805,23 @@ function buildLab() {
     a.rotation.y = -side * pi / 2;
     arch(a, 0, 0.01, 0, 0.64, 1.58);
     box(a, ink, 0, 0.98, 0.08, 1.30, 1.86, 0.14);
-    box(a, labShortcut(n) ? 0x884a33 : 0x405e56, 0, 1.06, 0.16, 0.77, 1.54, 0.035, false);
-    for (const k of [-1,1])
-      mesh(a, gem, labShortcut(n) ? 0xcd8050 : 0x8db7a1, k * 0.16, 1.08, 0.19,
-        0.14, 0.89 - 0.07 * k, 0.04, false);
+    const available=casualAvailable(n);
+    box(a, available ? (labShortcut(n) ? 0x884a33 : 0x405e56) : 0x242227,
+      0, 1.06, 0.16, 0.77, 1.54, 0.035, false);
+    if(available){
+      for(const k of [-1,1])mesh(a,gem,labShortcut(n)?0xcd8050:0x8db7a1,k*.16,1.08,.19,
+        .14,.89-.07*k,.04,false);
+    } else {
+      for(const k of [-1,1])
+        box(a,0x514c4c,k*.31,1.10,.207,.082,1.48,.083);
+      box(a,0x514c4c,0,1.10,.228,.77,.13,.065);
+      mesh(a,hoop,0x927057,0,1.19,.281,.26,.30,.15,false);
+      box(a,0x735748,0,1.03,.282,.31,.25,.105);
+    }
     labNumber(a,n);
     // Flat engraved step, not a blocking or damaging portal.
-    box(a, brass, 0, 0.024, 0.68, 1.14, 0.041, 0.56);
-    labGates.push({n, x:side * 5.74, y:0, z});
+    box(a,available?brass:0x514c4c,0,.024,.68,1.14,.041,.56);
+    labGates.push({n,available,x:side*5.74,y:0,z});
     if (row % 2 === 0) lightPool(side * 5.43, 1.55, z + 1.48, 0xcb9266, 7, 5.15);
   }
   goal = gallery;
@@ -8822,6 +8854,7 @@ function labResetInput() {
 function labButtons() {
   $("labBack").hidden = !labSession || labHall;
   $("labLeave").hidden = !labSession;
+  $("casualExit").hidden = !labHall;
 }
 function openLab() {
   labSession.n = 0;
@@ -8834,9 +8867,12 @@ function openLab() {
   labResetInput();
   labButtons();
 }
+function atCasualCask() {
+  return !labSession && level===0 && floor?.hubRoom==="Cooper’s Wake" &&
+    abs(cooperLatch.y-p.y)<.22 && gap(cooperLatch)<1.17;
+}
 function useCooperDoor() {
-  if (labSession || level !== 0 || floor?.hubRoom !== "Cooper’s Wake" ||
-      abs(cooperLatch.y - p.y) > 0.16 || gap(cooperLatch) > 0.57) return false;
+  if(!atCasualCask())return false;
   labSession = {
     n: 0, boss: false,
     kit: {hp:health,relic:relics,cash:goldCount,tabsHeld:tabs,pets:pet,
@@ -8848,12 +8884,11 @@ function useCooperDoor() {
   };
   openLab();
   strikeSound("iron", 0.57, 0.27);
-  say("The bolt slides. The passage leads to the Index.");
+  say(furthestReached ? "Casual • Revisit levels you’ve reached" : "Casual • Reach level 1 in Speedrun to unlock it");
   return true;
 }
 function launchLab(n, boss = false) {
-  if (!labSession || !Number.isInteger(n) || n < 1 || n > 13 ||
-      (boss && !labShortcut(n))) return false;
+  if (!labSession || !casualAvailable(n) || (boss && !labShortcut(n))) return false;
   labSession.n = n;
   labSession.boss = boss;
   // Match the guaranteed story upgrades upon first reaching each floor.
@@ -9000,6 +9035,7 @@ function load(n, lobby = false) {
     // threshold instead of stacking it on top of the hall's timber.
     platform(0, 0, -7.5, 3, 1, "wood");
     portal(platform(0, 0, -11, 8, 6));
+    place(0,0,-8.51,1.36,"Speedrun · Cross the gate to start the clock.");
   } else {
     const end = n === 9 ? buildHarbor(start) : buildDepth(n, duel);
     if (n === 4) pickup(end, "heal", 0, 8.2).reserveAtFull = true;
@@ -9132,7 +9168,7 @@ function load(n, lobby = false) {
   levelBanner = 2.35;
   lastMobileHint = "";
   mobileHintAge = 0;
-  $("place").innerHTML = labHall ? "<small>PLAYTEST</small>The Index" :
+  $("place").innerHTML = labHall ? "<small>CASUAL</small>Level Gallery" :
     "<small>" +
     (n === 0
       ? "SAFE HUB"
@@ -10278,6 +10314,71 @@ function tavernThreshold() {
   mesh(stat, gem, glass, 0, 5.9, -12.68, .69, 1.28, .13);
 }
 
+// The cooper's little guild stamp repeats on the hall pier and the arch.
+// Copper and end grain are shared with the rest of the tavern.
+function cooperCrest(parent,x,y,z,w=1) {
+  const panel=group(parent,x,y,z);
+  panel.scale.setScalar(w);
+  relicPart(panel,cube,"oak",0,0,0,.98,1.22,.11);
+  for (const s of [-1,1]) {
+    box(panel,0x514139,s*.467,0,.020,.071,1.20,.12);
+    box(panel,0x7d604e,0,s*.543,.037,.97,.075,.09);
+  }
+  // An embossed cask, not a portal glyph or a floating objective marker.
+  const body=relicPart(panel,tube,"oak",0,-.018,.115,.60,.622,.207);
+  body.rotation.z=.12;
+  for (const s of [-1,1]) {
+    const hoop=cyl(panel,brass,s*.023,s*.184,.143,.657,.055,.254);
+    hoop.rotation.z=.12;
+    box(panel,0x8e6d52,s*.131,s*.016,.230,.025,.354,.023).rotation.z=.12;
+  }
+  mesh(panel,gem,0x9f7756,0,-.033,.248,.082,.084,.033);
+  return panel;
+}
+function cooperApproach(mouth,nook) {
+  const path=[
+    [2.17,.54,1.015],[4.44,1.37,.82],[5.29,2.52,.77],[6.97,2.51,.76],
+    [8.61,2.46,.78],[10.22,1.94,.76],[11.34,1.78,.76],
+  ];
+  for (const [i,[x,z,size]] of path.entries()) {
+    // All route marks sit a hair above their own boards and never bridge
+    // a stair seam; the direction reads underfoot instead of as HUD text.
+    const inset=group(stat,x,.023,z);
+    const [nx,nz]=path[i+1]??[13.15,1.78];
+    inset.rotation.y=-Math.atan2(nz-z,nx-x);
+    box(inset,0x392c25,0,-.006,0,.99*size,.019,.78*size);
+    for(const s of [-1,1]){
+      const arm=box(inset,0x9e7858,-.028*size,.01,s*.158*size,.442*size,.016,.051*size);
+      arm.rotation.y=s*.78;
+      box(inset,0x654b3e,-.325*size,.012,s*.236*size,.114*size,.015,.082*size);
+    }
+    mesh(inset,gem,0xa5825f,.162*size,.015,0,.153*size,.034,.141*size);
+  }
+  const pier=group(stat,9.40,1.34,3.69);
+  pier.rotation.y=-1.59;
+  box(pier,oak,0,.34,-.065,.169,.68,.179);
+  box(pier,0x6a5347,0,.70,-.064,1.07,.124,.171);
+  cooperCrest(pier,0,.78,.014,.88);
+  cooperCrest(mouth,0,3.26,.347,.77);
+  // Slender outer jambs and bracketed lanterns, outside the existing
+  // stair width. Same clear opening and exact latch position as before.
+  for(const s of [-1,1]) {
+    box(mouth,oak,s*1.76,1.134,.292,.289,2.25,.25);
+    for(const y of [.35,1.81,2.28])
+      box(mouth,0x744d36,s*1.76,y,.421,.317,.113,.091);
+    const lampSocket=group(mouth,s*1.86,1.78,.46);
+    box(lampSocket,0x383036,0,-.010,-.041,.16,.34,.15);
+    box(lampSocket,0x795133,0,.028,.137,.11,.08,.28);
+    cyl(lampSocket,0x51423a,0,.081,.235,.181,.074);
+    cyl(lampSocket,0x51423a,0,.468,.235,.187,.072);
+    for(const t of [-1,1])box(lampSocket,0x45403b,t*.076,.263,.235,.024,.369,.025);
+    mesh(lampSocket,gem,0xffa050,0,.259,.234,.106,.27,.112,false);
+    tip(lampSocket,0x8e674b,0,.535,.235,.201,.105,.211);
+  }
+  for(const s of [-1,1])
+    box(stat,0x8b684e,nook.x-.56,nook.y+.018,nook.z+s*.50,1.34,.022,.062);
+}
+
 function tavernWings(home) {
   const loft = platform(-10.2, 2.7, -10.6, 4.2, 4.8, "wood");
   loft.hubRoom = "Ledger Loft";
@@ -10317,6 +10418,7 @@ function tavernWings(home) {
   nook.hubRoom = "Cooper’s Wake";
   const mouth = arch(stat, 11.88, 0, 1.78, 1.73, 2.45);
   mouth.rotation.y = -pi / 2;
+  if (!home) cooperApproach(mouth,nook);
   for (const side of [-1, 1]) {
     const z = nook.z + side * 2.77;
     box(stat, 0x343032, nook.x, nook.y + 0.54, z, 5.34, 1.08, 0.25);
@@ -10336,16 +10438,20 @@ function tavernWings(home) {
   mesh(barrel, hoop, brass, 0, 0, 0.47, 3.42, 3.42, 1.15);
   mesh(barrel, hoop, ink, 0, 0, 0.51, 2.94, 2.94, 0.85);
   cyl(barrel, timber, 0, 0, -0.58, 2.76, 0.12).rotation.x = pi / 2;
-  box(barrel, gold, .57, -.31, .29, .41, .105, .13);
+  box(barrel, brass, .57, -.31, .29, .41, .105, .13);
+  if (!home) {
+    box(barrel, 0x856451, .57,-.31,.376,.43,.117,.076);
+    for (const i of [-1,1])ball(barrel,0xb49269,.57+i*.159,-.31,.418,.061,.061,.046);
+  }
   prop("chair", 18.1, nook.y, 3.61, 0.82, -pi / 2);
   prop("keg_decorated", 19.25, nook.y, -0.24, 0.62, -0.26);
   candles(18.71, nook.y, -0.55, 0.95);
   candles(20.37, nook.y, 3.9, 0.7);
   lightPool(18.97, nook.y + 1.1, 2.58, 0xe9a062, 13, 6);
-  lightPool(12.54, 1.32, 1.78, 0xb9a997, 8, 4.6);
+  lightPool(12.54, 1.32, 1.78, home ? 0xb9a997 : 0xe4a772, home ? 8 : 10.1, 4.6);
   keepClear(20.75, nook.z, .92, 3.2, nook.y + 3.35);
-  place(18.65, nook.y, nook.z, 1.65,
-    "The Cooper’s Wake · Every cask has a latch on the outside. This one has a bolt on the inside.");
+  if(!home)place(18.65,nook.y,nook.z,1.65,
+    "Casual · The cask leads to untimed replays of levels you’ve reached.");
 }
 
 function taproom(home) {
@@ -13063,7 +13169,7 @@ function step(dt) {
     if (labSession) {
       const cleared = level;
       openLab();
-      say(labLabel(cleared) + " cleared · Back at the Index");
+      say(labLabel(cleared) + " cleared · Back in the Level Gallery");
       return;
     }
     tone(146, 36, 1.43, "triangle", 0.19);
@@ -13075,13 +13181,16 @@ function step(dt) {
     } else {
       let old = level;
       if (old) split(old);
-      load(level + 1);
+      const entered=level+1;
+      load(entered);
+      const unlocked=rememberReached(entered);
       if (!old) {
         run = 0;
         time = 0;
         next = 0;
         beat = 0;
         clockAt = performance.now();
+        if(unlocked)say("Level 1 unlocked in Casual");
       } else say(splitText);
     }
     return;
@@ -13133,7 +13242,7 @@ $("guide").innerHTML = touch
 function menu(state) {
   finishPhrase();
   stopHarborSurf();
-  if (level && mode === "play") syncClock();
+  if (level && mode === "play" && !labSession) syncClock();
   mode = state;
   $("retry").hidden = state !== "pause";
   $("recover").hidden = state !== "pause" || !!sinking;
@@ -13157,7 +13266,9 @@ function menu(state) {
     pause = state === "pause";
   $("title").innerHTML =
     "<span>" + (won ? "Home!" : pause ? "Paused" : "Fallen") + "</span>";
-  $("sub").textContent = labHall ? "The Index · Playtest" : labSession ? labLabel(level) + " · Playtest" : names[level];
+  $("sub").textContent = labHall ? "Casual · Level Gallery" :
+    labSession ? "Casual · "+labLabel(level) : "Speedrun · "+names[level];
+  $("modeHelp").hidden=!(pause && !level && !labSession);
   let record = 0;
   try {
     record = Number(localStorage.getItem("astral-best-v9")) || 0;
@@ -13182,7 +13293,11 @@ function menu(state) {
     clock(run) +
     (best ? "<br>Fastest • " + clock(best) : "") +
     (record ? "<br>Best return  •  " + record + " gold" : "");
-  $("go").textContent = pause ? "Resume" : labSession ? "Retry playtest" : "New adventure";
+  if(labSession)$("story").textContent=labHall
+    ? (furthestReached?"Choose a portal for a level you’ve reached.":"Reach level 1 in Speedrun to unlock its portal.")
+    : pause ? "Untimed replay. Speedrun records and unlocks are unchanged."
+      : deathLine || "Retry this level, or choose another in the Level Gallery.";
+  $("go").textContent = pause ? "Resume" : labSession ? "Retry level" : "New Speedrun";
 }
 function openAudio() {
   if (!audio && window.AudioContext) {
@@ -13236,6 +13351,7 @@ $("labBack").onclick = () => {
   finishLabMenu();
 };
 $("labLeave").onclick = leaveLab;
+$("casualExit").onclick = leaveLab;
 $("recover").onclick = () => {
   if (mode !== "pause" || sinking) return;
   respawn();
@@ -13273,7 +13389,8 @@ function action(k) {
   if (k === "heavy" && useCooperDoor()) return true;
   if (labHall && (k === "heavy" || k === "hit")) {
     const gate = nearLabGate();
-    if (gate && (k === "heavy" || labShortcut(gate.n))) launchLab(gate.n, k === "hit");
+    if(gate && !casualAvailable(gate.n))say("Locked • First reach level "+gate.n+" in Speedrun");
+    else if(gate && (k === "heavy" || labShortcut(gate.n)))launchLab(gate.n,k==="hit");
     return true;
   }
   if (k === "heavy") heavyQueue = 0.28;
@@ -13490,9 +13607,7 @@ function display() {
         ? "Poison • Jump clear"
         : task ||
           (!level
-            ? pour
-              ? "Cross the threshold"
-              : "← Black Bile   ·   Gate ↑   ·   Rage →"
+            ? "Speedrun ↑ Crypt gate  ·  Casual → Cask"
             : level === 13
               ? tabs
                 ? "Your guests are waiting on the right"
@@ -13560,11 +13675,22 @@ function display() {
               ? "Stand clear • True form emerging"
               : "Armored • Dodge attacks until she splits open";
     }
+    const caskActive=atCasualCask();
+    const gate=labHall?nearLabGate():null;
+    const enterPrompt=caskActive || (gate && casualAvailable(gate.n));
+    const heavyLabel=enterPrompt?"ENTER":"HEAVY";
+    if($("heavy").textContent!==heavyLabel)$("heavy").textContent=heavyLabel;
+    if(caskActive)hint=touch?"Casual • Tap Enter":"Casual • Press L to enter";
+    else if(!labSession && level===0 &&
+      (floor?.hubRoom==="Cooper’s Wake" || floor?.hubRoom?.startsWith("Cooper’s stair")))
+      hint="Casual → Follow the stairs to the cask";
     if (labHall) {
-      const gate = nearLabGate();
-      hint = gate ? labLabel(gate.n) + (gate.n === 7 ? " · Heavy: start / Slash: maze" :
-        labBoss(gate.n) ? " · Heavy: start / Slash: boss" : " · Heavy to enter")
-        : "The Index · Approach a numbered portal";
+      hint=gate ? labLabel(gate.n)+(casualAvailable(gate.n) ?
+        (gate.n===7 ? " · Heavy: start / Slash: maze" :
+         labBoss(gate.n) ? " · Heavy: start / Slash: boss" : " · Heavy to enter") :
+        " · Locked: reach in Speedrun")
+        : furthestReached ? "Level Gallery · "+furthestReached+"/13 reached in Speedrun" :
+          "No levels yet · Reach level 1 in Speedrun";
     }
     if (sinking) hint = level === 7 ? "" : level === 9 ? "Drowned docks" : sinkNames[pitKind];
     if (hint !== lastMobileHint) {
@@ -13581,14 +13707,13 @@ function display() {
       const blocked = bossHud || !memory.hidden || !toast.hidden ||
         (!urgent && levelBanner > 1.2);
       if (blocked) mobileHintAge = 0;
-      if (blocked || (!urgent && !labHall && mobileHintAge > 1.6)) hint = "";
+      if (blocked || (!urgent && !labHall && !caskActive && !floor?.hubRoom?.startsWith("Cooper’s stair") && mobileHintAge > 1.6)) hint = "";
     }
     $("hint").hidden = !hint;
     $("wound").style.opacity = stagger * 2;
 
     if ($("hint").textContent !== hint) $("hint").textContent = hint;
-    $("clock").textContent = labSession ? "PLAYTEST" + (labHall ? "" : "  " + clock(run)) :
-      clock(run) + (best ? "  /  " + clock(best) : "");
+    $("clock").textContent=labSession?"CASUAL":level ? clock(run)+(best?"  /  "+clock(best):"") : "TAVERN";
     const gearLabel =
       (glaive
         ? "Grave Glaive"

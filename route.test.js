@@ -795,7 +795,7 @@ console.log("West gallery via the kegs passed");
   const cellar = platforms.find((q) => q.hubRoom === "Cooper’s Wake");
   check(stair.length === 2 && plotReachable(cellar));
   for (const q of [...stair, cellar]) go(q, 0);
-  check(floor === cellar && $("memory").textContent.includes("bolt on the inside"));
+  check(floor === cellar && $("memory").textContent.includes("untimed replays"));
   for (const q of stair.slice().reverse()) go(q, 0);
   go({ x: 10.74, y: 0, z: 2.92 }, 0);
   check(floor === checkpoint && mode === "play");
@@ -1851,10 +1851,11 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
 }
 console.log("Nonstop Spillway sprint, four jumps, air dash and locked exit passed");
 
-// The normal Tavern has no room geometry or hint; the latch needs a deliberate Heavy.
+// A completed Speedrun reaches all thirteen portals. Casual still needs a deliberate action.
 load(0);
 let cellarLab = platforms.find(q => q.hubRoom === "Cooper’s Wake");
 const regularFloors = platforms.length;
+check(furthestReached===13);
 const savedLootList = new Set(loot.map(labLootKey));
 const consumed = loot.find(l => l.q.hubRoom === "Ledger Loft");
 check(consumed);
@@ -1922,7 +1923,7 @@ $("labLeave").onclick();
 check(!labSession && !labHall && !labGates.length && platforms.length === regularFloors &&
   goldCount === 57 && pet === 2 && pour === 1 && health === 9 &&
   loot.length === savedLootList.size && loot.every(l => savedLootList.has(labLootKey(l))));
-console.log("Hidden latch, thirteen level portals, four boss shortcuts, retry, finish and Tavern restoration passed");
+console.log("All thirteen reached portals, four boss shortcuts, retry, finish and Tavern restoration passed");
 
 // Isolate the atrium and force the main path, including every moving deck,
 // plus both optional branches. Freeze nothing and use real input for the jumps.
@@ -2297,4 +2298,38 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   load(0);
   check(!reliquaryWing && !enemies.some(e=>e.blackKnight));
   console.log("Eclipse Reliquary: both routes, rotating bridge, tactically staggered knights, physical gate and guarded relic passed");
+}
+
+{
+  // A fresh device does not get the old public developer shortcuts.
+  load(0);
+  furthestReached=0;
+  floor=platforms.find(q=>q.hubRoom==="Cooper’s Wake");
+  p.set(cooperLatch.x-.8,floor.y,cooperLatch.z);
+  check(atCasualCask() && !casualAvailable(1));
+  action("heavy");
+  check(labHall && !labGates.some(g=>g.available) && !launchLab(9,true));
+  floor=goal;
+  p.set(labGates[0].x,0,labGates[0].z);
+  action("heavy");
+  check(labHall && level===0 && furthestReached===0);
+  leaveLab();
+  floor=goal;
+  p.set(door.position.x,goal.y,door.position.z+.41);
+  step(.01);
+  check(level===1 && !labSession && furthestReached===1 && casualAvailable(1) && !casualAvailable(2));
+  load(0);
+  floor=platforms.find(q=>q.hubRoom==="Cooper’s Wake");
+  p.set(cooperLatch.x,floor.y,cooperLatch.z);
+  action("heavy");
+  check(labHall && labGates.filter(g=>g.available).length===1 && !launchLab(2));
+  check(launchLab(1) && level===1 && !rememberReached(2));
+  wardens=0;
+  loot=loot.filter(l=>!["gift","vault","key"].includes(l.kind));
+  floor=goal;
+  p.set(door.position.x,goal.y,door.position.z+.41);
+  step(.01);
+  check(labHall && furthestReached===1 && !launchLab(2));
+  leaveLab();
+  console.log("Public demo: fresh lockout, real Speedrun unlock and untimed Casual isolation passed");
 }

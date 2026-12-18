@@ -687,6 +687,27 @@
           left: 30%;
         }
       }
+      #modeHelp {
+        max-width: 28em;
+        margin: min(1.7vh, 12px) auto min(2.4vh, 17px);
+        color: #bfb4a2;
+        font: 14px/1.35 Georgia, serif;
+        display: grid;
+        gap: 5px;
+      }
+      #icons #casualExit {
+        width: auto;
+        min-width: 62px;
+        padding: 0 8px;
+        white-space: nowrap;
+        letter-spacing: .06em;
+        font: 700 10px/1 system-ui, sans-serif;
+      }
+      #modeHelp div { padding: 4px 8px; background: #100d0bbb; }
+      #modeHelp b { color: #e7c499; font-size: 11px; }
+      @media (max-height: 500px) {
+        #modeHelp { font-size: 12px; margin: 6px auto 10px; }
+      }
       #pad #heavy {
         bottom: 79px;
         right: 80px;
@@ -880,19 +901,21 @@
         <div id="crest">✦</div>
         <h1 id="title"><span>Cask &amp;</span><span>Catacomb</span></h1>
         <small id="sub">The Astral Heist</small>
-        <p id="story">
-          Steal the Clockwork Astral Reliquary.<br />Make it back to the Tavern
-          alive.
-        </p>
-        <button id="go">Enter the crypt</button
+        <p id="story">Steal the Astral Reliquary. Make it back alive.</p>
+        <div id="modeHelp" aria-label="Game modes">
+          <div><b>Speedrun</b> · Take the main gate for the full timed run.</div>
+          <div><b>Casual</b> · Find the cask down the right stairs. Replay levels you’ve reached in Speedrun, untimed.</div>
+        </div>
+        <button id="go">Enter the Tavern</button
         ><button id="retry" hidden>Restart</button>
         <button id="recover" hidden>Return to checkpoint</button>
-        <button id="labBack" hidden>Back to test room</button>
-        <button id="labLeave" hidden>Leave playtest</button>
+        <button id="labBack" hidden>Level Gallery</button>
+        <button id="labLeave" hidden>Back to Tavern</button>
         <div id="guide"></div>
       </div>
     </div>
     <div id="icons">
+      <button id="casualExit" aria-label="Back to Tavern" hidden>Tavern</button>
       <button id="sound" aria-label="Toggle audio">♫</button
       ><button id="full" aria-label="Fullscreen">⛶</button
       ><button id="pause" aria-label="Pause" hidden>Ⅱ</button>
@@ -914,6 +937,6 @@
     <script src="three.min.js"></script>
     <script src="actors.js?v=13"></script>
     <script src="props.js?v=8"></script>
-    <script src="game.js?v=50"></script>
+    <script src="game.js?v=51"></script>
   </body>
 </html>

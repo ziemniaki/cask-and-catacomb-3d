@@ -309,6 +309,8 @@ async function check(webgl) {
     }), "Ash's textured telegraph and released wake render with a bounded mesh");
     await page.evaluate(() => {
       load(0);
+      localStorage.removeItem(reachedKey);
+      furthestReached=loadReached();
       floor = platforms.find(q => q.hubRoom === "Cooper’s Wake");
       p.set(cooperLatch.x, floor.y, cooperLatch.z);
       goldCount = 91;
@@ -317,9 +319,38 @@ async function check(webgl) {
     });
     assert.ok(await page.evaluate(() => !labHall && !labGates.length &&
       document.getElementById("labLeave").hidden &&
-      !document.querySelector("#ui").textContent.includes("The Index")));
+      document.getElementById("heavy").textContent === "ENTER" &&
+      document.querySelector("#modeHelp").textContent.includes("Speedrun")));
     await page.tap("#heavy");
-    assert.ok(await page.evaluate(() => labHall && labGates.length === 13));
+    assert.ok(await page.evaluate(() => labHall && labGates.length === 13 &&
+      !labGates.some(g=>g.available) && !launchLab(9,true)));
+    await page.evaluate(() => {
+      floor=goal;
+      const gate=labGates[0];
+      p.set(gate.x,gate.y,gate.z);
+      display();
+    });
+    await page.tap("#heavy");
+    assert.ok(await page.evaluate(() => labHall && furthestReached===0 && !$("casualExit").hidden));
+    await page.tap("#casualExit");
+    assert.ok(await page.evaluate(() => {
+      floor=goal;
+      p.set(door.position.x,goal.y,door.position.z+.41);
+      step(.01);
+      return level===1 && casualAvailable(1) && !casualAvailable(2) &&
+        localStorage.getItem(reachedKey)==="1" && loadReached()===1;
+    }), "crossing the Speedrun gate persistently unlocks just level 1");
+    await page.evaluate(() => {
+      // Use a persisted late-game progress value to test return-leg and boss controls.
+      localStorage.setItem(reachedKey,"13");
+      furthestReached=loadReached();
+      load(0);
+      floor=platforms.find(q=>q.hubRoom==="Cooper’s Wake");
+      p.set(cooperLatch.x,floor.y,cooperLatch.z);
+      goldCount=91;
+      display();
+    });
+    await page.tap("#heavy");
     await page.evaluate(() => {
       floor = goal;
       const gate = labGates[5];
@@ -339,7 +370,7 @@ async function check(webgl) {
       step(0.01);
       return labHall && current[0] === localStorage.getItem("astral-clock-v10") &&
         current[1] === localStorage.getItem("astral-best-v9") && current[2] === best && current[3] === recordSplits;
-    }), "playtest finishes cannot overwrite records");
+    }), "Casual finishes cannot overwrite Speedrun records");
     await page.tap("#pause");
     await page.tap("#labLeave");
     assert.ok(await page.evaluate(() => level === 0 && !labHall && !labSession &&
