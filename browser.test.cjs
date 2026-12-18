@@ -436,17 +436,32 @@ async function check(webgl) {
         pool.children[0].material.map===swatches[19].map && h.a.visible && !h.wake.visible;
     }), "Drowned Docks water, pale fog and shark breach render in portrait");
     assert.ok(await page.evaluate(() => {
-      const q=platforms.find(q=>q.harbor==="Wallwatch");
+      const q=platforms.find(q=>q.harbor==="Winch Refuge");
       floor=q;
       p.set(q.x,q.y,q.z);
       resetView();
       display();
       const screen = p.clone().add(new THREE.Vector3(0,1,0)).project(camera);
+      const above=platforms.find(q=>q.harbor==="Crossbeam").a.position.clone().project(camera);
+      const wide = view.wall>.8 && Math.abs(above.x)<.92 && Math.abs(above.y)<.96;
+      const lip=platforms.find(q=>q.harbor==="Under the Chute");
+      p.set(lip.x,lip.y,lip.z);
+      floor=lip;
+      resetView();
+      const hazard=saltWallTraps[0];
+      time=hazard.period+.64-hazard.offset;
+      saltWallStep();
+      display();
+      const cue=hazard.chalk.find(a=>a.visible && Math.abs(a.position.y-lip.y)<.12);
+      const aboveLip=platforms.find(q=>q.harbor==="West Shoulder").a.position.clone().project(camera);
+      const mark=cue?.position.clone().project(camera);
+      const readable=!!mark && Math.abs(mark.x)<.93 && Math.abs(mark.y)<.96 &&
+        Math.abs(aboveLip.x)<.93 && Math.abs(aboveLip.y)<.96;
       floor=goal;
       p.set(0,goal.y,goal.z+6.6);
       resetView();
       display();
-      return goal.y>22 && harborMist.value===1 && goal.coastZone==="court" &&
+      return wide && readable && goal.y>42 && view.wall<.002 && harborMist.value===1 && goal.coastZone==="court" &&
         Math.abs(screen.x)<.8 && Math.abs(screen.y)<.8 &&
         door.position.y===goal.y && !$("boss").hidden &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());

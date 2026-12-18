@@ -28,15 +28,19 @@ function advance(t, stop, campaign = false) {
   }
 }
 const predictedSpire = {x:0,y:0,z:0,yaw:0};
-function spireJump(dst) {
+function spireJump(dst,allowWallShortcut=false) {
   const source = floor, stage = level;
+  const autoAttack=held;
+  // Climb with no held attack: an aerial slash can bounce on a foe and
+  // intentionally send the player above the ledge they were aiming for.
+  if(stage===9 && (source?.wallShelf || dst.wallShelf || dst.coastZone==="court"))held=false;
   // At the counterweight, board on its low pass and ride before jumping off.
   if (dst.counterweight)
     advance(700, () => spirePose(dst, time + 0.74, predictedSpire).y < source.y + 2.45);
   if (source?.counterweight)
     advance(700, () => source.y >= dst.y - 2.12);
   let jumped = false, doubled = false;
-  for (let i=0; i<270 && mode === "play" && level === stage; i++) {
+  for (let i=0; i<(stage===9?355:270) && mode === "play" && level === stage; i++) {
     if (floor === dst) break;
     if (jumped && floor && floor !== source && floor !== dst) break;
     if (jumped && p.y < Math.min(source?.y ?? dst.y,dst.y) - 1.8) break;
@@ -52,7 +56,9 @@ function spireJump(dst) {
     step(0.01);
   }
   joyX = joyZ = 0;
-  if (floor !== dst) console.log("Needle miss", source?.needleIndex, dst.needleIndex,
+  held=autoAttack;
+  if (allowWallShortcut && floor?.wallShelf && dst.links?.includes(floor) && floor.y>dst.y) return;
+  if (floor !== dst) console.log("Jump miss", source?.harbor ?? source?.needleIndex, dst.harbor ?? dst.needleIndex,
     p.toArray(), "target", [dst.x,dst.y,dst.z], "floor", floor?.needleIndex, "time",time);
   check(floor === dst);
 }
@@ -60,7 +66,7 @@ function go(dst, n, campaign = false) {
   if (n === 7 && (floor?.spire || floor?.spireApproach) && dst.links && floor !== dst &&
     (dst.spire || dst.spireApproach)) return spireJump(dst);
   if (n === 9 && floor?.coastZone === "cliff" && floor !== dst &&
-    (dst.coastZone === "cliff" || dst.coastZone === "court")) return spireJump(dst);
+    (dst.coastZone === "cliff" || dst.coastZone === "court")) return spireJump(dst,campaign);
   let from = floor;
   let leap =
     from &&
@@ -179,9 +185,12 @@ for (let n = 0; n < 14; n++) {
     const route = pathTo(p, target);
     if (!route) console.log("missing", n, target);
     check(route);
-    for (let q of route) {
+    for (let i=0;i<route.length;i++) {
       if (level !== n || mode !== "play") break;
-      go(q, n, true);
+      go(route[i], n, true);
+      // The wall supports deliberate jumps past a low ledge. Do not have the
+      // campaign pilot walk back down if it is already on the next step.
+      if(n===9 && floor?.wallShelf) i=max(i,route.indexOf(floor));
     }
     if (level === n && mode === "play" && enemy?.boss !== 2) go(target, n, true);
     if (level === n && enemy && enemies.includes(enemy)) {
@@ -1825,9 +1834,9 @@ console.log("Needle Maze: main climb, both forks, height, wraiths, moving decks 
 // above fights Meridian and finishes through the real exit with hazards on.
 for (const path of [[1,2,3,4,5,8,9,10,11],[1,2,3,6,7,8,9,10,11]]) {
   load(9);
-  check(blocks.length===0 && platforms.length===41 && harborTeeth.length===6 &&
+  check(blocks.length===0 && platforms.length===56 && harborTeeth.length===6 &&
     enemies.some(e=>e.boss===3 && e.q===goal) && checkpoint.coastZone==="gate" &&
-    goal.coastZone==="court" && goal.y>22 && checkpoint.z-goal.z>270);
+    goal.coastZone==="court" && goal.y>42 && checkpoint.z-goal.z>270 && saltWallTraps.length===4);
   check(world.getObjectByName("Lethal floor").children[0].material===surfaceMaterial(pits[3]));
   for (const e of enemies) world.remove(e.a);
   enemies=[];
@@ -1854,14 +1863,34 @@ for (const path of [[1,2,3,4,5,8,9,10,11],[1,2,3,6,7,8,9,10,11]]) {
   check(floor.harbor==="The Bellwreck" && checkpoint===floor);
   // One run follows the main rock face, the other takes the exposed cache branch.
   const rock=platforms.filter(q=>q.coastZone==="cliff" || q.coastZone==="court");
-  const ascent=path.includes(4) ? [0,1,2,3,4,5,6,7,8,9,10,11,12,13]
-    : [0,1,2,3,4,5,6,14,15,16,10,11,12,13];
+  const ascent=path.includes(4) ? [0,1,2,3,4,5,6,7,8,9,10,11,12]
+    : [0,1,2,3,4,5,6,13,14,15,10,11,12];
+  const wall=saltWallRun.map(name=>platforms.find(q=>q.harbor===name));
+  const niches=saltWallSide.map(name=>platforms.find(q=>q.harbor===name));
+  check(loot.some(l=>l.kind==="diamond" && l.q===niches[2]));
   for (const i of ascent) {
     go(rock[i],9);
     check(floor===rock[i] && !sinking);
-    if (i===5 || i===10) check(checkpoint===rock[i]);
+    if (i===5 || i===10 || i===12) check(checkpoint===rock[i]);
+  }
+  const route=path.includes(4) ? wall : [
+    ...wall.slice(0,4),niches[0],...wall.slice(4,8),niches[1],niches[2],...wall.slice(9)];
+  for(const q of [...route,goal]) {
+    go(q,9);
+    check(floor===q && !sinking);
+    if(q===wall[5])check(checkpoint===q);
   }
   check(floor===goal && checkpoint===goal && door.position.y===goal.y);
+  check(Math.max(...wall.map(q=>q.z))-Math.min(...wall.map(q=>q.z))<2.85 &&
+    goal.y-rock[12].y>20);
+  if(path.includes(4)) {
+    checkpoint=wall[5];
+    const battle=wharfBattle;
+    health=max(4,health);
+    p.set(checkpoint.x,pitY-.02,checkpoint.z);
+    advance(48);
+    check(floor===checkpoint && wharfBattle===battle && battle.open && battle.wave===2);
+  }
 }
 load(9);
 health=12;immune=dash=0;
@@ -1892,3 +1921,26 @@ check(floor===checkpoint && health===8);
 load(0);
 check(!harborTeeth.length && !harborMist.value);
 console.log("Drowned Docks: keep, both wharf waves, cliff routes, timed shark bite and evasion passed");
+
+load(9);
+const drop=saltWallTraps.find(h=>!h.roll);
+health=12;immune=dash=0;
+time=.77-drop.offset;
+p.set(drop.x,drop.top-5,drop.z);
+saltWallStep();
+check(drop.warn.visible && health===12);
+time=.94+drop.span*.59-drop.offset;
+const trajectory=saltWallTrapPose(drop,time,{});
+p.set(trajectory.x,trajectory.y-.63,drop.z);
+saltWallStep();
+check(drop.a.visible && !drop.warn.visible && health===10);
+immune=0;
+saltWallStep();
+check(health===10);
+time+=drop.period;
+dash=.12;
+saltWallStep();
+check(health===10);
+load(0);
+check(!saltWallTraps.length && !view.wall);
+console.log("Saltwall: whole climb, branch, falling-stone warning, contact, dash and unload passed");

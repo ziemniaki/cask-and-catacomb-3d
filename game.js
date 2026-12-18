@@ -6047,6 +6047,196 @@ function saltCourt(court) {
   for(const s of [-1,1])box(a,0x807467,s*2.08,.015,portalZ+2.41,.054,.021,5.77);
   pickup(court,"heal",5.91,7.29).reserveAtFull=true;
 }
+const saltWallTraps = [];
+const saltWallRun = ["Ragged Step","Under the Chute","West Shoulder","Mason’s Walk","Chain Landing",
+  "Winch Refuge","Outer Brace","Crossbeam","Wind Arch","Breakwater Beam","West Crenel","Wall Crown"];
+const saltWallSide = ["Shoring Plank","Lower Bell Niche","Cache Skein"];
+function wallShelf(name,x,y,z,w,d,wood=false) {
+  let q;
+  if(wood) {
+    const a=group(stat,x,y,z);
+    q={x,y,z,w,d,a,base:x,bottom:y-.34,type:"wallPlank",harbor:name,coastZone:"cliff",links:[]};
+    platforms.push(q);
+    const rows=Math.ceil(d/.48), width=d/rows;
+    for(let i=0;i<rows;i++)
+      box(a,i%3===1?0x644032:timber,0,-.076,-d/2+(i+.5)*width,w,.152,width-.021);
+    for(const s of [-1,1]) {
+      box(a,0x42302b,0,-.25,s*d*.34,w,.29,.17);
+      box(a,0x8c6b51,s*(w/2-.155),-.018,0,.088,.048,d-.12);
+    }
+  } else {
+    q=coastStone(x,y,z,w,d,name,"wallShelves");
+    q.coastZone="cliff";
+    for(const s of [-1,1])
+      box(q.a,0x948377,0,.008,s*(d/2-.058),w-.08,.018,.065);
+  }
+  q.wallShelf=true;
+  // Each walk keys visibly into the curtain; no freestanding pillars.
+  const back=-152.42, reach=max(.48,z+d*.33-back);
+  for(const s of [-1,1]) {
+    const a=group(stat,x+s*w*.34,y,z);
+    const color=wood?0x42302b:0x494442;
+    box(a,color,0,-.25,(back-z)*.50,wood?.22:.41,wood?.26:.46,reach);
+    harborCord(a,0,-.30,d*.14,0,-1.34,back-z+.16,wood?.18:.23);
+    if(wood) cyl(a,0x716054,0,-.24,d*.19,.28,.13);
+  }
+  return q;
+}
+function saltWallBackdrop() {
+  const z=-153.63;
+  // An unbroken battered stone curtain with buttresses and scar marks.
+  box(stat,0x333139,0,20.72,z,25.7,43.53,2.52);
+  wharfBarrier(0,-153.04,25.1,1.66,42.08);
+  for(let i=0;i<11;i++) {
+    const y=1+i*3.86, stagger=i%2?.91:-.84;
+    for(let j=0;j<6;j++) {
+      const x=(j-2.5)*3.78+stagger;
+      box(stat,j%3===i%3?ossuary:0x242327,x,y,z+1.31,3.72,3.79,.15);
+    }
+    if(i>2)box(stat,0x494442,0,y-1.82,z+1.42,24.7,.15,.23);
+  }
+  for(const s of [-1,1]) {
+    for(let i=0;i<3;i++) {
+      const y=3.35+i*13.39;
+      const foot=box(stat,0x494442,s*(11.7-i*.16),y,z+1.03,1.64,13.43,4.87-i*.58);
+      foot.rotation.x=.07;
+      box(stat,ossuary,s*(11.7-i*.16),y+6.32,z+2.25,1.94,.37,2.99-i*.50);
+    }
+    for(let j=0;j<4;j++) {
+      const z0=z+1.51;
+      const a=arch(stat,s*9.39,23.65+j*4.73,z0,.73,1.18);
+      box(a,0x222027,0,1.16,.06,1.03,1.86,.13);
+      box(a,0x6a5246,0,1.01,.16,.075,1.37,.055,false);
+    }
+  }
+  for(const x of [-7.05,1.94,-5.7]) {
+    box(stat,0x4c3730,x,40.96,z+2.05,1.31,.89,1.48);
+    box(stat,0x83715e,x,41.45,z+2.05,1.57,.14,1.69);
+    harborCord(stat,x-.48,40.93,z+2.45,x+.39,38.25,z+2.61,.108);
+  }
+}
+function saltWallHazard({x,z,top,bottom,offset,period,span=1.22,roll=false}) {
+  const a=group(world,x,top,z), warn=group(world,x,top,z);
+  if(roll) {
+    const c=group(a);
+    c.rotation.x=pi/2;
+    cyl(c,0x624234,0,0,0,1.06,1.27);
+    for(const y of [-.50,.50])cyl(c,0x514c4c,0,y,0,1.10,.10);
+    box(c,0x865d3e,0,.645,0,.49,.038,.49);
+  } else {
+    ball(a,0x615c52,0,0,0,1.14,1.17,1.06);
+    mesh(a,gem,0x888073,.15,.22,.11,.73,.60,.69);
+  }
+  for(let i=0;i<3;i++) {
+    const h=mesh(warn,gem,0xd78e50,(i-1)*.39,-i*.38,.10,.14,.22,.10,false);
+    h.rotation.z=.39*i;
+  }
+  batch(a);batch(warn);
+  const chalk=[];
+  for(const shelf of platforms) {
+    if(!shelf.wallShelf || shelf.y>top-.12 || shelf.y<bottom || (roll && abs(shelf.y+0.59-top)>.22) ||
+      abs(shelf.z-z)>shelf.d/2+.24 || (!roll && abs(shelf.x-x)>shelf.w/2+.15))continue;
+    const px=roll?shelf.x:clamp(x,shelf.x-shelf.w*.43,shelf.x+shelf.w*.43);
+    const pz=clamp(z,shelf.z-shelf.d*.44,shelf.z+shelf.d*.44);
+    const mark=group(world,px,shelf.y+.047,pz);
+    for(const s of [-1,1]) {
+      box(mark,0xc17b4e,s*.45,0,0,.25,.023,roll?.35:1.04,false);
+      box(mark,0xe29b63,0,0,s*.47,roll?shelf.w*.81:.91,.021,.081,false);
+    }
+    batch(mark);
+    mark.visible=false;
+    chalk.push(mark);
+  }
+  a.visible=warn.visible=false;
+  saltWallTraps.push({x,z,top,bottom,offset,period,span,roll,a,warn,chalk,fired:-1,hit:-1});
+}
+function saltWallTrapPose(h,t,out) {
+  const clock=t+h.offset, cycle=Math.floor(clock/h.period), phase=clock-cycle*h.period;
+  const u=clamp((phase-.94)/h.span,0,1);
+  out.cycle=cycle;out.phase=phase;out.u=u;
+  out.x=h.x+(h.roll?6.56*u:0);
+  out.y=h.roll?h.top - max(0,u-.84)**2*99 : h.top-(h.top-h.bottom)*u*u;
+  return out;
+}
+const saltTrapPose = {cycle:-1,phase:0,u:0,x:0,y:0};
+function saltWallStep() {
+  for(const h of saltWallTraps) {
+    const inRange=abs(p.z-h.z)<22 && p.y>h.bottom-7.5 && p.y<h.top+7.5;
+    if(!inRange){
+      h.a.visible=h.warn.visible=false;
+      for(const mark of h.chalk)mark.visible=false;
+      continue;
+    }
+    const f=saltWallTrapPose(h,time,saltTrapPose), warning=f.phase>.17 && f.phase<.94;
+    for(const mark of h.chalk)mark.visible=warning && abs(p.y-mark.position.y)<6.5 && sin(f.phase*25)>-.46;
+    const active=f.u>0 && f.u<1;
+    h.a.visible=warning||active;
+    h.warn.visible=warning;
+    if(warning){
+      h.warn.position.y=h.top-1.06-2.4*(f.phase-.17);
+      h.warn.scale.setScalar(.78+.18*sin(f.phase*22));
+      h.a.position.set(h.x+.072*sin(f.phase*55),h.top,h.z);
+      if(h.fired!==f.cycle && f.phase>.44 && abs(p.x-h.x)<12) {
+        h.fired=f.cycle;
+        noiseSweep(h.roll?510:960,h.roll?179:157,.35,.21);
+      }
+    }
+    if(!active)continue;
+    h.a.position.set(f.x,f.y,h.z);
+    h.a.rotation.set(h.roll?0:f.u*.76,h.roll?0:f.u*1.1,f.u*(h.roll?-12:2.7));
+    if(h.hit!==f.cycle && immune<=0 && dash<=0 &&
+      abs(p.x-f.x)<(h.roll?.79:.86) && abs(p.z-h.z)<.83 && abs(p.y+.63-f.y)<.94) {
+      h.hit=f.cycle;
+      strikeSound(h.roll ? "iron" : "bone",.70,.47);
+      hurt(2);
+      if(health)say(h.roll?"Runaway cask • Jump or step aside":"Falling stone • Watch the dust");
+    }
+  }
+}
+function buildSaltWall(base) {
+  const specs=[
+    [-2.65,22.95,-148.90,4.70,2.98,false],[-7.15,24.50,-148.58,3.28,2.90,true],
+    [-8.40,26.24,-150.62,3.48,2.80,false],[-3.82,27.68,-149.35,6.45,3.02,true],
+    [2.05,29.24,-149.70,4.61,2.85,false],[7.00,30.77,-148.56,5.85,3.13,true],
+    [8.85,32.53,-150.40,3.70,2.69,false],[4.78,34.06,-149.76,4.66,3.15,true],
+    [-.20,35.65,-150.35,5.15,2.96,false],[-5.81,37.12,-150.43,5.14,3.08,true],
+    [-7.90,38.88,-151.00,3.66,2.55,false],[-3.23,40.50,-151.18,5.08,2.52,false],
+    [.38,28.46,-146.78,3.25,2.67,true],[1.60,34.98,-146.34,3.25,2.67,true],
+    [-2.34,36.07,-147.14,3.04,2.66,false],
+  ];
+  const shelves=specs.map((a,i)=>wallShelf([...saltWallRun,...saltWallSide][i],...a));
+  harborLink(base,shelves[0]);
+  for(let i=1;i<12;i++)harborLink(shelves[i-1],shelves[i]);
+  for(const [a,b] of [[3,12],[12,4],[7,13],[13,14],[14,9]])harborLink(shelves[a],shelves[b]);
+  const court=coastStone(0,42.08,-163.15,19.1,21.5,"Salt Court","court");
+  harborLink(shelves[11],court);
+  saltWallBackdrop();
+  base.save=true;
+  const rest=shelves[5];
+  rest.save=true;
+  pickup(base,"heal",.91,.56).reserveAtFull=true;
+  pickup(rest,"heal",-.91,.54).reserveAtFull=true;
+  pickup(shelves[14],"diamond",.21,.61);
+  for(let i=0;i<12;i++)if(i!==5)pickup(shelves[i],"coin",0,.43);
+  for(const q of [base,rest]) {
+    for(const s of [-1,1])lamp(group(stat,0,q.y,0),q.x+s*q.w*.41,q.z+.61);
+  }
+  for(const [i,kind,offset] of [[4,"s",1.33],[8,"s",1.45],[5,"reaper",.38]]) {
+    const q=shelves[i], e=spawnFoe(q,kind,false,q.x+offset,q.z-.68);
+    e.saltSentry=q;
+    e.cd=i===4?1.52:1.75;
+  }
+  saltWallHazard({x:-6.37,z:-148.98,top:32.95,bottom:22.45,offset:1.65,period:5.48});
+  saltWallHazard({x:1.90,z:-150.04,top:39.08,bottom:27.10,offset:2.62,period:5.94});
+  saltWallHazard({x:-5.91,z:-150.48,top:42.13,bottom:34.04,offset:.87,period:6.25});
+  saltWallHazard({x:-6.95,z:-148.65,top:28.27,bottom:26.3,offset:1.11,period:5.38,span:1.61,roll:true});
+  place(base.x,base.y,base.z,1.74,"The Saltwall · Climb sideways. Dust warns of falling stone.");
+  place(rest.x,rest.y,rest.z,1.65,"Winch Refuge · The court is directly overhead.");
+  place(court.x,court.y,court.z+6.6,3.1,"Salt Court · Sister Meridian guards the way back inside.");
+  saltCourt(court);
+  return court;
+}
+
 function buildSaltCliff(wreck) {
   const shelves=[
     ["Tide Stair",0,0,-97.70,6.7,5.60],
@@ -6062,15 +6252,13 @@ function buildSaltCliff(wreck) {
     ["Gate Sill",2.0,18.16,-141.30,6.02,4.85],
     ["Spur",4.78,19.76,-145.9,2.94,3.18],
     ["High Threshold",1.72,21.5,-149.76,3.46,3.16],
-    ["Salt Court",0,22.16,-161.25,19.1,20.0],
     ["Gull’s Cache",5.58,11.86,-129.1,2.90,2.54],
     ["Drip Shelf",4.31,13.43,-133.3,2.72,2.48],
     ["Old Drain",2.58,15.77,-137.0,2.73,2.43],
-  ].map(p=>coastStone(p[1],p[2],p[3],p[4],p[5],p[0],p[0]==="Salt Court"?"court":"cliff"));
+  ].map(p=>coastStone(p[1],p[2],p[3],p[4],p[5],p[0],"cliff"));
   harborLink(wreck,shelves[0]);
-  for(let i=1;i<=13;i++)harborLink(shelves[i-1],shelves[i]);
-  for(const [a,b] of [[6,14],[14,15],[15,16],[16,10]])harborLink(shelves[a],shelves[b]);
-  const court=shelves[13];
+  for(let i=1;i<=12;i++)harborLink(shelves[i-1],shelves[i]);
+  for(const [a,b] of [[6,13],[13,14],[14,15],[15,10]])harborLink(shelves[a],shelves[b]);
   wreck.save=true;
   pickup(wreck,"heal",-3.12,3.27).reserveAtFull=true;
   for(const i of [5,10]) {
@@ -6080,7 +6268,7 @@ function buildSaltCliff(wreck) {
     pickup(q,"heal",-.34*q.w,.74).reserveAtFull=true;
   }
   for(let i=1;i<=12;i++)if(i!==5 && i!==10)pickup(shelves[i],"coin");
-  pickup(shelves[15],"diamond");
+  pickup(shelves[14],"diamond");
   for(const [x,z,height,w,d,lean] of [
     [-9.9,-105.9,8.0,6.9,7.9,-1],[-10.8,-114,12.9,9.4,11.3,-1],
     [10.7,-119.4,14.85,6.71,10.3,1],[-10.3,-128.8,17.4,7.24,11.8,-1],
@@ -6088,15 +6276,13 @@ function buildSaltCliff(wreck) {
     [11.8,-146.5,23.5,9.12,12.9,1],[-8.26,-152.8,21.1,8.75,9.5,-1],
     [-6.91,-163.2,21.9,10.65,21.5,-1],[6.79,-166.2,21.88,10.81,19.6,1],
   ])cliffFace(x,z,height,w,d,lean);
-  saltCourt(court);
   place(0,0,wreck.z-6.2,3.1,"The Bellwreck · Take the tide stair to the castle wall.");
   for(const [i,s] of [[1,"The Salt Scar · Follow the pale ledges. Double-jump late."],
-    [5,"Wallwatch · A dry ledge above the surf."],[10,"Gate Sill · The last two jumps reach the court."],
-    [13,"Salt Court · Sister Meridian guards the way back inside."]]) {
+    [5,"Wallwatch · A dry ledge above the surf."],[10,"Gate Sill · The wall climb begins above the next footholds."]]) {
     const p=shelves[i];
-    place(p.x,p.y,p.z+(i===13?6.6:0),i===13?3.1:1.75,s);
+    place(p.x,p.y,p.z,1.75,s);
   }
-  return court;
+  return buildSaltWall(shelves[12]);
 }
 
 function buildHarbor(start) {
@@ -6655,6 +6841,7 @@ function walkFoe(e, x, z) {
   let b = e.a.position;
   if (blocks.some((q) => inside(q, x, z, 0.36))) return;
   if(e.wharfCrew && !inside(wharfBattle.deck,x,z,-.29))return;
+  if(e.saltSentry && !inside(e.saltSentry,x,z,-.30))return;
   const support = (xx, zz) =>
     platforms.find((q) => abs(q.y - b.y) < 0.2 && inside(q, xx, zz, 0.001));
   const ground = support(x, z);
@@ -6690,7 +6877,7 @@ function bile(b) {
 function foeStep(e, dt) {
   let b = e.a.position,
     d = gap(b),
-    seen = d < 14 && clearRay(b, p);
+    seen = d < 14 && (!e.saltSentry || (abs(p.y-b.y)<3.05 && abs(p.z-b.z)<5.4)) && clearRay(b, p);
   e.freeze -= dt;
   e.cd -= dt;
   if (e.porter) return porterStep(e, dt, b, d, seen);
@@ -7107,7 +7294,7 @@ function load(n, lobby = false) {
   stopHarborSurf(true);
   fallFade = 0;
   needleMouth = null;
-  needleMotion.length = harborTeeth.length = 0;
+  needleMotion.length = harborTeeth.length = saltWallTraps.length = 0;
   wharfBattle = null;
   harborMist.value = sky.material.uniforms.harborMist.value = n === 9 ? 1 : 0;
   labHall = lobby;
@@ -7396,6 +7583,11 @@ function catchLip(x, z) {
 }
 // Keep the screen axes aligned with the stick. The camera follows the
 // takeoff plane for a normal jump; only a high vault pulls the boom up.
+function saltWallView(x,y,z) {
+  if(level!==9)return 0;
+  const t=clamp((y-19.2)/2.75,0,1)*clamp((-143.2-z)/4.3,0,1)*clamp((z+156.0)/4.5,0,1);
+  return t*t*(3-2*t);
+}
 const view = {
   x: 0,
   z: 0,
@@ -7404,6 +7596,7 @@ const view = {
   ahead: 0,
   high: 0,
   wide: 0,
+  wall: 0,
   peekX: 0,
   peekZ: 0,
   panX: 0,
@@ -7418,6 +7611,7 @@ function resetView() {
     ahead: 0,
     high: 0,
     wide: 0,
+    wall: saltWallView(p.x,p.y,p.z),
     peekX: 0,
     peekZ: 0,
     panX: 0,
@@ -7466,28 +7660,29 @@ function track(dt) {
     ),
     4,
   );
+  v.wall = smooth(v.wall,saltWallView(p.x,p.y,p.z),3.7);
   v.panX = smooth(v.panX, v.peekX, v.id == null ? 5 : 15);
   v.panZ = smooth(v.panZ, v.peekZ, v.id == null ? 5 : 15);
 }
 function follow() {
   const v = view,
     thin = clamp((0.9 - camera.aspect) / 0.46, 0, 1);
-  const d = 9.1 + thin * 2.08 + v.wide * 2.05 +
+  const d = 9.1 + thin * 2.08 + v.wide * 2.05 + v.wall * (4.26 + thin*.83) +
     (level === 0 || level === 13 ? 2.05 + thin * 3.65 : 0);
-  const x = v.x + v.lead + v.panX,
-    z = v.z - v.ahead + v.panZ;
+  const x = v.x * (1-.13*v.wall) + v.lead + v.panX,
+    z = v.z - v.ahead*(1-.69*v.wall) + v.panZ;
   const r = touch ? 0.12 : 1;
   // Pitch down only below the recovery decks, where the departing lip
   // would otherwise hide the splash behind the player.
   const sink = clamp((-1.65 - p.y) / 1.85, 0, 1);
   camera.position.set(
     x,
-    camY + d * (0.72 + sink * 0.21 + (needleMouth && p.z < needleMouth.z ? 0.095 : 0)),
-    z + d * (0.68 - sink * 0.43),
+    camY + d * (0.72 - v.wall*.185 + sink * 0.21 + (needleMouth && p.z < needleMouth.z ? 0.095 : 0)),
+    z + d * (0.68 + v.wall*.14 - sink * 0.43),
   );
   camera.lookAt(
     x,
-    camY + 0.76 + v.high - sink,
+    camY + 0.76 + v.high + v.wall*2.15 - sink,
     z - (1.97 + 0.53 * thin) * (1 - sink),
   );
   camera.position.x += shock * sin(time * 130) * r;
@@ -11054,7 +11249,7 @@ function step(dt) {
     hitPool();
     return;
   }
-  if (level === 9) { harborSharks(); wharfStep(); }
+  if (level === 9) { harborSharks(); wharfStep(); saltWallStep(); }
   if (mode !== "play") return;
   if (
     heavyQueue > 0 &&
@@ -11654,7 +11849,8 @@ function display() {
                 : "Return to the Tavern"
               : e
                 ? "Defeat " + fights[e.boss - 1]
-                : level === 9 ? (floor?.coastZone === "cliff" ? "Pale ledges • Double-jump late" :
+                : level === 9 ? (floor?.wallShelf ? "Saltwall • Watch the dust" :
+                  floor?.coastZone === "cliff" ? "Pale ledges • Double-jump late" :
                   floor?.coastZone === "gate" ? "Follow the sea gate" : "Watch the wake • Jump after the breach")
                 : contours[level]?.length
                   ? "Gold rims • Jump onto the stonework"
