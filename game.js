@@ -1547,7 +1547,7 @@ function rimX(s) {
 }
 function nave() {
   // Continuous walls and pointed arcades disappear into the shaft.
-  const naveEnd = needleMouth ? needleMouth.z + 3.1 : reliquaryWing?.edge ?? extent.minZ - 1.9;
+  const naveEnd = needleMouth ? needleMouth.z + 3.1 : reliquaryWing?.edge ?? belfryHall?.edge ?? extent.minZ - 1.9;
   const naveRim=s=>reliquaryWing?s*11.05:rimX(s);
   const tall = !needleMouth && !reliquaryWing && extent.maxY > 6.5,
     wallH = tall ? extent.maxY * 2 + 44 : 56,
@@ -1558,7 +1558,7 @@ function nave() {
     for (let j = 0; j < Math.ceil((extent.maxZ - extent.minZ) / 8) + 2; j++) {
       let z = extent.maxZ - j * 8,
         x = naveRim(s) + s * 2.6;
-      if ((needleMouth || reliquaryWing) && z < naveEnd) break;
+      if ((needleMouth || reliquaryWing || belfryHall) && z < naveEnd) break;
       box(stat, 0x1d1d25, x + s * 1.1, wallY, z, 1.5, wallH, 8.05);
       let col = group(stat, x, 0, z + 4);
       for (let k = -1; k <= 1; k++)
@@ -3721,7 +3721,7 @@ function sweep(q) {
 }
 // Route over accessible cells. Breakable seals and jumps cost more than walking.
 function navDistance(a, q) {
-  return gapAt(a, q) + (q.ch === "=" || q.under || q.spire || q.coastZone || q.reliquary ? abs((a.y ?? 0) - q.y) : 0);
+  return gapAt(a, q) + (q.ch === "=" || q.under || q.spire || q.coastZone || q.reliquary || q.belfryHall ? abs((a.y ?? 0) - q.y) : 0);
 }
 function pathTo(from, to) {
   const start = platforms.reduce((u, v) =>
@@ -3767,7 +3767,7 @@ function linkMap() {
     a.edges = [];
     for (let b of platforms) {
       if (a === b) continue;
-      if (a.spire || b.spire || a.harbor || b.harbor || a.reliquary || b.reliquary) {
+      if (a.spire || b.spire || a.harbor || b.harbor || a.reliquary || b.reliquary || a.belfryHall || b.belfryHall) {
         if (a.links?.includes(b)) a.edges.push({to:b, cost:1 + 0.13 * hypot(a.base-b.base,a.z-b.z)});
         continue;
       }
@@ -5335,6 +5335,7 @@ function scenery() {
   for (let s of [-1, 1])
     for (let j = 0; j < length / 8; j++) {
       if (needleMouth && -5 - j * 8 < needleMouth.z + 4) break;
+      if (belfryHall && -5 - j * 8 < belfryHall.edge + 1) break;
       if (reliquaryWing && -5-j*8<reliquaryWing.edge+annexes[10].length*tile+3) break;
       if (
         !needleMouth && annexes[level] &&
@@ -8111,6 +8112,464 @@ function reliquaryGuarded() {
   return !!reliquaryWing?.protectors.some(e=>enemies.includes(e));
 }
 
+let belfryHall=null;
+const belfryBladeRadius=3.72;
+let belfryCrescent;
+function crescentSteel() {
+  if(belfryCrescent)return belfryCrescent;
+  // Asymmetric crescent cut from a flat slab. Bevel chips catch lantern light.
+  const shape=new T.Shape();
+  const rim=[[-.95,.27],[-.58,.40],[-.25,.25],[.10,.19],[.48,.36],[.9,.63],
+    [.86,.18],[.69,-.22],[.42,-.45],[.25,-.52],[.16,-.45],[-.08,-.54],[-.45,-.49],[-.77,-.33],[-.93,-.02]];
+  for(let i=0;i<rim.length;i++)shape[i?"lineTo":"moveTo"](...rim[i]);
+  shape.closePath();
+  const geo=new T.ExtrudeGeometry(shape,{depth:.105,bevelEnabled:true,
+    bevelThickness:.036,bevelSize:.038,bevelSegments:1,steps:1});
+  geo.translate(0,0,-.055);
+  return belfryCrescent=geo;
+}
+function belfryDeck(name,x,y,z,w,d,finish=paving[0]) {
+  const q=platform(x,y,z,w,d,"crypt",finish);
+  q.belfryHall=name;
+  q.links=[];
+  return q;
+}
+function belfryLink(a,b) {
+  a.links??=[];
+  b.links??=[];
+  a.links.push(b);
+  b.links.push(a);
+}
+function belfryMasonry(q,archAt=0) {
+  const g=group(stat,q.x,q.y,q.z);
+  for(const s of [-1,1]){
+    const x=s*(q.w/2+.63);
+    // Recesses exposed through low coping: the mechanics live inside a
+    // decaying palace, rather than a row of floating platforms.
+    box(g,0x28252a,x,3.8,0,.98,8.0,q.d+.055);
+    box(g,0x5c544e,x-s*.49,1.05,0,.20,.27,q.d-.035);
+    box(g,0x493a36,x-s*.51,3.25,0,.22,.14,q.d-.023);
+    for(const z of [-q.d*.31,q.d*.31]){
+      // Ornament is tied into the side wall, not a jumpable pedestal.
+      const pilaster=prop("pillar_decorated",q.x+x-s*.38,q.y-.75,q.z+z,1.04);
+      pilaster.scale.y=.765;
+      box(g,0x514c4c,x-s*.38,2.245,z,1.38,.13,1.38);
+      const rib=arch(g,x-s*.59,1.12,z,1.37,2.96);
+      rib.rotation.y=-s*pi/2;
+      if(s>0)box(g,crest,x-s*.74,2.08,z,.074,1.92,.66);
+    }
+    const rear=q.z+q.d*.39;
+    lamp(group(stat,0,q.y,0),q.x+s*(q.w/2-.57),rear);
+    if(s===1)lightPool(q.x+s*(q.w/2-1.10),q.y+1.94,rear,0xf5bd74,14,9.3);
+    wharfBarrier(q.x+x,q.z,.94,q.d,q.y+7.82);
+  }
+  if(archAt){
+    const z=archAt;
+    arch(g,0,0,z,q.w*.36,4.24);
+    for(const s of [-1,1]){
+      box(g,0x6a5246,s*(q.w*.5-.24),2.46,z,.56,4.93,1.25);
+      box(g,0x726055,s*(q.w*.5-.24),4.73,z,.68,.26,1.40);
+    }
+  }
+  return g;
+}
+function belfryIndent(parent,x,z,w) {
+  // Flat warning inlays do not block or add a flickering floor overlay.
+  for(const s of [-1,1]){
+    box(parent,0x7d563d,x,.01,z+s*.65,w,.020,.064);
+    for(let i=0;i<3;i++)
+      box(parent,0x723a32,x+(i-1)*.52,.013,z+s*.27,.17,.020,.33).rotation.y=s*.48;
+  }
+}
+function belfryMedallion(q) {
+  const a=group(stat,q.x,q.y,q.z);
+  // A seven-stroke key hammered into an old circular brass floor seal.
+  const disc=mesh(a,hoop,0x8e6e52,0,.025,0,3.87,3.87,.35);
+  disc.rotation.x=pi*.5;
+  for(let i=0;i<8;i++){
+    const t=i*pi*.25;
+    box(a,i%2?0x653f33:0x9a7b5d,1.60*sin(t),.012,1.60*cos(t),1.09,.025,.070).rotation.y=t;
+  }
+  for(const [x,z,w,d] of [[0,0,.15,2.1],[-.32,-.78,.65,.13],[-.23,-.33,.46,.12],[0,1,.62,.65]])
+    box(a,0x967454,x,.017,z,w,.030,d);
+  for(const s of [-1,1]){
+    const x=s*(q.w*.5-1.11);
+    for(const z of [-q.d*.32,q.d*.32]){
+      const pillar=group(a,x,0,z);
+      cyl(pillar,0x514c4c,0,.35,0,.47,.72);
+      relicPart(pillar,hoop,"amber",0,1.05,0,.76,.76,.46);
+      cyl(pillar,0x494442,0,.09,0,.73,.19);
+    }
+  }
+}
+function belfryRest(q,side,words) {
+  q.save=true;
+  const x=side*q.w*.33;
+  crate(q,x,q.d*.15,true);
+  pickup(q,"heal",x*.78,q.d*.23).reserveAtFull=true;
+  place(q.x,q.y,q.z+q.d*.34,2.35,words);
+  const g=group(stat,q.x+side*(q.w*.5-.82),q.y,q.z+q.d*.21);
+  prop("sword_shield_broken",g.position.x,q.y,g.position.z-.71,.74,-side*.35);
+  box(g,0x614738,0,.37,0,.48,.74,1.38);
+  box(g,brass,0,.76,0,.55,.084,1.51);
+}
+function belfryPendulum(q,x,z,phase,period=3.52) {
+  const pivotY=q.y+belfryBladeRadius+.72;
+  const frame=group(stat,x,q.y,z);
+  for(const s of [-1,1]){
+    // Supporting arch sits behind the swinging silhouette.
+    const side=q.x-x+s*(q.w*.5-.35);
+    box(frame,0x503b39,side,2.18,-.34,.53,4.42,.77);
+    harborCord(frame,0,pivotY-q.y+.16,-.32,side,3.16,-.34,.105);
+  }
+  box(frame,0x28252a,q.x-x,pivotY-q.y+1.06,-.34,q.w-.11,.23,.49);
+  relicPart(frame,cube,"iron",0,pivotY-q.y+.52,-.17,.145,1.14,.20);
+  relicPart(frame,hoop,"iron",0,pivotY-q.y,.216,.96,.96,.83);
+  cyl(frame,brass,0,pivotY-q.y,.248,.42,.26).rotation.x=pi/2;
+  belfryIndent(frame,0,0,q.w*.78);
+  const a=group(world,x,pivotY,z);
+  const metal=group(a);
+  relicPart(metal,cube,"iron",0,-1.77,0,.112,3.52,.148);
+  for(const y of [-.54,-2.16,-3.22])
+    relicPart(metal,round,"amber",0,y,0,.233,.220,.231);
+  const edge=relicPart(metal,crescentSteel(),"nick",0,-belfryBladeRadius,0,1.08,1.08,1.05);
+  const backing=relicPart(metal,crescentSteel(),"iron",.019,-belfryBladeRadius+.105,.024,.91,.85,1.15);
+  backing.rotation.z=.074;
+  relicPart(metal,gem,"wax",-.08,-belfryBladeRadius+.19,.138,.31,.22,.072);
+  batch(metal);
+  const warn=mesh(a,gem,0xe39a55,0,-belfryBladeRadius+.28,.166,.088,.14,.061,false);
+  warn.visible=false;
+  const h={a,warn,q,x,z,pivotY,phase,period,beat:NaN,last:-Infinity};
+  a.rotation.z=belfrySwing(h,time);
+  belfryHall.blades.push(h);
+  return h;
+}
+function belfrySwing(h,t) {
+  return 1.18*sin(t*2*pi/h.period+h.phase);
+}
+function belfryBladeStep(h) {
+  if(abs(p.z-h.z)>29 || abs(p.y-h.q.y)>8){h.a.visible=false;return;}
+  h.a.visible=true;
+  const theta=belfrySwing(h,time);
+  h.a.rotation.z=theta;
+  const cycle=Math.floor((time*2*pi/h.period+h.phase)/pi+.15);
+  h.warn.visible=abs(theta)<.48;
+  if(cycle!==h.beat){
+    if(Number.isFinite(h.beat) && abs(p.z-h.z)<8 && abs(p.x-h.x)<6)
+      noiseSweep(960,330,.18,.145);
+    h.beat=cycle;
+  }
+  if(abs(p.z-h.z)>.57 || time-h.last<.70 || immune>0 || dash>0)return;
+  const x=p.x-h.x,y=p.y+.74-h.pivotY,c=cos(theta),s=sin(theta);
+  const u=x*c+y*s, v=belfryBladeRadius-x*s+y*c;
+  // Sample the blade's local footprint, so its elevated return arcs
+  // can safely pass overhead and lining up beyond the wing is safe.
+  if(abs(u)<1.02 && v>-.68 && v<.53){
+    h.last=time;
+    strikeSound("iron",.98,.43);
+    hurt(2);
+  }
+}
+function belfryShutter(q,z,side,offset,stroke=6.75) {
+  const width=3.0, out=q.x+side*(q.w*.5+width*.50+.07);
+  const mount=group(stat,q.x,q.y,z);
+  for(const s of [-1,1]){
+    // Two recessed bronze rails and a fixed keeper, never a floor collider.
+    box(mount,0x76604a,0,.014,s*.46,q.w,.025,.089);
+    box(mount,0x513a38,side*(q.w*.5-.76),.022,s*.68,1.35,.032,.24);
+    box(mount,0x58413b,side*(q.w*.5+.38),1.81,s*.91,1.62,3.66,.51);
+  }
+  belfryIndent(mount,0,0,q.w*.92);
+  const a=group(world,out,q.y,z);
+  const slab=group(a);
+  box(slab,0x494442,0,1.45,0,width,2.90,.75);
+  for(let i=0;i<3;i++){
+    box(slab,0x5c544e,0,.52+i*.91,.38,width-.14,.78,.141);
+    relicPart(slab,cube,"iron",0,.14+i*.91,.444,width+.07,.096,.18);
+  }
+  for(const x of [-.96,0,.96])
+    relicPart(slab,cube,"iron",x,1.45,.435,.085,2.78,.149);
+  for(const sideZ of [-1,1])for(let i=0;i<5;i++){
+    const tooth=relicPart(slab,cone,"iron",width*(i*.20-.40),1.03+(i%2)*.80,sideZ*.54,.28,.67,.29);
+    tooth.rotation.x=sideZ*pi*.5;
+  }
+  for(const y of [.64,1.36,2.08]){
+    const tooth=relicPart(slab,cone,"nick",-side*1.72,y,0,.31,.69,.32);
+    tooth.rotation.z=side*pi*.5;
+  }
+  batch(slab);
+  const warn=group(world,q.x+side*(q.w*.5-.24),q.y,z);
+  for(const y of [.70,1.47,2.31])
+    mesh(warn,gem,0xe7a352,0,y,.84,.16,.29,.12,false);
+  warn.visible=false;
+  const shell=wharfBarrier(out,z,width,.74,q.y+2.90);
+  shell.belfryShutter=true;
+  const h={q,a,warn,shell,side,out,width,z,offset,stroke,period:4.65,last:-Infinity,beat:-Infinity,pose:{}};
+  belfryHall.shutters.push(h);
+  return h;
+}
+function belfryShutterPose(h,t,out) {
+  const tick=t+h.offset, phase=tick-Math.floor(tick/h.period)*h.period;
+  const drive=phase<.82?0:phase<1.46?((phase-.82)/.64)**2 :
+    phase<2.10?1:phase<3.19?1-(phase-2.10)/1.09:0;
+  out.x=h.out-h.side*h.stroke*drive;
+  out.warning=phase<.82;
+  out.phase=phase;
+  return out;
+}
+function belfryMoveShutters() {
+  if(!belfryHall)return;
+  for(const h of belfryHall.shutters){
+    const active=abs(p.z-h.z)<28;
+    h.a.visible=active;
+    if(!active){h.warn.visible=false;h.shell.x=h.out;continue;}
+    const f=belfryShutterPose(h,time,h.pose);
+    h.a.position.x=h.shell.x=f.x;
+    h.warn.visible=f.warning && sin(f.phase*25)>-.42;
+    const beat=Math.floor((time+h.offset)/h.period);
+    if(f.warning && beat!==h.beat && abs(p.z-h.z)<7){
+      h.beat=beat;
+      strikeSound("iron",.46,.29);
+    }
+  }
+}
+function belfryStep() {
+  if(!belfryHall)return;
+  for(const h of belfryHall.blades)belfryBladeStep(h);
+  for(const h of belfryHall.shutters){
+    if(immune>0 || dash>0 || !h.a.visible || !h.pose || h.pose.warning ||
+      abs(p.z-h.z)>.88 || p.y+.92<h.q.y || p.y>h.q.y+2.27 || time-h.last<1)continue;
+    const x=p.x-h.shell.x;
+    // Both banks of teeth have visible reach beyond the solid slab.
+    if(abs(x)<h.width*.5+.08 || (x*h.side<0 && abs(x)<h.width*.5+.67 && abs(p.z-h.z)<.43)){
+      h.last=time;
+      strikeSound("iron",.62,.49);
+      hurt(2);
+    }
+  }
+  for(const h of belfryHall.rocks)h.step();
+}
+// Belfry only: an inclined iron cradle releases a stone from x along the
+// given sign. Every mechanism is scenery, not a blocking fixture.
+function makeBelfryBoulder(q,{x,z,sign,offset=0,travel=undefined,dropHeight=.34}) {
+  const dir=sign<0?-1:1, start=q.y+.77, period=4.88, cue=.68, release=1.48;
+  const length=max(1.55,travel??(q.x+dir*(q.w*.5+.66)-x)*dir);
+  const duration=clamp(length/9.9,.75,1.28), catchTime=.36;
+  const end=x+dir*length, cradle=group(stat,x,q.y,z);
+  const a=group(world,x,start+dropHeight,z), warn=group(world,x,q.y+.057,z);
+  // A low textured bed, iron runners and a sprung catch on either side.
+  // The cradle and receivers end at the edges of the traversable deck.
+  const runner=(parent,dx,y,span,slope)=>{
+    const axle=group(parent,dir*dx,y,0);
+    axle.rotation.z=-dir*slope;
+    box(axle,0x42302b,0,-.076,0,span,.194,1.69);
+    for(const s of [-1,1]){
+      box(axle,0x514c4c,0,.052,s*.716,span,.126,.11);
+      box(axle,0x8b6a51,0,.130,s*.716,span-.045,.042,.063);
+    }
+  };
+  if(dropHeight>.7){
+    const rollIn=dropHeight+.66;
+    runner(cradle,1.10,dropHeight*.5+.09,hypot(rollIn,dropHeight),Math.atan2(dropHeight,rollIn));
+    for(const s of [-1,1]){
+      box(cradle,0x514c4c,-dir*.16,dropHeight*.50,s*.68,.18,dropHeight+.19,.18);
+      relicPart(cradle,cube,"iron",-dir*.49,dropHeight*.75,s*.82,.24,.14,.24);
+    }
+  } else runner(cradle,-.39,.242,2.38,.207);
+  for(const s of [-1,1]){
+    const ratchet=cyl(cradle,0x514c4c,-dir*.88,.132+dropHeight,s*.891,.429,.113);
+    ratchet.rotation.x=pi/2;
+    const axle=cyl(cradle,0x8c6b51,-dir*.88,.132+dropHeight,s*.958,.135,.141);
+    axle.rotation.x=pi/2;
+    box(cradle,0x343032,-dir*1.22,.19,s*.792,.34,.62,.289).rotation.z=-dir*.19;
+  }
+  const trackStart=clamp(x+dir*.82,q.x-q.w/2+.07,q.x+q.w/2-.07),
+    trackEnd=clamp(end-dir*.21,q.x-q.w/2+.07,q.x+q.w/2-.07);
+  const railSpan=max(.16,abs(trackEnd-trackStart)), railMid=(trackStart+trackEnd)*.5;
+  for(const s of [-1,1]) {
+    box(stat,0x6a5246,railMid,q.y+.016,z+s*.696,railSpan,.026,.067);
+    box(stat,0x967454,railMid,q.y+.026,z+s*.725,railSpan,.023,.032);
+    for(let i=0,n=Math.ceil(railSpan/2.1);i<n;i++){
+      const tx=railMid+((i+.5)/n-.5)*railSpan;
+      box(stat,0x514c4c,tx,q.y+.029,z+s*.722,.137,.043,.202);
+    }
+  }
+  const catchX=clamp(end-dir*.40,q.x-q.w/2+.19,q.x+q.w/2-.19),
+    catcher=group(stat,catchX,q.y,z);
+  box(catcher,0x42302b,0,.1,0,.66,.29,1.78);
+  for(const s of [-1,1]){
+    box(catcher,0x494442,0,.255,s*.75,.47,.49,.262).rotation.z=dir*.25;
+    cyl(catcher,0x8a6a4f,0,.437,s*.75,.204,.095);
+  }
+
+  ball(a,0x797473,0,0,0,1.52,1.50,1.51);
+  for(const [sx,sy,sz,scale] of [[.42,.12,.43,.38],[-.37,.31,.42,.35],[-.44,-.28,-.15,.42],
+    [.15,-.44,-.48,.357],[.24,.49,-.41,.349]]) {
+    const chip=mesh(a,gem,0x514c4c,sx,sy,sz,scale,.65*scale,.74*scale);
+    chip.rotation.set(sy,.63+sx,sz);
+  }
+  // An asymmetric seam makes the rotation legible even in a dark renderer.
+  box(a,0x483633,.065,.515,.438,.137,.043,.50).rotation.z=.34;
+  box(a,0x765d4d,-.112,.507,.439,.088,.045,.36).rotation.z=-.42;
+  batch(a);
+  for(const s of [-1,1])box(warn,0xc17d4b,railMid-x,0,s*.735,railSpan,.018,.11,false);
+  for(let i=0,n=Math.ceil(railSpan/1.53);i<n;i++){
+    const tx=trackStart+(trackEnd-trackStart)*(i+.5)/n-x;
+    for(const s of [-1,1])
+      box(warn,0xde9b5b,tx,.010,s*.211,.59,.018,.09,false).rotation.y=s*dir*.66;
+  }
+  batch(warn);
+  warn.visible=false;
+
+  const frame={};
+  let heard=-1,whoosh=-1,impact=-1,hit=-1,previousCycle=-1,lastTime=-Infinity,lastX=x;
+  function pose(t,out={}) {
+    const clock=t+offset, cycle=Math.floor(clock/period), phase=clock-cycle*period;
+    const u=clamp((phase-release)/duration,0,1), drop=clamp((phase-release-duration)/catchTime,0,1);
+    // Gentle initial rollout, then a committed travel speed across the lane.
+    const distance=length*(u*(.65+.35*u));
+    out.cycle=cycle;out.phase=phase;out.u=u;out.drop=drop;
+    out.warning=phase>=cue && phase<release;
+    out.active=phase>=release && phase<release+duration;
+    out.visible=phase<release+duration+catchTime;
+    out.x=x+dir*(distance+drop*.60);
+    out.y=start+max(0,dropHeight-distance*(dropHeight>.7?.59:.244))-drop*drop*2.35;
+    out.angle=-dir*(distance+drop*.60)/.71;
+    return out;
+  }
+  function step() {
+    const near=abs(p.z-z)<17 && abs(p.y-q.y)<5.2 && abs(p.x-railMid)<18;
+    if(!near) {a.visible=warn.visible=false;previousCycle=-1;return;}
+    const f=pose(time,frame);
+    a.visible=f.visible;
+    warn.visible=f.warning;
+    if(f.warning) {
+      // The visible bed pulses and the held boulder rattles before release.
+      warn.scale.z=1.00+.075*sin(f.phase*22);
+      if(heard!==f.cycle && f.phase>=cue+.085){
+        heard=f.cycle;
+        strikeSound("iron",.57,.25);
+        noiseSweep(730,210,.43,.18);
+      }
+    }
+    const tremble=f.warning?.044*sin(f.phase*55):0;
+    a.position.set(f.x+tremble,f.y,z);
+    a.rotation.z=f.angle+tremble*1.65;
+    if(f.active && whoosh!==f.cycle) {
+      whoosh=f.cycle;
+      noiseSweep(460,91,.49,.24);
+      strikeSound("bone",.56,.22);
+    }
+    if(f.drop>0 && f.drop<1 && impact!==f.cycle){
+      impact=f.cycle;
+      strikeSound("iron",.50,.24);
+    }
+    if(f.active && hit!==f.cycle && inside(q,p.x,p.z,.12)) {
+      const px=previousCycle===f.cycle && time-lastTime<=.08 ? clamp(p.x,min(f.x,lastX),max(f.x,lastX)):f.x;
+      // A regular jump clears it. A side step outside the copper chalk
+      // escapes it, and the dash retains its usual perfect-dodge window.
+      if(hypot(p.x-px,p.z-z)<.91 && p.y<f.y+.61 && p.y+.93>f.y-.62){
+        if(dash>0)perfect();
+        else if(immune<=0) {
+          hit=f.cycle;
+          strikeSound("bone",.72,.47);
+          hurt(2);
+          if(health)say("Rolling stone • Jump or step aside");
+        }
+      }
+    }
+    previousCycle=f.cycle;lastTime=time;lastX=f.x;
+  }
+  return {a,warn,cradle,pose,step,x,z,sign:dir,offset,travel:length,period,cue,release,duration};
+}
+
+function buildBelfryHall(edge) {
+  // The old Last Belfry and Vesper’s Viaduct are unchanged. The new
+  // sequence leads to the same Vesper duel, relic and exit rules.
+  const b=belfryHall={edge,blades:[],shutters:[],rocks:[],main:[],reward:[]};
+  const legacy=platforms.find(q=>q.x===0 && abs(q.z-q.d*.5-edge)<.021) ?? platforms.at(-1);
+  let cursor=edge;
+  const room=(name,x,w,d,finish)=>{
+    const q=belfryDeck(name,x,0,cursor-d*.5,w,d,finish);
+    cursor-=d;
+    belfryLink(b.main.at(-1)??legacy,q);
+    b.main.push(q);
+    return q;
+  };
+  const entry=room("The Ward of Keys",0,10.4,11.0,shrineStone);
+  const choir=room("The Iron Choir",0,11.4,22,nightstone);
+  const rest=room("Keeper’s Landing",-.85,14.4,8.6,pallidStone);
+  const jaws=room("The Shutter Court",-1.12,12,16,vaultPaving);
+  const stones=room("The Marble Chute",.46,12.7,17.4,0x797473);
+  const gallery=room("The Clockmaker’s Procession",1.14,13.3,25.2,shrineStone);
+  const vestibule=room("Vesper’s Threshold",0,11.8,9,pallidStone);
+  for(const q of b.main)belfryMasonry(q,q===rest||q===vestibule?q.d*.35:0);
+  // The colored light lives in the courtyards, leaving the active amber
+  // signs visually distinct in the dark machinery.
+  lightPool(entry.x,1.78,entry.z+.7,0xa786b3,12.6,9.5);
+  lightPool(rest.x,2.16,rest.z,0xe3aa64,15,12);
+  lightPool(jaws.x+.37,2.48,jaws.z,0xb08d97,12.0,11.8);
+  lightPool(stones.x,1.65,stones.z,0x9d8caf,12.8,12.6);
+  lightPool(gallery.x,2.32,gallery.z,0xe8a86d,14,13.2);
+  belfryMedallion(entry);
+  belfryMedallion(rest);
+  belfryMedallion(vestibule);
+  belfryRest(entry,-1,"Hall of Traps · The blade rises before it swings back.");
+  belfryRest(rest,1,"Shutter Court · Amber lamps warn before the stone moves.");
+  belfryRest(vestibule,-1,"Vesper’s Threshold · The machinery falls silent.");
+  place(stones.x,0,stones.z+6.6,2.55,"The Marble Chute · Listen for the stone to break loose.");
+  place(gallery.x,0,gallery.z+10.2,2.55,"Clockmaker’s Procession · The black alcoves shelter you. Look up for the keeper’s perch.");
+  for(const [x,z,phase,period] of [[-.35,6.65,.3,3.85],[.85,.30,2.2,3.7],[-.52,-6.45,4.1,3.55]])
+    belfryPendulum(choir,x,choir.z+z,phase,period);
+  belfryShutter(jaws,jaws.z+3.45,-1,.25,8.2);
+  belfryShutter(jaws,jaws.z-3.52,1,2.41,8.2);
+  b.rocks.push(makeBelfryBoulder(stones,{x:stones.x-stones.w*.52,z:stones.z+3.72,sign:1,offset:.77,travel:stones.w*1.04}));
+  b.rocks.push(makeBelfryBoulder(stones,{x:stones.x+stones.w*.52,z:stones.z-3.79,sign:-1,offset:2.96,travel:stones.w*1.04,dropHeight:1.75}));
+  belfryPendulum(gallery,gallery.x+.40,gallery.z+6.67,1.5,3.51);
+  belfryShutter(gallery,gallery.z+.77,1,2.24,8.65);
+  b.rocks.push(makeBelfryBoulder(gallery,{x:gallery.x-gallery.w*.52,z:gallery.z-4.45,sign:1,offset:.48,travel:gallery.w*1.04,dropHeight:1.45}));
+  belfryPendulum(gallery,gallery.x-.64,gallery.z-8.55,3.45,3.74);
+  const shadow=group(stat,gallery.x,gallery.y,gallery.z);
+  for(const z of [3.8,-1.8,-6.5])for(const s of [-1,1]){
+    box(shadow,0x252229,s*(gallery.w*.5-.31),1.99,z,.52,3.98,2.54);
+    box(shadow,0x2d2330,s*(gallery.w*.5-.63),.025,z,1.12,.030,2.54);
+  }
+  // An optional high keeper’s perch: a short sequence of landings around
+  // a jammed winding wheel, rejoining the run before Vesper's threshold.
+  const ledges=[
+    belfryDeck("Keeper’s Tread",gallery.x-4.39,1.04,gallery.z+8.28,2.64,2.45,0x76605a),
+    belfryDeck("Keeper’s Step",gallery.x-4.91,2.25,gallery.z+4.30,2.57,2.73,0x6a5654),
+    belfryDeck("Keeper’s Perch",gallery.x-4.52,3.52,gallery.z-.48,3.18,3.54,0x725e52),
+    belfryDeck("Keeper’s Descent",gallery.x-4.90,1.49,gallery.z-6.40,2.51,2.48,0x655251),
+  ];
+  // Replace tall crypt supports with discreet cantilevers, so the floor
+  // below remains traversable. Mark as suspended for the body's solver.
+  for(const q of ledges){
+    q.a.clear();
+    q.bottom=q.y-.34;
+    box(q.a,pallidStone,0,-.18,0,q.w,.36,q.d);
+    box(q.a,0x81694e,0,-.046,q.d*.5-.052,q.w,.095,.105);
+    box(q.a,0x584952,-q.w*.39,-.27,0,.23,.49,q.d*.82);
+    pickup(q,"coin",q.w*.28,.43);
+  }
+  belfryLink(gallery,ledges[0]);
+  for(let i=1;i<ledges.length;i++)belfryLink(ledges[i-1],ledges[i]);
+  belfryLink(ledges.at(-1),vestibule);
+  pickup(ledges[2],"diamond",.21,-.57);
+  const wheel=group(stat,gallery.x-5.73,4.8,gallery.z-1.55);
+  wheel.rotation.y=pi/2;
+  relicPart(wheel,hoop,"amber",0,0,0,2.65,2.65,.67);
+  for(let i=0;i<5;i++)
+    relicPart(wheel,cube,"iron",0,0,.085,2.51,.104,.168).rotation.z=i*pi/5;
+  b.reward=ledges;
+  const end=platform(0,0,cursor-8.5,18,17);
+  end.belfryHall="Vesper’s Arena";
+  belfryLink(vestibule,end);
+  b.end=end;
+  b.rest=rest;
+  return end;
+}
+
 function buildDepth(n, duel) {
   let rows = plans[n];
   for (let i = 0; i < rows.length; i++)
@@ -8227,6 +8686,7 @@ function buildDepth(n, duel) {
   if (n === 7) return needleMaze(crossing);
   let edge = gauntlet(n, furnace(n, annex(n, crossing)));
   if (n === 2) edge = lanternSpillway(edge);
+  if (n === 3) return buildBelfryHall(edge);
   if (n === 10) return buildReliquaryWing(edge);
   const d =
     n === 4
@@ -9085,7 +9545,7 @@ function load(n, lobby = false) {
   needleMouth = null;
   needleMotion.length = harborTeeth.length = saltWallTraps.length = 0;
   wharfBattle = null;
-  reliquaryWing = null;
+  reliquaryWing = belfryHall = null;
   harborMist.value = sky.material.uniforms.harborMist.value = n === 9 ? 1 : 0;
   labHall = lobby;
   labGates = [];
@@ -9295,7 +9755,7 @@ function load(n, lobby = false) {
     rafters(n);
     if (n === 3) belfrySpire();
   }
-  landings = [...fixtures, ...lofts, ...platforms, ...nets];
+  landings = [...fixtures.filter(q=>!q.belfryShutter), ...lofts, ...platforms, ...nets];
   extent = measureLevel();
   navigationAt = -1;
   linkMap();
@@ -9392,6 +9852,7 @@ const view = {
   climbX:0,
   climbY:0,
   eclipse:0,
+  trapHall:0,
   peekX: 0,
   peekZ: 0,
   panX: 0,
@@ -9417,6 +9878,7 @@ function resetView() {
     wall: floor===goal ? 0 : saltWallView(p.x,p.y,p.z),
     climbX:climb.x,climbY:climb.y,
     eclipse:floor?.reliquary==="Eclipse Court"?1:0,
+    trapHall:floor?.belfryHall && floor!==goal?1:0,
     peekX: 0,
     peekZ: 0,
     panX: 0,
@@ -9471,14 +9933,17 @@ function track(dt) {
     v.climbX=smooth(v.climbX,climb.x,3.9);
     v.climbY=smooth(v.climbY,climb.y,4.3);
   }
-  if(floor)v.eclipse=smooth(v.eclipse,floor.reliquary==="Eclipse Court"?1:0,3.8);
+  if(floor){
+    v.eclipse=smooth(v.eclipse,floor.reliquary==="Eclipse Court"?1:0,3.8);
+    v.trapHall=smooth(v.trapHall,floor.belfryHall && floor!==goal?1:0,5.1);
+  }
   v.panX = smooth(v.panX, v.peekX, v.id == null ? 5 : 15);
   v.panZ = smooth(v.panZ, v.peekZ, v.id == null ? 5 : 15);
 }
 function follow() {
   const v = view,
     thin = clamp((0.9 - camera.aspect) / 0.46, 0, 1);
-  const d = 9.1 + thin * 2.08 + v.wide * 2.05 + v.wall * (4.26 + thin*.83) + v.eclipse*2.35 +
+  const d = 9.1 + thin * 2.08 + v.wide * 2.05 + v.wall * (4.26 + thin*.83) + v.eclipse*2.35 + v.trapHall*1.52 +
     (level === 0 || level === 13 ? 2.05 + thin * 3.65 : 0);
   const x = v.x * (1-.09*v.wall) + v.lead*(1-.46*v.wall) + v.panX + v.climbX*v.wall,
     z = v.z - v.ahead*(1-.69*v.wall) + v.panZ;
@@ -9488,12 +9953,12 @@ function follow() {
   const sink = clamp((-1.65 - p.y) / 1.85, 0, 1);
   camera.position.set(
     x,
-    camY + d * (0.72 - v.wall*.185 - v.eclipse*.102 + sink * 0.21 + (needleMouth && p.z < needleMouth.z ? 0.095 : 0)),
-    z + d * (0.68 + v.wall*.14 + v.eclipse*.075 - sink * 0.43),
+    camY + d * (0.72 - v.wall*.185 - v.eclipse*.102 - v.trapHall*.064 + sink * 0.21 + (needleMouth && p.z < needleMouth.z ? 0.095 : 0)),
+    z + d * (0.68 + v.wall*.14 + v.eclipse*.075 + v.trapHall*.035 - sink * 0.43),
   );
   camera.lookAt(
     x,
-    camY + .76 + v.high + v.wall*(2.15+v.climbY) + v.eclipse*2.88 - sink,
+    camY + .76 + v.high + v.wall*(2.15+v.climbY) + v.eclipse*2.88 + v.trapHall*.55 - sink,
     z - (1.97 + 0.53 * thin) * (1 - sink),
   );
   camera.position.x += shock * sin(time * 130) * r;
@@ -12972,6 +13437,7 @@ function step(dt) {
       if (floor === q) moveAlong("x", x - q.x);
       q.x = q.a.position.x = x;
     }
+  if(level===3) belfryMoveShutters();
   let x =
       joyX +
       Number(keys.has("KeyD") || keys.has("ArrowRight")) -
@@ -13137,6 +13603,7 @@ function step(dt) {
     hitPool();
     return;
   }
+  if (level === 3) belfryStep();
   if (level === 9) { harborSharks(); wharfStep(); saltWallStep(); }
   if (level === 10) reliquaryStep();
   if (mode !== "play") return;

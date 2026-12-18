@@ -31,9 +31,9 @@ const predictedSpire = {x:0,y:0,z:0,yaw:0};
 function spireJump(dst,allowWallShortcut=false) {
   const source = floor, stage = level;
   const autoAttack=held;
-  // Climb with no held attack: an aerial slash can bounce on a foe and
-  // intentionally send the player above the ledge they were aiming for.
-  if(stage===9 && (source?.wallShelf || dst.wallShelf || dst.coastZone==="court"))held=false;
+  // Climb with no held attack in the Maze and Saltwall: an aerial slash
+  // can bounce on a foe and send the player above the intended ledge.
+  if(stage===7 || (stage===9 && (source?.wallShelf || dst.wallShelf || dst.coastZone==="court")))held=false;
   // At the counterweight, board on its low pass and ride before jumping off.
   if (dst.counterweight)
     advance(700, () => spirePose(dst, time + 0.74, predictedSpire).y < source.y + 2.45);
@@ -1810,6 +1810,76 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
     check(floor === crown && abs(p.y - 12 * 1.22) < 0.01);
   }
   console.log("Belfry Spire 12-tier climb, sky-ferries, twin crowns and assets passed");
+}
+
+// The trap palace extends the viaduct without moving the Belfry's old routes.
+{
+  start();
+  load(3);
+  const h=belfryHall, [entry,choir,rest,jaws,stones,procession,threshold]=h.main;
+  check(h.edge-goal.z>116 && h.blades.length===5 && h.shutters.length===3 && h.rocks.length===3);
+  check(goal===h.end && threshold.links.includes(goal) && goal.save && locked());
+  check(h.main.filter(q=>q.save).length===3 &&
+    pathTo(p,goal).filter(q=>h.main.includes(q)).length===7);
+  check(pathTo(p,h.reward[2]).includes(h.reward[0]) &&
+    loot.some(l=>l.kind==="diamond" && l.q===h.reward[2]));
+  const stand=(q,x,z,y=q.y)=>{
+    floor=q;p.set(x,y,z);vx=vy=vz=0;health=12;immune=dash=0;
+  };
+  const blade=h.blades[0], hitTime=(12*pi-blade.phase)*blade.period/(2*pi);
+  stand(choir,blade.x,blade.z);
+  time=hitTime;
+  belfryBladeStep(blade);
+  check(health===10 && blade.warn.visible && Math.abs(blade.a.rotation.z)<.001);
+  stand(choir,blade.x,blade.z);
+  time=hitTime+blade.period*.25;
+  belfryBladeStep(blade);
+  check(health===12 && !blade.warn.visible && Math.abs(blade.a.rotation.z)>1.1);
+  stand(choir,blade.x,blade.z);
+  time=hitTime+blade.period;dash=.15;
+  belfryBladeStep(blade);
+  check(health===12);
+  const shutter=h.shutters[0];
+  stand(jaws,jaws.x,shutter.z);
+  time=shutter.period*6+.30-shutter.offset;
+  belfryMoveShutters();
+  check(shutter.warn.visible && shutter.shell.x===shutter.out &&
+    !solidAt(p.x,p.z) && !landings.includes(shutter.shell));
+  time=shutter.period*6+1.50-shutter.offset;
+  belfryMoveShutters();
+  check(!shutter.warn.visible && shutter.shell.x!==shutter.out && solidAt(p.x,p.z));
+  const leading=shutter.shell.x-shutter.side*(shutter.width*.5+.37);
+  stand(jaws,leading,shutter.z);
+  belfryStep();
+  check(health===10);
+  const rock=h.rocks[0], cue=rock.period*7+rock.cue+.20-rock.offset;
+  stand(stones,stones.x,rock.z);
+  time=cue;rock.step();
+  check(rock.warn.visible && health===12);
+  time=rock.period*7+rock.release+rock.duration*.57-rock.offset;
+  const hit=rock.pose(time);
+  stand(stones,hit.x,rock.z);
+  rock.step();
+  check(rock.a.visible && !rock.warn.visible && health===10);
+  time+=rock.period;
+  stand(stones,hit.x,rock.z,stones.y+1.77);
+  rock.step();
+  check(health===12 && h.rocks[1].sign===-rock.sign);
+  // Walk the actual new route using the normal game physics and all live traps.
+  stand(entry,entry.x,entry.z+1.0);
+  time=6.37;
+  for(const q of [...h.main.slice(1),goal]){
+    go(q,3);
+    check(floor===q && mode==="play");
+  }
+  check(checkpoint===goal && health>0);
+  stand(procession,h.reward[0].x,h.reward[0].z+2.1);
+  held=false;
+  for(const q of h.reward.slice(0,3))spireJump(q);
+  check(floor===h.reward[2] && p.y>3.5);
+  load(4);
+  check(!belfryHall && fixtures.every(q=>!q.belfryShutter));
+  console.log("Belfry Hall: blade arcs, shutter cues and collision, rolling stones, reachable route and reset passed");
 }
 
 // Run the whole Spillway with the stick held forward, without stopping on

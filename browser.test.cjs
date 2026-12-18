@@ -600,6 +600,27 @@ async function check(webgl) {
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }), "portrait Brine Maul renders textured shell, locked ascent, and exposed fish in both renderers");
     assert.ok(await page.evaluate(() => {
+      load(3);
+      const h=belfryHall, b=h.blades[0], s=h.shutters[0], r=h.rocks[0];
+      const stand=(q,x,z)=>{
+        floor=q;p.set(x,q.y,z);immune=10;resetView();
+      };
+      stand(b.q,b.q.x,b.z+2.2);
+      time=(4*pi-b.phase)*b.period/(2*pi);
+      belfryMoveShutters();belfryStep();display();
+      const cut=b.a.visible && b.warn.visible && Math.abs(b.a.rotation.z)<.001 && view.trapHall===1;
+      stand(s.q,s.q.x,s.z+2.1);
+      time=s.period+.30-s.offset;
+      belfryMoveShutters();belfryStep();display();
+      const signal=s.warn.visible && s.shell.x===s.out;
+      stand(h.main[4],h.main[4].x,r.z+1.6);
+      time=r.period+r.cue+.19-r.offset;
+      belfryMoveShutters();belfryStep();display();
+      const track=r.warn.visible && r.a.visible;
+      return cut && signal && track && h.end===goal && !($("boss").textContent.includes("Vesper") && !$("boss").hidden) &&
+        (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }), "portrait Belfry blades, moving walls and rolling stone warning render in both modes");
+    assert.ok(await page.evaluate(() => {
       load(10);
       const r=reliquaryWing;
       floor=r.gallery;
