@@ -12384,87 +12384,105 @@ function stopperedBottle(a, finish) {
   relicPart(a, tube, "rag", 0, 0.67, 0, 0.095, 0.104, 0.095);
   relicPart(a, cube, "wax", 0.011, 0.49, 0.058, 0.075, 0.16, 0.027).rotation.z = -0.24;
 }
-// Authored 12-stave cooper work, with open cracks and visibly loose hoops.
-let cooperStaves, cooperRings;
-function cooperShell(){
-  if(cooperStaves)return cooperStaves;
-  const xyz=[], uv=[], indices=[];
-  const layers=[[.07,.59],[.25,.68],[.81,.80],[1.36,.74],[1.77,.57]];
-  for(let i=0;i<12;i++){
-    const wobble=1+.026*sin(i*8.7), chip=sin(i*13.7);
-    for(let j=0;j<layers.length;j++){
-      const [y,r]=layers[j];
-      for(const side of [-1,1]){
-        const a=(i+side*(.483-.008*sin(i*4.9)))*pi/6;
-        xyz.push(r*wobble*sin(a),y+(j===4?.045*chip:j===0?.016*chip:0),r*wobble*cos(a));
-        uv.push((side+1)*.5,j/4);
-      }
-      if(j){const k=xyz.length/3-4;indices.push(k,k+1,k+3,k,k+3,k+2);}
+// The old upright barrel / crate / bottle stack still read like a toy.
+// This is a gutted cask on its side: bent iron and the ragged, hollow oak
+// shell are the silhouette. No whole packing case or glass remains.
+let wreckShell,wreckBands;
+function cooperWreckShell(){
+  if(wreckShell)return wreckShell;
+  const xyz=[],uv=[];
+  const point=(a,z,r)=>[sin(a)*r,cos(a)*r,z];
+  const quad=(a,b,c,d)=>{
+    xyz.push(...a,...b,...c,...a,...c,...d);
+    uv.push(0,0,0,1,1,1,0,0,1,1,1,0);
+  };
+  for(let i=0;i<10;i++){
+    const th=.86+i*.458;
+    const jag=.17*sin(i*10.4),split=i===0||i===9?.25:0;
+    const z=[-.80+.046*sin(i*5.7),-.29,.25,.72+jag-split];
+    const radius=[.44,.55,.57,.45];
+    const out=[],back=[];
+    for(let j=0;j<4;j++){
+      const left=th-.207+.023*sin(i*4.4+j),right=th+.207;
+      out.push([point(left,z[j],radius[j]),point(right,z[j]+(j===3?.083*sin(i+4):0),radius[j]+.015)]);
+      back.push([point(left,z[j],radius[j]-.079),point(right,z[j]+(j===3?.083*sin(i+4):0),radius[j]-.064)]);
     }
+    for(let j=0;j<3;j++){
+      const [a,b]=out[j], [c,d]=out[j+1], [e,f]=back[j], [g,h]=back[j+1];
+      quad(a,c,d,b);quad(e,f,h,g);
+      quad(a,e,g,c);quad(b,d,h,f);
+    }
+    quad(out[0][0],out[0][1],back[0][1],back[0][0]);
+    quad(out[3][0],back[3][0],back[3][1],out[3][1]);
   }
   const geo=new T.BufferGeometry();
   geo.setAttribute("position",new T.Float32BufferAttribute(xyz,3));
   geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
-  geo.setIndex(indices);geo.computeVertexNormals();
-  return cooperStaves=geo;
+  geo.computeVertexNormals();
+  return wreckShell=geo;
 }
-function cooperCask(a){
-  const c=group(a,.36,0,-.12);
-  c.name="Rotsplit cask";
-  c.rotation.set(.035,-.18,.094);
-  belfryPart(c,cooperShell(),"cooper",0,0,0);
-  // Recessed lid, visibly made of nailed planks rather than one shiny cap.
-  belfryPart(c,tube,"grain",0,1.636,0,1.12,.14,1.12);
-  for(let i=-2;i<=2;i++){
-    const x=i*.202;
-    belfryPart(c,cube,"cooper",x,1.728+.009*sin(i*7),0,.193,.050,2*Math.sqrt(.535**2-x*x));
+function cooperWreck(a){
+  a.name="Splintered cooper’s wreck";
+  const c=group(a,.23,.55,-.13);
+  c.rotation.set(-.12,-.53,.21);
+  belfryPart(c,cooperWreckShell(),"cooper",0,0,0);
+  if(!wreckBands)
+    wreckBands=new T.LatheGeometry([[.509,-.048],[.579,-.048],[.58,.052],[.511,.052],[.509,-.048]]
+      .map(([r,y])=>new T.Vector2(r,y)),10,0,pi*1.52).rotateX(pi/2);
+  for(const z of [-.42,.35]){
+    const band=belfryPart(c,wreckBands,"oldCut",0,0,z,1.04,1.02,1);
+    band.rotation.z=z<0?.91:1.04;band.rotation.x=z<0?.14:-.09;
+    for(const s of [-1,1])
+      belfryPart(c,gem,"forge",s*.46,-.27,z,.081,.088,.079);
   }
-  for(const z of [-.28,.27]) {
-    const iron=belfryHardware(c,0,1.767,z,.754,.034,.067);
-    iron.rotation.y=.095;
-    for(const x of [-.315,.315])belfryPart(c,round,"verde",x,1.786,z,.049,.036,.047);
+  // The shattered lid and two packing slats lie flat in the dust.
+  for(let i=0;i<4;i++){
+    const x=-.77+i*.12;
+    const slat=belfryPart(a,cube,i%2?"grain":"cooper",x,.075+i*.022,.27+i*.074,
+      .115,.083,.50+.32*sin(i*2.7+.7));
+    slat.rotation.set(.05,.37+i*.08,.14*sin(i*8));
   }
-  const bunghole=belfryPart(c,tube,"forge",-.126,1.765,-.094,.130,.039,.127);
-  bunghole.rotation.x=.095;
-  if(!cooperRings){
-    const band=(shape,angle)=>new T.LatheGeometry(shape.map(([x,y])=>new T.Vector2(x,y)),12,0,angle).rotateY(pi/12);
-    cooperRings=[band([[.688,.229],[.719,.237],[.743,.380],[.712,.389]],pi*2),
-      band([[.756,1.211],[.790,1.223],[.776,1.355],[.744,1.368]],pi*2*.934)];
+  const cross=belfryPart(a,cube,"cooper",-.64,.106,-.31,.153,.102,.91);
+  cross.rotation.set(.12,-1.05,.17);
+  for(const x of [-.87,-.47])
+    belfryPart(a,gem,"forge",x,.165,-.42+(x+.87)*.61,.062,.047,.061);
+  const tang=belfryPart(a,cube,"oldCut",-.81,.081,.69,.38,.047,.091);
+  tang.rotation.y=.57;
+}
+function brokenFreight(a){
+  a.name="Collapsed freight";
+  const pallet=group(a,0,.03,.04);
+  pallet.rotation.y=-.19;
+  // Warped floor fragments and one surviving corner, not a reskinned stack.
+  for(let i=0;i<5;i++){
+    const board=belfryPart(pallet,cube,i%2?"grain":"cooper",(i-2)*.253,.083,.045*sin(i*3),
+      .228,.119,1.14+.26*sin(i*4.8));
+    board.rotation.set(.057*sin(i*4.2),.079*sin(i*8),.079*cos(i*7.9));
   }
-  for(const geo of cooperRings)belfryPart(c,geo,"forge",0,0,0);
-  for(const y of [.30,1.287])for(let i=0;i<7;i++){
-    const t=i*.86, r=y<1?.735:.786;
-    belfryPart(c,round,"verde",r*sin(t),y+.018*sin(i*8),r*cos(t),.082,.071,.082);
+  for(const z of [-.50,.50]){
+    belfryPart(pallet,cube,"cooper",0,.032,z,1.28,.098,.17);
+    for(const x of [-.37,.37])belfryPart(pallet,gem,"oldCut",x,.154,z,.054,.041,.046);
   }
-  const strap=belfryHardware(c,-.196,1.254,.744,.087,.205,.046);
-  strap.rotation.z=.27;
-  // Broken packing case and a stoppered bottle; no fresh white banding or bright glass.
-  const boxlet=group(a,-.88,0,.16);
-  boxlet.rotation.y=.25;
-  belfryPart(boxlet,cube,"grain",0,.494,0,.89,.97,.86);
-  for(const k of [-1,0,1]){
-    belfryPart(boxlet,cube,"cooper",k*.291,.48,.443,.277,.935,.052);
-    belfryPart(boxlet,cube,"cooper",k*.296,.994,0,.279,.055,.85);
+  const corner=group(pallet,-.38,0,-.42);
+  corner.rotation.z=.19;
+  for(let i=0;i<3;i++){
+    const y=.20+i*.19;
+    const slat=belfryPart(corner,cube,i===1?"grain":"cooper",.27-i*.075,y,0,.89-i*.24,.165,.099);
+    slat.rotation.z=.021+i*.115;
   }
-  for(const y of [.14,.84]){
-    belfryHardware(boxlet,0,y,.484,.916,.10,.060);
-    for(const x of [-.35,.35])belfryPart(boxlet,round,"verde",x,y,.526,.063,.065,.037);
-  }
-  belfryPart(boxlet,cube,"cooper",.03,.49,.478,.115,.96,.092).rotation.z=-.66;
-  const bottle=group(a,-.26,.012,.91);
-  bottle.scale.setScalar(.66);
-  stopperedBottle(bottle,"glass");
-  const fallen=group(a,.74,.114,.76);
-  fallen.rotation.set(pi/2,0,.27);
-  fallen.scale.setScalar(.55);
-  stopperedBottle(fallen,"amber");
+  belfryPart(corner,cube,"forge",-.14,.42,-.061,.093,.65,.16);
+  for(const y of [.23,.50,.66])belfryPart(corner,gem,"oldCut",-.13,y,.039,.061,.061,.046);
+  const plank=belfryPart(a,cube,"cooper",.35,.20,.63,.24,.135,1.04);
+  plank.rotation.set(.19,.68,-.20);
+  belfryPart(a,cube,"oldCut",.62,.068,-.42,.34,.052,.086).rotation.y=-.43;
 }
 function prop(name, x, y, z, size = 1, angle = 0, parent = stat) {
-  if(name==="barrel_small_stack") {
+  if(name==="barrel_small_stack" || name==="box_stacked") {
     const a=group(parent,x,y,z);
     a.scale.setScalar(size);
     a.rotation.y=angle;
-    cooperCask(a);
+    if(name==="barrel_small_stack")cooperWreck(a);
+    else brokenFreight(a);
     return a;
   }
   if (name === "sword_shield_broken" || name.startsWith("bottle_")) {

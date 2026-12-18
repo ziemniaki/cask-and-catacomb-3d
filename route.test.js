@@ -1908,6 +1908,9 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
     go(crown, 3);
     check(floor === crown && abs(p.y - 12 * 1.22) < 0.01);
   }
+  const wrecks=masonry.find(bin=>bin.mesh.geometry===wreckShell);
+  check(wrecks?.parts.length===2 && wrecks.mesh.material.userData.pixels &&
+    !furnishing.has("barrel_small_stack") && !furnishing.has("box_stacked"));
   console.log("Belfry Spire 12-tier climb, sky-ferries, twin crowns and assets passed");
 }
 
@@ -2186,7 +2189,7 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
     h.blades.some(blade=>blade.q===stones) &&
     h.blades.some(blade=>abs(blade.q.z+4+10.5*tile)<.05));
   check([h.entryGate,h.duelGate].every(g=>!solidAt(0,g.position.z) && solidAt(4.1,g.position.z)));
-  check(cooperStaves?.attributes.uv.count===120 && belfryPaint.get("cooper")?.map.image.width===32);
+  check(wreckShell?.attributes.uv.count===840 && belfryPaint.get("cooper")?.map.image.width===32);
   check(h.main.filter(q=>q.save).length===3 &&
     pathTo(p,goal).filter(q=>h.main.includes(q)).length===7);
   check(pathTo(p,h.reward[2]).includes(h.reward[0]) &&

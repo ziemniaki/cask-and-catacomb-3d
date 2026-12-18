@@ -654,7 +654,10 @@ async function check(webgl) {
       display();
       const monster=mimic.a.visible && mimic.mimic.art.eyes.length===2 &&
         mimic.mimic.chest.lid.rotation.x<-.3;
-      return cut && weather && signal && track && cracked && open && closed && monster && h.end===goal && !($("boss").textContent.includes("Vesper") && !$("boss").hidden) &&
+      const scrap=masonry.find(bin=>bin.mesh.geometry===wreckShell);
+      const oldPropsGone=scrap?.parts.length===2 && scrap.mesh.material.userData.pixels &&
+        !furnishing.has("barrel_small_stack") && !furnishing.has("box_stacked");
+      return oldPropsGone && cut && weather && signal && track && cracked && open && closed && monster && h.end===goal && !($("boss").textContent.includes("Vesper") && !$("boss").hidden) &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }), "portrait Belfry moving traps, collapsing slabs and the mimic render in both modes");
     assert.ok(await page.evaluate(() => {
