@@ -121,7 +121,7 @@ start();
 check(level === 0 && health === 12 && mode === "play");
 console.log("Replay, dash, pause and fall damage passed");
 // Character, inventory and clock regressions outside the uninterrupted route.
-p.set(-3, 0, -1);
+p.set(-tastingX, 0, tastingZ);
 step(0.01);
 check(pour === 1);
 load(1);
@@ -131,7 +131,7 @@ check(mult() === 1);
 menu("pause");
 $("retry").onclick();
 check(!pour && level === 0);
-p.set(3, 0, -1);
+p.set(tastingX, 0, tastingZ);
 step(0.01);
 check(pour === 2);
 load(2);
@@ -160,6 +160,12 @@ console.log("Both pours, Ghostraffe, double jump, sprint and resets passed");
   check(checkpoint.w === 24 && checkpoint.d === 14);
   check(inside(checkpoint, -11, 5) && inside(checkpoint, 11, 5));
   check(!solidAt(0, -4) && !solidAt(0, 4));
+  // The hall, threshold and door must never share a coplanar top.
+  const decks = platforms.filter((q) => q.y === 0);
+  for (const [i, a] of decks.entries())
+    for (const b of decks.slice(i + 1))
+      check(abs(a.x - b.x) >= (a.w + b.w) / 2 || abs(a.z - b.z) >= (a.d + b.d) / 2);
+
   for (const name of ["Brother Flint", "Sister Sable", "Barkeep"]) {
     const spot = places.find((q) => q.words.startsWith(name));
     check(spot && !solidAt(spot.x, spot.z));
@@ -569,11 +575,21 @@ for (let n = 0; n <= 13; n++) {
           gapAt(q, cap) < 6.25,
       )
       .sort((a, b) => gapAt(a, cap) - gapAt(b, cap));
+    const takeoffs = approach.map((q) => [q, q.x, q.z]);
+    // The Tavern is now one continuous floor. Its centre isn't a useful
+    // takeoff for a pier on the far edge; try points beside that pier.
+    if (n === 0 || n === 13)
+      for (const [dx, dz] of [[0, -2.6], [0, 2.6], [-2.6, 0], [2.6, 0]]) {
+        const x = cap.x + dx, z = cap.z + dz;
+        if (cap.y <= 2.65 && inside(checkpoint, x, z, -0.3))
+          takeoffs.push([checkpoint, x, z]);
+      }
     let landed = false;
-    for (const src of approach) {
+    for (const [src, x, z] of takeoffs) {
       respawn();
       floor = src;
-      p.set(src.x, src.y, src.z);
+      p.set(x, src.y, z);
+      if (solidAt(x, z)) continue;
       immune = 5;
       go(cap, n);
       advance(8);

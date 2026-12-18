@@ -191,6 +191,16 @@ async function check(webgl) {
         r.right <= innerWidth && r.top > innerHeight / 2;
     });
     assert.ok(quietHud, "mobile title expires and minor prompts do not stack");
+    assert.ok(await page.evaluate(() => {
+      load(2);
+      display();
+      const pavers = surfaceMaterial(vaultPaving);
+      const floodedFloor = surfaceMaterial(vaultFlood);
+      return pavers.map === swatches[0].map && !pavers.emissiveMap &&
+        !floodedFloor.emissiveMap &&
+        masonry.some(({ mesh, parts }) => mesh.material === pavers && parts.length > 10 && mesh.count > 0) &&
+        rim.color.r >= rim.color.g && rim.color.g >= rim.color.b;
+    }), "Vault uses the original grey atlas tile under neutral lighting");
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {

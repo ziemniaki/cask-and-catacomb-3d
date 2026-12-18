@@ -82,8 +82,9 @@ const torch = new T.PointLight(0xff713b, 16, 8),
 scene.add(torch, glow);
 // Shared atlases. Use coarse masonry and reserve extra pixels for character detail.
 // The software renderer reads the same pixels for perspective-correct UVs.
+const vaultPaving = 0x797473, vaultFlood = 0x5d5a5d;
 const surfaces = [
-  [0x686668, 0x797473, 0x646369],
+  [0x686668, vaultPaving, 0x646369, vaultFlood],
   [
     0x242327, 0x28252a, 0x242228, 0x1b1716, 0x262429, 0x1d1d25, 0x514c4c,
     0x373439, 0x494442, 0x5c544e, 0x202028,
@@ -215,9 +216,11 @@ function skin(mat, c, id) {
   mat.map = swatches[id].map;
   mat.color.setHex(
     id === 0
-      ? c === 0x797473
-        ? 0xffffff
-        : 0xe9e5e9
+      ? c === vaultFlood
+        ? 0x66636a
+        : c === vaultPaving
+          ? 0xffffff
+          : 0xe9e5e9
       : id === 1
         ? c === 0x1d1d25
           ? 0x878893
@@ -1306,9 +1309,9 @@ function cat(companion) {
   });
   // Keep the oversized bodies solid, leaving both the rug and the side lanes clear.
   keepClear(x, z, 1.65, 1.88, 2.25);
-  box(stat, dark ? 0x252b42 : 0x553024, x, 0.028, z, 2.86, 0.028, 3.14);
+  box(stat, dark ? 0x252b42 : 0x553024, x, 0.028, z, 3.55, 0.028, 3.58);
   for (const edge of [-1, 1])
-    box(stat, brass, x + edge * 1.39, 0.048, z, 0.05, 0.028, 3.12);
+    box(stat, brass, x + edge * 1.73, 0.048, z, 0.05, 0.028, 3.56);
   lightPool(x, 2.1, z + 1.35, dark ? 0xb8c9ff : 0xffc588, 9.5, 5);
 }
 // Fan of scalloped membrane triangles, rigged at the shoulder.
@@ -2462,7 +2465,8 @@ let traps = [],
   relics = 0,
   checkpoint,
   notice = 0;
-const tavernCatX = 3.42, tavernCatZ = -2.94;
+const tavernCatX = 3.82, tavernCatZ = -1.12;
+const tastingX = 2.85, tastingZ = -3.62;
 const tavernCats = [
   { name: "Frida", side: -1, words: "Frida presses against your boot. She still remembers the way home." },
   { name: "Zuza", side: 1, words: "Zuza purrs like she did by your old hearth. She casts no shadow in this one." },
@@ -2561,7 +2565,7 @@ function platform(x, y, z, w, d, type = "stone") {
           level === 2
             ? type === "crypt" && (Math.abs(x) > 6 || q.annex || z < -65)
               ? plank
-              : quay
+              : vaultPaving
             : mark
               ? paving[surface]
               : 0x797473;
@@ -2575,7 +2579,7 @@ function platform(x, y, z, w, d, type = "stone") {
           0.22,
           d / rows - 0.026,
         );
-        if (level !== 2)
+        if (c !== plank)
           slab.rotation.y = ((i + j + Math.round(z / tile)) % 2) * pi;
       }
     return q;
@@ -3097,7 +3101,7 @@ function wall(x, z, seal, height = 0) {
   if (!seal) {
     box(
       a,
-      level === 2 ? quay : paving[districts[level]],
+      level === 2 ? vaultPaving : paving[districts[level]],
       0,
       4.19,
       0,
@@ -4593,6 +4597,8 @@ function depths() {
   pitKind = districts[level] === -1 ? 4 : districts[level];
   const k = pitKind;
   const pool = group(world);
+  const floorTint = level === 2 ? vaultFlood : (pits[k] ?? boards);
+  const fleckTint = level === 2 ? 0xaca691 : spray[k];
   // One batched floor, covering the whole shaft and the margins beyond
   // the gate. Alternating orientation softens the repeat at the tile edges.
   for (
@@ -4604,7 +4610,7 @@ function depths() {
       const a = mesh(
         pool,
         poolPlane,
-        pits[k] ?? boards,
+        floorTint,
         x * 8,
         pitY,
         extent.maxZ + 8 - j * 8,
@@ -4620,7 +4626,7 @@ function depths() {
     const a = mesh(
       flecks,
       k === 1 ? round : gem,
-      spray[k],
+      fleckTint,
       0,
       0,
       0,
@@ -4710,7 +4716,7 @@ function sinkStep(dt) {
 function scenery() {
   const district = districts[level];
   if (district < 0) return;
-  const hue = [0xf5c591, 0xacc454, 0xff5726, 0x9cccff][district];
+  const hue = level === 2 ? 0xb5a798 : [0xf5c591, 0xacc454, 0xff5726, 0x9cccff][district];
   rim.color.setHex(hue);
 
   let length = extent.maxZ - extent.minZ + 8;
@@ -4726,7 +4732,7 @@ function scenery() {
         for (let i = 0; i < 6; i++)
           ball(
             a,
-            0x557252,
+            level === 2 ? 0x494442 : 0x557252,
             s * 0.49,
             i * 1.63 - 2,
             0.67 * sin(i),
@@ -4748,7 +4754,7 @@ function scenery() {
           ).rotation.z = pi + 0.12 * cos(i);
           ball(
             a,
-            0xb7d26f,
+            level === 2 ? 0xa39a81 : 0xb7d26f,
             -s * 1.14,
             1.5 + sin(i),
             i * 0.45 - 2,
@@ -5917,16 +5923,18 @@ function load(n) {
       arch(stat, s * 4.68, -1, -5.7, 1.52, 4.7);
       for (let i = 0; i < 4; i++)
         cyl(stat, ink, s * 4.52, 1.25, -3.6 + i * 0.39, 0.112, 2.52);
-      cask(stat, s * 3.35, -1);
-      cask(stat, s * 4.65, 2.4);
-      lamp(stat, s * 2.95, -3.4);
+      cask(stat, s * tastingX, tastingZ);
+      cask(stat, s * 10.74, 2.4);
+      lamp(stat, s * 3.9, -4.13);
     }
     for (const companion of tavernCats) cat(companion);
     box(stat, 0x510c14, 0, 0.011, 0.06, 2.9, 0.024, 12.1);
     for (let s of [-1, 1])
       box(stat, 0x927444, s * 1.31, 0.031, 0.06, 0.075, 0.016, 12.1);
     tavern();
-    platform(0, 0, -6, 3, 4, "wood");
+    // The hall ends at -7 and the portal floor starts at -8. Abut the
+    // threshold instead of stacking it on top of the hall's timber.
+    platform(0, 0, -7.5, 3, 1, "wood");
     portal(platform(0, 0, -11, 8, 6));
   } else {
     const end = buildDepth(n, duel);
@@ -6186,7 +6194,7 @@ function follow() {
   const v = view,
     thin = clamp((0.9 - camera.aspect) / 0.46, 0, 1);
   const d = 9.1 + thin * 2.08 + v.wide * 2.05 +
-    (level === 0 || level === 13 ? 1.45 + thin * 1.2 : 0);
+    (level === 0 || level === 13 ? 2.05 + thin * 3.65 : 0);
   const x = v.x + v.lead + v.panX,
     z = v.z - v.ahead + v.panZ;
   const r = touch ? 0.12 : 1;
@@ -6581,7 +6589,7 @@ function candles(x, y, z, size = 0.62) {
 const dusk = [
   [0xffc28a, 0xff682f, 0x331c19, 0xec9375],
   [0xe3c1a0, 0xff812a, 0x291e24, 0xab9cb6],
-  [0x82bdc8, 0x37efe1, 0x122931, 0x71a1b5],
+  [0xbeb9b1, 0xae9b89, 0x242128, 0xa39b98],
   [0xd4b0ce, 0xffb03f, 0x38212b, 0xad8faa],
   [0xb2bf80, 0xe3f973, 0x262b17, 0x9ca570],
   [0xffac69, 0xff4b1f, 0x411e12, 0xda8058],
@@ -6871,7 +6879,7 @@ function footPier(x, z, top) {
 function taproom(home) {
   // The two wings connect to the galleries on either side of the old bridge.
   for (let s of [-1, 1]) {
-    platform(7 * s, 0, 0, 4, 8, "wood");
+    // The widened hall already supplies the ground floor under the wings.
     platform(6.65 * s, 0.98, -6, 4.7, 4, "wood");
     platform(5.85 * s, 1.82, -10, 3.7, 4, "wood");
     if (!home)
@@ -7118,7 +7126,7 @@ function districtLife() {
           a.rotation.z = s * 0.082 * cos(2 * t);
         });
       }
-      lightPool(1, 2, -32, 0x76ad88, 13, 8);
+      lightPool(1, 2, -32, 0xc49972, 7, 7);
     }
   } else if (district === 2) {
     for (let s of [-1, 1]) {
@@ -7418,7 +7426,6 @@ function tavernMonk(x, z, turn, name, line) {
 function tavern() {
   // A 24-by-14 hall, with clear lanes beside the rug and two screened alcoves
   // behind the arrival point. Keep the raised cellar galleries and gate route.
-  box(stat, boards, 0, 0.008, 1.75, 23.65, 0.015, 10.25);
   for (const side of [-1, 1]) {
     box(stat, 0x343032, side * 11.91, 2.05, 2.15, 0.34, 4.1, 8.98);
     box(stat, 0x343032, side * 6.85, 0.42, 6.86, 10.16, 0.84, 0.37);
@@ -7456,7 +7463,7 @@ function tavern() {
       "I left the blade by your bed. The one who bricked you in still has the Reliquary.");
   }
   for (let s of [-1, 1]) {
-    let a = group(stat, s * 3.35, 1.1, -1);
+    let a = group(stat, s * tastingX, 1.1, tastingZ);
     cyl(a, s < 0 ? 0x36554c : 0x811422, 0, 0.24, 0, 0.27, 0.39);
     cyl(a, light, 0, 0.49, 0, 0.14, 0.21);
     ball(a, s < 0 ? 0x85ecca : 0xff3717, 0, 0.63, 0, 0.13, 0.16, 0.13, false);
@@ -9107,9 +9114,8 @@ function step(dt) {
   if (
     !level &&
     !pour &&
-    abs(p.x) < 4.03 &&
-    abs(p.x) > 2.65 &&
-    abs(p.z + 1.07) < 1.02
+    abs(abs(p.x) - tastingX) < 0.76 &&
+    abs(p.z - tastingZ) < 0.94
   ) {
     pour = p.x < 0 ? 1 : 2;
     say(
