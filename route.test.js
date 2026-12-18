@@ -190,6 +190,39 @@ function go(dst, n, campaign = false) {
   }
   joyX = joyZ = 0;
 }
+function duelVesper(e) {
+  const b=e.a.position,v=e.vesper,q=e.q;
+  held=false;
+  for(let i=0;i<6400&&mode==="play"&&enemies.includes(e);i++){
+    let x=b.x-p.x,z=b.z-p.z;
+    if(v.state==="leap"){x=v.target.x-p.x;z=v.target.z-p.z;}
+    const track=v.armed, dist=gap(b);
+    if(track && v.state!=="open"){
+      const lat=track.axis==="x",delta=lat?p.x-track.x:p.z-track.z;
+      const radius=lat?x:z;
+      if(abs(delta)<1.17 || (delta*radius<0 && abs(delta)<2.1)){
+        if(floor && (v.state==="snap" || v.timer<.24))action("jump");
+        else if(v.state==="arm" || v.state==="echo"){
+          if(lat)x=(Math.sign(delta)||1)*max(abs(x),1.2);
+          else z=(Math.sign(delta)||1)*max(abs(z),1.2);
+        }
+      }
+    }
+    const bolt=missiles.find(m=>m.source===e && gap(m.a.position)<2 && abs(m.a.position.y-p.y-.9)<1.28);
+    if(bolt && floor && v.state!=="open")action("jump");
+    if(dist<2.2 && v.state!=="leap"){
+      joyX=x/max(.76,dist);joyZ=z/max(.76,dist);
+      if(attack<.03)attackQueue=.17;
+    } else{
+      const k=max(.76,hypot(x,z));joyX=x/k;joyZ=z/k;
+    }
+    step(.01);
+  }
+  joyX=joyZ=0;held=true;
+  if(enemies.includes(e))console.log("Vesper survival",health,e.hp,p.toArray(),b.toArray(),v.state);
+  check(mode==="play" && !enemies.includes(e));
+}
+
 function duelAsh(ash) {
   const b = ash.a.position, q = ash.q;
   held = false;
@@ -360,9 +393,10 @@ for (let n = 0; n < 14; n++) {
       // campaign pilot walk back down if it is already on the next step.
       if(n===9 && floor?.wallShelf) i=max(i,route.indexOf(floor));
     }
-    if (level === n && mode === "play" && enemy?.boss !== 2) go(target, n, true);
+    if (level === n && mode === "play" && enemy?.boss !== 2 && !enemy?.vesper) go(target, n, true);
     if (level === n && enemy && enemies.includes(enemy)) {
-      if (enemy.boss === 2) duelAsh(enemy);
+      if(enemy.vesper)duelVesper(enemy);
+      else if (enemy.boss === 2) duelAsh(enemy);
       else if (enemy.maul) duelMaul(enemy);
       else if (enemy.boss === 4) {
         for (let t = 0; t < 4500 && level === n && mode === "play" && enemies.includes(enemy); t++) {
@@ -1846,6 +1880,69 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
     check(floor === crown && abs(p.y - 12 * 1.22) < 0.01);
   }
   console.log("Belfry Spire 12-tier climb, sky-ferries, twin crowns and assets passed");
+}
+
+// The Bell Thief can be beaten with a normal slash or a reflected bolt,
+// and every trap gives a distinct, strictly earlier warning.
+{
+  start();load(3);
+  const e=enemies.find(e=>e.vesper),v=e.vesper,q=e.q;
+  check(v.tracks.length===4 && locked() && q===goal && v.state==="idle");
+  floor=q;p.set(0,q.y,q.z+2.55);vx=vz=0;health=12;immune=dash=0;resetView();follow();
+  const lowCam=camera.position.y;
+  duelStep(e,.04);duelStep(e,.86);
+  check(v.state==="aim" && v.aim.visible && !missiles.some(m=>m.source===e));
+  duelStep(e,v.timer+.012);
+  const trio=missiles.filter(m=>m.source===e);
+  check(v.state==="gloat" && trio.length===3 && !v.aim.visible);
+  const center=trio[1], b=e.a.position;
+  center.a.position.set(p.x,p.y+.91,p.z-.80);
+  attack=swingDuration-.035;pending={aim:pi}; // incoming shot travels south
+  dangers(.016);
+  check(echoes.includes(center) && health===12);
+  for(let i=0;i<60 && echoes.includes(center);i++)dangers(.01);
+  check(e.hp===e.total-7 && !echoes.includes(center));
+  attack=0;pending=null;
+  duelStep(e,v.timer+.014);
+  check(v.state==="leap" && v.landing.visible);
+  duelStep(e,.40);
+  check(e.a.position.y>3.1 && v.target===v.used);
+  duelStep(e,.48);
+  check(v.state==="arm" && v.armed.warning.visible && !v.armed.rack.visible);
+  const lane=v.armed;
+  p.set(lane.x,q.y,lane.z);
+  e.hp=e.total*.45;
+  for(let i=0;i<28;i++)track(.016);
+  follow();
+  const crane= camera.position.y;
+  check(view.crane>.80 && crane>lowCam+3.4);
+  duelStep(e,v.timer+.01);
+  check(v.state==="snap" && lane.warning.visible && lane.rack.visible);
+  p.y=1.48;
+  duelStep(e,.11);
+  check(!v.spent && health===12);
+  p.y=q.y;immune=dash=0;
+  duelStep(e,.11);
+  check(v.spent && health===10);
+  immune=0;duelStep(e,.09);check(health===10);
+  duelStep(e,.41);
+  check(v.state==="echo" && v.armed.axis!==lane.axis && !v.armed.rack.visible && !lane.rack.visible);
+  p.set(0,q.y,q.z);
+  duelStep(e,v.timer+.01);duelStep(e,.54);
+  check(v.state==="open" && !v.tracks.some(h=>h.warning.visible||h.rack.visible) && v.cue.visible);
+  duelStep(e,v.timer+.01);duelStep(e,v.timer+.01);duelStep(e,v.timer+.01);
+  check(v.state==="feint" && v.decoy && v.landing.visible);
+  const fake=v.decoy;
+  duelStep(e,v.timer+.01);
+  check(v.state==="leap" && v.target!==fake && v.landing.visible);
+  p.set(0,0,q.z+q.d/2+.5);duelStep(e,.01);
+  check(v.state==="idle" && !v.landing.visible && !missiles.some(m=>m.source===e));
+  p.copy(b);p.z+=1.02;floor=q;
+  vesperShift(v,"open",2);e.hp=4;
+  contact({hit:new Set(),radial:true},p,b);
+  check(!enemies.includes(e) && locked() && loot.some(l=>l.kind==="gift") &&
+    !v.aim.parent && !v.landing.parent && v.tracks.every(h=>!h.rack.parent));
+  console.log("Vesper: parry return, leap, feint, staged trap tells, airborne dodge, second lane, crane and relic passed");
 }
 
 // The trap palace extends the viaduct without moving the Belfry's old routes.

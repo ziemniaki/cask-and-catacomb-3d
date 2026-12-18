@@ -2786,6 +2786,10 @@ function contact(m, base, point) {
       parryShield(e, b, heavy);
       continue;
     }
+    if(e.vesper?.state==="leap" && b.y>e.q.y+.85 && !m.reflected){
+      strikeSound("iron",1.41,.22);
+      continue;
+    }
     if (e.boss === 4) {
       if (e.state !== "open") {
         e.flash = 0.03;
@@ -2847,7 +2851,7 @@ function contact(m, base, point) {
     const dealt =
       e.boss === 4
         ? dmg * (m.counter ? 1.35 : 1.2)
-        : dmg * (e.boss && e.cd < 0 && !e.wave ? 1.5 : 1);
+        : dmg * (e.vesper && !m.reflected ? e.vesper.state==="open"?1.53:.46 : 1);
     e.hp -= dealt;
     if (e.boss === 4) {
       e.windowDmg = (e.windowDmg || 0) + dealt;
@@ -2922,6 +2926,7 @@ function contact(m, base, point) {
       world.remove(e.mark);
     }
 
+    if(e.vesper)vesperCleanup(e,true);
     if(e.maul){
       world.remove(e.maul.wash);
       e.maul.wash.material.dispose();
@@ -3252,6 +3257,264 @@ function ashKnight(e, rig) {
   place(0, e.q.y, e.q.z + e.q.d / 2 - 2.2, 3.2,
     "Ash never lowers the shield. Let him commit to a strike, then get behind him.");
 }
+// Vesper conducts the room. All four trap tracks are built once; only
+// the two telegraphed racks rise in any cycle.
+function vesperTrack(q, axis, offset) {
+  const x = axis === "x" ? q.x + offset : q.x;
+  const z = axis === "z" ? q.z + offset : q.z;
+  const a = group(stat,x,q.y,z);
+  if(axis==="x")a.rotation.y=pi/2;
+  const length=(axis==="x"?q.d:q.w)-1.20;
+  const rack=group(world,x,q.y-.19,z), warning=group(world,x,q.y,z);
+  rack.rotation.y=warning.rotation.y=a.rotation.y;
+  belfryHardware(a,0,.026,0,length,.051,.98);
+  for(const s of [-1,1]){
+    belfryPart(a,cube,"verde",0,.055,s*.53,length,.055,.079);
+    for(let i=0;i<11;i++){
+      const along=(i-5)*length/11.8;
+      belfryHardware(a,along,.061,0,.111,.075,.94);
+      const fang=belfryPart(rack,cone,"fang",along+s*.16,.39,s*.26,.31,1.08,.30);
+      fang.rotation.z=s*.21;
+      if(i%2===0)box(warning,s>0?0xe3894e:0xffb066,along,.099,s*.445,.84,.042,.105,false);
+    }
+  }
+  batch(rack);batch(warning);
+  rack.visible=warning.visible=false;
+  return {axis,x,z,half:length*.5,rack,warning};
+}
+function vesperRig(e) {
+  const {q,a}=e, rig=a.userData.rig;
+  a.name="Dame Vesper, the Bell Thief";
+  a.position.z=q.z-3.85;
+  e.homeZ=a.position.z;
+  e.hp=e.total=48;
+  const mask=group(rig.head,0,-.045,.381);
+  belfryPart(mask,gem,"tooth",0,-.039,.026,.501,.637,.173);
+  const slit=belfryPart(mask,cube,"pall",.073,-.055,.128,.071,.471,.046);
+  slit.rotation.z=.24;
+  for(const s of [-1,1]){
+    belfryPart(mask,gem,"forge",s*.120,.094,.131,.171,.098,.064).rotation.z=s*.29;
+    box(mask,0xffa658,s*.102,.090,.167,.074,.023,.013,false);
+    const ear=group(rig.head,s*.232,.18,-.045);
+    ear.rotation.z=-s*(s>0?.95:.60);
+    belfryPart(ear,cone,"pall",0,.285,0,.323,.64,.361);
+    belfryPart(ear,hoop,"verde",0,.544,.015,.187,.178,.69);
+    belfryPart(ear,round,"forge",0,.662,0,.136,.174,.125);
+  }
+  rig.blade.clear();
+  belfryPart(rig.blade,cube,"grain",0,.33,0,.103,.90,.115);
+  belfryPart(rig.blade,hoop,"verde",0,.91,0,.54,.66,.72);
+  for(let i=0;i<3;i++)
+    belfryPart(rig.blade,cube,"forge",(i-1)*.142,.912,.046,.069,.31,.069).rotation.z=(i-1)*.23;
+  const ember=mesh(rig.blade,gem,0xfc8d53,0,.918,.089,.147,.31,.123,false);
+  const landing=windMesh(world,"circle",0xd78c5c);
+  landing.scale.set(1.38,1,1.38);
+  landing.visible=false;
+  const aim=windMesh(world,"lane",0xbb7349);
+  aim.visible=false;
+  const tracks=[vesperTrack(q,"x",-2.58),vesperTrack(q,"x",2.58),
+    vesperTrack(q,"z",-2.55),vesperTrack(q,"z",2.55)];
+  const sigils=[];
+  for(const [x,z] of [[-5.3,-4.55],[5.3,-4.55],[5.3,4.0],[-5.3,4.0],[0,-.4]]){
+    const rune=group(stat,x,q.y+.013,q.z+z);
+    belfryPart(rune,hoop,"verde",0,.014,0,1.91,1.91,.73).rotation.x=pi/2;
+    belfryPart(rune,gem,"forge",0,.017,0,.49,.032,.63);
+    sigils.push({x,z:q.z+z});
+  }
+  const cue=mesh(world,gem,0xf5bd75,0,0,0,.30,.57,.30,false);
+  cue.visible=false;
+  // A cool wash keeps distant takeoff and landing points readable.
+  lightPool(q.x,q.y+3.1,q.z-4.1,0xd5baa9,16.9,13.2);
+  lightPool(q.x,q.y+3.3,q.z+3.8,0xc5a17e,13.55,11.3);
+  pickup(q,"heal",6.55,5.45).reserveAtFull=true;
+  place(0,q.y,q.z+q.d*.5+1.6,2.1,"Vesper’s stage · Parry the bolts. Jump the lit tracks.");
+  e.vesper={state:"idle",timer:0,span:1,cycle:0,ember,landing,aim,tracks,sigils,cue,
+    used:null,target:null,decoy:null,armed:null,spent:false};
+}
+function vesperShift(v,state,span) {
+  v.state=state;v.timer=v.span=span;
+}
+function vesperDark(v) {
+  v.aim.visible=v.landing.visible=v.cue.visible=false;
+  for(const h of v.tracks){h.warning.visible=h.rack.visible=false;h.rack.position.y=-.19;}
+  v.armed=null;
+}
+function vesperCleanup(e,dead=false) {
+  const v=e.vesper;
+  vesperDark(v);
+  for(const list of [missiles,echoes])
+    for(let i=list.length-1;i>=0;i--)
+      if(list[i].source===e){world.remove(list[i].a);list.splice(i,1);}
+  if(dead){
+    for(const mark of [v.aim,v.landing]){world.remove(mark);mark.material.dispose();}
+    for(const o of [v.cue,...v.tracks.flatMap(h=>[h.rack,h.warning])])world.remove(o);
+  }
+}
+function vesperAim(e,span) {
+  const v=e.vesper,b=e.a.position;
+  const x=p.x-b.x+clamp(vx*.15,-.88,.88),z=p.z-b.z+clamp(vz*.15,-.88,.88);
+  v.yaw=Math.atan2(x,z);
+  e.a.rotation.y=v.yaw;
+  v.pitch=clamp((p.y+.93-b.y-1.11)/max(1.5,hypot(x,z)),-.26,.24);
+  v.aim.position.set(b.x,e.q.y+.123,b.z);
+  v.aim.rotation.y=v.yaw;
+  v.aim.scale.set(.38,1,clamp(hypot(x,z)+3,4,12.7));
+  v.aim.visible=true;
+  vesperShift(v,"aim",span);
+  strikeSound("bellPlate",.79,.23);
+}
+function vesperVolley(e) {
+  const v=e.vesper,b=e.a.position;
+  const fan=(e.hp<e.total*.5?.25:.31);
+  for(const offset of [-fan,0,fan]){
+    const yaw=v.yaw+offset, x=sin(yaw),z=cos(yaw),slope=offset?v.pitch*.42:v.pitch;
+    const a=group(world,b.x+x*.53,b.y+1.15,b.z+z*.53);
+    a.rotation.order="YXZ";a.rotation.y=yaw;a.rotation.x=-Math.atan(slope);
+    belfryPart(a,gem,"verde",0,0,-.07,.20,.21,.77);
+    mesh(a,gem,0xfa9b60,0,0,.19,.14,.15,.57,false);
+    missiles.push({source:e,a,x,z,slope,life:1.55,speed:offset?10.4:12.45});
+  }
+  v.aim.visible=false;
+  strikeSound("iron",1.24,.34);
+  noiseSweep(1660,270,.23,.22);
+}
+function vesperLeap(e) {
+  const v=e.vesper,b=e.a.position;
+  const choices=v.sigils.filter(k=>k!==v.used && hypot(k.x-b.x,k.z-b.z)>4);
+  // A distant choice, not always the furthest corner, prevents a fixed loop.
+  let score=-Infinity,dst;
+  for(const k of choices){
+    if(k===v.decoy && choices.length>1)continue;
+    const rank = min(9,hypot(k.x-p.x,k.z-p.z))+
+      2.45*sin(k.x*1.35+(k.z-e.q.z)*.68+v.cycle*3.59);
+    if(rank>score){score=rank;dst=k;}
+  }
+  v.target=v.used=dst??v.sigils.at(-1);
+  v.decoy=null;
+  v.fromX=b.x;v.fromZ=b.z;
+  v.landing.position.set(v.target.x,e.q.y+.115,v.target.z);
+  v.landing.visible=true;
+  vesperShift(v,"leap",.83);
+  strikeSound("iron",.61,.26);
+}
+function vesperArm(e,echo=false) {
+  const v=e.vesper, same=v.cycle%2===1;
+  const axis=(echo?!same:same)?"x":"z", side=(v.cycle%4<2?1:-1);
+  const near=axis==="x"?p.x:p.z-e.q.z;
+  const polarity=abs(near)>1.05?Math.sign(near):side;
+  v.armed=v.tracks.find(h=>h.axis===axis && Math.sign(axis==="x"?h.x:h.z-e.q.z)===polarity);
+  v.armed.warning.visible=true;
+  v.armed.warning.scale.y=1;
+  vesperShift(v,echo?"echo":"arm",echo?.62:.87);
+  v.echo=echo;
+  strikeSound("bellPlate",echo?.67:.55,.31);
+}
+function vesperTrapHit(e) {
+  const v=e.vesper,h=v.armed;
+  const x=p.x-h.x,z=p.z-h.z;
+  if(v.spent || abs(h.axis==="x"?x:z)>.64 || abs(h.axis==="x"?z:x)>h.half ||
+    p.y>e.q.y+1.00 || p.y<e.q.y-.22)return;
+  v.spent=true;
+  perfect();hurt(2);
+}
+function vesperStep(e,dt) {
+  const {q,a,vesper:v}=e,b=a.position,rig=a.userData.rig;
+  if(!inside(q,p.x,p.z,.12)||p.y<q.y-1.8){
+    if(v.state!=="idle"){
+      vesperCleanup(e);
+      b.set(q.x,q.y,e.homeZ);
+      v.used=v.decoy=null;
+      vesperShift(v,"idle",0);
+    }
+    rig.a.position.y=0;rig.body.rotation.set(0,0,0);
+    return;
+  }
+  if(v.state==="idle"){
+    vesperShift(v,"entry",.86);
+    strikeSound("bellPlate",.51,.29);
+  }
+  v.timer-=dt;
+  const t=clamp(1-v.timer/v.span,0,1);
+  let crouch=0, reach=0, spread=0;
+  if(v.state==="entry"){
+    spread=.65;
+    if(v.timer<=0)vesperAim(e,.64);
+  } else if(v.state==="aim"){
+    reach=t;spread=t*.49;
+    if(v.timer<=0){vesperVolley(e);vesperShift(v,"gloat",.55);}
+  } else if(v.state==="gloat"){
+    spread=.64+.17*sin(t*pi);
+    if(v.timer<=0){
+      if(v.cycle%3===1){
+        // The near seal flashes once. The true seal stays lit for the whole leap.
+        v.decoy=v.sigils.reduce((best,k)=>k!==v.used &&
+          (!best || hypot(k.x-p.x,k.z-p.z)<hypot(best.x-p.x,best.z-p.z))?k:best,null);
+        v.landing.position.set(v.decoy.x,q.y+.115,v.decoy.z);
+        v.landing.visible=true;
+        vesperShift(v,"feint",.30);
+        strikeSound("bellPlate",1.14,.19);
+      } else vesperLeap(e);
+    }
+  } else if(v.state==="feint"){
+    spread=.53;crouch=.38*t;
+    v.landing.visible=t<.63;
+    if(v.timer<=0)vesperLeap(e);
+  } else if(v.state==="leap"){
+    const f=t*t*(3-2*t);
+    b.set(v.fromX+(v.target.x-v.fromX)*f,q.y+3.55*sin(t*pi),v.fromZ+(v.target.z-v.fromZ)*f);
+    a.rotation.y=Math.atan2(p.x-b.x,p.z-b.z);
+    crouch=.52*sin(pi*t);spread=.95*sin(pi*t);
+    if(v.timer<=0){
+      b.set(v.target.x,q.y,v.target.z);
+      v.landing.visible=false;
+      v.cycle++;
+      vesperArm(e);
+    }
+  } else if(v.state==="arm" || v.state==="echo"){
+    const h=v.armed;
+    h.warning.scale.y=1+.8*t;
+    a.rotation.y=Math.atan2(p.x-b.x,p.z-b.z);
+    reach=.86;
+    if(v.timer<=0){
+      vesperShift(v,"snap",.53);
+      v.spent=false;
+      h.rack.visible=true;
+      strikeSound("iron",.58,.51);
+      noiseSweep(1470,180,.23,.23);
+    }
+  } else if(v.state==="snap"){
+    const h=v.armed;
+    h.rack.position.y=q.y-.19+.31*clamp(min(t*10,(1-t)*6),0,1);
+    if(t>.105 && t<.81)vesperTrapHit(e);
+    if(v.timer<=0){
+      h.rack.visible=h.warning.visible=false;v.armed=null;
+      if(e.hp<e.total*.5 && !v.echo)vesperArm(e,true);
+      else{
+        vesperShift(v,"open",2.65);
+        strikeSound("bellPlate",.45,.29);
+      }
+    }
+  } else if(v.state==="open"){
+    crouch=.86;
+    a.rotation.y=Math.atan2(p.x-b.x,p.z-b.z);
+    if(v.timer<=0)vesperAim(e,e.hp<e.total*.5?.48:.63);
+  }
+  v.cue.visible=v.state==="open";
+  if(v.cue.visible){
+    v.cue.position.set(b.x,b.y+2.96+.12*sin(time*8),b.z);
+    v.cue.rotation.y=time*2.7;
+  }
+  v.ember.visible=v.state==="aim" || v.state==="arm" || v.state==="echo";
+  rig.a.position.y=-crouch*.24;
+  rig.body.rotation.set(crouch*.45-reach*.29,.17*sin(time*5)*spread,.12*spread);
+  rig.blade.rotation.set(-.6-reach*.76,.37+.12*reach,spread*.41);
+  for(const l of rig.limbs){
+    l.hip.rotation.set(-crouch*(.65+l.s*.20),.16*l.s,.18*l.s);
+    l.knee.rotation.x=.18+crouch*(1.16+l.s*.17);
+    l.shoulder.rotation.set(-.19-reach*(l.s<0?1.32:.81),0,spread*.92*l.s);
+  }
+}
+
 function enemy(q, boss = 0) {
   let a = group(world, q.x, q.y, q.z),
     wings = [];
@@ -3264,8 +3527,7 @@ function enemy(q, boss = 0) {
     );
     a.userData.rig = b;
     b.a.scale.setScalar(1.35);
-    if (boss !== 2)
-      for (let i = -1; i <= 1; i++) tip(a, gold, i * 0.38, 2.63, 0, 0.25, 0.5);
+
   } else {
     vampireBat(a, wings);
   }
@@ -3274,7 +3536,7 @@ function enemy(q, boss = 0) {
   if (boss) {
     const rig = a.userData.rig;
     if (boss === 2) ashKnight(e, rig);
-    if (boss === 1) vesperPatina(a);
+    if (boss === 1) { vesperPatina(a); vesperRig(e); }
     batch(rig.head);
     batch(rig.blade);
   }
@@ -9871,7 +10133,8 @@ function dangers(dt) {
       if (d <= 0.48 && enemies.includes(m.source))
         contact({ reflected: m.source, hit: new Set(), heavy: true }, b, t);
       world.remove(m.a);
-      echoes.splice(echoes.indexOf(m), 1);
+      const i=echoes.indexOf(m);
+      if(i>=0)echoes.splice(i,1);
     }
   }
   for (let m of missiles.slice()) {
@@ -9883,7 +10146,8 @@ function dangers(dt) {
     b.y += (m.slope || 0) * dt * sp;
     if (
       blocks.some((w) => (w.seal || b.y < w.y) && inside(w, b.x, b.z, 0)) ||
-      platforms.some((q) => q.y > b.y && inside(q, b.x, b.z, 0))
+      platforms.some((q) => q.y > b.y && inside(q, b.x, b.z, 0)) ||
+      (m.source.vesper && !inside(m.source.q,b.x,b.z,.34))
     )
       m.life = 0;
     else if (gap(b) < 0.76 && abs(p.y + 0.92 - b.y) < 1) {
@@ -10197,7 +10461,7 @@ function load(n, lobby = false) {
   hitStop = 0;
   if (world) {
     world.traverse((o) => {
-      if (o.isSprite) o.material.dispose();
+      if (o.isSprite || o.userData.wind) o.material.dispose();
       releaseActor(o);
       if (o.isInstancedMesh) o.dispose();
       if (o.geometry !== sealDisc && o.geometry?.type === "CircleGeometry")
@@ -10483,6 +10747,19 @@ const view = {
   panZ: 0,
 };
 const climbFocus={x:0,y:0};
+const calmCamera=typeof matchMedia==="function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const vesperShot={stage:0,crane:0,x:0};
+function vesperFraming() {
+  const v=level===3 && goal && inside(goal,p.x,p.z,.15) && enemies.find(e=>e.vesper)?.vesper;
+  const show=!!v;
+  const sweeping=show && (v.state==="arm" || v.state==="echo" || v.state==="snap");
+  vesperShot.stage=show?1:0;
+  vesperShot.crane=show?(sweeping?1:v.state==="leap"?.58:0):0;
+  vesperShot.x=sweeping && v.armed.axis==="x"?clamp((v.armed.x-p.x)*.18,-.92,.92)
+    : show && (v.state==="leap" || v.state==="open") ? clamp(((v.target?.x??p.x)-p.x)*.14,-1.15,1.15) : 0;
+  if(calmCamera){vesperShot.crane=0;vesperShot.x=0;}
+  return vesperShot;
+}
 function climbFraming(q) {
   const next=q?.climbNext;
   climbFocus.x=next?clamp((next.x-q.x)*.34,-1.62,1.62):0;
@@ -10491,7 +10768,9 @@ function climbFraming(q) {
 }
 function resetView() {
   const climb=climbFraming(floor);
+  const shot=vesperFraming();
   Object.assign(view, {
+    vesper:shot.stage, crane:shot.crane, sightX:shot.x,
     x: p.x,
     z: p.z,
     ground: p.y,
@@ -10561,15 +10840,19 @@ function track(dt) {
     v.eclipse=smooth(v.eclipse,floor.reliquary==="Eclipse Court"?1:0,3.8);
     v.trapHall=smooth(v.trapHall,floor.belfryHall && floor!==goal?1:0,5.1);
   }
+  const shot=vesperFraming();
+  v.vesper=smooth(v.vesper,shot.stage,3.8);
+  v.crane=smooth(v.crane,shot.crane,shot.crane>v.crane?4.7:2.55);
+  v.sightX=smooth(v.sightX,shot.x,4.1);
   v.panX = smooth(v.panX, v.peekX, v.id == null ? 5 : 15);
   v.panZ = smooth(v.panZ, v.peekZ, v.id == null ? 5 : 15);
 }
 function follow() {
   const v = view,
     thin = clamp((0.9 - camera.aspect) / 0.46, 0, 1);
-  const d = 9.1 + thin * 2.08 + v.wide * 2.05 + v.wall * (4.26 + thin*.83) + v.eclipse*2.35 + v.trapHall*1.52 +
+  const d = 9.1 + thin * 2.08 + v.wide * 2.05 + v.wall * (4.26 + thin*.83) + v.eclipse*2.35 + v.trapHall*1.52 + v.vesper*(1.68+thin*.72) + v.crane*(3.25+thin*.86) +
     (level === 0 || level === 13 ? 2.05 + thin * 3.65 : 0);
-  const x = v.x * (1-.09*v.wall) + v.lead*(1-.46*v.wall) + v.panX + v.climbX*v.wall,
+  const x = v.x * (1-.09*v.wall) + v.lead*(1-.46*v.wall) + v.panX + v.climbX*v.wall + v.sightX,
     z = v.z - v.ahead*(1-.69*v.wall) + v.panZ;
   const r = touch ? 0.12 : 1;
   // Pitch down only below the recovery decks, where the departing lip
@@ -10577,13 +10860,13 @@ function follow() {
   const sink = clamp((-1.65 - p.y) / 1.85, 0, 1);
   camera.position.set(
     x,
-    camY + d * (0.72 - v.wall*.185 - v.eclipse*.102 - v.trapHall*.064 + sink * 0.21 + (needleMouth && p.z < needleMouth.z ? 0.095 : 0)),
-    z + d * (0.68 + v.wall*.14 + v.eclipse*.075 + v.trapHall*.035 - sink * 0.43),
+    camY + d * (0.72 + v.crane*.16 - v.wall*.185 - v.eclipse*.102 - v.trapHall*.064 + sink * 0.21 + (needleMouth && p.z < needleMouth.z ? 0.095 : 0)),
+    z + d * (0.68 - v.crane*.20 + v.wall*.14 + v.eclipse*.075 + v.trapHall*.035 - sink * 0.43),
   );
   camera.lookAt(
     x,
     camY + .76 + v.high + v.wall*(2.15+v.climbY) + v.eclipse*2.88 + v.trapHall*.55 - sink,
-    z - (1.97 + 0.53 * thin) * (1 - sink),
+    z - (1.97 + 0.53 * thin + v.vesper*.76 + v.crane*.54) * (1 - sink),
   );
   camera.position.x += shock * sin(time * 130) * r;
   camera.position.y += shock * cos(time * 144) * 0.68 * r;
@@ -14011,6 +14294,7 @@ function ashStep(e, dt) {
 }
 function duelStep(e, dt) {
   if(e.mimic)return belfryMimicStep(e,dt);
+  if(e.vesper)return vesperStep(e,dt);
   if(e.blackKnight)return blackKnightStep(e,dt);
   if(e.maul)return brineMaulStep(e,dt);
   if(e.tide)return tideStep(e,dt);
@@ -14041,69 +14325,7 @@ function duelStep(e, dt) {
     if (gap(b) < 0.9 && abs(p.y - b.y) < 1.17 && attack <= 0) hurt(1);
     return;
   }
-  if (!inside(q, p.x, p.z, 0.25)) return;
-  e.cd -= dt;
-  let rig = a.userData.rig;
-  const wind = e.cd > 0 && e.cd < 0.74 ? 1 - e.cd / 0.74 : 0,
-    cut = e.cd < 0 ? max(0, 1 + e.cd * 3.4) : 0;
-  rig.body.rotation.set(-wind * 0.32 + cut * 0.6, wind * 0.84 - cut * 0.81, 0);
-  for (let l of rig.limbs) {
-    l.hip.rotation.x = e.cd > 0.74 ? sin(time * 10) * 0.59 * l.s : l.s * 0.34;
-    l.knee.rotation.x = 0.31 + cut * 0.33;
-    l.shoulder.rotation.x =
-      l.s < 0 ? -0.74 - wind * 1.92 - cut * 0.36 : sin(time * 10) * 0.46;
-  }
-  rig.blade.rotation.set(-0.53 + cut * 1.28, -0.48 + cut * 1.43, 0);
-  const speed = 2;
-  if (e.cd > 0.74) {
-    b.x = clamp(
-      b.x + dt * speed * (p.x - b.x) / (dist + 0.1),
-      -q.w / 2 + 1,
-      q.w / 2 - 1,
-    );
-    b.z = clamp(
-      b.z + (dt * speed * (p.z - b.z)) / (dist + 0.1),
-      q.z - q.d / 2 + 1,
-      q.z + q.d / 2 - 1,
-    );
-    a.rotation.y = Math.atan2(p.x - b.x, p.z - b.z);
-  } else if (e.cd > 0) {
-    if (!e.mark) {
-      e.count++;
-      const lane = boss === 1 && e.count % 3 !== 0;
-      const r = 3.85;
-      const mark = e.mark = windMesh(world, lane ? "lane" : "circle", 0xc97b53);
-      mark.position.set(b.x,q.y+.09,b.z);
-      mark.rotation.y = lane ? Math.atan2(p.x - b.x, p.z - b.z) : e.count * 0.37;
-      mark.scale.set(lane ? 0.91 : r, 1, lane ? 6.1 : r);
-      e.lane = lane;
-      e.radius = r;
-      tone(220, 520, 0.49);
-    }
-  } else if (e.mark) {
-    let m = e.mark,
-      zx = p.x - m.position.x, zz = p.z - m.position.z,
-      f = sin(m.rotation.y), z = cos(m.rotation.y);
-    if (
-      (e.lane
-        ? abs(zx * z - zz * f) < 0.91 && zx * f + zz * z > -0.5 && zx * f + zz * z < 6.1
-        : gap(m.position) < e.radius) &&
-      p.y < q.y + 1
-    ) {
-      perfect();
-      hurt(2);
-    }
-    if (e.lane) {
-      b.x = clamp(b.x + sin(m.rotation.y) * 4.7, -6, 6);
-      b.z = clamp(b.z + cos(m.rotation.y) * 4.7, q.z - 6, q.z + 6);
-    }
-    bossWake(m.position, e.lane ? "lane" : "circle", 0xe2a276,
-      e.lane ? 0.91 : e.radius, e.lane ? 6.1 : e.radius, m.rotation.y);
-    world.remove(m);
-    m.material.dispose();
-    e.mark = null;
-    tone(110, 40, 0.35);
-  } else if (e.cd < -0.96) e.cd = e.hp < e.total / 2 ? 1.15 : 1.72;
+
 }
 const keys = new Set();
 let joyX = 0,
@@ -14869,6 +15091,7 @@ function display() {
   scene.fog.density =
     level === 0 || level === 13 ? 0.062 : level === 2 ? 0.086 : level === 9 ? 0.101 : needleMouth && p.z < needleMouth.z + 3 ? 0.076 + 0.10 * fallFade : 0.098 + 0.10 * fallFade;
   if (level === 9) seaGateView();
+  if (level === 3 && goal) scene.fog.density-=.022*clamp((goal.z+goal.d*.5+3-p.z)/5.5,0,1);
   if(reliquaryWing) {
     const court=reliquaryWing.court;
     const reach=clamp((reliquaryWing.edge-p.z)/12,0,1);
@@ -14893,7 +15116,7 @@ function display() {
     if (!$("boss").hidden) {
       $("memory").hidden = true;
       $("boss").dataset.brine = e.maul ? "yes" : "no";
-      const coreOpen = (e.boss === 4 && e.state === "open") || (e.maul?.state==="open" && e.maul.open>.63);
+      const coreOpen = e.vesper?.state==="open" || (e.boss === 4 && e.state === "open") || (e.maul?.state==="open" && e.maul.open>.63);
       const coreCue = coreOpen ? "yes" : "no";
       if ($("boss").dataset.coreOpen !== coreCue) $("boss").dataset.coreOpen = coreCue;
       let txt =
@@ -14922,6 +15145,10 @@ function display() {
           : e.boss === 2
             ? "Ash the Unbound • " + (e.ash === "windup" ? e.sweep ? "Sweep · Back off" : "Thrust · Dodge sideways" :
               e.ash === "recover" ? "Flank now" : "Shielded · Strike his back")
+            : e.vesper ? "Vesper • " + ({
+              aim:"Parry the bolt",leap:"Watch the landing",arm:"Jump the lit track",
+              echo:"Second track!",snap:"Clear the spikes",open:"Strike now"
+            }[e.vesper.state] || "Bell Thief")
             : e.maul ? "The Brine Maul" + (coreOpen ? " • Fish exposed" :
               e.maul.state==="rebound" ? " • Second strike" : "") :
               fights[e.boss - 1] +

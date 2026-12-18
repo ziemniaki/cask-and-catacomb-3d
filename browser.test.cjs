@@ -658,6 +658,41 @@ async function check(webgl) {
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }), "portrait Belfry moving traps, collapsing slabs and the mimic render in both modes");
     assert.ok(await page.evaluate(() => {
+      load(3);
+      floor=goal;p.set(0,0,goal.z+3.1);resetView();
+      const e=enemies.find(e=>e.vesper),v=e.vesper;
+      vesperStep(e,.01);vesperStep(e,.90);
+      for(let i=0;i<50;i++)track(.02);
+      display();
+      const low=camera.position.y;
+      const aim=v.aim.visible && $("boss").textContent.includes("Parry");
+      vesperStep(e,v.timer+.01);
+      vesperStep(e,v.timer+.01);
+      vesperStep(e,.42);
+      display();
+      const leap=v.landing.visible && e.a.position.y>3;
+      vesperStep(e,.52);
+      for(let i=0;i<46;i++)track(.02);
+      display();
+      const checkFrame=point=>{
+        const screen=point.clone().project(camera);
+        return Math.abs(screen.x)<.98 && Math.abs(screen.y)<.82;
+      };
+      const crane=camera.position.y>low+4 && checkFrame(p) &&
+        checkFrame(v.armed.warning.position) && v.armed.warning.visible &&
+        $("boss").textContent.includes("Jump the lit track");
+      vesperStep(e,v.timer+.01);vesperStep(e,.18);
+      display();
+      const armed=v.armed.rack.visible;
+      vesperStep(e,.59);
+      for(let i=0;i<45;i++)track(.02);
+      display();
+      return aim && leap && crane && armed && v.cue.visible &&
+        $("boss").dataset.coreOpen==="yes" && camera.position.y<low+1.4 &&
+        (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }), "portrait Vesper keeps the runner and trap in frame in both renderers");
+
+    assert.ok(await page.evaluate(() => {
       load(10);
       const r=reliquaryWing;
       floor=r.gallery;
