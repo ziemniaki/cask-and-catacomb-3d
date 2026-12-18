@@ -125,6 +125,33 @@ function duelAsh(ash) {
   check(!enemies.includes(ash) && mode === "play" && health > 0);
   held = true;
 }
+function clearLoadingWharf() {
+  const encounter=wharfBattle;
+  const before=pathTo(p,encounter.deck);
+  for(const q of before) {
+    go(q,9);
+    check(floor===q && !sinking);
+  }
+  check(!encounter.open && encounter.wave===1 && fixtures.includes(encounter.blocker));
+  let seen=0;
+  let peak=0;
+  for(let i=0;i<5100 && mode==="play" && !encounter.open;i++) {
+    const crew=enemies.filter(e=>e.wharfCrew);
+    const e=crew.reduce((a,b)=>!a || gap(b.a.position)<gap(a.a.position)?b:a,null);
+    peak=max(peak,crew.length);
+    if(e) {
+      seen |= 1<<(encounter.wave-1);
+      const b=e.a.position, x=b.x-p.x, z=b.z-p.z, d=hypot(x,z);
+      joyX=x/max(.8,d); joyZ=z/max(.8,d);
+      if(d<2.48)attackQueue=.17;
+      if(d>2.8 && d<6.4 && dc<=0 && inside(encounter.deck,p.x+joyX*4,p.z+joyZ*4,-1.8))action("dash");
+    } else joyX=joyZ=0;
+    step(.01);
+  }
+  joyX=joyZ=0;
+  check(mode==="play" && encounter.open && encounter.wave===2 && seen===3 && peak===4 &&
+    !fixtures.includes(encounter.blocker) && !landings.includes(encounter.blocker));
+}
 for (let n = 0; n < 14; n++) {
   check(level === n);
   // Only the Broodmother's deeper arena needs the new portal inset.
@@ -142,6 +169,7 @@ for (let n = 0; n < 14; n++) {
     check(abs(door.position.z - (run.at(-1).z - run.at(-1).d / 2 - goal.d / 2 - 1.75)) < 1e-6);
     check(locked() && pathTo(p, door.position).some((q) => q.vaultRun === 1));
   }
+  if (n===9) clearLoadingWharf();
   for (let cycle = 0; cycle < 16 && level === n && mode === "play"; cycle++) {
     const enemy = enemies.find((e) => e.ward || e.boss);
     const target =
@@ -926,11 +954,12 @@ console.log(
 for (let n = 1; n <= 12; n++) {
   load(n);
   check(!lantern);
-  display();
-  const unlit = [torch.distance, torch.intensity, scene.fog.density];
   const l = loot.find((l) => l.kind === "lantern");
   p.set(l.a.position.x, l.q.y, l.a.position.z);
   floor = l.q;
+  // Measure on the same spot: the harbor's fog deliberately varies by zone.
+  display();
+  const unlit = [torch.distance, torch.intensity, scene.fog.density];
   advance(2);
   display();
   check(lantern && beltLight.visible && torch.distance > unlit[0] &&
@@ -1234,7 +1263,7 @@ console.log(
 );
 check(offsets.at(-1) === 48);
 {
-  const cove = harborSurfMix(0, 0, 0), cave = harborSurfMix(0, -2, 24),
+  const cove = harborSurfMix(0, 0, 0), cave = harborSurfMix(0, 6.18, 114.5),
     cliff = harborSurfMix(0, 22, -142), edge = harborSurfMix(10, 0, -8);
   check(cave[0] < cliff[0] && cliff[0] < cove[0] && edge[0] > cove[0] &&
     cave[1] < cliff[1] && cliff[1] < cove[1]);
@@ -1796,15 +1825,22 @@ console.log("Needle Maze: main climb, both forks, height, wraiths, moving decks 
 // above fights Meridian and finishes through the real exit with hazards on.
 for (const path of [[1,2,3,4,5,8,9,10,11],[1,2,3,6,7,8,9,10,11]]) {
   load(9);
-  check(blocks.length===0 && platforms.length===33 && harborTeeth.length===6 &&
+  check(blocks.length===0 && platforms.length===41 && harborTeeth.length===6 &&
     enemies.some(e=>e.boss===3 && e.q===goal) && checkpoint.coastZone==="gate" &&
-    goal.coastZone==="court" && goal.y>22 && checkpoint.z-goal.z>185);
+    goal.coastZone==="court" && goal.y>22 && checkpoint.z-goal.z>270);
   check(world.getObjectByName("Lethal floor").children[0].material===surfaceMaterial(pits[3]));
   for (const e of enemies) world.remove(e.a);
   enemies=[];
   for (const h of harborTeeth) {world.remove(h.a,h.wake);}
   harborTeeth.length=0; // Isolate both routes; test the trap timings below.
   const docks=platforms.filter(q=>!q.coastZone), arrival=docks[0];
+  const gallery=platforms.filter(q=>q.coastZone==="gallery");
+  check(gallery.length===3 && pathTo(p,gallery[2]).length===4 &&
+    loot.some(l=>l.kind==="diamond" && l.q===gallery[2]));
+  check(pathTo(p,platforms.find(q=>q.harbor==="Cistern")).length===1 &&
+    checkpoint.z-platforms.find(q=>q.harbor==="Sea Steps").z>80 && wharfBattle.deck.w>24);
+  health=12;
+  clearLoadingWharf();
   for (const q of pathTo(p, arrival)) {
     go(q,9);
     check(floor===q && !sinking);
@@ -1855,4 +1891,4 @@ advance(53);
 check(floor===checkpoint && health===8);
 load(0);
 check(!harborTeeth.length && !harborMist.value);
-console.log("Drowned Docks: both routes, water, warning, one bite, dash and high-jump evasion passed");
+console.log("Drowned Docks: keep, both wharf waves, cliff routes, timed shark bite and evasion passed");

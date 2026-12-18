@@ -404,7 +404,21 @@ async function check(webgl) {
       load(9);
       const h=harborTeeth[0], q=platforms.find(q => q.harbor==="Mooring");
       display();
-      const indoors=harborMist.value===0 && checkpoint.coastZone==="gate";
+      const poolAtStart=world.getObjectByName("Lethal floor");
+      const tileAtStart=new THREE.Matrix4();
+      let rearWater=-Infinity;
+      for(let i=0;i<poolAtStart.children[0].count;i++){
+        poolAtStart.children[0].getMatrixAt(i,tileAtStart);
+        rearWater=Math.max(rearWater,tileAtStart.elements[14]);
+      }
+      const indoors=harborMist.value===0 && checkpoint.coastZone==="gate" &&
+        p.z>110 && rearWater<43 && q.z<0 && wharfBattle.deck.w>24 && !wharfBattle.open;
+      floor=wharfBattle.deck;
+      p.set(0,0,wharfBattle.deck.z);
+      resetView();
+      wharfStep();
+      display();
+      if(enemies.filter(e=>e.wharfCrew).length!==4 || !fixtures.includes(wharfBattle.blocker))return false;
       floor=q;
       p.set(q.x,q.y,q.z);
       resetView();

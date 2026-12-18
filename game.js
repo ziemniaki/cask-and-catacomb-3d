@@ -4744,10 +4744,10 @@ function depths() {
   pool.name = cellar ? "Wine cellar floor" : "Lethal floor";
   const mat = surfaceMaterial(level === 2 ? vaultFlood : (pits[k] ?? boards));
   // One batched mesh, no extra lamps or transparency passes.
-  const apron = level === 9 ? 4 : 1;
+  const apron = level === 9 ? 4 : 1, near = level === 9 ? 38 : extent.maxZ + 8;
   for (let x = Math.floor(extent.minX / 8) - apron; x <= Math.ceil(extent.maxX / 8) + apron; x++)
-    for (let j = 0; j < Math.ceil((extent.maxZ - extent.minZ) / 8) + 4; j++) {
-      const z = extent.maxZ + 8 - j * 8;
+    for (let j = 0; j < Math.ceil((near - extent.minZ) / 8) + 3; j++) {
+      const z = near - j * 8;
       const a = new T.Mesh(poolPlane, mat);
       a.position.set(x * 8, y, z);
       a.scale.set(8, 1, 8);
@@ -5534,14 +5534,14 @@ const seaGateSky = new T.Vector3(.040,.034,.039),
   seaGateSun = new T.Color(0xd0a890),
   coastFogRGB = [0,0,0];
 function seaGateView() {
-  const t=clamp((12-p.z)/9,0,1), blend=t*t*(3-2*t);
+  const t=clamp((41-p.z)/12,0,1), blend=t*t*(3-2*t);
   harborMist.value=sky.material.uniforms.harborMist.value=blend;
   sky.material.uniforms.top.value.copy(seaGateSky).lerp(seaSky,blend);
   sky.material.uniforms.edge.value.copy(sky.material.uniforms.top.value);
   for(let i=0;i<3;i++) coastFogRGB[i]=darkFogRGB[i]+(harborMistRGB[i]-darkFogRGB[i])*blend;
   sun.color.setHex(0xb9c5c7).lerp(seaGateSun,1-blend);
   scene.fog.color.setHex(0xa4afb1);
-  scene.fog.density=.101-.028*clamp((p.y-7)/14,0,1);
+  scene.fog.density=(.080+.021*blend)-.028*clamp((p.y-7)/14,0,1);
 }
 const harborTeeth = [];
 
@@ -5741,66 +5741,259 @@ function coastStone(x,y,z,w,d,name,zone) {
   }
   return q;
 }
-function seaGateDressing(start,landing) {
-  const q = [start,
-    coastStone(-1.16,3.35,19.5,6.56,7.8,"Salt Cells","gate"),
-    coastStone(-.72,2.24,12.85,6.46,5.5,"Chain Gate","gate"),
-    coastStone(0,1.08,7.00,6.42,6.20,"Sea Steps","gate"),
-    landing];
-  // Three broad downward steps, then the original wooden quay.
-  for(let i=1;i<q.length;i++) harborLink(q[i-1],q[i]);
-  for(let i=0;i<4;i++) {
-    const p=q[i], a=group(stat,p.x,p.y,p.z);
-    const wallH=i===3?4.5:6.25;
-    for(const s of [-1,1]) {
-      const wallX=s*(p.w/2+.63);
-      box(a,0x242327,wallX,wallH*.43,0,1.29,wallH,p.d+.22);
-      box(a,0x514c4c,wallX-s*.18,1.34,0,1.15,.22,p.d);
-      box(a,0x494442,wallX-s*.10,wallH*.89,0,1.47,.29,p.d);
-      const pier=group(a,wallX-s*.13,0,p.d*.37);
-      box(pier,ossuary,0,wallH*.47,0,.96,wallH,.97);
-      lamp(a,s*(p.w/2-.49),i%2===0?1.31:-1.3);
-      if(i<2) for(const offset of [-1.57,.14,1.86])
-        box(a,0x514c4c,wallX-s*.67,2.13,offset,.12,3.03,.11);
-      if(i===2)
-        cyl(a,0x625344,wallX-s*.31,2.8,-p.d*.39,.15,5.7);
+let wharfBattle = null;
+const wharfWaves = [
+  [["reaper",-3.6,21.6],["z",4.4,22.4],["reaper",1.3,15.1],["s",-8.1,10.2]],
+  [["z",-7.3,12.7],["reaper",-5.4,10.4],["z",7.7,12.0],["s",7.0,8.0]],
+];
+function wharfBarrier(x,z,w,d,top) {
+  const shape={x,z,w,d,top,y:top};
+  fixtures.push(shape);
+  return shape;
+}
+function rigLoadingWharf(deck) {
+  deck.coastZone="loading";
+  const z=4.48, a=group(stat,0,0,z), gate=group(world,0,0,z);
+  const height=4.9, opening=9.7;
+  const blocker=wharfBarrier(0,z,opening,.39,height);
+  for (const s of [-1,1]) {
+    const wing=(deck.w-opening)/2, x=s*(opening+wing)/2;
+    wharfBarrier(x,z,wing,.64,height);
+    box(a,0x42302b,x,2.4,0,wing,4.8,.52);
+    for(let i=0;i<5;i++)
+      box(a,timber,x,1.08+i*.75,.04,wing-.04,.40,.65);
+    box(a,0x28252a,s*(opening/2+.24),2.6,.02,.57,5.2,.73);
+    box(a,0x514c4c,s*(opening/2+.24),4.93,.02,.76,.26,.88);
+    lamp(a,s*(opening/2-.35),.52);
+    const hatch=group(stat,7.23*s,0,11.48);
+    box(hatch,0x221b1b,0,.014,0,2.52,.025,2.57);
+    for(let i=0;i<4;i++) box(hatch,0x624234,0,.028,-.87+i*.57,2.46,.025,.5);
+    for(const side of [-1,1]) {
+      box(hatch,0x66544a,side*1.03,.047,0,.068,.025,2.42);
+      cyl(hatch,0x8c6b51,side*1.03,.08,.92,.16,.058);
     }
-    const lintel=arch(a,0,0,-p.d/2+.28,i===3?2.45:2.16,i===3?3.12:2.68);
-    if(i===2) {
-      // Raised portcullis; visible teeth hang high above the passage.
-      box(lintel,ink,0,4.23,0,4.6,.19,.28);
-      for(let j=-4;j<=4;j++) {
-        const tooth=tip(lintel,0x5b5048,j*.48,4.12,-.05,.14,.64,.14);
-        tooth.rotation.z=pi;
+    const crane=group(stat,s*10.14,0,21.45);
+    cyl(crane,oak,0,2.7,0,.45,5.9);
+    box(crane,0x543a31,-s*1.27,5.57,0,3.54,.25,.40).rotation.z=s*.16;
+    harborCord(crane,-s*2.7,5.65,0,-s*2.7,2.46,0,.09);
+    mesh(crane,hoop,0x797473,-s*2.7,2.33,0,.48,.59,.63);
+    harborCord(crane,0,4.43,0,s*.83,.32,-1.92);
+    for(const [x0,z0] of [[9.55,24.0],[10.45,25.17],[8.8,25.68],[10.0,16.01]])
+      cask(stat,s*x0,z0);
+    crate(deck,s*10.55,2.2,true);
+    lamp(stat,s*11.03,20.00);
+    lamp(stat,s*11.03,8.29);
+    for (let i=0;i<3;i++) {
+      const along=8.6+i*6.2;
+      box(stat,0x514239,s*11.62,.35,along,.42,.69,2.28);
+      box(stat,0x79614b,s*11.54,.12,along,.56,.14,.56);
+    }
+    place(8.35*s,0,23.33,1.35,"Tally marks · Eight hands reported lost.");
+  }
+  for(let i=-9;i<=9;i++) {
+    const x=i*.49;
+    box(gate,0x3f393a,x,2.51,0,.095,4.69,.13);
+    tip(gate,0x807064,x,.22,0,.145,.32,.15).rotation.z=pi;
+  }
+  for(let y=.63;y<5;y+=.99) box(gate,0x514c4c,0,y,.045,opening-.08,.085,.17);
+  batch(gate);
+  wharfBattle={deck,gate,blocker,wave:0,wait:null,openAt:null,open:false};
+}
+function beginWharfWave(s) {
+  const wave=wharfWaves[s.wave++];
+  for(const [i,[kind,x,z]] of wave.entries()) {
+    const e=spawnFoe(s.deck,kind,false,x,z);
+    e.wharfCrew=true;
+    e.cd=.74+i*.24;
+    e.freeze=.18+i*.06;
+    if(s.wave===2) ring(e.a.position,0xb6ab92,.85);
+  }
+  say(s.wave===1 ? "Hold the Loading Wharf" : "More drowned hands climb through the hatches");
+  strikeSound("iron",.68,.37);
+}
+function wharfStep() {
+  const s=wharfBattle;
+  if(!s || s.open)return;
+  if(s.openAt!==null) {
+    const t=clamp((time-s.openAt)/.78,0,1);
+    s.gate.position.y=5.28*t*t*(3-2*t);
+    if(t>=1) {
+      for(const list of [fixtures,landings]){
+        const index=list.indexOf(s.blocker);
+        if(index!==-1)list.splice(index,1);
+      }
+      s.open=true;
+      say("The pier gate is clear");
+    }
+    return;
+  }
+  if(s.wave===0) {
+    if(floor===s.deck && p.z<28.16)beginWharfWave(s);
+    return;
+  }
+  if(enemies.some(e=>e.wharfCrew))return;
+  if(s.wave===2) {
+    s.openAt=time;
+    strikeSound("iron",.55,.55);
+    return;
+  }
+  if(s.wait===null)s.wait=time+.76;
+  if(time>=s.wait)beginWharfWave(s);
+}
+function saltKeep(start,landing) {
+  const rear=coastStone(0,6.18,135,13.2,20,"Cistern","gate");
+  const halls=[rear,start,
+    coastStone(0,6.18,95,14.2,18,"Tally Hall","gate"),
+    coastStone(-2,5.8,78.5,15,15,"Chain Stores","gate"),
+    coastStone(2.4,4.96,62.5,14.0,17,"Spur Chapel","gate"),
+    coastStone(0,3.35,48,8.36,12,"Salt Gallery","gate"),
+    coastStone(-.72,2.24,38.8,7.30,6.4,"Chain Gate","gate"),
+    coastStone(0,1.08,32.9,7.42,5.4,"Sea Steps","gate"),
+    harborDeck(0,0,17.1,24.2,26.2,"Loading Wharf"),landing,
+  ];
+  for (let i=1;i<halls.length;i++) harborLink(halls[i-1],halls[i]);
+  for(let i=0;i<8;i++) {
+    const q=halls[i], a=group(stat,q.x,q.y,q.z);
+    const tall=i<5?9.6:i===7?5.0:7.3;
+    const trim=i%2===0 ? 0x686668 : ossuary;
+    const bays=Math.ceil(q.d/5.1);
+    for(const side of [-1,1]) {
+      const xx=side*(q.w/2+.54);
+      // One continuous curtain per side. Camera remains down the open nave,
+      // never outside a roof or staring through water behind the start.
+      box(a,0x242327,xx,tall*.34,0,1.46,tall+3,q.d+.04);
+      box(a,0x514c4c,xx-side*.12,1.32,0,1.49,.21,q.d);
+      box(a,0x373439,xx,tall*.76,0,1.69,.29,q.d);
+      wharfBarrier(q.x+xx,q.z,1.18,q.d,q.y+tall*.80);
+      for(let j=0;j<bays;j++) {
+        const z=(j+.50)*q.d/bays-q.d/2;
+        box(a,trim,xx-side*.36,tall*.29,z,1.1,tall*.75,1.49);
+        box(a,0x514c4c,xx-side*.36,2.03,z,1.25,.25,1.63);
+        if((j+side)%2===0 || j===0)lamp(a,side*(q.w/2-.55),z+.8);
+        if((i===2 || i===4) && j%2===1){
+          const niche=group(a,xx-side*.72,.26,z+.74);
+          niche.rotation.y=-side*pi/2;
+          box(niche,0x292326,0,1.13,.05,1.74,2.41,.18);
+          box(niche,i===4?glass:ossuary,0,1.31,.17,1.16,1.93,.13);
+          box(niche,trim,0,.10,.26,1.96,.21,.56);
+        }
+      }
+      if(i<5) {
+        const flank=box(a,0x28252a,side*(q.w/2+3.26),1.70,0,5.55,6.6,q.d);
+        flank.rotation.z=side*.095;
+        box(a,0x494442,side*(q.w/2+2.6),4.43,0,3.68,.26,q.d);
+      }
+    }
+    if(i>0) {
+      const wide = i<5 ? 2.95 : i===7?2.64:2.30;
+      const lintel=arch(a,0,0,-q.d/2+.36,wide,i<5?3.60:2.76);
+      if(i===6){
+        box(lintel,ink,0,4.22,0,4.75,.22,.26);
+        for(let j=-5;j<=5;j++)tip(lintel,0x65574c,j*.44,4.08,.04,.13,.62,.14).rotation.z=pi;
       }
     }
   }
-  const sea=q[3];
-  for(const s of [-1,1]) {
-    const x=s*5.18, z=sea.z-2.0;
-    cyl(stat,0x373439,x,sea.y+1.9,z,3.21,9.3);
-    cyl(stat,0x494442,x,sea.y+5.9,z,3.57,.29);
-    for(let i=0;i<4;i++) {
-      const a=i*pi/2;
-      box(stat,ossuary,x+1.14*sin(a),sea.y+6.53,z+1.14*cos(a),.83,.91,.88);
-    }
-    box(stat,0x281b1e,x-s*.14,sea.y+2.6,z-1.6,.46,1.98,.11);
-    box(stat,0x954d2a,x-s*.14,sea.y+2.62,z-1.67,.065,1.72,.05,false);
+  // The actual rear of the keep is beyond a playable cistern, not at spawn.
+  const back=group(stat,0,rear.y,145.04);
+  box(back,0x242327,0,2.98,0,16.0,8.45,1.71);
+  wharfBarrier(0,145.04,15.5,1.55,rear.y+7.20);
+  for(const side of [-1,1]){
+    box(back,ossuary,side*4.22,2.41,-.94,1.84,5.38,.22);
+    box(back,0x514c4c,side*4.22,5.19,-.87,2.10,.21,.58);
+    lamp(group(stat,0,rear.y,0),side*5.42,139.40);
+    cask(group(stat,0,rear.y,0),side*4.62,136.13);
   }
-  // Leave the camera's rear sightline open; the broken end wall reads as
-  // masonry shoulders rather than a slab over the player's head.
-  for(const s of [-1,1]) {
-    const x=s*(start.w/2+.24), z=start.z+start.d*.48;
-    box(stat,0x262429,x,start.y+1.66,z,1.85,4.76,1.25);
-    box(stat,0x514c4c,x,start.y+3.99,z,2.14,.28,1.38);
-  }
+  box(back,0x30292b,0,2.2,-.92,4.45,4.4,.13);
   bones(stat,-2.61,start.y+.018,start.z-1.38);
-  spawnFoe(q[1],"guard",false,q[1].x+.96,q[1].z-1.0);
-  crate(q[2],-q[2].w*.31,.61,true);
-  pickup(q[2],"coin",0,-1.69);
-  place(0,start.y,start.z-2,2.04,"The Salt Cells · Follow the tide out through the sea gate.");
-  place(0,sea.y,sea.z-.57,2.38,"Sea Gate · The Drowned Docks lie below.");
+  bones(stat,3.6,halls[4].y+.02,halls[4].z+1.79);
+  chest(rear,-3.68,6.15);
+  pickup(rear,"heal",3.42,5.52).reserveAtFull=true;
+  const tally=halls[2], stores=halls[3], chapel=halls[4], exit=halls[7];
+  // The old toll-keeper's gallery is an optional climb above the hall.
+  const gallery=[
+    coastStone(-3.92,7.40,99.6,2.52,2.91,"Tally Step","gallery"),
+    coastStone(-4.68,8.62,96.15,2.57,2.90,"Gallery Brace","gallery"),
+    coastStone(-4.86,9.84,91.57,2.92,5.90,"Toll Gallery","gallery"),
+  ];
+  harborLink(tally,gallery[0]);
+  harborLink(gallery[0],gallery[1]);
+  harborLink(gallery[1],gallery[2]);
+  gallery[2].links.push(stores); // Jump down into the stores, not up from below.
+  for(const q of gallery) {
+    for(const z of [-q.d*.34,q.d*.34])
+      cyl(stat,0x423e3d,q.x-q.w*.39,(q.y+tally.y)/2,q.z+z,.33,q.y-tally.y);
+  }
+  pickup(gallery[2],"diamond",-.42,-1.62);
+  for(const z of [-1.57,.14,1.86]){
+    const q=gallery[2];
+    cyl(stat,0x544943,q.x-1.22,q.y+.46,q.z+z,.14,.95);
+    box(stat,0x544943,q.x-1.22,q.y+.92,q.z+z,.12,.19,.74);
+  }
+  place(-4.82,9.84,90.88,1.85,"Toll Gallery · A last tithe, never collected.");
+  // A windlass carries the sea-gate chains into the stone. Its iron and
+  // greasy rope occupy the sides, leaving the central melee lane open.
+  for(const side of [-1,1]) {
+    const x=stores.x+side*4.67, z=stores.z-.78;
+    const axle=cyl(stat,0x584c41,x,stores.y+.94,z,.31,2.76);
+    axle.rotation.z=pi/2;
+    const drum=cyl(stat,oak,x,stores.y+.94,z,1.16,.65);
+    drum.rotation.z=pi/2;
+    for(const s of [-1,1]) {
+      const wheel=mesh(stat,hoop,0x74645a,x+s*.57,stores.y+.95,z,1.43,1.43,1.80);
+      wheel.rotation.y=pi/2;
+      for(let j=0;j<4;j++)box(stat,0x5c4d43,x+s*.57,stores.y+.95,z,.13,.12,1.37).rotation.x=j*pi/4;
+    }
+    for(let i=0;i<8;i++){
+      const link=mesh(stat,hoop,0x594e47,x,stores.y+1.23+i*.27,z-.29-i*.27,.26,.38,1.21);
+      link.rotation.y=i%2*pi/2;
+    }
+    box(stat,carpet,chapel.x+side*1.72,chapel.y+.012,chapel.z-.54,.93,.018,8.04);
+    box(stat,0x897467,chapel.x+side*2.40,chapel.y+.015,chapel.z-.54,.033,.024,8.40,false);
+    lamp(group(stat,0,start.y,0),side*3.18,start.z-4.37);
+  }
+  // Old drainage channels are boarded shut, not a second water surface.
+  const drain=group(stat,0,rear.y,140.6);
+  box(drain,0x2a2425,0,.009,0,4.76,.018,2.27);
+  for(let i=-6;i<=6;i++)box(drain,0x5c5048,i*.344,.032,0,.091,.058,2.30);
+  for(const t of [-1,1])box(drain,0x6a5a4f,0,.039,t*1.01,4.82,.076,.090);
+  for(const s of [-1,1]){
+    box(tally.a,carpet,s*4.53,.014,1.34,.73,.021,7.19);
+    for(let i=0;i<2;i++) cask(group(stat,0,stores.y,0),stores.x+s*(5.88-.94*i),stores.z+3.33+i*.76);
+    const shrine=group(stat,chapel.x+s*5.1,chapel.y,chapel.z-1.47);
+    shrine.rotation.y=-s*.91;
+    box(shrine,ossuary,0,.61,0,1.46,1.19,.67);
+    box(shrine,0x514c4c,0,1.19,0,1.75,.22,.86);
+    mesh(shrine,gem,0x9a694e,0,1.52,0,.27,.54,.24,false);
+  }
+  spawnFoe(tally,"guard",false,tally.x+.96,tally.z-1.2);
+  spawnFoe(stores,"s",false,stores.x-3.52,stores.z-.73);
+  spawnFoe(chapel,"z",false,chapel.x+1.84,chapel.z-3.1);
+  crate(halls[6],-halls[6].w*.31,.61,true);
+  for(const i of [2,3,4,5,6])pickup(halls[i],"coin",0,-1.69);
+  exit.save=true;
+  pickup(exit,"heal",2.08,.36).reserveAtFull=true;
+  for(const s of [-1,1]) {
+    const x=s*5.53, z=31.10;
+    cyl(stat,0x373439,x,3.4,z,3.37,10.4);
+    cyl(stat,0x494442,x,8.12,z,3.86,.34);
+    for(let j=0;j<4;j++) {
+      const a=j*pi/2;
+      box(stat,ossuary,x+1.26*sin(a),8.65,z+1.26*cos(a),.84,.93,.87);
+    }
+    box(stat,0x612d19,x,3.9,z-1.66,.35,1.94,.09);
+    box(stat,0xbb6a3e,x,3.92,z-1.72,.052,1.72,.046,false);
+    // Headland wraps the keep behind the loading yard. The quay itself
+    // remains open between the points of rock, like a sheltered roadstead.
+    cliffFace(s*14.75,37.25,8.9,12.65,14.65,s);
+    cliffFace(s*18.6,50.7,12.5,15.6,21.3,s);
+    box(stat,0x333139,s*16,2.3,90,16.4,7.7,66.1);
+  }
+  place(0,start.y,start.z-1.5,2.05,"The Salt Keep · The sea gate lies beyond the chain stores.");
+  place(0,tally.y,tally.z+.21,2.34,"Tally Hall · The keep counted every cask, never its crew.");
+  place(exit.x,exit.y,exit.z-.46,2.22,"Sea Gate · The loading wharf lies below.");
+  rigLoadingWharf(halls[8]);
 }
+
 function cliffFace(x,z,crest,w,d,batter=0) {
   // Angular pieces behind the footholds make an open face, not an invisible
   // wall turned into scenery. None of these pieces participates in collision.
@@ -5908,7 +6101,7 @@ function buildSaltCliff(wreck) {
 
 function buildHarbor(start) {
   const arrival=harborDeck(0,0,0,10,8,"Arrival");
-  seaGateDressing(start,arrival);
+  saltKeep(start,arrival);
   const q=[arrival];
   for(const [name,x,y,z,w,d] of [
     ["Mooring",0,0,-8.5,5.4,9],["Breach",0,.12,-18.0,5.2,6.2],
@@ -6294,6 +6487,13 @@ function showWarden() {
 
 function objective() {
   if (labHall) return [nearLabGate() || goal, ""];
+  if (wharfBattle && !wharfBattle.open && p.z>3.9 && p.z<33.2) {
+    const crew=enemies.filter(e=>e.wharfCrew);
+    const near=crew.reduce((a,e)=>!a || gap(e.a.position)<gap(a.a.position)?e:a,null);
+    return [near?.a.position || wharfBattle.deck, crew.length ?
+      "Loading Wharf • "+crew.length+" remaining" : wharfBattle.wave===0 ?
+      "Enter the Loading Wharf" : wharfBattle.wave===1 ? "Watch the hatches" : "Pier gate opening"];
+  }
   let e = enemies.find((v) => v.ward);
   if (e)
     return [
@@ -6454,6 +6654,7 @@ function walkFoe(e, x, z) {
   if (e.hop) return;
   let b = e.a.position;
   if (blocks.some((q) => inside(q, x, z, 0.36))) return;
+  if(e.wharfCrew && !inside(wharfBattle.deck,x,z,-.29))return;
   const support = (xx, zz) =>
     platforms.find((q) => abs(q.y - b.y) < 0.2 && inside(q, xx, zz, 0.001));
   const ground = support(x, z);
@@ -6907,6 +7108,7 @@ function load(n, lobby = false) {
   fallFade = 0;
   needleMouth = null;
   needleMotion.length = harborTeeth.length = 0;
+  wharfBattle = null;
   harborMist.value = sky.material.uniforms.harborMist.value = n === 9 ? 1 : 0;
   labHall = lobby;
   labGates = [];
@@ -6969,7 +7171,7 @@ function load(n, lobby = false) {
 
   const hub = n === 0 || n === 13;
   let duel = [3, 6, 9].includes(n),
-    start = labHall ? buildLab() : n === 9 ? coastStone(0,3.35,27.8,8.1,8.8,"Salt Cells","gate")
+    start = labHall ? buildLab() : n === 9 ? coastStone(0,6.18,114.5,15.1,21,"Salt Keep","gate")
       : platform(0, 0, 0, hub ? 24 : 10, hub ? 14 : 8);
   if (labHall) {
     sun.color.setHex(0xe4c69e);
@@ -7258,7 +7460,7 @@ function track(dt) {
         ? goal.d >= 15
           ? 1
           : 0.6
-        : floor?.bank || floor?.crossing
+        : floor?.bank || floor?.crossing || floor?.coastZone==="loading"
           ? 1
           : 0,
     ),
@@ -7378,7 +7580,7 @@ function printHarborSurf(dest) {
   }
 }
 function harborSurfMix(x, y, z) {
-  const gate = clamp((13 - z) / 11, 0, 1),
+  const gate = clamp((41 - z) / 13, 0, 1),
     elevation = clamp((y - 7) / 13, 0, 1);
   const open = gate * gate * (3 - 2 * gate),
     high = elevation * elevation * (3 - 2 * elevation),
@@ -10852,7 +11054,7 @@ function step(dt) {
     hitPool();
     return;
   }
-  if (level === 9) harborSharks();
+  if (level === 9) { harborSharks(); wharfStep(); }
   if (mode !== "play") return;
   if (
     heavyQueue > 0 &&
