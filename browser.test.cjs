@@ -203,7 +203,7 @@ async function check(webgl) {
     }), "Vault uses the original grey atlas tile under neutral lighting");
     assert.ok(await page.evaluate(() => {
       const maps = new Set();
-      for (const n of [1, 2, 4, 5, 7]) {
+      for (const n of [1, 2, 4, 5, 9]) {
         load(n);
         display();
         const pool = world.getObjectByName("Lethal floor");
@@ -362,6 +362,27 @@ async function check(webgl) {
         Number.isFinite(far.y) && mover.y !== y && mover.yaw !== angle &&
         scene.fog.density < 0.08 && (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }), "portrait camera, tall void, and rotating deck render on Level 7");
+    assert.ok(await page.evaluate(() => {
+      const q = platforms.find(q => q.needleIndex === 12);
+      checkpoint = q;
+      health = 2;
+      if (q.a.children[0].material !== surfaceMaterial(shrineStone) ||
+        !q.a.children[0].material.map) return false;
+      p.set(q.x + 3, pitY - 0.02, q.z);
+      step(0.01);
+      for (let i=0; i<100; i++) step(0.01);
+      display();
+      if (!(Number($("fallShade").style.opacity) > 0 && scene.fog.density > 0.10 &&
+        $("ui").style.opacity === "0" && !shadow.visible)) return false;
+      for (let i=0; i<65 && mode === "play"; i++) step(0.01);
+      display();
+      const concealed = mode === "lost" && Number($("fallShade").style.opacity) === 1 &&
+        !$("veil").hidden;
+      start();
+      display();
+      return concealed && Number($("fallShade").style.opacity) === 0 &&
+        (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }), "abyss fades on both renderers, defeat stays dark, and replay clears the fade");
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {

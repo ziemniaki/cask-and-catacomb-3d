@@ -434,6 +434,14 @@
           repeating-linear-gradient(#10050809 0 1px, transparent 1px 3px);
         z-index: 0;
       }
+      #fallShade {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        background: #060409;
+        opacity: 0;
+      }
       #veil,
       #ui,
       #icons {
@@ -822,6 +830,7 @@
     </style>
   </head>
   <body>
+    <div id="fallShade" aria-hidden="true"></div>
     <div id="ui" hidden>
       <div id="stats">
         <div id="clock"></div>
@@ -893,6 +902,6 @@
     <script src="three.min.js"></script>
     <script src="actors.js?v=13"></script>
     <script src="props.js?v=8"></script>
-    <script src="game.js?v=37"></script>
+    <script src="game.js?v=38"></script>
   </body>
 </html>

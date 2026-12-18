@@ -83,8 +83,13 @@ scene.add(torch, glow);
 // Shared atlases. Use coarse masonry and reserve extra pixels for character detail.
 // The software renderer reads the same pixels for perspective-correct UVs.
 const vaultPaving = 0x6a6275, vaultFlood = 0x5d5a5d;
+// Level VII reuses the coarse masonry atlas, not the blue Astral district tiles.
+const nightstone = 0x463031, shrineStone = 0x615052, pallidStone = 0x705349;
+const needleTints = new Map([
+  [nightstone, 0x735550], [shrineStone, 0xa28483], [pallidStone, 0xae8d73],
+]);
 const surfaces = [
-  [0x686668, 0x797473, vaultPaving, 0x646369, vaultFlood],
+  [0x686668, 0x797473, vaultPaving, 0x646369, vaultFlood, ...needleTints.keys()],
   [
     0x242327, 0x28252a, 0x242228, 0x1b1716, 0x262429, 0x1d1d25, 0x514c4c,
     0x373439, 0x494442, 0x5c544e, 0x202028,
@@ -216,11 +221,11 @@ function skin(mat, c, id) {
   mat.map = swatches[id].map;
   mat.color.setHex(
     id === 0
-      ? c === vaultFlood
+      ? needleTints.get(c) ?? (c === vaultFlood
         ? 0x59535c
         : c === vaultPaving
           ? 0xb9acc8
-          : c === 0x797473 ? 0xffffff : 0xe9e5e9
+          : c === 0x797473 ? 0xffffff : 0xe9e5e9)
       : id === 1
         ? c === 0x1d1d25
           ? 0x878893
@@ -2599,6 +2604,8 @@ function platform(x, y, z, w, d, type = "stone", finish = null) {
             ? type === "crypt" && (Math.abs(x) > 6 || q.annex || z < -65)
               ? plank
               : vaultPaving
+            : level === 7
+              ? ((i + j + abs(Math.round(z / tile))) % 4 === 0 ? shrineStone : nightstone)
             : mark
               ? paving[surface]
               : 0x797473);
@@ -3179,7 +3186,7 @@ function wall(x, z, seal, height = 0) {
   if (!seal) {
     box(
       a,
-      level === 2 ? vaultPaving : paving[districts[level]],
+      level === 2 ? vaultPaving : level === 7 ? shrineStone : paving[districts[level]],
       0,
       4.19,
       0,
@@ -4681,12 +4688,17 @@ const sinkLines = [
 const spray = [0xebc19c, 0xb6eb46, 0xff6d17, 0x71e5dc, 0xc79955];
 let sinking = 0,
   deathLine = "",
-  pitKind = 0;
+  pitKind = 0,
+  fallFade = 0,
+  fallVX = 0, fallVZ = 0;
+const voidDrop = 1.6, voidBlack = new T.Color(0x060409);
+const hazardLengths = [0.43, 0.49, 0.36, 0.43, 0.40];
 const poolPlane = new T.PlaneGeometry(1, 1).rotateX(-pi / 2);
 function depths() {
   const d = districts[level];
   const k = pitKind = d < 0 ? 4 : d, cellar = k === 4;
   pitY = pitDepth(level);
+  if (level === 7) return; // A failure altitude, not a physical floor.
   const y = pitY, pool = group(world);
   pool.name = cellar ? "Wine cellar floor" : "Lethal floor";
   const mat = surfaceMaterial(level === 2 ? vaultFlood : (pits[k] ?? boards));
@@ -4694,7 +4706,6 @@ function depths() {
   for (let x = Math.floor(extent.minX / 8) - 1; x <= Math.ceil(extent.maxX / 8) + 1; x++)
     for (let j = 0; j < Math.ceil((extent.maxZ - extent.minZ) / 8) + 4; j++) {
       const z = extent.maxZ + 8 - j * 8;
-      if (needleMouth && z < needleMouth.z) continue; // Only the approach has a visible shaft bed.
       const a = new T.Mesh(poolPlane, mat);
       a.position.set(x * 8, y, z);
       a.scale.set(8, 1, 8);
@@ -4741,23 +4752,37 @@ function depths() {
   });
 }
 function hitPool() {
-  const k = pitKind;
+  const k = pitKind, abyss = level === 7;
   if (crucible?.start && !crucible.paid && p.z < crucible.z)
     crucible.fell = true;
-  sinking = 0.43;
+  sinking = abyss ? voidDrop : hazardLengths[k];
   shadow.visible = false;
-  immune = dash = 0;
-  vx = vy = vz = 0;
-  p.y = pitY;
+  floor = null;
+  immune = dash = attack = 0;
+  pending = null;
+  fallVX = clamp(vx, -5, 5);
+  fallVZ = clamp(vz, -5, 5);
+  if (!abyss) {
+    vx = vy = vz = 0;
+    p.y = pitY;
+  }
   track(0.032);
   plunge = false;
   roll = 0;
   hero.a.position.set(0, 0, 0);
   hero.a.rotation.x = 0;
-  shock = 0.14;
-  ring(p, spray[k], 2.65);
-  ring(p, spray[k], 1.27);
-  blood(p, 20, spray[k]);
+  hero.a.rotation.z = 0;
+  if (abyss) {
+    vy = min(-16, vy);
+    shock = 0;
+    noiseSweep(930, 110, voidDrop, 0.29);
+    tone(128, 43, voidDrop, "sine", 0.11);
+    return;
+  }
+  shock = k === 2 ? 0.19 : k === 1 ? 0.06 : 0.14;
+  if (k === 1 || k === 2 || k === 3) ring(p, spray[k], k === 2 ? 1.81 : 2.65);
+  if (k === 1 || k === 3) ring(p, spray[k], 1.27);
+  blood(p, [13, 14, 25, 16, 8][k], spray[k]);
   noiseSweep(
     [620, 320, 2900, 1300, 520][k],
     [80, 116, 150, 71, 180][k],
@@ -4768,29 +4793,61 @@ function hitPool() {
 }
 function sinkStep(dt) {
   sinking = max(0, sinking - dt);
-  const k = pitKind,
-    t = 1 - sinking / 0.43;
+  const k = pitKind, abyss = level === 7;
+  const t = 1 - sinking / (abyss ? voidDrop : hazardLengths[k]);
   time += dt;
   effects(dt);
   shock *= Math.exp(-dt * 13);
-  hero.a.rotation.x = t * (k === 0 ? 1.31 : 0.41);
-  p.y = pitY - (k === 0 || k === 4 ? 0.12 : 1.75) * t;
+  if (abyss) {
+    fallVX *= Math.exp(-dt * 1.9);
+    fallVZ *= Math.exp(-dt * 1.9);
+    p.x += fallVX * dt;
+    p.z += fallVZ * dt;
+    p.y += vy * dt;
+    vy = max(-42, vy - 16 * dt);
+    hero.a.rotation.x = 0.22 + 1.15 * t;
+    hero.a.rotation.z = sin(t * 4.1) * 0.45;
+    hero.model.sample("jump", 0.43 + 0.13 * sin(t * 13), min(1, dt * 17));
+    track(dt);
+    const fade = clamp((t - 0.19) / 0.73, 0, 1);
+    fallFade = fade * fade * (3 - 2 * fade);
+  } else {
+    // Bone is an impact, bile drags you under, lava recoils before swallowing.
+    hero.a.rotation.x = k === 0 || k === 4 ? 1.45 * sin(t * pi / 2)
+      : k === 2 ? -0.75 * sin(t * pi) + 0.32 * t : 0.73 * t;
+    hero.a.rotation.z = k === 1 ? 0.31 * sin(t * 8) * (1 - t) : k === 3 ? 0.61 * t : -0.18 * t;
+    hero.model.sample(k === 2 ? "flinch" : "jump", 0.42 + 0.5 * t, min(1, dt * 22));
+    p.y = pitY + (k === 0 || k === 4 ? -0.1 * t : k === 2
+      ? 0.37 * sin(2 * pi * t) - 1.35 * t * t : -1.65 * t * t);
+    track(dt);
+  }
+  hero.model.socket(hero.hand, 0);
+  hero.model.socket(hero.body, 2);
   if (!sinking) {
     if (k !== 4) {
-      deathLine = sinkLines[k];
-      hurt(2);
-      if (!health) return;
-      deathLine = "";
+      deathLine = abyss ? "The stars went out before you found the bottom." : sinkLines[k];
+      if (abyss) {
+        // No body hit, splash or invisible surface. The blackout persists on defeat.
+        health = max(0, health - 2);
+        hud();
+        if (!health) {
+          menu("lost");
+          return;
+        }
+      } else {
+        hurt(2);
+        if (!health) return;
+      }
     }
     respawn();
-    say(k === 4 ? sinkLines[k] : sinkNames[k] + " • −2 HP");
+    say(k === 4 ? sinkLines[k] : (abyss ? "The Hollow" : sinkNames[k]) + " • −2 HP");
   }
 }
 
 function scenery() {
   const district = districts[level];
   if (district < 0) return;
-  const hue = level === 2 ? 0xb5a798 : [0xf5c591, 0xacc454, 0xff5726, 0x9cccff][district];
+  const hue = level === 7 ? 0xb6a3b6 : level === 2 ? 0xb5a798 : [0xf5c591, 0xacc454, 0xff5726, 0x9cccff][district];
   rim.color.setHex(hue);
 
   let length = extent.maxZ - extent.minZ + 8;
@@ -5288,9 +5345,18 @@ function needleDeck(x,y,z,w,d,kind,i) {
   const q = {x,y,z,w,d,a, type:"needle", spire:true, needleIndex:i, base:x, baseY:y, baseZ:z,
     bottom:y - (dock ? 1.65 : 0.87), yaw:0, prevY:y, links:[], annex:true};
   platforms.push(q);
-  const rim = spur ? 0x749a99 : kind ? 0xcbb695 : 0xc3a475;
-  box(a, kind ? 0x455462 : paving[3], 0,-0.175,0,w,0.35,d);
-  box(a, 0x38313d, 0,-0.27,0,w * 0.91,0.26,d * 0.91);
+  const rim = spur ? 0xab898b : kind ? 0xd5b98d : 0xb6a094;
+  box(a, kind ? pallidStone : dock ? shrineStone : nightstone, 0,-0.175,0,w,0.35,d);
+  box(a, 0x362629, 0,-0.27,0,w * 0.91,0.26,d * 0.91);
+  // Engraved meridians, kept flat so they never read as another collider.
+  if (dock || kind) {
+    for (const sign of [-1,1]) {
+      box(a, 0x957770, sign * w * 0.19, 0.006, 0, 0.022, 0.012, d * 0.54, false);
+      box(a, rim, 0, 0.006, sign * d * 0.21, w * 0.47, 0.012, 0.026, false);
+    }
+    const seal = mesh(a, gem, rim, 0, 0.016, 0, 0.14, 0.025, 0.14, false);
+    seal.rotation.y = pi / 4;
+  }
   for (const sign of [-1,1]) {
     box(a,rim, sign * (w * 0.5 - 0.044),0.013,0,0.070,0.024,d-0.09,false);
     box(a,rim,0,0.013,sign * (d * 0.5 - 0.044),w-0.09,0.024,0.070,false);
@@ -5302,18 +5368,18 @@ function needleDeck(x,y,z,w,d,kind,i) {
       : {x:0.31, z:0.43, y:i === 9 ? 0.46 : 0.61, rate:1.12, phase, spin:i === 9 ? 0.54 : -0.69};
     for (const sign of [-1,1]) {
       box(a, brass,0,-0.43,sign * d * 0.36, w * 0.74,0.19,0.24);
-      mesh(a,gem, kind === "slide" ? 0xe7be86 : 0x9fc0c8,0,0.26,sign * d * 0.38,0.13,0.39,0.13,false);
+      mesh(a,gem, kind === "slide" ? 0xe7be86 : 0xc8a4b7,0,0.26,sign * d * 0.38,0.13,0.39,0.13,false);
     }
     batch(a);
     needleMotion.push(q);
     moveSpire(q, time);
   } else {
     const reach = 10.1 + y + (i % 3) * 1.68;
-    mesh(a, needleColumn, dock ? basalt : 0x252631, 0,-reach * 0.5 - 0.12,0,
+    mesh(a, needleColumn, dock ? basalt : 0x291e24, 0,-reach * 0.5 - 0.12,0,
       w * (dock ? 0.41 : 0.8), reach, d * (dock ? 0.47 : 0.8));
-    mesh(a,needleColumn,0x514b59,0,-0.91,0,w*0.89,1.06,d*0.88);
+    mesh(a,needleColumn,0x594343,0,-0.91,0,w*0.89,1.06,d*0.88);
     for (const s of [-1,1]) {
-      const beam = box(a, 0x675a64, s * w * 0.24,-reach * 0.27,0.22 * d,0.085,reach * 0.48,0.068);
+      const beam = box(a, 0x725756, s * w * 0.24,-reach * 0.27,0.22 * d,0.085,reach * 0.48,0.068);
       beam.rotation.z = s * -0.015;
     }
   }
@@ -5337,7 +5403,7 @@ function needleMaze(edge) {
     const q = steps[i];
     q.save = true;
     const text = [
-      "The Widow’s Needle Maze · Double-jump late. Brass rims mark solid tops.",
+      "The Widow’s Needle Maze · Double-jump late. Pale rims mark solid tops.",
       "First refuge · Wait for the shuttle. Aim for the centre of rotating caps.",
       "Second refuge · The next shuttle rises as it crosses. Watch its return.",
     ][i === 0 ? 0 : i === 6 ? 1 : 2];
@@ -5366,12 +5432,12 @@ function needleMaze(edge) {
     // Broken instrument hoops and pinpricks far outside the playable route.
     for (const j of [-1,1]) {
       const x = s * (11.8 + j * 2.4);
-      const ring = mesh(stat,hoop, j > 0 ? 0x465468 : 0x5c5364,x,y,z,8.4,8.4,0.78);
+      const ring = mesh(stat,hoop, j > 0 ? 0x68505c : 0x54424b,x,y,z,8.4,8.4,0.78);
       ring.rotation.set(0.68 + j * 0.63,s * 0.67,j * 0.38 + i * 0.51);
       mesh(stat,gem,0x8e969f,x + j * 3.2,y + 1.6,z + j * 2.9,0.13,0.24,0.14,false);
     }
     for (let j=0;j<8;j++)
-      mesh(stat,gem,j % 3 ? 0x7d8d9f : 0xaca181,
+      mesh(stat,gem,j % 3 ? 0xa28193 : 0xb7a290,
         s * (8.5 + 6.8 * (0.5 + 0.5 * sin(i*19+j*9.7))),
         y - 10 + 3.9 * sin(j*3.1),z + j * 1.21 - 5,0.09,0.13,0.09,false);
   }
@@ -6292,6 +6358,7 @@ function finishLabMenu() {
 }
 function load(n, lobby = false) {
   finishPhrase();
+  fallFade = 0;
   needleMouth = null;
   needleMotion.length = 0;
   labHall = lobby;
@@ -6341,7 +6408,7 @@ function load(n, lobby = false) {
   notice = 0;
   sky.material.uniforms.top.value.set(0.016, 0.017, 0.024);
   sky.material.uniforms.edge.value.set(
-    ...(n >= 4 && n <= 6
+    ...(n === 7 ? [0.128, 0.069, 0.092] : n >= 4 && n <= 6
       ? [0.42, 0.045, 0.009]
       : n >= 7 && n < 13
         ? [0.026, 0.105, 0.15]
@@ -6687,7 +6754,7 @@ function respawn() {
   roll = 0;
   rush = streak = tempo = 0;
   hero.a.position.set(0, 0, 0);
-  hero.a.rotation.x = 0;
+  hero.a.rotation.x = hero.a.rotation.z = 0;
   bank = stride = 0;
   boost = 0;
   landing = 0;
@@ -7224,7 +7291,7 @@ const dusk = [
   [0xb2bf80, 0xe3f973, 0x262b17, 0x9ca570],
   [0xffac69, 0xff4b1f, 0x411e12, 0xda8058],
   [0xfc8b84, 0xff3026, 0x3c1419, 0xc65866],
-  [0x91a0dd, 0x9b7aff, 0x1d1b3c, 0x798dc3],
+  [0xdfc2ad, 0xbda2b7, 0x26161f, 0xa999a6],
   [0xf8c590, 0x62dae1, 0x2d1f24, 0xbd907c],
   [0x9ea8ee, 0x54f3ff, 0x151938, 0x768ad6],
   [0xd6bddf, 0xffcf61, 0x2b2034, 0xba9aa8],
@@ -9897,6 +9964,7 @@ function step(dt) {
     sinkStep(dt);
     return;
   }
+  fallFade = max(0, fallFade - dt * 3.2);
   if (hitStop > 0) {
     hitStop -= dt;
     return;
@@ -10603,8 +10671,10 @@ oncontextmenu = (e) => e.preventDefault();
 function display() {
   originLight.value.copy(p);
   originLight.value.y += 0.9;
+  $("fallShade").style.opacity = fallFade;
+  if (level === 7) scene.fog.color.setHex(0x26161f).lerp(voidBlack, fallFade);
   scene.fog.density =
-    level === 0 || level === 13 ? 0.062 : level === 2 ? 0.086 : needleMouth && p.z < needleMouth.z + 3 ? 0.076 : 0.098;
+    level === 0 || level === 13 ? 0.062 : level === 2 ? 0.086 : needleMouth && p.z < needleMouth.z + 3 ? 0.076 + 0.10 * fallFade : 0.098 + 0.10 * fallFade;
   for (const animate of motion) animate(time);
   $("memory").hidden = mode !== "play" || whisper <= 0 || !!floor?.bell;
   if (mode === "menu") {
@@ -10743,7 +10813,7 @@ function display() {
         labBoss(gate.n) ? " · Heavy: start / Slash: boss" : " · Heavy to enter")
         : "The Index · Approach a numbered portal";
     }
-    if (sinking) hint = sinkNames[pitKind];
+    if (sinking) hint = level === 7 ? "" : sinkNames[pitKind];
     if (hint !== lastMobileHint) {
       lastMobileHint = hint;
       mobileHintAge = 0;
@@ -10780,11 +10850,13 @@ function display() {
   }
   const banner = $("place");
   const titleTime = levelBanner - (compactHud() ? 1.2 : 0);
-  banner.hidden = mode !== "play" || titleTime <= 0 ||
+  banner.hidden = mode !== "play" || !!sinking || titleTime <= 0 ||
     (compactHud() && (!$("boss").hidden || !$("memory").hidden || !$("toast").hidden ||
       !$("hint").hidden));
   if (!banner.hidden) banner.style.opacity = clamp(titleTime / 0.28, 0, 1);
-  $("bearing").hidden = labHall || (!banner.hidden && compactHud());
+  const voidScreen = level === 7 && (sinking || fallFade > 0.2);
+  $("ui").style.opacity = voidScreen ? "0" : "";
+  $("bearing").hidden = voidScreen || labHall || (!banner.hidden && compactHud());
   for (const q of lofts) {
     // Cut away overhead decking as the camera passes underneath.
     q.a.visible = p.y > q.y - 2.28 || q.z < p.z - 5.3;

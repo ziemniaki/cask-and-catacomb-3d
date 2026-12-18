@@ -199,7 +199,7 @@ check(mode === "lost");
 start();
 check(level === 0 && health === 12 && mode === "play");
 // Danger is drawn exactly where it triggers, never on a safe recovery deck.
-for (const n of [0, 1, 2, 4, 5, 7, 13]) {
+for (const n of [0, 1, 2, 4, 5, 13]) {
   load(n);
   health = 12;
   const cellar = n === 0 || n === 13;
@@ -216,6 +216,36 @@ for (const n of [0, 1, 2, 4, 5, 7, 13]) {
   advance(50);
   check(health === (cellar ? 12 : 10) && p.y === checkpoint.y);
   health = 12;
+}
+// VII never hits an invisible floor. Both checkpoint recovery and defeat
+// wait for the same uninterrupted, non-impact descent.
+for (const hp of [12, 2]) {
+  load(7);
+  const ledge = platforms.find(q => q.needleIndex === 12);
+  checkpoint = ledge;
+  health = hp;
+  check(!world.getObjectByName("Lethal floor"));
+  p.set(ledge.x + 3, pitY - 0.02, ledge.z);
+  const rings = waves.length, particles = splats.length;
+  step(0.01);
+  const y = p.y;
+  check(sinking === voidDrop && !floor && !shadow.visible && p.y < pitY);
+  action("jump");
+  action("dash");
+  advance(85);
+  check(sinking > 0 && p.y < y - 10 && fallFade > 0 && fallFade < 1 &&
+    health === hp && waves.length <= rings && splats.length <= particles);
+  advance(85);
+  check(!sinking && health === hp - 2);
+  if (hp > 2) {
+    check(floor === ledge && p.y === ledge.y && mode === "play");
+    advance(38);
+    check(fallFade === 0);
+  } else {
+    check(mode === "lost" && fallFade === 1 && p.y < y - 30);
+    start();
+    check(level === 0 && fallFade === 0 && mode === "play");
+  }
 }
 check(pitDepth(7) < pitDepth(2) && pitDepth(2) < pitDepth(4) &&
   pitDepth(4) < pitDepth(5) && pitDepth(5) < pitDepth(0));
@@ -793,7 +823,7 @@ for (const [n, k] of [
   vy = -3;
   advance(125, () => sinking > 0);
   check(sinking > 0 && health === 12 && !shadow.visible);
-  advance(55);
+  advance(n === 7 ? 165 : 55, () => !sinking);
   check(!sinking && floor === bank && health === 10);
   check(enemies.some((e) => e.kind === "s" && e.q.crossing));
 }
