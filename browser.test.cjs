@@ -129,6 +129,35 @@ async function check(webgl) {
     await page.keyboard.up("w");
     await page.tap("#go");
     assert.ok(await page.evaluate(() => mode === "play" && level === 1));
+    for (const viewport of [
+      { width: 320, height: 650 },
+      { width: 390, height: 844 },
+      { width: 844, height: 390 },
+      { width: 1170, height: 800 },
+    ]) {
+      await page.setViewportSize(viewport);
+      assert.ok(await page.evaluate(() => {
+        load(4);
+        const e = enemies.find((v) => v.boss === 4);
+        p.copy(e.a.position);
+        floor = goal;
+        e.phase = 2;
+        e.frenzy = true;
+        e.state = "volley";
+        e.sub = 1;
+        e.timer = 0;
+        duelStep(e, 0.01);
+        resize();
+        display();
+        const hud = document.getElementById("boss");
+        const box = hud.getBoundingClientRect();
+        return (
+          !hud.hidden && hud.dataset.coreOpen === "yes" &&
+          hud.textContent.includes("CORE OPEN: DASH + ATTACK · 3s") &&
+          e.openSignal.visible && box.left >= 0 && box.right <= innerWidth
+        );
+      }), "Broodmother core cue fits " + viewport.width);
+    }
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {

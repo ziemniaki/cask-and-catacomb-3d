@@ -2,13 +2,32 @@ start();
 function check(cond) {
   if (!cond) throw Error("Failed at " + level + " " + mode + " " + p.toArray());
 }
-function advance(t, stop) {
+// The campaign driver dodges locked Minotaur charges instead of tanking them.
+function evadeCharge() {
+  const bull = enemies.find((e) => e.beast === "bull" && e.state === "lower");
+  if (!bull || bull.timer > 0.30 || !floor || !inside(bull.q, p.x, p.z)) return;
+  const b = bull.a.position;
+  const x = p.x - b.x, z = p.z - b.z;
+  if (x * bull.ax + z * bull.az < -0.5 || abs(x * bull.az - z * bull.ax) > 1.65) return;
+  if (dc <= 0) {
+    const sx = bull.az, sz = -bull.ax;
+    const side = inside(bull.q, p.x + 3.8 * sx, p.z + 3.8 * sz, -0.4) ? 1 : -1;
+    const jx = joyX, jz = joyZ;
+    joyX = side * sx;
+    joyZ = side * sz;
+    action("dash");
+    joyX = jx;
+    joyZ = jz;
+  } else action("jump");
+}
+function advance(t, stop, campaign = false) {
   for (let i = 0; i < t; i++) {
     if (stop?.() || mode !== "play") return;
+    if (campaign) evadeCharge();
     step(0.01);
   }
 }
-function go(dst, n) {
+function go(dst, n, campaign = false) {
   let from = floor;
   let leap =
     from &&
@@ -23,6 +42,7 @@ function go(dst, n) {
     if (leap && floor && i === 5) action("jump");
     if (leap && !floor && vy < 0.1 && jumps === 1 && dist > 2.25)
       action("jump");
+    if (campaign) evadeCharge();
     step(0.01);
   }
   joyX = joyZ = 0;
@@ -48,13 +68,12 @@ for (let n = 0; n < 14; n++) {
     check(route);
     for (let q of route) {
       if (level !== n || mode !== "play") break;
-      go(q, n);
+      go(q, n, true);
     }
-    if (level === n && mode === "play") go(target, n);
+    if (level === n && mode === "play") go(target, n, true);
     if (level === n && enemy && enemies.includes(enemy)) {
       if (enemy.boss === 4) {
         for (let t = 0; t < 4500 && level === n && mode === "play" && enemies.includes(enemy); t++) {
-          health = max(health, 8);
           if (enemy.state === "open") {
             const dx0 = enemy.a.position.x - p.x,
               dz0 = enemy.a.position.z - p.z,
@@ -72,7 +91,7 @@ for (let n = 0; n < 14; n++) {
           step(0.01);
         }
         joyX = joyZ = 0;
-      } else advance(80, () => !enemies.includes(enemy));
+      } else advance(80, () => !enemies.includes(enemy), true);
     }
     if (level === n && hitStop > 0) advance(Math.ceil(hitStop * 100) + 2);
   }
@@ -1036,7 +1055,15 @@ for (let i = 0; i < 450 && mother17.state !== "open"; i++) {
   immune = 5;
   duelStep(mother17, 0.01);
 }
-check(mother17.state === "open" && mother17.core.visible && mother17.moat.visible);
+check(
+  mother17.state === "open" &&
+    mother17.openDur === 3.25 &&
+    mother17.core.visible &&
+    mother17.openSignal.visible &&
+    mother17.moat.visible,
+);
+display();
+check($("boss").dataset.coreOpen === "yes" && $("boss").innerHTML.includes("DASH + ATTACK"));
 // Normal walking strike bounces off the toxic film (dash required!).
 contact({ hit: new Set(), radial: true, dashStrike: false }, p, mother17.a.position);
 check(mother17.hp === hpArmored);
@@ -1050,6 +1077,7 @@ check(
   mother17.state === "transform" &&
     !mother17.shell.visible &&
     mother17.swarm.visible &&
+    !mother17.openSignal.visible &&
     dc === 0,
 );
 // Finish 2.1s transformation into Phase 2 (64 HP real bar).
@@ -1075,6 +1103,55 @@ check(
 console.log(
   "Chest, plunge crate, tick dive, two-phase Broodmother (dash-only, transform, frenzy) passed",
 );
+{
+  load(4);
+  const queen = enemies.find((e) => e.boss === 4);
+  const crates = casks.filter((a) => a.userData.cordialFloor === goal);
+  check(crates.length === 6 && loot.filter((l) => l.reserveAtFull).length === 1);
+  floor = goal;
+  for (const crate of crates) {
+    p.copy(crate.position);
+    slam(goal);
+    check(!casks.includes(crate));
+  }
+  check(loot.filter((l) => l.reserveAtFull).length === 7);
+  const tonic = loot.find((l) => l.reserveAtFull);
+  health = 12;
+  hitStop = joyX = joyZ = vx = vz = vy = 0;
+  p.set(tonic.a.position.x, goal.y, tonic.a.position.z);
+  step(0.01);
+  check(loot.includes(tonic));
+  health = 8;
+  step(0.01);
+  check(!loot.includes(tonic) && health === 10);
+  // Phase 2 and frenzy still open and snap, with longer punish windows.
+  for (const frenzy of [false, true]) {
+    const b = queen.a.position;
+    p.copy(b);
+    health = 12;
+    immune = dash = 0;
+    queen.phase = 2;
+    queen.frenzy = frenzy;
+    queen.state = "volley";
+    queen.sub = 0;
+    queen.timer = 0;
+    duelStep(queen, 0.01);
+    if (frenzy) {
+      check(queen.state === "volley");
+      queen.timer = 0;
+      duelStep(queen, 0.01);
+    }
+    check(queen.state === "open" && queen.openDur === (frenzy ? 2.45 : 2.85));
+    check(queen.openSignal.visible && queen.coreRing.visible);
+    queen.timer = 0;
+    duelStep(queen, 0.01);
+    check(queen.state === "snap" && !queen.openSignal.visible && queen.snapRing.visible);
+    queen.timer = 0;
+    duelStep(queen, 0.01);
+    check(health === (frenzy ? 10 : 11));
+  }
+}
+console.log("Broodmother recovery crates, reserve pickup, longer openings, and softer snap passed");
 
 // Exercise the visible instance buffer rather than just the local pier template.
 {

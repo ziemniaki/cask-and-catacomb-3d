@@ -2160,6 +2160,8 @@ function contact(m, base, point) {
         if (o.isInstancedMesh) o.dispose();
       });
       if (a.userData.crate) {
+        const q = a.userData.cordialFloor;
+        if (q) pickup(q, "heal", b.x - q.x, b.z - q.z).reserveAtFull = true;
         strikeSound("body", 1.17, 0.45);
         strikeSound("bone", 0.61, 0.27);
         for (let i = 0; i < 6; i++) {
@@ -2342,10 +2344,10 @@ function contact(m, base, point) {
         strikeSound("gurgle", 0.65, 0.72, 0.04);
         say("Broodmother Frenzy • Faster & relentless!");
       }
-      if (e.hp > 0 && e.windowDmg >= (e.phase === 1 ? 22 : 24)) {
+      if (e.hp > 0 && e.windowDmg >= (e.phase === 1 ? 30 : 34)) {
         e.state = "snap";
         e.timer = e.frenzy ? 0.42 : e.phase === 2 ? 0.5 : 0.58;
-        e.coreRing.visible = false;
+        e.openSignal.visible = e.coreRing.visible = false;
         e.snapRing.visible = true;
         e.snapRing.position.set(b.x, e.q.y + 0.115, b.z);
         e.snapRing.scale.set(7.6, 1, 7.6);
@@ -2647,7 +2649,9 @@ function pickup(q, kind = "coin", dx = 0, dz = 0) {
         ).rotation.z = -s * 0.85;
     }
   }
-  loot.push({ a, q, kind, dx });
+  const item = { a, q, kind, dx };
+  loot.push(item);
+  return item;
 }
 function enemy(q, boss = 0) {
   let a = group(world, q.x, q.y, q.z),
@@ -3366,9 +3370,10 @@ function bell(q) {
 }
 let chests = [],
   crucible = null;
-function crate(q, dx = 0, dz = 0) {
+function crate(q, dx = 0, dz = 0, cordial = false) {
   const a = group(world, q.x + dx, q.y, q.z + dz);
   a.userData.crate = true;
+  if (cordial) a.userData.cordialFloor = q;
   box(a, crateWood, 0, 0.597, 0, 1.24, 1.19, 1.24);
   for (const side of [-1, 1])
     box(a, brass, side * 0.56, 0.6, 0, 0.053, 1.206, 1.26);
@@ -3895,8 +3900,12 @@ function abbess(q) {
   mesh(mark, hoop, 0xb8ff3c, 0, 0.03, 0, 0.92, 0.92, 1, false).rotation.x =
     pi / 2;
   mark.visible = false;
-  const coreRing = (e.coreRing = group(world, 0, 0.09, q.z - 1.5));
-  mesh(coreRing, hoop, 0x6bff8a, 0, 0, 0, 1, 1, 1.2, false).rotation.x = pi / 2;
+  const signal = (e.openSignal = group(a, 0, 4.35, 0));
+  const pointer = mesh(signal, cone, 0xffe185, 0, 0, 0, 0.64, 0.76, 0.64, false);
+  pointer.rotation.z = pi;
+  signal.visible = false;
+  const coreRing = (e.coreRing = group(world, 0, 0.12, q.z - 1.5));
+  mesh(coreRing, hoop, 0xffd164, 0, 0, 0, 1, 1, 1.2, false).rotation.x = pi / 2;
   mesh(coreRing, hoop, 0xfff0a2, 0, 0.025, 0, 0.82, 0.82, 1, false).rotation.x =
     pi / 2;
   coreRing.visible = false;
@@ -3936,8 +3945,10 @@ function abbess(q) {
   for (const s of [-1, 1]) {
     box(stat, brass, s * 5.75, 0.022, q.z, 0.22, 0.03, 11.6);
     box(stat, brass, 0, 0.022, q.z + s * 5.75, 11.6, 0.03, 0.22);
-    // Smashable barrel crates on mid-flanks for emergency mid-fight dash resets.
-    crate(q, s * 9.1, 2.4);
+    // Hidden cordials on the flanks and near the entrance, clear of the refuge plinths.
+    crate(q, s * 9.1, 2.4, true);
+    crate(q, s * 9.1, -5.9, true);
+    crate(q, s * 5.2, 9.2, true);
     // Flanking toxic sluice-towers, prison cages, leaking sludge falls, and hanging gibbets.
     for (const dz of [-5.2, 4.4]) {
       const tower = group(stat, s * 12.6, 0, q.z + dz);
@@ -3972,7 +3983,7 @@ function abbess(q) {
     0,
     q.z + 10.5,
     4.5,
-    "The Cask Mother • Dodge her bile turn, then Dash-Strike (Shift + J/L) into her split core.",
+    "The Cask Mother • Smash crates for cordials. Dash-strike when the gold marker appears.",
   );
 }
 function startBroodTransform(e, b) {
@@ -3984,7 +3995,8 @@ function startBroodTransform(e, b) {
   e.shell.visible = false;
   e.core.visible = true;
   e.swarm.visible = true;
-  e.mark.visible = e.coreRing.visible = e.snapRing.visible = e.moat.visible = false;
+  e.openSignal.visible = e.mark.visible = e.coreRing.visible =
+    e.snapRing.visible = e.moat.visible = false;
   shock = 0.28;
   hitStop = 0.08;
   ring(b, 0xb8ff3c, 5.2);
@@ -4004,8 +4016,7 @@ function startBroodTransform(e, b) {
   strikeSound("bone", 0.52, 0.72, 0.04);
   strikeSound("groan", 0.44, 0.85, 0.08);
   // Spawn a second-wind cordial at the south arena rim if none remains.
-  if (!loot.some((l) => l.kind === "heal" && l.q === e.q))
-    pickup(e.q, "heal", 0, 8.6);
+  pickup(e.q, "heal", 0, 10.1).reserveAtFull = true;
   say("Carapace shattered • Something crawls out!");
 }
 function broodSpit(e, b, count, spread, speed) {
@@ -4122,7 +4133,7 @@ function abbessStep(e, b, d, dt) {
     ) {
       e.spent = true;
       perfect();
-      hurt(2);
+      hurt(1);
     }
     e.wave = max(0, e.wave - dt * (frenzy ? 1.68 : p2 ? 1.38 : 1.12));
     if (!e.wave) {
@@ -4147,7 +4158,7 @@ function abbessStep(e, b, d, dt) {
   if (open && e.moat.visible) {
     e.moat.position.set(b.x, e.q.y + 0.045, b.z);
     if (d > 1.85 && d < 4.25 && p.y < e.q.y + 0.45 && dash <= 0) {
-      poison = 0.84;
+      poison = max(poison, 0.42);
       hurt(1);
     }
   }
@@ -4226,7 +4237,7 @@ function abbessStep(e, b, d, dt) {
         e.mark.position.set(b.x, e.q.y + 0.105, b.z);
         if (gap(b) < 2.6 && p.y < e.q.y + 1.1) {
           perfect();
-          hurt(2);
+          hurt(1);
         }
         bile(b);
         spawnBroodlings(e, b, frenzy ? 4 : 3);
@@ -4244,9 +4255,9 @@ function abbessStep(e, b, d, dt) {
         broodSpit(
           e,
           b,
-          p2 ? 7 : 5,
+          p2 ? 5 : 3,
           p2 ? 0.72 : 0.58,
-          frenzy ? 13.2 : p2 ? 11.4 : 10.2,
+          frenzy ? 11.2 : p2 ? 10.1 : 9.2,
         );
         if (!p2) spawnBroodlings(e, b, 3);
         if (frenzy) {
@@ -4255,16 +4266,17 @@ function abbessStep(e, b, d, dt) {
           return;
         }
       } else {
-        broodSpit(e, b, 6, 0.68, 13.6);
+        broodSpit(e, b, 4, 0.68, 11.6);
       }
       // Enter vulnerable open window!
       e.state = "open";
       e.core.visible = true;
       e.windowDmg = 0;
-      e.openDur = frenzy ? 1.25 : p2 ? 1.55 : 1.85;
+      e.openDur = frenzy ? 2.45 : p2 ? 2.85 : 3.25;
       e.timer = e.openDur;
-      e.coreRing.visible = true;
-      e.coreRing.position.set(b.x, e.q.y + 0.09, b.z);
+      e.openSignal.visible = e.coreRing.visible = true;
+      e.coreRing.position.set(b.x, e.q.y + 0.12, b.z);
+      e.coreRing.scale.set(6.6, 1, 6.6);
       e.moat.visible = true;
       e.moat.position.set(b.x, e.q.y + 0.045, b.z);
       ring(b, 0x6bff8a, 3.2);
@@ -4274,12 +4286,13 @@ function abbessStep(e, b, d, dt) {
   }
   if (e.state === "open") {
     const frac = clamp(e.timer / e.openDur, 0, 1);
-    e.coreRing.position.set(b.x, e.q.y + 0.09, b.z);
-    e.coreRing.scale.set(2.4 + frac * 3.8, 1, 2.4 + frac * 3.8);
+    e.openSignal.position.y = 4.35 + sin(time * 8) * 0.17;
+    e.coreRing.position.set(b.x, e.q.y + 0.12, b.z);
+    e.coreRing.scale.set(3.2 + frac * 3.4, 1, 3.2 + frac * 3.4);
     if (e.timer <= 0) {
       e.state = "snap";
       e.timer = frenzy ? 0.42 : p2 ? 0.5 : 0.58;
-      e.coreRing.visible = false;
+      e.openSignal.visible = e.coreRing.visible = false;
       e.snapRing.visible = true;
       e.snapRing.position.set(b.x, e.q.y + 0.115, b.z);
       e.snapRing.scale.set(7.6, 1, 7.6);
@@ -4295,7 +4308,7 @@ function abbessStep(e, b, d, dt) {
       e.moat.visible = false;
       if (gap(b) < 3.8 && p.y < e.q.y + 1.5) {
         perfect();
-        hurt(frenzy ? 3 : 2);
+        hurt(frenzy ? 2 : 1);
       }
       ring(b, 0xff4822, 3.8);
       strikeSound("iron", 0.62, 0.62);
@@ -5772,7 +5785,7 @@ function dangers(dt) {
           continue;
         }
       } else {
-        if (m.venom && dash <= 0) poison = 0.84;
+        if (m.venom && dash <= 0) poison = max(poison, 0.42);
         hurt(1);
       }
       m.life = 0;
@@ -5898,7 +5911,7 @@ function load(n) {
     portal(platform(0, 0, -11, 8, 6));
   } else {
     const end = buildDepth(n, duel);
-    if (n === 4) pickup(end, "heal", 0, 8.2);
+    if (n === 4) pickup(end, "heal", 0, 8.2).reserveAtFull = true;
     else if (n === 7) pickup(end, "heal", 0, 0.66);
     treasure({ x: -3.8, z: -3.1, y: 0 });
     if (n === 4) {
@@ -8929,6 +8942,7 @@ function step(dt) {
         (l.kind === "coin" ? 1.17 : 0.72) * sin(time * 2.52 + b.z);
     if (l.kind === "coin") l.a.rotation.x = -0.36 + 0.14 * sin(time * 3 + b.x);
     if (l.kind === "diamond") l.a.rotation.x = 0.18 * sin(time * 3);
+    if (l.reserveAtFull && health >= 12) continue;
     if (l.kind === "vault" && (wardens || loot.some((v) => v.kind === "key")))
       continue;
     if (gap(b) > 0.94 || p.y < l.q.y - 0.18 || abs(p.y + 0.79 - b.y) > 1.58)
@@ -9351,6 +9365,9 @@ function display() {
 
     if (!$("boss").hidden) {
       $("memory").hidden = true;
+      const coreOpen = e.boss === 4 && e.state === "open";
+      const coreCue = coreOpen ? "yes" : "no";
+      if ($("boss").dataset.coreOpen !== coreCue) $("boss").dataset.coreOpen = coreCue;
       let txt =
         e.boss === 4
           ? (e.phase === 2
@@ -9364,7 +9381,7 @@ function display() {
             (e.state === "transform"
               ? "Shedding carapace…"
               : e.state === "open"
-                ? "DASH-STRIKE CORE!"
+                ? "CORE OPEN: DASH + ATTACK · " + Math.ceil(e.timer) + "s"
                 : e.state === "snap"
                   ? "DASH BACK!"
                   : e.state === "volley"
