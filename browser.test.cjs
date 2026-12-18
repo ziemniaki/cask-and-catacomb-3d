@@ -201,6 +201,22 @@ async function check(webgl) {
         masonry.some(({ mesh, parts }) => mesh.material === pavers && parts.length > 10 && mesh.count > 0) &&
         rim.color.r >= rim.color.g && rim.color.g >= rim.color.b;
     }), "Vault uses the original grey atlas tile under neutral lighting");
+    assert.ok(await page.evaluate(() => {
+      const maps = new Set();
+      for (const n of [1, 2, 4, 5, 7]) {
+        load(n);
+        display();
+        const pool = world.getObjectByName("Lethal floor");
+        const material = pool.children[0].material;
+        maps.add(material.map);
+        const u = material.map.offset.x;
+        time += 0.24;
+        display();
+        if (!material.isMeshBasicMaterial || material.map.offset.x === u ||
+            pool.children.length > 2 || (pool.children[1]?.count || 0) > 9) return false;
+      }
+      return maps.size === 5;
+    }), "five distinct fogged underfloor palettes scroll on shared batches");
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {

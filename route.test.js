@@ -134,6 +134,26 @@ advance(50);
 check(mode === "lost");
 start();
 check(level === 0 && health === 12 && mode === "play");
+// Danger is drawn exactly where it triggers, never on a safe recovery deck.
+for (const n of [0, 1, 2, 4, 5, 7, 13]) {
+  load(n);
+  health = 12;
+  const cellar = n === 0 || n === 13;
+  const pool = world.getObjectByName(cellar ? "Wine cellar floor" : "Lethal floor");
+  const matrix = new T.Matrix4();
+  pool.children[0].getMatrixAt(0, matrix);
+  check(matrix.elements[13] === Math.fround(pitY));
+  check(cellar ? pitY === cellarY : pitY < cellarY - 1 &&
+    landings.every((q) => q.y > pitY));
+  check(pool.children.length <= 2 && (pool.children[1]?.count || 0) <= 9);
+  p.set(0, pitY - 0.01, checkpoint.z);
+  step(0.01);
+  check(sinking > 0 && p.y === pitY);
+  advance(50);
+  check(health === (cellar ? 12 : 10) && p.y === checkpoint.y);
+  health = 12;
+}
+load(0);
 console.log("Replay, dash, pause and fall damage passed");
 // Character, inventory and clock regressions outside the uninterrupted route.
 p.set(-tastingX, 0, tastingZ);

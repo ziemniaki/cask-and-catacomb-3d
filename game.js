@@ -2608,14 +2608,15 @@ function platform(x, y, z, w, d, type = "stone", finish = null) {
 function pickup(q, kind = "coin", dx = 0, dz = 0) {
   let a = group(world, q.x + dx, q.y + 0.85, q.z + dz);
   if (kind === "diamond") {
-    // A chipped moonstone pinned into a blackened iron reliquary.
-    relicPart(a, chippedStone(), "moonstone", 0, 0.06, 0, 0.88, 1.36, 0.71).rotation.z = 0.13;
-    relicPart(a, gem, "nick", 0.023, 0.14, 0.24, 0.085, 0.74, 0.16).rotation.z = -0.21;
-    relicPart(a, tube, "iron", 0, -0.46, 0, 0.73, 0.18, 0.64);
+    // A cut storm-blue diamond, with one bright facet in a tarnished setting.
+    relicPart(a, cutDiamond(), "diamond", 0, 0.04, 0, 1, 1, 1).rotation.y = pi / 6;
+    a.userData.flash = mesh(a, gem, 0x85e2ef, 0.294, 0.31, 0.245, 0.073, 0.22, 0.042, false);
+    a.userData.flash.rotation.z = 0.58;
+    relicPart(a, tube, "iron", 0, -0.55, 0, 0.64, 0.11, 0.58);
     for (let i = 0; i < 3; i++) {
       const claw = group(a);
       claw.rotation.y = i * (2 * pi / 3);
-      relicPart(claw, cube, "iron", 0.32, -0.24, 0, 0.12, 0.44, 0.12).rotation.z = -0.24;
+      relicPart(claw, cube, "iron", 0.38, -0.30, 0, 0.076, 0.42, 0.083).rotation.z = 0.43;
     }
   } else if (kind === "coin") {
     cyl(a, crown, 0, 0, 0, 0.71, 0.084, 0.71).rotation.x = pi / 2;
@@ -4566,7 +4567,8 @@ function cycleVents() {
     }
   }
 }
-const pitY = -3.44;
+const cellarY = -3.44, lethalY = -5.40;
+let pitY = cellarY;
 const sinkNames = [
   "The Bone Tithe",
   "The Bile Sluice",
@@ -4586,78 +4588,149 @@ let sinking = 0,
   deathLine = "",
   pitKind = 0;
 const poolPlane = new T.PlaneGeometry(1, 1).rotateX(-pi / 2);
+const underPaint = new Map();
+// Dark matte base, half-lit material, and its own narrow hot colour.
+// The flooded Vault gets drowned brass rather than the Bile Sluice's green.
+const underPalettes = [
+  [[11,10,14],[34,29,30],[139,76,45]],
+  [[12,18,11],[42,61,23],[156,184,68]],
+  [[18,9,10],[60,19,14],[255,134,30]],
+  [[8,10,22],[22,31,53],[88,156,182]],
+  null,
+  [[12,11,20],[40,31,43],[172,125,71]],
+];
+function underMaterial(kind) {
+  if (underPaint.has(kind)) return underPaint.get(kind);
+  const n = 128, pixels = new Uint8Array(n * n * 4);
+  const mix = (x, y, t) => x + (y - x) * t;
+  const noise = (x, y) => ((Math.imul(x + 717, 33853) ^ Math.imul(y + 343, 48907)) & 255) / 255;
+  // Periodic cell edges. Bake them once so molten rock needs no fragment noise.
+  const cells = Array.from({length: 16}, (_, i) => [
+    (i % 4 + 0.23 + 0.55 * noise(i, 2)) / 4,
+    (Math.floor(i / 4) + 0.22 + 0.52 * noise(i, 7)) / 4,
+  ]);
+  const [base, mid, ember] = underPalettes[kind];
+  for (let v = 0, i = 0; v < n; v++)
+    for (let u = 0; u < n; u++, i += 4) {
+      const x = u / n, y = v / n;
+      const grain = noise(u, v) * 0.17 + noise(u >> 2, v >> 2) * 0.24;
+      const a = 2 * pi * x, b = 2 * pi * y;
+      let body, hot;
+      if (kind === 0 || kind === 2) {
+        const xx = x + 0.019 * sin(3 * b + 0.6 * cos(2 * a)),
+          yy = y + 0.019 * cos(3 * a + b);
+        let near = Infinity, next = Infinity;
+        for (const [cx, cy] of cells) {
+          let dx = xx - cx, dy = yy - cy;
+          dx -= Math.round(dx);
+          dy -= Math.round(dy);
+          const d = dx * dx + dy * dy;
+          if (d < near) { next = near; near = d; }
+          else if (d < next) next = d;
+        }
+        const seam = Math.sqrt(next) - Math.sqrt(near);
+        body = 0.32 + grain + 0.16 * sin(6 * a - 2 * b);
+        const fire = kind === 2;
+        hot = (1 - smooth(clamp(seam * (fire ? 22 : 47), 0, 1))) *
+          (fire ? 0.55 + 0.45 * noise(u >> 2, v >> 2) : 0.11 + grain * 0.82);
+      } else if (kind === 1) {
+        // Bile blisters, with dark centres and sulphur collecting at their rims.
+        let film = 0;
+        for (const [cx, cy] of cells) {
+          let dx = x - cx, dy = y - cy;
+          dx -= Math.round(dx);
+          dy -= Math.round(dy);
+          const radius = 0.041 + 0.069 * noise(Math.floor(cx * 83), Math.floor(cy * 89));
+          const d = hypot(dx * 0.89, dy * 1.16) / radius;
+          film = max(film, max(0, 1 - abs(d - 0.78) * 2.45) ** 2);
+        }
+        const slick = 0.5 + 0.5 * sin(2 * a + b + 1.35 * cos(2 * b - a));
+        body = 0.21 + grain + 0.28 * slick;
+        hot = min(0.81, film * (0.36 + 0.45 * slick) + max(0, slick - 0.73) * 0.35);
+      } else {
+        const wake = 0.5 + 0.5 * sin(3 * a + 2 * b + 1.3 * sin(a - 2 * b) + 0.81 * cos(3 * b));
+        const cross = 0.5 + 0.5 * sin(2 * a - 3 * b + 1.65 * cos(a + b));
+        const pools = 0.5 + 0.5 * cos(a - b + 1.41 * sin(2 * a));
+        body = 0.11 + grain + 0.26 * pools;
+        hot = kind === 3
+          ? max(0, (wake * (0.45 + 0.55 * cross) - 0.65) / 0.35) ** 3 * 0.87
+          : max(0, (max(wake, cross * 0.91) - 0.79) / 0.21) ** 2 * (0.15 + 0.43 * pools);
+      }
+      for (let j = 0; j < 3; j++) pixels[i + j] = mix(mix(base[j], mid[j], body), ember[j], hot);
+      pixels[i + 3] = 255;
+    }
+  const map = new T.DataTexture(pixels, n, n);
+  map.colorSpace = T.SRGBColorSpace;
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.magFilter = T.NearestFilter;
+  map.minFilter = T.LinearMipmapLinearFilter;
+  map.generateMipmaps = map.needsUpdate = true;
+  const material = new T.MeshBasicMaterial({ map });
+  material.userData = { pixels, patina: true, underlight: 1 };
+  underPaint.set(kind, material);
+  return material;
+}
 function depths() {
-  pitKind = districts[level] === -1 ? 4 : districts[level];
-  const k = pitKind;
-  const pool = group(world);
-  const floorTint = level === 2 ? vaultFlood : (pits[k] ?? boards);
-  const fleckTint = level === 2 ? 0xaca691 : spray[k];
-  // One batched floor, covering the whole shaft and the margins beyond
-  // the gate. Alternating orientation softens the repeat at the tile edges.
-  for (
-    let x = Math.floor(extent.minX / 8) - 1;
-    x <= Math.ceil(extent.maxX / 8) + 1;
-    x++
-  )
+  const d = districts[level];
+  const k = pitKind = d < 0 ? 4 : d, cellar = k === 4;
+  pitY = cellar ? cellarY : lethalY;
+  const y = pitY, pool = group(world);
+  pool.name = cellar ? "Wine cellar floor" : "Lethal floor";
+  const variant = level === 2 ? 5 : k;
+  const mat = cellar ? surfaceMaterial(boards) : underMaterial(variant);
+  if (!cellar) mat.map.offset.set(0, 0);
+  // One batched mesh, no extra lamps or transparency passes.
+  for (let x = Math.floor(extent.minX / 8) - 1; x <= Math.ceil(extent.maxX / 8) + 1; x++)
     for (let j = 0; j < Math.ceil((extent.maxZ - extent.minZ) / 8) + 4; j++) {
-      const a = mesh(
-        pool,
-        poolPlane,
-        floorTint,
-        x * 8,
-        pitY,
-        extent.maxZ + 8 - j * 8,
-        8,
-        1,
-        8,
-      );
-      a.rotation.y = ((x + j) % 2) * pi;
+      const a = new T.Mesh(poolPlane, mat);
+      a.position.set(x * 8, y, extent.maxZ + 8 - j * 8);
+      a.scale.set(8, 1, 8);
+      if (cellar) a.rotation.y = ((x + j) % 2) * pi;
+      pool.add(a);
     }
   batch(pool);
-  const flecks = group(world);
-  for (let i = 0; i < 34; i++) {
-    const a = mesh(
-      flecks,
-      k === 1 ? round : gem,
-      fleckTint,
-      0,
-      0,
-      0,
-      0.068,
-      0.134,
-      0.068,
-      false,
-    );
-    a.position.x = p.x + sin(i * 13.31) * 11;
+  if (cellar) {
+    for (let side of [-1, 1])
+      for (let i = 0; i < 5; i++)
+        cask(group(stat, 0, y, 0), side * (4.44 + 0.48 * sin(i * 2)), -5 - i * 1.93);
+    return;
   }
-  batch(flecks);
-  const sparks = flecks.children[0],
-    m = new T.Matrix4();
+  const count = [0, 6, 9, 5][k];
+  const accents = [0, level === 2 ? 0xad8750 : 0xa6c541, 0xff7c28, 0x61b4bc];
+  const sparks = count ? new T.InstancedMesh(
+    k === 1 ? round : gem, surfaceMaterial(accents[k], false), count,
+  ) : null;
+  const matrix = new T.Matrix4();
+  const drift = [0.008, 0.036, 0.023, -0.025, 0, 0.019][variant];
+  if (sparks) {
+    sparks.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    sparks.frustumCulled = false;
+    pool.add(sparks);
+  }
+  let tick = NaN;
   motion.push((t) => {
-    pool.position.y = k === 0 || k === 4 ? 0 : 0.048 * sin(t * 2.7);
-    if (k === 1 || k === 3) pool.position.x = 0.27 * sin(t * 0.52);
-    for (let i = 0; i < 34; i++) {
-      const life = (i * 0.618 + t * (k === 2 ? 0.76 : 0.36)) % 1;
-      const size = sin(life * pi) * 0.14;
-      m.makeScale(size, size * (k === 1 ? 1 : 2.55), size);
-      m.setPosition(
-        p.x + 10.82 * sin(i * 13.31) + 0.29 * sin(2 * t + i),
-        pitY + 0.05 + life * (k === 2 ? 2.36 : 1.41),
-        p.z + 6 - ((i * 13.73 + p.z + 300) % 20),
+    // At most ten updates/sec, independent of the number of floor tiles.
+    const next = Math.floor(t * 10) / 10;
+    if (next === tick) return;
+    tick = next;
+    mat.map.offset.set((tick * drift) % 1, (tick * (k === 2 ? 0.012 : 0.024)) % 1);
+    const pulse = 0.88 + 0.08 * sin(tick * (k === 2 ? 2.45 : 1.23));
+    mat.color.setScalar(pulse);
+    mat.userData.underlight = Math.sqrt(pulse);
+    if (!sparks) return;
+    for (let i = 0; i < count; i++) {
+      const life = (i * 0.618 + tick * (k === 2 ? 0.68 : 0.34)) % 1;
+      const size = sin(life * pi) * (k === 1 ? 0.24 : 0.14);
+      matrix.makeScale(size, size * (k === 1 ? 0.45 : 2.5), size);
+      matrix.setPosition(
+        p.x + 9.4 * sin(i * 13.31) + 0.42 * life,
+        y + 0.10 + life * (k === 2 ? 2.25 : k === 1 ? 0.48 : 1.25),
+        p.z + 5 - ((i * 13.73 + p.z + 1200) % 17),
       );
-      sparks.setMatrixAt(i, m);
+      sparks.setMatrixAt(i, matrix);
     }
     sparks.instanceMatrix.needsUpdate = true;
   });
-  sparks.frustumCulled = false;
-  if (k === 4)
-    for (let side of [-1, 1])
-      for (let i = 0; i < 5; i++)
-        cask(
-          group(stat, 0, pitY, 0),
-          side * (4.44 + 0.48 * sin(i * 2)),
-          -5 - i * 1.93,
-        );
 }
 function hitPool() {
   const k = pitKind;
@@ -6564,7 +6637,7 @@ const patinas = {
   bone: [[54, 46, 42], [126, 111, 92], [180, 161, 133]],
   cordial: [[53, 14, 25], [127, 35, 46], [180, 62, 72]],
   wax: [[45, 28, 29], [96, 48, 47], [152, 74, 61]],
-  moonstone: [[59, 57, 75], [121, 119, 144], [188, 184, 198]],
+  diamond: [[16, 29, 42], [39, 93, 112], [107, 175, 185]],
   nick: [[148, 143, 162], [202, 195, 207], [228, 213, 203]],
   grime: [[88, 88, 88], [206, 206, 206], [255, 255, 255]],
 };
@@ -6578,7 +6651,7 @@ function relicMaterial(kind) {
       const seam = (u + (v >> 4) + (hash(u >> 3, 0) >> 6)) % 11;
       if (kind === "oak" && seam <= 1) t *= seam ? 0.55 : 0.26;
       if (hash(u >> 2, v >> 1) > 226) t *= 0.62;
-      if (kind === "moonstone" && (u + (v >> 1) + (hash(v >> 2, 1) >> 6)) % 19 <= 1) t = 0.22;
+      if (kind === "diamond") t = 0.30 + t * 0.53;
       if (kind !== "oak" && hash(u, v) > 246) t = 0.96;
       const lo = t < 0.5 ? 0 : 1, m = t * 2 - lo;
       for (let k = 0; k < 3; k++) pixels[i + k] = c[lo][k] * (1 - m) + c[lo + 1][k] * m;
@@ -6598,6 +6671,9 @@ function relicMaterial(kind) {
   if (kind === "nick") {
     // A tiny cool highlight, never a point light or a fog bypass.
     mat.emissive.setHex(0x30293b);
+  } else if (kind === "diamond") {
+    mat.emissive.setHex(0x174352);
+    mat.emissiveMap = map;
   }
   relicPaint.set(kind, mat);
   return mat;
@@ -6609,17 +6685,13 @@ function relicPart(parent, geo, finish, x, y, z, w, h, d) {
   parent.add(a);
   return a;
 }
-function chippedStone() {
-  if (!relicGeometry.has("stone")) {
-    const geo = gem.clone(), pos = geo.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-      pos.setXYZ(i, x + max(0, y) * 0.22, y * (z > 0 ? 1 : 0.87) + x * 0.16, z - y * 0.13);
-    }
-    geo.computeVertexNormals();
-    relicGeometry.set("stone", geo);
+function cutDiamond() {
+  if (!relicGeometry.has("cutDiamond")) {
+    const profile = [[0, -0.54], [0.47, 0.16], [0.47, 0.22], [0.245, 0.50], [0, 0.50]];
+    relicGeometry.set("cutDiamond",
+      new T.LatheGeometry(profile.map(([r, y]) => new T.Vector2(r, y)), 6));
   }
-  return relicGeometry.get("stone");
+  return relicGeometry.get("cutDiamond");
 }
 function wornShield(a) {
   if (!relicGeometry.has("shield")) {
@@ -9448,7 +9520,11 @@ function step(dt) {
       l.a.rotation.y =
         (l.kind === "coin" ? 1.17 : 0.72) * sin(time * 2.52 + b.z);
     if (l.kind === "coin") l.a.rotation.x = -0.36 + 0.14 * sin(time * 3 + b.x);
-    if (l.kind === "diamond") l.a.rotation.x = 0.18 * sin(time * 3);
+    if (l.kind === "diamond") {
+      l.a.rotation.x = 0.18 * sin(time * 3);
+      const flash = l.a.userData.flash;
+      if (flash) flash.scale.y = 0.11 + 0.18 * max(0, sin(time * 4.8 + b.z)) ** 4;
+    }
     if (l.reserveAtFull && health >= 12) continue;
     if (l.kind === "vault" && (wardens || loot.some((v) => v.kind === "key")))
       continue;
@@ -10309,7 +10385,10 @@ function createRenderer() {
       const depth = -e[14],
         size = matrix.getMaxScaleOnAxis(),
         patina = mat.userData.patina,
-        pigment = mat.userData.pigment && geo.userData.rgb;
+        pigment = mat.userData.pigment && geo.userData.rgb,
+        underlight = mat.userData.underlight,
+        scrollX = underlight ? mat.map.offset.x : 0,
+        scrollY = underlight ? mat.map.offset.y : 0;
       if (
         depth + size < 0.1 ||
         depth - size > 44 ||
@@ -10317,10 +10396,12 @@ function createRenderer() {
         abs(e[13]) > (depth * h) / (2 * f) + size * 1.6
       )
         return;
-      let color = cache.get(mat.color.getHex());
+      const colorCode = underlight ? 0xffffff : mat.color.getHex();
+      let color = cache.get(colorCode);
       if (!color) {
-        color = mat.color.clone().convertLinearToSRGB().multiplyScalar(255);
-        cache.set(mat.color.getHex(), color);
+        color = (underlight ? new T.Color(0xffffff) : mat.color.clone())
+          .convertLinearToSRGB().multiplyScalar(255);
+        cache.set(colorCode, color);
       }
       const v = geo.attributes.position.array,
         idx = geo.index?.array;
@@ -10400,7 +10481,7 @@ function createRenderer() {
                     ny * matrix.elements[4] +
                     nz * matrix.elements[8]))) /
               size;
-        let k = l * (1 - fog),
+        let k = l * (1 - fog) * (underlight || 1),
           rgb = pack(
             color.r * k + fog * 9,
             color.g * k + fog * 6,
@@ -10439,8 +10520,8 @@ function createRenderer() {
                 const w1 = (t * z1) / (area * d),
                   w2 = (s * z2) / (area * d),
                   w0 = 1 - w1 - w2;
-                const u0 = w0 * uv[l] + w1 * uv[m] + w2 * uv[n],
-                  v0 = w0 * uv[l + 1] + w1 * uv[m + 1] + w2 * uv[n + 1];
+                const u0 = w0 * uv[l] + w1 * uv[m] + w2 * uv[n] + scrollX,
+                  v0 = w0 * uv[l + 1] + w1 * uv[m + 1] + w2 * uv[n + 1] + scrollY;
                 const tx = clamp(
                   Math.floor(res * (patina ? u0 - Math.floor(u0) : u0)),
                   0,
