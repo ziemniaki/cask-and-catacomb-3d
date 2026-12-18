@@ -2001,7 +2001,13 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   check(v.state==="hex");
   p.copy(v.hex.position);p.y=goal.y;immune=dash=0;
   duelStep(e,v.timer+.01);
-  check(frogTime===frogSpan && v.state==="leap");
+  check(frogTime===frogSpan && v.state==="gaze" && immune>=.9);
+  display();
+  check(!e.a.visible && $("boss").innerHTML.includes("VESPER’S EYES") &&
+    camera.position.distanceTo(dollEye)<.001);
+  duelStep(e,v.timer+.01);
+  display();
+  check(v.state==="leap" && e.a.visible && !($("boss").innerHTML.includes("VESPER’S EYES")));
   action("dash");action("heavy");action("hit");slash();
   check(dash===0 && attack===0 && heavyQueue===0);
   display();check(frogForm.visible && !hero.a.visible);
@@ -2011,7 +2017,7 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   clearFrog();check(!frogForm.visible && hero.a.visible);
   duelStep(e,v.timer+.01);
   check(v.press.t===0 && v.press.root.visible && v.press.warning.visible);
-  const press=v.press;
+  const press=v.press;check(!press.head.visible);
   p.copy(press.root.position);p.y+=.21;immune=dash=0;health=12;
   carillonPressStep(e,.72);check(!press.spent && health===12);
   carillonPressStep(e,.42);check(press.spent && health===9);
@@ -2027,16 +2033,30 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   check(!v.bellFlight && v.bells.every(bell=>!bell.root.visible));
   // Half-health fog, occasional same-hue light, and both movement hexes.
   e.hp=e.total*.6;carillonLightingStep(.5);
-  check(!carillonAir.fog && !carillonAir.light);
+  check(!carillonAir.fog && !carillonAir.light && !carillonAir.alarm);
   e.hp=e.total*.5;carillonLightingStep(.5);
   const oldTime=time;
+  time=v.alarmAt+.7;carillonLightingStep(.5);display();
+  check(carillonAir.alarm===1 && carillonAir.fog>.99 && carillonMist.value.w>.9 &&
+    scene.fog.density>.134 && carillonAir.rgb[0]>carillonAir.rgb[1]+35 &&
+    $("boss").dataset.alarm==="yes");
+  time=v.alarmAt+2.9;carillonLightingStep(.5);display();
+  check(!carillonAir.alarm && carillonAir.fog>.99 && rim.intensity>2.1 &&
+    $("boss").dataset.alarm==="no");
   time=v.lightingAt+.5;carillonLightingStep(.5);display();
-  check(carillonAir.fog>.85 && carillonAir.light>.95 &&
-    scene.fog.density>.114 && sun.intensity<.10 && glow.color.getHex()===carillonAir.tint.getHex());
-  time=v.hueUntil+.5;carillonLightingStep(.5);display();
-  check(!carillonAir.light && carillonAir.fog>.89 && rim.intensity>2.1);
+  check(carillonAir.light>.95 && sun.intensity<.10 && glow.color.getHex()===carillonAir.tint.getHex());
   time=oldTime;
 
+  // Carillon casts frog every other cycle rather than every fourth.
+  for(const [cycle,state,kind] of [[1,"malice","slow"],[2,"hex",""],[3,"malice","compass"],[4,"hex",""]]){
+    v.cycle=cycle;vesperShift(v,"gloat",.01);
+    duelStep(e,.02);check(v.state===state && (!kind||v.curseKind===kind));
+    v.hex.visible=false;
+    for(const mark of Object.values(v.curseMarks))mark.visible=false;
+  }
+  const pixels=carillonPaint("boltstone").userData.pixels;
+  const px=(x,y)=>pixels[(y*128+x)*4];
+  check(px(0,29)>200 && px(63,29)<45 && px(127,29)>200 && px(63,93)>200);
   floor=goal;p.set(0,goal.y,goal.z);dash=0;
   vesperCurseCast(e,"slow");check(v.curseMarks.slow.visible);
   duelStep(e,v.timer+.012);

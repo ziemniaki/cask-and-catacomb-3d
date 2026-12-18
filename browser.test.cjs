@@ -704,10 +704,17 @@ async function check(webgl) {
       const open=v.cue.visible && $("boss").dataset.coreOpen==="yes" && camera.position.y<low+1.4;
       vesperRaise(e);vesperLiftStep(1.3);vesperStep(e,1.6);
       floor=goal;p.set(0,goal.y,goal.z+8);resetView();
-      vesperStep(e,.016);vesperStep(e,1);vesperStep(e,1);vesperStep(e,1);
-      vesperStep(e,1);vesperStep(e,1);
+      vesperStep(e,.016);
+      for(let i=0;i<3;i++)vesperStep(e,v.timer+.01);
+      p.copy(v.hex.position);p.y=goal.y;immune=dash=0;vesperStep(e,v.timer+.01);
+      display();
+      const frogAim=p.clone().add(new T.Vector3(0,.41,0)).project(camera);
+      const throughHerEyes=v.state==="gaze" && camera.position.distanceTo(dollEye)<.01 &&
+        Math.abs(frogAim.x)<.05 && Math.abs(frogAim.y)<.05 &&
+        !e.a.visible && $("boss").textContent.includes("VESPER’S EYES");
+      vesperStep(e,v.timer+.01);vesperStep(e,v.timer+.01);
       const press=v.press;
-      const shadow=press.root.visible && press.warning.visible && press.head.position.y>8;
+      const shadow=press.root.visible && press.warning.visible && !press.head.visible;
       carillonPressStep(e,1.14);
       const slam=press.head.position.y===0 && !press.warning.visible &&
         goal.y<h.basin.middle.y && carillonPaints.get("boltstone").map.image.width===128;
@@ -724,14 +731,17 @@ async function check(webgl) {
       display();
       const returned=hero.a.visible && !frogForm.visible && camera.position.y>lowEye+4;
       const full=e.hp===76;
-      e.hp=e.total*.50;carillonLightingStep(.8);time=v.lightingAt+.6;carillonLightingStep(.8);
+      e.hp=e.total*.50;carillonLightingStep(.8);time=v.alarmAt+.6;carillonLightingStep(.8);
       display();
-      const colors=carillonAir.light>.99 && carillonAir.fog>.99 && rim.intensity<.02 && scene.fog.density>.115;
+      const colors=carillonAir.alarm===1 && carillonAir.fog>.99 && scene.fog.density>.135 &&
+        carillonMist.value.w>.9 && carillonAir.rgb[0]>carillonAir.rgb[1]+35;
+      time=v.alarmAt+2.9;carillonLightingStep(.6);display();
+      const noStrobe=carillonAir.alarm===0 && carillonAir.fog>.99 && $("boss").dataset.alarm==="no";
       vesperCurseCast(e,"compass");vesperCurseHit(e,"compass");display();
       const curse=$("boss").dataset.hex==="compass" && $("boss").textContent.includes("COMPASS");
-      const paving=boltPaving.attributes.uv.array.some(n=>n===5);
+      const paving=boltPaving.attributes.uv.array.some(n=>n===4);
       return aim && hex && leap && frog && crane && armed && open && ledge && returned &&
-        h.lift.open && e.q===goal && full && shadow && slam && colors && curse && paving &&
+        h.lift.open && e.q===goal && full && shadow && slam && colors && noStrobe && throughHerEyes && curse && paving &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }), "portrait Vesper keeps the runner and trap in frame in both renderers");
 

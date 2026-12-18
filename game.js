@@ -3387,7 +3387,7 @@ function vesperHexPlayer(force=false){
   attack=attackQueue=heavyQueue=dash=dashWindow=roll=0;
   plunge=false;held=false;pending=focus=null;arc.visible=false;
   for(const edge of trail)edge.visible=false;
-  ring(p,0xb081c8,1.8);
+  ring(p,0xc0ad73,1.8);
   strikeSound("gurgle",.76,.36);
   noiseSweep(960,300,.25,.23);
 }
@@ -3417,9 +3417,10 @@ function vesperTrack(q, axis, offset) {
 }
 const vesperHealth=[44,76];
 const vesperCurse={kind:"",time:0,turn:0};
-const carillonAir={fog:0,light:0,tint:new T.Color(),mist:new T.Color(),rgb:[9,6,10]};
-const newFogTint=new T.Color(0x666176);
-const carillonHues=[0x88a6cc,0xba7292,0x899c64,0xd18d54,0x9c88b8];
+const carillonAir={fog:0,light:0,alarm:0,tint:new T.Color(),wash:new T.Color(),rgb:[9,6,10]};
+const carillonMist={value:new T.Vector4(0,0,0,0)};
+const carillonRed=new T.Color(0xd93625);
+const carillonHues=[0x88a6bc,0x899c64,0xd18d54];
 function clearVesperCurse(){
   vesperCurse.kind="";vesperCurse.time=vesperCurse.turn=0;
 }
@@ -3450,12 +3451,13 @@ function movementIntent(){
 function carillonLightingStep(dt){
   const air=carillonAir;
   const e=level===3 && enemies.find(e=>e.vesper);
-  if(!e && !air.fog && !air.light)return;
+  if(!e && !air.fog && !air.light && !air.alarm)return;
   const v=e?.vesper;
   const mist=!!(v && v.phase===2 && e.hp>0 && e.hp<=e.total*.5 &&
     inside(vesperZone(e),p.x,p.z,.12));
   if(mist){
-    if(v.lightingAt==null)v.lightingAt=time+2.35;
+    if(v.alarmAt==null)v.alarmAt=time;
+    if(v.lightingAt==null)v.lightingAt=time+3.1;
     if(time>=v.lightingAt){
       // Local PRNG; changing light must not change the traps or drops.
       let h=v.hueSeed=(Math.imul(v.hueSeed??(Math.random()*0x100000000),1664525)+1013904223)>>>0;
@@ -3466,16 +3468,21 @@ function carillonLightingStep(dt){
       v.lightingAt=time+7.8+((h>>>8)&31)*.094;
     }
   } else if(v){
-    v.lightingAt=v.hueUntil=null;
+    v.lightingAt=v.hueUntil=v.alarmAt=null;
   }
-  air.fog+=(Number(mist)-air.fog)*min(1,dt*1.52);
+  // One slow emergency lamp, not a strobe. The fog persists between pulses.
+  const beat=mist?(time-v.alarmAt)%4.4:4.4;
+  air.alarm=calmCamera ? (mist?.54:0) :
+    clamp(beat/.36,0,1)*clamp((2.72-beat)/.64,0,1);
+  air.fog+=(Number(mist)-air.fog)*min(1,dt*2.35);
   air.light+=(Number(mist && time<(v.hueUntil??0))-air.light)*min(1,dt*4.1);
   if(air.fog<.004)air.fog=0;
   if(air.light<.004)air.light=0;else if(air.light>.987)air.light=1;
 }
 function carillonLight(){
   if(level!==3 || !belfryHall)return;
-  const air=carillonAir,t=air.light,hue=air.tint;
+  const air=carillonAir,t=max(air.light,air.alarm*.87);
+  const hue=air.wash.copy(air.tint).lerp(carillonRed,air.alarm);
   // Restore normal authored lights on exit, after death and between holds.
   sun.color.setHex(dusk[3][0]).lerp(hue,t);
   rim.color.setHex(dusk[3][1]).lerp(hue,t);
@@ -3492,7 +3499,7 @@ function carillonLight(){
       glow.position.y+(p.y+4.4-glow.position.y)*t,
       glow.position.z+(p.z-2.8-glow.position.z)*t);
     glow.distance+=(20.4-glow.distance)*t;
-    glow.intensity+=(38-glow.intensity)*t;
+    glow.intensity+=(46-glow.intensity)*t;
   }
 }
 
@@ -3535,7 +3542,7 @@ function vesperRig(e) {
   lightPool(q.x,q.y+3.3,q.z+3.8,0xc5a17e,13.55,11.3);
   pickup(q,"heal",6.55,5.45).reserveAtFull=true;
   place(0,q.y,q.z+q.d*.5+1.6,2.1,"Vesper’s stage · Parry the bolts. Jump the lit tracks.");
-  const hex=windMesh(world,"circle",0xa476d5,true);
+  const hex=windMesh(world,"circle",0xccaa79,true);
   hex.visible=false;
   const bells=Array.from({length:3},()=>vesperFallingBell(third));
   const curseMarks={slow:windMesh(world,"circle",0xcf9358),compass:windMesh(world,"circle",0x82b8ac)};
@@ -3585,7 +3592,7 @@ function carillonPressCast(e){
   const x=clamp(p.x+clamp(vx*.114,-.64,.64),q.x-q.w*.5+1.79,q.x+q.w*.5-1.79);
   const z=clamp(p.z+clamp(vz*.114,-.64,.64),q.z-q.d*.5+1.79,q.z+q.d*.5-1.79);
   k.root.position.set(x,carillonSupport(x,z).y,z);
-  k.root.visible=k.warning.visible=k.head.visible=true;
+  k.root.visible=k.warning.visible=true;k.head.visible=false;
   k.head.position.y=10.4;k.t=0;k.spent=false;
   strikeSound("jack",.59,.23);
   noiseSweep(131,780,.61,.27);
@@ -3598,11 +3605,12 @@ function carillonPressStep(e,dt){
     k.head.position.y=10.4;
     k.warning.scale.y=1+.42*t/.78;
   } else if(t<1.12){
+    k.head.visible=true;
     const f=clamp((t-.78)/.34,0,1);
     k.head.position.y=10.4*(1-f*f);
     if(before<.78)strikeSound("iron",.69,.30);
   } else if(t<1.37){
-    k.warning.visible=false;k.head.position.y=0;
+    k.head.visible=true;k.warning.visible=false;k.head.position.y=0;
     if(before<1.12){
       strikeSound("body",.51,.63);noiseSweep(394,55,.29,.31);
       bossWake(k.root.position,"circle",0x9b5b4b,2.45);
@@ -3642,7 +3650,7 @@ function vesperBellsStart(e){
     const dx=line?offset:.42*offset,dz=line?.42*offset:offset;
     const tx=clamp(x+dx,-q.w*.5+1.50,q.w*.5-1.50),tz=clamp(z+dz,q.z-q.d*.5+1.50,q.z+q.d*.5-1.50);
     bell.root.position.set(tx,carillonSupport(tx,tz).y,tz);
-    bell.a.position.y=7;bell.root.visible=bell.mark.visible=true;
+    bell.a.position.y=7;bell.a.visible=false;bell.root.visible=bell.mark.visible=true;
     bell.spent=bell.hit=false;
     bell.delay=.76+i*.22;
   }
@@ -3655,6 +3663,7 @@ function vesperBellsStep(e,dt){
   for(const bell of v.bells){
     const t=v.bellFlight-bell.delay,root=bell.root;
     if(t<-.32)continue;
+    bell.a.visible=true;
     bell.a.position.y=t<0?7*(1-clamp(1+t/.32,0,1)**1.62):0;
     bell.a.rotation.z=t<0?.21*sin(t*7):.066*sin(t*28)*clamp(1-t/.32,0,1);
     if(t>=0 && !bell.spent){
@@ -3868,23 +3877,34 @@ function vesperStep(e,dt) {
     const r=2.62+(t>.51?.11:0);
     v.hex.scale.set(r,1,r);
     if(v.timer<=0){
+      const wasFrog=frogTime>0;
       if(v.hexIntro || (gap(v.hex.position)<2.46 && abs(p.y-v.hex.position.y)<1.19))
         vesperHexPlayer(v.hexIntro);
-      bossWake(v.hex.position,"circle",0xa36eca,2.62);
+      bossWake(v.hex.position,"circle",0xc8ab76,2.62);
       v.hex.visible=false;
       if(v.hexIntro){
         v.taughtHex=v.usesHex=true;
         vesperShift(v,"entry",1.24);
+      } else if(!calmCamera && mode==="play" && v.phase===2 && v.cycle%4===0 &&
+        !wasFrog && frogTime>0 && gap(b)>2.05){
+        // A brief look through the doll's eyes before she moves or triggers traps.
+        vesperShift(v,"gaze",.88);
+        immune=max(immune,.92);
+        noiseSweep(1138,118,.69,.25);
       } else vesperLeap(e);
     }
+  } else if(v.state==="gaze"){
+    a.rotation.y=Math.atan2(p.x-b.x,p.z-b.z);
+    spread=.53;reach=.45;
+    if(v.timer<=0)vesperLeap(e);
   } else if(v.state==="gloat"){
     spread=.64+.17*sin(t*pi);
     if(v.timer<=0){
-      if(!v.usesHex || (v.phase===2 && v.cycle%4===0)){
+      if(!v.usesHex || (v.phase===2 && v.cycle%2===0)){
         v.usesHex=true;
         vesperHex(e);
       } else if(v.phase===2 && v.cycle%4===1)vesperCurseCast(e,"slow");
-      else if(v.phase===2 && v.cycle%4===2)vesperCurseCast(e,"compass");
+      else if(v.phase===2 && v.cycle%4===3)vesperCurseCast(e,"compass");
       else if(v.phase===1 && v.cycle>1 && v.cycle%2===0)vesperCurseCast(e,"slow");
       else if(v.cycle%3===1){
         // The near seal flashes once. The true seal stays lit for the whole leap.
@@ -9816,20 +9836,15 @@ const carillonPaints=new Map();
 function carillonPaint(kind){
   if(carillonPaints.has(kind))return carillonPaints.get(kind);
   const n=kind==="ledge"?32:128, px=new Uint8Array(n*n*4);
-  const line=(u,v,x,y,xx,yy)=>{
-    const a=xx-x,b=yy-y,t=clamp(((u-x)*a+(v-y)*b)/(a*a+b*b),0,1);
-    return hypot(u-x-t*a,v-y-t*b);
-  };
   for(let y=0,i=0;y<n;y++)for(let x=0;x<n;x++,i+=4){
     const u=(x+.5)/n,v=(y+.5)/n,xx=u-.5,yy=v-.5;
     const grit=((Math.imul(x+41,116219089)^Math.imul(y+71,273167071))>>>24)/255;
     const age=.5+.24*sin(u*38+sin(v*18)*2.1)+.24*cos(v*22+u*58);
     let light=false;
     if(kind==="boltstone"){
-      const d=min(line(u,v,.13,.85,.82,.85),line(u,v,.82,.85,.26,.49),
-        line(u,v,.26,.49,.59,.49),line(u,v,.59,.49,.17,.13),line(u,v,.17,.13,.86,.13));
-      light=d<.038 || ((d>.061&&d<.076) && age>.31);
-      if(u<.024||u>.976||v<.024||v>.976)light=false;
+      // A triangle wave bends continuous alternating stripes; both axes tile.
+      const bend=.5*(1-abs(2*u-1)), band=v+bend;
+      light=band-Math.floor(band)<.50;
     } else if(kind==="spiral"){
       const r=hypot(xx,yy),th=Math.atan2(yy,xx);
       light=r<.47 && cos(th*3+r*61+sin(th*3)*.52)>.12;
@@ -9837,8 +9852,10 @@ function carillonPaint(kind){
     } else {
       light=(abs(v-.19)<.063 || abs(v-.72)<.045) && (x%14!==0);
     }
-    const mortar=(x%8===0&&age<.52)||(y%16===0&&grit<.74);
-    const tone=light?126+40*age+25*grit:23+22*age+14*grit;
+    const paving=kind==="boltstone";
+    const mortar=!paving && ((x%8===0&&age<.52)||(y%16===0&&grit<.74));
+    const tone=paving ? (light?205+12*age+12*grit:20+8*age+8*grit)
+      : light?126+40*age+25*grit:23+22*age+14*grit;
     px[i]=tone*(mortar?.66:1);
     px[i+1]=tone*(mortar?.65:.966);
     px[i+2]=tone*(mortar?.66:.917);
@@ -9856,10 +9873,10 @@ function carillonPaint(kind){
 }
 const carillonPlane=new T.PlaneGeometry(1,1).rotateX(-pi/2);
 // Multiple small texture repeats on each panel, with mipmaps in WebGL.
-const boltPaving=new T.PlaneGeometry(1,1).rotateX(-pi/2);
+const boltPaving=new T.PlaneGeometry(1,1,3,3).rotateX(-pi/2);
 {
   const uv=boltPaving.attributes.uv;
-  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*5,uv.getY(i)*5);
+  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*2,uv.getY(i)*4);
 }
 function carillonInlay(parent,geo,kind,x,y,z,w,h,d){
   const m=new T.Mesh(geo,carillonPaint(kind));
@@ -9874,7 +9891,7 @@ function carillonDeck(name,x,y,z,w,d,surface){
   box(q.a,nightstone,0,-.254,0,w,.51,d);
   belfryPart(q.a,cube,"granite",0,-1.37,0,w-.018,1.82,d-.018);
   if(surface==="boltstone"){
-    const columns=4,rows=5;
+    const columns=5,rows=4;
     for(let i=0;i<columns;i++)for(let j=0;j<rows;j++)
       carillonInlay(q.a,boltPaving,surface,((i+.5)/columns-.5)*w,.027,((j+.5)/rows-.5)*d,w/columns,1,d/rows);
   } else carillonInlay(q.a,carillonPlane,surface,0,.027,0,w,1,d);
@@ -9978,17 +9995,16 @@ function vesperRooms(h,vestibule,edge) {
       box(g,nightstone,0,.39,0,2.79,.78,1.90);
       for(const s of [-1,1]){
         belfryPart(g,cube,"granite",s*1.36,3.38,-.31,.45,6.76,.81);
-        belfryPart(g,cube,"pall",s*.96,3.52,-.168,.41,4.14,.23).rotation.z=s*.14;
       }
-      belfryPart(g,hoop,"verde",0,5.24,.15,2.89,2.89,.83);
+      belfryPart(g,hoop,"forge",0,5.24,.15,2.89,2.89,.83);
       belfryPart(g,round,"porcelain",0,2.97,.2,1.11,1.44,.93).rotation.z=.34*side;
-      belfryPart(g,gem,"pall",0,3.11,.71,.37,.31,.16);
+      belfryPart(g,gem,"maw",0,3.11,.71,.37,.31,.16);
       box(g,0x391317,0,2.74,.65,.42,.12,.08,false);
       for(let j=0;j<3;j++)
         belfryPart(g,cube,"forge",(j-1)*.48,6.35,0,.10,2.79,.15);
     }
-    lightPool(side*6.6,.6,reprise.z+5.1,side<0?0xc1bdce:0xaf9eae,17.4,12.8);
-    lightPool(side*5.4,.32,reprise.z-6.1,side<0?0xaeb6c5:0xb898a1,17.2,12.8);
+    lightPool(side*6.6,.6,reprise.z+5.1,0xc2b6a2,17.4,12.8,false);
+    lightPool(side*5.4,.32,reprise.z-6.1,0xaab7b4,17.2,12.8,false);
   }
   for(const x of [-7.3,7.3])
     pickup(reprise,"heal",x,8.35).reserveAtFull=true;
@@ -10836,6 +10852,7 @@ const originLight = { value: new T.Vector3() };
 function radialFog(shader) {
   shader.uniforms.runnerWorld = originLight;
   shader.uniforms.harborMist = harborMist;
+  shader.uniforms.carillonMist = carillonMist;
   shader.vertexShader =
     "uniform vec3 runnerWorld;\nvarying vec3 radiusFromRunner;\n" +
     shader.vertexShader.replace(
@@ -10846,7 +10863,7 @@ function radialFog(shader) {
   `,
     );
   shader.fragmentShader =
-    "uniform float harborMist;\nvarying vec3 radiusFromRunner;\n" +
+    "uniform float harborMist;\nuniform vec4 carillonMist;\nvarying vec3 radiusFromRunner;\n" +
     shader.fragmentShader.replace(
       "#include <fog_fragment>",
       `
@@ -10854,6 +10871,7 @@ function radialFog(shader) {
   float r=max(0., length(radiusFromRunner)-2.5);
   float veil=.985*exp(-fogDensity*fogDensity*r*r);
   vec3 mist=mix(fogColor*.19,vec3(.64314,.68627,.69412),harborMist);
+  mist=mix(mist,carillonMist.rgb,carillonMist.a);
   gl_FragColor.rgb=mix(mist,gl_FragColor.rgb,veil);
   #endif
   `,
@@ -11069,7 +11087,8 @@ function finishLabMenu() {
 }
 function load(n, lobby = false) {
   clearFrog();clearVesperCurse();
-  carillonAir.fog=carillonAir.light=0;
+  carillonAir.fog=carillonAir.light=carillonAir.alarm=0;
+  carillonMist.value.w=0;
   vaultLight.groundColor.setHex(0x4c262d);
   if(frogForm){
     frogForm.traverse(o=>{if(o.isInstancedMesh)o.dispose();});
@@ -12530,9 +12549,9 @@ function firelight() {
     (0.94 + 0.08 * sin(time * 9) + 0.06 * sin(time * 17)) *
     min(1, weight * 52);
 }
-function lightPool(x, y, z, c, strength, r) {
+function lightPool(x, y, z, c, strength, r, halo=true) {
   wicks.push({ x, y, z, tint: new T.Color(c), strength, r });
-  haze(x, y, z, c, min(2.85, r * 0.42));
+  if(halo)haze(x, y, z, c, min(2.85, r * 0.42));
 }
 function blaze(x, y, z, w) {
   const flame = group(world, x, y, z);
@@ -15790,6 +15809,14 @@ viewport.onlostpointercapture =
       view.peekX = view.peekZ = 0;
     };
 oncontextmenu = (e) => e.preventDefault();
+const dollEye=new T.Vector3();
+function vesperEye(e){
+  if(mode!=="play" || e?.vesper?.state!=="gaze" || calmCamera)return false;
+  e.vesper.doll.head.localToWorld(dollEye.set(0,.57,.76));
+  camera.position.copy(dollEye);
+  camera.lookAt(p.x,p.y+.41,p.z);
+  return true;
+}
 function display() {
   const frog=frogTime>0 && mode!=="menu" && !!frogForm;
   if(frogForm){
@@ -15808,15 +15835,21 @@ function display() {
   scene.fog.density =
     level === 0 || level === 13 ? 0.062 : level === 2 ? 0.086 : level === 9 ? 0.101 : needleMouth && p.z < needleMouth.z + 3 ? 0.076 + 0.10 * fallFade : 0.098 + 0.10 * fallFade;
   if (level === 9) seaGateView();
+  const bossEye=level===3 ? enemies.find(e=>e.vesper) : null;
+  let eyeShot=false;
   if (level === 3 && belfryHall){
     const air=carillonAir;
     scene.fog.density-=.025*clamp((belfryHall.stage.z+belfryHall.stage.d*.5+3-p.z)/5.5,0,1);
-    scene.fog.density+=.061*air.fog;
-    air.mist.setHex(dusk[3][2]).lerp(newFogTint,air.fog*.82).lerp(air.tint,air.light*.40);
-    scene.fog.color.copy(air.mist);
-    air.rgb[0]=9+26*air.fog+21*air.light*air.tint.r;
-    air.rgb[1]=6+24*air.fog+21*air.light*air.tint.g;
-    air.rgb[2]=10+31*air.fog+21*air.light*air.tint.b;
+    scene.fog.density+=.068*air.fog;
+    // The usual fog shader crushes its color almost to black. Give this
+    // room a separate, visible mid-distance veil using the existing pass.
+    const red=air.alarm;
+    const r=93+39*red,g=91-39*red,b=87-47*red,f=air.fog*.91;
+    carillonMist.value.set(r/255,g/255,b/255,f);
+    air.rgb[0]=9+(r-9)*f;
+    air.rgb[1]=6+(g-6)*f;
+    air.rgb[2]=10+(b-10)*f;
+    scene.fog.color.setHex(dusk[3][2]);
   }
   if(reliquaryWing) {
     const court=reliquaryWing.court;
@@ -15836,10 +15869,14 @@ function display() {
     camera.lookAt(offset, portrait ? 2.34 : 1.23, 0);
   } else {
     follow();
+    eyeShot=vesperEye(bossEye);
     let e = enemies.find((v) => v.boss);
     $("boss").hidden = !e || !inside(e.vesper?vesperZone(e):goal, p.x, p.z, 0.25);
     $("boss").dataset.frog = frog?"yes":"no";
     $("boss").dataset.hex = vesperCurse.kind;
+    // Coarse UI updates; the in-world lamp remains continuously eased.
+    const alarm=carillonAir.alarm>.48?"yes":"no";
+    if($("boss").dataset.alarm!==alarm)$("boss").dataset.alarm=alarm;
 
     if (!$("boss").hidden) {
       $("memory").hidden = true;
@@ -15873,7 +15910,7 @@ function display() {
           : e.boss === 2
             ? "Ash the Unbound • " + (e.ash === "windup" ? e.sweep ? "Sweep · Back off" : "Thrust · Dodge sideways" :
               e.ash === "recover" ? "Flank now" : "Shielded · Strike his back")
-            : e.vesper ? frog ? "FROG · Move + Jump · "+frogTime.toFixed(1)+"s"
+            : e.vesper ? frog ? (eyeShot?"VESPER’S EYES · ":"FROG · ")+"Move + Jump · "+frogTime.toFixed(1)+"s"
             : vesperCurse.kind ? (vesperCurse.kind==="slow"?"LEAD FEET":"CROOKED COMPASS "+
               (vesperCurse.turn>0?"↻":"↺"))+" · "+vesperCurse.time.toFixed(1)+"s"
             : (e.vesper.phase===2?"Carillon • ":"Vesper • ") +
@@ -16060,7 +16097,7 @@ function display() {
   for (const l of loot)
     l.a.visible = rangeXZ(l.a.position) < sight && (!l.q.loft || l.q.a.visible);
   for (const e of enemies)
-    e.a.visible = rangeXZ(e.a.position) < sight && (!e.q.loft || e.q.a.visible);
+    e.a.visible = !(eyeShot && e===bossEye) && rangeXZ(e.a.position) < sight && (!e.q.loft || e.q.a.visible);
   for (let w of blocks) {
     const height = w.seal ? 4.245 : w.y;
     const dz = w.z - p.z,
@@ -16089,7 +16126,7 @@ function display() {
   firelight();
   carillonLight();
   camera.fov =
-    mode === "menu" ? 48 : min(74,55+clamp((0.94-camera.aspect)*30,0,17)+view.frog*6);
+    mode === "menu" ? 48 : eyeShot ? (portrait?64:58) : min(74,55+clamp((0.94-camera.aspect)*30,0,17)+view.frog*6);
   camera.updateProjectionMatrix();
   drawScenery(sight);
   showWarden();
@@ -16372,7 +16409,7 @@ function createRenderer() {
         : clamp(1 - (dx * dx + dz * dz + dy * dy) / (torch.distance ** 2), 0, 1) *
           (torch.intensity / 23);
       const tint = sun.color;
-      const wash=level===3 && !mat.isMeshBasicMaterial ? carillonAir.light*.58:0;
+      const wash=level===3 && !mat.isMeshBasicMaterial ? max(carillonAir.light,carillonAir.alarm*.87)*.58:0;
       const kr = 0.76 + 0.24 * tint.r + 0.34 * warm - wash*(1-tint.r),
         kg = 0.76 + 0.24 * tint.g + 0.15 * warm - wash*(1-tint.g),
         kb = 0.76 + 0.24 * tint.b - wash*(1-tint.b);
