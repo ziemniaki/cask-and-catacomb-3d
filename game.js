@@ -1823,83 +1823,226 @@ function sentry(e) {
   }
   batch(a);
 }
+// One 128² atlas for both knights. Painted wear and hollow faces stay
+// legible without normal maps, transparency or additional lights.
+let blackwatchAtlas;
+const blackwatchModels=new Map(), blackwatchBone=new T.IcosahedronGeometry(.55);
+function blackwatchPaint() {
+  if(blackwatchAtlas)return blackwatchAtlas;
+  const n=128,pixels=new Uint8Array(n*n*4);
+  const ramp=[
+    [[25,23,29],[88,82,87],[173,155,130]],  // 0: blackened fluted iron
+    [[20,14,18],[88,36,39],[146,80,65]],   // 1: dried oxblood cloth
+    [[17,20,22],[55,67,65],[117,113,91]],  // 2: grey-green burial cloth
+    [[36,24,25],[125,104,86],[194,179,143]], // 3: buried bone
+    [[24,26,34],[100,108,120],[196,203,205]], // 4: sharpened steel
+    [[30,24,25],[128,90,52],[205,164,103]], // 5: burned brass
+    [[17,15,20],[53,44,47],[94,75,71]], // 6: leather and mail
+  ];
+  const hash=(x,y)=>(Math.imul(Math.imul(x+41,374761393)^Math.imul(y+757,668265263),1274126177)>>>24)/255;
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const tile=(x>>5)+4*(y>>5);
+    const u=clamp((x&31)-2,0,27),v=clamp((y&31)-2,0,27);
+    const grain=hash(u+tile*27,v), pit=hash(u>>1,(v>>1)+tile*47);
+    const oxide=hash(u>>2,(v>>2)+tile*11);
+    const m=tile===9?3:tile<7?tile:0;
+    let t=.15+.19*grain+.23*pit+.27*oxide;
+    if(m===0 || m===4 || m===5){
+      const fold=(u+Math.round(sin(v*.22)*1.3)+28)%7;
+      t+=fold===0?-.30:fold===1?.26:fold===2?.11:0;
+      const scratch=abs(u-((v*2+9)%29))<=.5 && (v<9 || v>18);
+      if(scratch || grain>.964)t+=.29;
+      if(oxide>.76 && pit>.48)t-=.28;
+      if(v===2 || (v===3 && pit>.43))t+=.22;
+      if(m===4)t+=.16+.30*(u>22 || u<5);
+      if(tile===8 || tile===10){
+        t-=.10;
+        const ridge=abs(u-13.5), scar=abs(u-v*.42-7+sin(v*.56));
+        if(v>6 && v<24 && abs(ridge-2-(26-v)*.29)<.91)t+=.29;
+        if(scar<.7 && v>9 && v<20)t-=.22;
+      }
+    } else if(m===1 || m===2 || m===6){
+      t+=.14*cos(u*1.35+sin(v*.37))-.18*(v%4===0);
+      if(u===2 || u===25)t+=v%3===0?.34:-.05;
+      if(m===6 && ((u+(v>>1)*2)%5)<2)t+=.14;
+      if((u-2*v+56)%19===0 && v<9)t-=.21;
+    }
+    const at=4*(y*n+x), c=ramp[m];
+    const w=2*clamp(t,0,.99), a=w>=1?1:0;
+    for(let k=0;k<3;k++)pixels[at+k]=c[a][k]+(c[a+1][k]-c[a][k])*(w-a);
+    if(tile===10){
+      pixels[at]*=.81;
+      pixels[at+2]=pixels[at+2]*1.17+2;
+    }
+    if(tile===7){
+      // A sealed helmet: a black slit with two tiny ember flecks.
+      const d=abs(u-13.5), h=14.5+d*.13;
+      if(d<6.7 && abs(v-h)<2.05) pixels.set([18,12,16],at);
+      if(d<6.7 && abs(v-h-2.8)<.55) pixels.set([144,113,88],at);
+      if(d>2 && d<4.2 && abs(v-h)<.69) pixels.set([187,77,47],at);
+      if(v>4 && v<10 && d<5 && (u+2)%3===0) pixels.set([23,17,19],at);
+    }
+    if(tile===9){
+      // Sunken sockets and an uneven grin painted into the skull itself.
+      const side=u<14?10:17, brow=16.5+abs(u-13.5)*.11;
+      if(((u-side)/2.5)**2+((v-brow)/2.8)**2<1) pixels.set([22,15,20],at);
+      if(u===17 && v===17) pixels.set([143,78,59],at);
+      if(abs(u-13.5)<1.7 && v>=10 && v<=14) pixels.set([36,23,25],at);
+      if(v>=5 && v<=8 && abs(u-13.5)<5.2 && (v===5 || (u+1)%2===0))
+        pixels.set([50,28,26],at);
+      if(v<10 && u>=21 && ((v*2+u)%5)<2) pixels.set([70,34,32],at);
+    }
+    pixels[at+3]=255;
+  }
+  const map=new T.DataTexture(pixels,n,n);
+  map.colorSpace=T.SRGBColorSpace;
+  map.magFilter=T.NearestFilter;
+  map.minFilter=T.LinearMipmapLinearFilter;
+  map.generateMipmaps=map.needsUpdate=true;
+  const mat=blackwatchAtlas=new T.MeshLambertMaterial({map,flatShading:true});
+  mat.userData.pixels=pixels;
+  mat.userData.patina=true;
+  mat.onBeforeCompile=radialFog;
+  return mat;
+}
+// Fuse the posed geometry for each rigid link into one indexed mesh.
+// Only the existing animation pivots move; all four knights share the atlas.
+function blackwatchForge(ward) {
+  if(blackwatchModels.has(ward))return blackwatchModels.get(ward);
+  const made={};
+  let pos=[],uv=[],idx=[];
+  function part(geo,tile,x=0,y=0,z=0,w=1,h=1,d=1,rx=0,ry=0,rz=0){
+    const trans=new T.Matrix4().compose(new T.Vector3(x,y,z),
+      new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),new T.Vector3(w,h,d));
+    const offset=pos.length/3, a=geo.attributes.position, b=geo.attributes.uv;
+    const p0=new T.Vector3();
+    for(let i=0;i<a.count;i++){
+      p0.fromBufferAttribute(a,i).applyMatrix4(trans);
+      pos.push(p0.x,p0.y,p0.z);
+      uv.push(((tile%4)*32+2.5+b.getX(i)*27)/128,
+        ((tile>>2)*32+2.5+b.getY(i)*27)/128);
+    }
+    if(geo.index)for(const i of geo.index.array)idx.push(offset+i);
+    else for(let i=0;i<a.count;i++)idx.push(offset+i);
+  }
+  function shell(tile,rows,sides=8,axis="y",phase=-pi/2){
+    const geo=tideProfile(axis,rows,sides,phase);
+    part(geo,tile);
+    geo.dispose();
+  }
+  function done(name){
+    const geo=new T.BufferGeometry();
+    geo.setAttribute("position",new T.Float32BufferAttribute(pos,3));
+    geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    made[name]=geo;
+    pos=[];uv=[];idx=[];
+  }
+  const cloth=ward?2:1, broad=ward?1:.87;
+  shell(ward?10:8,[
+    [0,.38,-.045,.23,.145],[0,.49,-.072,.36*broad,.22],
+    [0,.69,-.074,.44*broad,.258],[.018,.83,-.088,.36*broad,.202],
+    [0,.91,-.071,.19,.134],
+  ],10);
+  // Exposed curved ribs below the breastplate, above a cinched mail waist.
+  shell(6,[[0,.049,-.067,.215,.136],[0,.18,-.086,.203,.127],[0,.49,-.084,.305,.147]],8);
+  for(const s of [-1,1])for(let i=0;i<3;i++)
+    part(blackwatchBone,3,s*(.109+i*.030),.202+i*.077,.076,.226,.069,.235,.14,s*.29,s*.28);
+  part(round,5,0,.096,.114,.171,.16,.108);
+  shell(cloth,[
+    [-.09,-.46,-.31,.024,.021],[-.045,-.30,-.30,.226,.049],
+    [-.016,.005,-.289,.35*broad,.059],[.016,.39,-.280,.32*broad,.062],
+    [0,.720,-.260,.289*broad,.085],
+  ],7);
+  for(const s of [-1,1])
+    part(gem,cloth,s*.18,-.125,-.054,.30,.62,.34,.16,0,-s*.18);
+  done("body");
+
+  if(ward){
+    // Closed hounskull: pronounced beak and pinched, swept crown.
+    shell(7,[
+      [0,-.214,.014,.12,.153],[0,-.127,.103,.182,.259],
+      [0,-.026,.139,.225,.309],[0,.084,.056,.242,.276],
+      [-.016,.195,-.046,.24,.21],[-.039,.292,-.087,.173,.155],
+      [-.070,.413,-.150,.017,.024],
+    ],10);
+    shell(5,[[0,.14,-.138,.061,.125],[0,.284,-.162,.054,.119],
+      [-.021,.39,-.201,.035,.075],[-.068,.544,-.322,.006,.014]],6);
+  } else {
+    shell(9,[
+      [0,-.214,.076,.09,.121],[.007,-.15,.095,.134,.15],
+      [0,-.068,.064,.193,.173],[-.008,.029,.035,.197,.191],
+      [-.018,.144,.012,.213,.194],[-.012,.228,-.004,.172,.153],
+      [-.015,.258,-.013,.05,.052],
+    ],10);
+    // A lopsided split crown, leaving one cheek and the jaw bare.
+    shell(0,[[-.055,.046,-.104,.219,.147],[-.031,.127,-.078,.269,.229],
+      [-.042,.239,-.067,.257,.206],[-.081,.32,-.115,.182,.172],
+      [-.129,.414,-.181,.025,.039]],9);
+    part(gem,0,-.216,-.047,-.025,.171,.361,.194,.08,0,-.22);
+    part(gem,5,.150,.186,.094,.093,.198,.111,.16,.24,-.31);
+    part(cone,0,-.218,.333,-.142,.112,.426,.122,-.53,0,.52);
+    part(cone,0,.105,.265,-.161,.078,.304,.106,-.62,0,-.37);
+  }
+  done("head");
+
+  for(const s of [-1,1]){
+    shell(3,[[0,-.433,0,.076,.081],[0,-.25,0,.068,.071],[0,-.051,0,.089,.092]],6);
+    shell(0,[[s*.015,-.346,.023,.088,.102],[s*.011,-.21,.04,.12,.126],
+      [s*.014,-.079,.023,.148,.150],[s*.019,-.015,.007,.12,.121]],7);
+    done("thigh"+s);
+    shell(3,[[0,-.493,.001,.067,.067],[.018,-.217,0,.059,.068],[0,-.048,.033,.077,.089]],6);
+    shell(0,[[0,-.464,.030,.081,.090],[.011,-.322,.052,.09,.102],
+      [0,-.128,.054,.107,.145],[-.016,-.016,.067,.124,.147],[-.023,.102,.049,.043,.073]],7);
+    shell(0,[[0,-.098,-.045,.079,.076],[0,-.108,.095,.105,.085],
+      [-s*.025,-.111,.177,.084,.057],[-s*.044,-.139,.296,.025,.037]],7,"z");
+    done("shin"+s);
+    const reach=ward && s===-1?.255:.19;
+    shell(0,[[s*.045,-.24,-.020,.088,.106],[s*.101,-.096,-.026,reach*.88,.168],
+      [s*.096,.049,-.032,reach,.212],[s*.065,.144,-.076,reach*.73,.151],
+      [s*.102,.215,-.128,.068,.083],[s*(reach+.012),ward && s===-1?.294:.238,-.172,.006,.014]],8);
+    part(gem,5,s*.111,-.093,.138,.21,.103,.071,0,0,-s*.41);
+    shell(6,[[0,-.39,.003,.075,.084],[0,-.20,.006,.085,.090],[0,-.079,0,.106,.111]],6);
+    done("arm"+s);
+    shell(0,[[0,-.304,.017,.068,.075],[s*.014,-.174,.043,.087,.113],
+      [s*.012,-.067,.056,.109,.138],[0,.038,.051,.056,.071]],7);
+    part(blackwatchBone,3,0,-.338,.032,.158,.186,.149);
+    for(let i=-1;i<=1;i++)part(gem,3,i*.041,-.391,.079,.047,.107,.071,-.22);
+    done("hand"+s);
+  }
+  // Slim hook for the outrider; a battered execution blade for the Wardblade.
+  const length=ward?1.79:1.88;
+  shell(6,[[0,0,-.25,.04,.04],[0,0,-.194,.058,.053],[0,0,.24,.047,.04]],6,"z");
+  part(blackwatchBone,5,0,0,-.233,.134,.13,.114);
+  for(const s of [-1,1])
+    part(gem,5,s*(ward?.153:.12),.009,.225,ward?.35:.28,.078,.152,0,-s*.34,s*.13);
+  shell(4,[[0,0,.27,ward?.115:.081,.044],[0,0,.43,ward?.181:.104,.062],
+    [ward?0:.036,.012,length*.67,ward?.171:.100,.040],
+    [ward?-.017:.109,.006,length*.88,ward?.126:.081,.035],
+    [ward?-.090:.232,.009,length,.008,.009]],6,"z");
+  done("blade");
+  blackwatchModels.set(ward,made);
+  return made;
+}
 function blackKnightRig(a, wardblade) {
   const b=group(a,0,1.08,0), head=group(b,0,.91,.025), legs=[], arms=[];
-  const feather=wardblade?0x514342:0x642c30, tipMark=wardblade?0x9a8f69:0xa97158;
-  // Rib cage shows between split plates. Shared relic maps supply hammered
-  // iron, tarnished bone and ruined cloth, without another texture bank.
-  relicPart(b,knightCuirass,"iron",0,.45,-.069,1.40,1.12,.91);
-  for(const s of [-1,1]) {
-    const plate=relicPart(b,gem,"iron",s*.292,.575,.23,.54,.48,.175);
-    plate.rotation.y=s*.42;
-    plate.rotation.z=-s*.18;
-    for(let i=0;i<3;i++) {
-      const rib=relicPart(b,gem,"bone",s*(.154+i*.043),.19+.106*i,.259,
-        .31+.040*i,.061,.118);
-      rib.rotation.z=-s*.27;
-    }
-    const flap=relicPart(b,gem,"rag",s*.212,-.095,-.214,.453,.84,.15);
-    flap.rotation.z=-s*.11;
-    flap.rotation.x=.14+s*.07;
-  }
-  mesh(b,gem,tipMark,0,.615,.32,.115,.245,.031);
-  relicPart(b,tube,"rag",0,.042,-.011,.615,.17,.48);
-  relicPart(b,gem,"iron",0,.042,.257,.197,.173,.089);
-  batch(b);
-
-  relicPart(head,round,"iron",0,.072,-.07,.59,.65,.56);
-  const visor=relicPart(head,gem,"iron",0,.194,.165,.66,.29,.45);
-  visor.rotation.x=-.24;
-  relicPart(head,round,"bone",0,-.021,.17,.448,.464,.32);
-  relicPart(head,round,"bone",0,-.181,.239,.237,.124,.22);
-  for(const s of [-1,1]){
-    ball(head,0x21161c,s*.103,-.012,.302,.178,.117,.074,false);
-    ball(head,0x973b27,s*.106,-.009,.343,.066,.027,.017,false);
-    relicPart(head,gem,"iron",s*.242,-.053,.11,.203,.47,.199).rotation.z=s*.20;
-  }
-  for(const j of [-2,-1,0,1,2])
-    relicPart(head,cube,"bone",j*.039,-.137,.346,.028,.080,.027);
-  const crest=tip(head,feather,0,.394,-.126,wardblade?.18:.125,wardblade?.27:.45,.292);
-  crest.rotation.x=-.44;
-  batch(head);
-  b.add(head);
-
+  const shape=blackwatchForge(wardblade), paint=blackwatchPaint();
+  const fit=(parent,key)=>parent.add(new T.Mesh(shape[key],paint));
+  fit(b,"body");
+  fit(head,"head");
   for(const s of [-1,1]){
     const hip=group(a,s*.176,1.09,0), knee=group(hip,0,-.455,0);
-    relicPart(hip,tube,"bone",0,-.226,0,.157,.46,.165);
-    relicPart(hip,gem,"iron",0,-.199,.055,.266,.416,.239);
-    batch(hip);
-    relicPart(knee,round,"iron",0,-.01,.087,.239,.251,.26);
-    relicPart(knee,tube,"bone",0,-.259,0,.132,.52,.148);
-    relicPart(knee,gem,"iron",0,-.215,.051,.23,.481,.21);
-    const boot=relicPart(knee,gem,"iron",0,-.520,.092,.247,.202,.415);
-    boot.rotation.x=-.32;
-    batch(knee);
-    hip.add(knee);
-    legs.push({hip,knee,s});
     const arm=group(b,s*.493,.65,-.048), elbow=group(arm,0,-.394,.008);
-    const w=wardblade?.42:.34;
-    relicPart(arm,round,"iron",s*.061,.024,-.009,w,.34,.43);
-    for(let i=0;i<2;i++)
-      relicPart(arm,gem,"iron",s*(.062+.044*i),-.10-.064*i,.04,w-.07*i,.263,.400-.047*i);
-    relicPart(arm,tube,"bone",0,-.211,.002,.147,.374,.153);
-    batch(arm);
-    relicPart(elbow,tube,"bone",0,-.204,.012,.123,.414,.135);
-    relicPart(elbow,gem,"iron",0,-.19,.062,.20,.419,.253);
-    relicPart(elbow,round,"bone",0,-.377,.028,.177,.176,.162);
-    batch(elbow);
-    arm.add(elbow);
+    fit(hip,"thigh"+s);
+    fit(knee,"shin"+s);
+    fit(arm,"arm"+s);
+    fit(elbow,"hand"+s);
+    legs.push({hip,knee,s});
     arms.push({arm,elbow,s});
   }
   const blade=group(arms[1].elbow,0,-.393,.039);
-  cyl(blade,0x38302d,0,0,.092,.091,.41).rotation.x=pi/2;
-  relicPart(blade,gem,"iron",0,0,-.189,.169,.155,.224);
-  relicPart(blade,cube,"iron",0,0,.28,wardblade?.553:.395,.059,.096);
-  relicPart(blade,gem,"iron",0,0,.964,wardblade?.318:.228,.095,wardblade?1.52:1.75);
-  const fuller=relicPart(blade,gem,"iron",-.041,.049,.950,.111,.022,1.38);
-  fuller.rotation.y=-.026;
-  mesh(blade,gem,0x766c62,.115,.018,1.143,.047,.043,wardblade?1.039:1.21);
-  batch(blade);
+  fit(blade,"blade");
   return {b,head,legs,arms,blade};
 }
 

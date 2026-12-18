@@ -610,6 +610,18 @@ async function check(webgl) {
         r.lift.spireMotion.x && r.hook.links.includes(r.lift) && r.ledge.links.includes(r.hand);
       const roles=r.officers.every(e=>e.a.visible && e.blackKnight &&
         e.a.children.some(c=>c.isGroup)) && $("boss").hidden && fixtures.includes(r.gate.blocker);
+      const [outrider,wardblade]=r.officers.map(e=>e.blackKnight.rig);
+      const first=outrider.head.children[0], second=wardblade.head.children[0];
+      const atlas=first.material;
+      const painted=first.material===second.material && first.geometry!==second.geometry &&
+        atlas.map.image.width===128 && atlas.userData.pixels.length===128*128*4 &&
+        r.officers.every(({blackKnight:{rig}})=>{
+          let links=0, triangles=0;
+          rig.b.parent.traverse(o=>{
+            if(o.isMesh && o.material===atlas){links++; triangles+=o.geometry.index.count/3;}
+          });
+          return links===11 && triangles<=1500;
+        });
       const ready=r.officers[0];
       ready.a.position.set(-.55,r.gallery.y,r.gallery.z+.15);
       p.set(0,r.gallery.y,r.gallery.z+3.45);
@@ -625,7 +637,7 @@ async function check(webgl) {
       const window=masonry.some(bin=>bin.mesh.material.color?.getHex()===0x8c6b51 &&
         bin.parts.some(({bounds})=>Math.abs(bounds.center.x)<.12 && bounds.center.y>r.court.y+7.5 &&
           Math.abs(bounds.center.z-door.position.z)<1.3));
-      return rooms && roles && cue && window && !$("boss").textContent.includes("Blackwatch") &&
+      return rooms && roles && painted && cue && window && !$("boss").textContent.includes("Blackwatch") &&
         scene.fog.density<.063 && $("boss").hidden && reliquaryGuarded() &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }), "portrait Eclipse Court, rotating route, and Blackwatch guard cues in both renderers");
