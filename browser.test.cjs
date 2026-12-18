@@ -500,10 +500,10 @@ async function check(webgl) {
       resetView();
       display();
       return Math.abs(front.x)<.94 && Math.abs(front.y)<.94 && duo.length===2 &&
-        positioned && art && showsAsMobs && $("boss").textContent.includes("Sister Meridian") &&
+        positioned && art && showsAsMobs && $("boss").textContent.includes("The Brine Maul") &&
         !$("boss").textContent.includes("Drowned hunters") &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
-    }), "portrait entry Medusas, mixed wharf encounter, and Meridian without tide guards");
+    }), "portrait entry Medusas, mixed wharf encounter, and the Brine Maul without tide guards");
     assert.ok(await page.evaluate(() => {
       load(9);
       const q=platforms.find(q=>q.harbor==="The Net House");
@@ -527,6 +527,35 @@ async function check(webgl) {
         Math.abs(shark.a.position.x-shark.x)<.001 &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }), "portrait Net House mixed fight and longitudinal shark on both renderers");
+    assert.ok(await page.evaluate(() => {
+      load(9);
+      const e=enemies.find(e=>e.maul), t=e.maul;
+      floor=e.q;
+      p.set(0,goal.y,goal.z+6.6);
+      resetView();
+      display();
+      const quiet=!t.fish.visible && !$("boss").hidden && $("boss").dataset.coreOpen==="no";
+      const full=e.hp;
+      maulGather(e);
+      brineMaulStep(e,.67);
+      p.set(-5.7,goal.y,goal.z+3.4);
+      brineMaulStep(e,.30);
+      resetView();
+      display();
+      const airborne=e.mark.visible && e.a.position.y>goal.y+3 && !t.fish.visible;
+      brineMaulStep(e,.48);
+      brineMaulStep(e,.24);
+      resetView();
+      display();
+      const materials=new Set();
+      e.a.traverse(o=>{
+        if(o.isMesh && o.material.map?.image?.width===32 && o.material.userData.pixels?.length===4096)
+          materials.add(o.material.map);
+      });
+      return full===e.hp && materials.size>=4 && quiet && airborne &&
+        t.fish.visible && $("boss").dataset.coreOpen==="yes" && $("boss").textContent.includes("Fish exposed") &&
+        (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }), "portrait Brine Maul renders textured shell, locked ascent, and exposed fish in both renderers");
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {

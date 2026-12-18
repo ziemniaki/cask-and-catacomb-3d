@@ -2105,7 +2105,7 @@ function slash(special = false) {
   let score = -Infinity;
   focus = null;
   for (let e of enemies) {
-    let b = e.a.position,
+    let b = e.maul?.state==="open" ? maulCoreWorld(e,maulAimPoint) : e.a.position,
       d = gap(b),
       dot = ((b.x - p.x) * lastX + (b.z - p.z) * lastZ) / (d || 1);
     if (
@@ -2117,7 +2117,7 @@ function slash(special = false) {
       continue;
     let rank = dot * 2.38 - d;
     if (rank > score) {
-      focus = b;
+      focus = e.maul?.state==="open" ? maulCoreWorld(e,maulAimFocus) : b;
       score = rank;
     }
   }
@@ -2289,67 +2289,80 @@ function contact(m, base, point) {
     if (m.hit.has(e)) continue;
     let b = e.a.position,
       d = gap(b);
-    if (!m.reflected && (d > 6.5 || !clearRay(p, b))) continue;
-    if (m.radial && (abs(b.y - p.y) > 1.48 || d > 3.58)) continue;
-    if (
-      !m.radial &&
-      !m.spin &&
-      !m.reflected &&
-      (b.x - p.x) * sin(m.aim) + (b.z - p.z) * cos(m.aim) < -0.12
-    )
-      continue;
-    if (m.reflected && m.reflected !== e) continue;
-    // Upright capsule with reach forgiveness at the hilt for tightly packed foes.
-    let center = contactCenter.copy(b);
-    center.y += e.tide ? (e.tide.small?.54:e.tide.role==="veil"?.79:1.23) : e.porter
-      ? 1.72
-      : e.slime
-        ? (e.kind === "mini" ? 0.34 : 0.61) + e.core.position.y * e.a.scale.y
-        : e.boss || e.beast === "bull"
-          ? 1.32
-          : e.kind
-            ? 1.03
-            : 0.86;
-    shaft.closestPointToPoint(center, true, nearest);
-    let distance = hypot(
-      center.x - nearest.x,
-      center.z - nearest.z,
-      max(
-        0,
-        abs(center.y - nearest.y) -
-          (e.slime
-            ? 0.22
-            : e.porter
-              ? 1.39
-              : e.boss || e.beast === "bull"
-                ? 0.89
-                : e.kind || e.beast || e.tide?.role==="gill"
-                  ? 0.61
-                  : 0.24),
-      ),
-    );
-    const radius =
-      (e.boss === 4
-        ? e.phase === 2
-          ? 1.75
-          : 1.55
-        : e.porter
-          ? 1.22
+    if(e.maul) {
+      const hit=maulContact(e,m,shaft,nearest);
+      if(!hit)continue;
+      m.hit.add(e);
+      if(hit<0) {
+        strikeSound("iron",heavy?.76:1.04,.31);
+        blood(maulSplash.set(nearest.x,nearest.y,nearest.z),4,0xa59172);
+        hitStop=max(hitStop,.026);
+        continue;
+      }
+    }
+    if (!e.maul) {
+      if (!m.reflected && (d > 6.5 || !clearRay(p, b))) continue;
+      if (m.radial && (abs(b.y - p.y) > 1.48 || d > 3.58)) continue;
+      if (
+        !m.radial &&
+        !m.spin &&
+        !m.reflected &&
+        (b.x - p.x) * sin(m.aim) + (b.z - p.z) * cos(m.aim) < -0.12
+      )
+        continue;
+      if (m.reflected && m.reflected !== e) continue;
+      // Upright capsule with reach forgiveness at the hilt for tightly packed foes.
+      let center = contactCenter.copy(b);
+      center.y += e.tide ? (e.tide.small?.54:e.tide.role==="veil"?.79:1.23) : e.porter
+        ? 1.72
+        : e.slime
+          ? (e.kind === "mini" ? 0.34 : 0.61) + e.core.position.y * e.a.scale.y
           : e.boss || e.beast === "bull"
-            ? 1.09
-            : e.kind === "mini"
-              ? 0.51
-              : e.slime
-                ? 0.89
-                : e.tide ? (e.tide.small?.59:e.tide.role==="veil"?.83:.93) : 0.72) + (hammer ? 0.39 : burst ? 0.21 : 0);
-    if (
-      !m.reflected &&
-      !m.radial &&
-      distance > radius &&
-      !(d < 0.87 && abs(center.y - p.y - 1) < 0.75)
-    )
-      continue;
-    m.hit.add(e);
+            ? 1.32
+            : e.kind
+              ? 1.03
+              : 0.86;
+      shaft.closestPointToPoint(center, true, nearest);
+      let distance = hypot(
+        center.x - nearest.x,
+        center.z - nearest.z,
+        max(
+          0,
+          abs(center.y - nearest.y) -
+            (e.slime
+              ? 0.22
+              : e.porter
+                ? 1.39
+                : e.boss || e.beast === "bull"
+                  ? 0.89
+                  : e.kind || e.beast || e.tide?.role==="gill"
+                    ? 0.61
+                    : 0.24),
+        ),
+      );
+      const radius =
+        (e.boss === 4
+          ? e.phase === 2
+            ? 1.75
+            : 1.55
+          : e.porter
+            ? 1.22
+            : e.boss || e.beast === "bull"
+              ? 1.09
+              : e.kind === "mini"
+                ? 0.51
+                : e.slime
+                  ? 0.89
+                  : e.tide ? (e.tide.small?.59:e.tide.role==="veil"?.83:.93) : 0.72) + (hammer ? 0.39 : burst ? 0.21 : 0);
+      if (
+        !m.reflected &&
+        !m.radial &&
+        distance > radius &&
+        !(d < 0.87 && abs(center.y - p.y - 1) < 0.75)
+      )
+        continue;
+      m.hit.add(e);
+    }
     if ((e.kind === "guard" || e.boss === 2) && shieldCovers(e, b, d)) {
       parryShield(e, b, heavy);
       continue;
@@ -2480,7 +2493,7 @@ function contact(m, base, point) {
         removeTideMark(e);
       } else if(heavy || burst || hammer)interruptTide(e,hammer);
     }
-    impact(e, b, heavy, kill, m);
+    impact(e, e.maul ? maulCoreWorld(e,maulCoreCheck) : b, heavy, kill, m);
     if (!kill) continue;
     enemies.splice(i--, 1);
     end--;
@@ -2489,6 +2502,10 @@ function contact(m, base, point) {
       world.remove(e.mark);
     }
 
+    if(e.maul){
+      world.remove(e.maul.wash);
+      e.maul.wash.material.dispose();
+    }
     if (e.seal) e.seal.visible = false;
     if (e.boss === 4) {
       for (const extra of [e.coreRing, e.snapRing, e.moat])
@@ -2575,13 +2592,13 @@ const names = [
 const fights = [
   "Dame Vesper",
   "Ash the Unbound",
-  "Sister Meridian",
+  "The Brine Maul",
   "The Cask Mother",
 ];
 const gifts = [
   "Vesper’s Spur • +8% speed",
   "Ash’s Sash • +12% dash speed",
-  "Meridian’s Lens • faster strikes",
+  "Brine Lens • faster strikes",
 ];
 const pivot = group(scene);
 pivot.add(hero.a);
@@ -2817,6 +2834,7 @@ function ashKnight(e, rig) {
 function enemy(q, boss = 0) {
   let a = group(world, q.x, q.y, q.z),
     wings = [];
+  if (boss === 3) return spawnBrineMaul(q,a);
   if (boss) {
     let b = knight(
       a,
@@ -6032,17 +6050,69 @@ function cliffFace(x,z,crest,w,d,batter=0) {
     b.rotation.set(.23*j,batter*.37,.24*batter);
   }
 }
+// A masonry crown above the old cliff wall. Everything added here is
+// scenery: the combat floor still has the same bounds and every approach
+// jump (particularly the broken entry lip) sees the original landing.
 function saltCourt(court) {
-  const a=group(stat,0,court.y,court.z);
-  const end=-court.d/2, portalZ=end+2.2;
+  const a=group(stat,court.x,court.y,court.z);
+  const half=court.w/2, end=-court.d/2, mouth=-end, portalZ=end+2.2;
+  const facing=0x1d1d25, stone=0x28252a, soot=0x242228, curb=0x494442;
+  // Three ledges project slightly below the coping, then corbel back
+  // into the old sea wall. None is another place the player can land.
+  for(const [w,d,y,h] of [
+    [court.w+.47,court.d+.42,-.49,.62],
+    [court.w-.32,court.d-.33,-1.23,.57],
+    [court.w-1.11,court.d-1.27,-3.15,3.35],
+    [court.w-2.36,court.d-2.26,-5.51,1.96],
+  ])box(a,w===court.w+.47?curb:facing,0,y,0,w,h,d);
   for(const s of [-1,1]) {
-    const x=s*(court.w/2-.08);
-    // Keep the seaward rail open at the access ledge.
-    for(let j=0;j<8;j++) {
-      const z=4.2-j*1.52;
-      if(j!==1 && j!==4)
-        box(a,0x514c4c,x,.49,z,.64,.98,1.51);
-      if(j%2===0)box(a,ossuary,x,1.18,z,.76,.58,.78);
+    const x=s*half;
+    // The worn front-to-back strip is walkable, but its scalloped
+    // seaward coping sits outside the fighting floor.
+    box(a,soot,s*(half-.62),.016,0,1.13,.027,court.d-.23);
+    for(let i=0;i<11;i++) {
+      const z=mouth-.84-i*1.93;
+      const lip=box(a,i%3?curb:ossuary,s*(half-.222),.046,z,.383,.082,1.86);
+      lip.rotation.y=s*(i%3-1)*.025;
+      box(a,i%3===1?stone:facing,s*(half+.255),-.26,z,.29,.45,1.86);
+      if(i===2||i===6||i===9) {
+        box(a,stone,s*(half+.42),.16,z,.63,.94,1.20);
+        box(a,curb,s*(half+.39),.638,z,.79,.19,1.32);
+      }
+    }
+    for(let j=0;j<5;j++) {
+      const z=mouth-3.1-j*3.86;
+      // The angled faces draw the eye down to the actual climb instead
+      // of leaving the paved square looking like a floating board.
+      const leg=box(a,j%2?stone:facing,s*(half-.48),-3.92,z,
+        1.53,7.28,1.96-j%2*.16);
+      leg.rotation.z=s*.116;
+      box(a,curb,s*(half-.081),-1.46,z,1.15,.42,2.14);
+      box(a,soot,s*(half-.46),-4.84,z,1.86,.34,2.06);
+      if(j===0 || j===4) {
+        const brace=mesh(a,needleColumn,stone,s*(half-1.45),-7.15,z+.39,2.57,6.3,2.51);
+        brace.rotation.z=-s*.18;
+      }
+    }
+    // Scarred front terrace, with a bright lip only at the Crown entry.
+    // The opening remains unobstructed across its whole jumping arc.
+    for(let j=0;j<5;j++) {
+      const z=mouth+.253, xx=s*(.88+j*1.81);
+      box(a,j%2?stone:facing,xx,-.39,z,1.76,.66,.29);
+      box(a,curb,xx,-.855,z-.09,1.72,.18,.47);
+      if(j!==1 && j!==2)box(a,soot,xx,.016,mouth-.46,1.69,.026,.81);
+      if(j>=3)box(a,j===4?ossuary:curb,xx,.055,mouth-.174,1.67,.077,.29);
+    }
+    box(a,0x897562,s*2.35,.032,mouth-.153,4.22,.034,.116);
+    // Blind cistern slits break up the full-height front face.
+    for(const xx of [1.32,5.88]) {
+      const niche=group(a,s*xx,-3.26,mouth-.31);
+      box(niche,soot,0,.03,.15,1.23,1.88,.16);
+      box(niche,curb,0,-.8,.22,1.46,.21,.33);
+      for(const wing of [-1,1]) {
+        box(niche,stone,wing*.659,.12,.19,.22,1.84,.33);
+        box(niche,curb,wing*.453,1.10,.19,.68,.26,.34).rotation.z=-wing*.49;
+      }
     }
     const t=group(a,s*6.99,0,end+.17);
     cyl(t,0x242327,0,2.24,0,3.35,7.4);
@@ -6106,7 +6176,9 @@ function wallShelf(name,x,y,z,w,d,wood=false) {
 function saltWallBackdrop() {
   const z=-153.63-drownedReach;
   // An unbroken battered stone curtain with buttresses and scar marks.
-  box(stat,0x333139,0,20.72,z,25.7,43.53,2.52);
+  // The curtain supports the court; its visual crest stops below the
+  // paving instead of projecting a solid bar above the arena floor.
+  box(stat,0x1d1d25,0,20.19,z,25.7,42.47,2.52);
   wharfBarrier(0,z+.59,25.1,1.66,42.08);
   for(let i=0;i<11;i++) {
     const y=1+i*3.86, stagger=i%2?.91:-.84;
@@ -6253,7 +6325,7 @@ function buildSaltWall(base) {
   saltWallHazard({x:-6.95,z:-148.65-drownedReach,top:28.27,bottom:26.3,offset:1.11,period:5.38,span:1.61,roll:true});
   place(base.x,base.y,base.z,1.74,"The Saltwall · Climb sideways. Dust warns of falling stone.");
   place(rest.x,rest.y,rest.z,1.65,"Winch Refuge · The court is directly overhead.");
-  place(court.x,court.y,court.z+6.6,3.1,"Salt Court · Sister Meridian guards the way back inside.");
+  place(court.x,court.y,court.z+6.6,3.1,"Salt Court · Something inside the stone is breathing.");
   saltCourt(court);
   return court;
 }
@@ -6313,6 +6385,9 @@ const tidePaint = new Map(), tidePalettes = {
   sail: [[29,32,40],[70,92,88],[139,145,116]],
   flesh: [[32,23,36],[83,60,67],[135,104,101]],
   hide: [[23,34,32],[67,90,78],[118,135,105]],
+  shell: [[35,33,38],[91,89,85],[143,144,122]],
+  scales: [[28,39,39],[65,87,74],[143,142,88]],
+  wound: [[34,10,19],[109,38,47],[176,83,77]],
   bone: [[48,35,33],[137,119,91],[184,171,129]],
 };
 function tideSkin(kind) {
@@ -6331,6 +6406,16 @@ function tideSkin(kind) {
       if((x+2*(y>>1))%5===0)t*=.68;
       if((((x>>1)+(y>>3))%9)===0)t*=.71;
       if(grain>.89 && nick>.38)t+=.15;
+    } else if(kind==="shell") {
+      const vein=(x+Math.round(y*.71+2*sin(y*.26)))%11;
+      t*=vein===0?.34:vein===1?1.18:.82+.28*blot;
+      if((x>>2)%3===1 && grain>.79)t+=.18;
+    } else if(kind==="scales") {
+      if((x+3*(y>>2))%6===0 || y%5===1)t*=.65;
+      if(nick>.68 && grain>.71)t+=.19;
+    } else if(kind==="wound") {
+      const streak=(x+Math.round(2*sin(y*.33)))%7;
+      t*=streak===0?.44:streak===1?1.13:.88;
     } else if(kind==="flesh") {
       t*=.75+.25*cos(y*.28-x*.31)**2;
       if(grain>.91)t*=.46;
@@ -6562,6 +6647,220 @@ function spawnTide(q,role,x,z,pair=null,small=false) {
   enemies.push(e);
   return e;
 }
+const maulBoulder=tideProfile("y",[
+  [.09,-.61,-.02,.04,.04],[.07,-.48,.06,.65,.59],[-.05,-.2,.01,.88,.77],
+  [.04,.21,-.05,.81,.76],[-.11,.47,.02,.61,.58],[-.22,.63,-.04,.04,.06],
+],7,.26);
+const maulFish=tideProfile("z",[
+  [0,-.04,-1.47,.05,.06],[.01,-.16,-1.03,.22,.21],[0,-.09,-.58,.44,.49],
+  [0,.03,.16,.57,.53],[0,.14,.56,.58,.41],[0,.09,.97,.45,.28],
+  [0,.03,1.26,.18,.13],[0,-.01,1.29,.033,.031],
+],10,.08);
+const maulFin=tideProfile("y",[
+  [0,-.46,0,.24,.63],[.02,-.26,-.04,.18,.53],[-.06,.22,-.12,.11,.31],
+  [-.14,.72,-.34,.012,.024],
+],5,.36);
+function spawnBrineMaul(q,a) {
+  a.name="The Brine Maul";
+  const carapace=group(a), plates=[], hinges=[];
+  const rock=(g,x,y,z,w,h,d)=>tideMesh(g,maulBoulder,"shell",x,y,z,w,h,d);
+  rock(carapace,0,1.35,-.65,1.72,2.14,1.0).rotation.x=.12;
+  rock(carapace,-.31,2.61,-.46,1.23,.94,.98).rotation.z=.34;
+  rock(carapace,.86,2.42,-.49,.73,.77,.94).rotation.x=.5;
+  rock(carapace,.12,.43,-.29,1.48,.61,1.15).rotation.z=-.08;
+  // A snapped lifting shank and a crooked eyelet give the airborne stone a hammer silhouette.
+  rock(carapace,-.38,3.06,-.73,.32,1.17,.37).rotation.z=.39;
+  rock(carapace,-.08,3.42,-.75,.41,.26,.41).rotation.z=.32;
+  tideMesh(carapace,hoop,"shell",.16,3.26,-.64,.42,.49,.15).rotation.y=-.19;
+  tideMesh(carapace,cube,"wound",0,1.35,-.13,1.27,1.09,.45);
+  tideMesh(carapace,hoop,"shell",-.30,2.96,-.54,.42,.54,.22).rotation.x=.17;
+  for(let i=0;i<5;i++) {
+    const s=i%2?1:-1;
+    tideMesh(carapace,cube,"bone",s*(.25+i*.115),2.13+i*.112,-1.21,.069,.29,.094).rotation.z=s*.48;
+  }
+  batch(carapace);
+  for(const s of [-1,1]) {
+    const plate=group(a), fin=group(plate);
+    rock(fin,s*.26,.08,.19,.68,1.53,.81).rotation.z=s*.23;
+    rock(fin,s*.46,.54,-.27,.55,.83,.72).rotation.x=s*.47;
+    rock(fin,s*.62,-.52,.04,.49,.59,.63).rotation.z=-s*.18;
+    rock(fin,-s*.07,-.38,.56,.39,.61,.57).rotation.z=s*.27;
+    tideMesh(fin,maulFin,"scales",s*.58,.40,-.28,.63,1.35,.85).rotation.z=-s*.77;
+    for(let i=0;i<3;i++)
+      tideMesh(fin,tube,"wound",-s*(.16+.1*i),-.18+i*.28,.40,.09,.63,.089).rotation.z=s*(.88-i*.23);
+    batch(fin);
+    plates.push(plate);
+    const cable=group(a,s*.50,1.67,.43);
+    for(let i=0;i<3;i++)
+      tideMesh(cable,tube,"wound",(i-1)*.142,0,.47,.065,.97,.064).rotation.x=pi*.50;
+    batch(cable);
+    hinges.push(cable);
+  }
+  const fish=group(a), fishBody=group(fish), jaw=group(fish,0,-.09,.49);
+  tideMesh(fishBody,maulFish,"scales");
+  tideMesh(fishBody,maulFin,"scales",0,.45,-.58,1.16,1.0,.73);
+  tideMesh(fishBody,maulFin,"wound",0,-.23,-1.30,1.2,.71,.63).rotation.x=.21;
+  tideMesh(fishBody,maulFin,"scales",0,.08,-1.32,1.1,.69,.66).rotation.x=-.24;
+  tideMesh(jaw,maulFish,"wound",0,-.12,.24,.86,.46,.78);
+  for(const s of [-1,1]) {
+    tideMesh(fishBody,round,"wound",s*.40,.116,.52,.33,.32,.32);
+    ball(fishBody,0xcbb265,s*.534,.175,.55,.21,.23,.22,false);
+    ball(fishBody,0x151219,s*.604,.175,.56,.076,.146,.11,false);
+    tideMesh(fishBody,maulFin,"wound",s*.44,-.13,-.39,.69,.63,.83).rotation.z=s*1.14;
+    for(let j=0;j<4;j++) {
+      tideMesh(fishBody,cube,"wound",s*(.49-j*.034),.07,.08-j*.103,.078,.33,.061).rotation.x=-.38;
+      const fang=tideMesh(jaw,cone,"bone",s*(.14+j*.055),-.035,.93-j*.095,.093,.19+.024*j,.104);
+      fang.rotation.z=s*.18;
+    }
+  }
+  batch(fishBody);batch(jaw);
+  const mark=windMesh(world,"circle",0xad7250);
+  mark.visible=false;
+  const wash=windMesh(world,"circle",0x8d9996);
+  wash.visible=false;
+  const e={q,a,boss:3,hp:54,total:54,cd:0,mark,flash:0,count:0,maul:{
+    state:"idle",timer:.84,span:.84,plates,hinges,fish,carapace,jaw,
+    sx:q.x,sz:q.z,tx:q.x,tz:q.z,part:0,double:false,yaw:0,open:0,
+    wash,swash:0
+  }};
+  a.rotation.y=0;
+  maulPose(e,0);
+  enemies.push(e);
+}
+const maulCoreCheck=new T.Vector3(), maulAimPoint=new T.Vector3(), maulAimFocus=new T.Vector3(), maulSplash=new T.Vector3();
+function maulCoreWorld(e,out) {
+  const b=e.a.position, f=e.maul.fish.position, yaw=e.a.rotation.y;
+  return out.set(b.x+sin(yaw)*(f.z+.33),b.y+f.y,b.z+cos(yaw)*(f.z+.33));
+}
+function maulContact(e,m,shaft,nearest) {
+  const b=e.a.position, t=e.maul, v=maulCoreWorld(e,maulCoreCheck);
+  if(m.reflected || gap(b)>7.1)return 0;
+  const outward=(p.x-b.x)*sin(e.a.rotation.y)+(p.z-b.z)*cos(e.a.rotation.y);
+  if(t.state==="open" && t.open>.63 && outward>.76 && clearRay(p,v)){
+    shaft.closestPointToPoint(v,true,nearest);
+    const core=hypot(v.x-nearest.x,v.z-nearest.z,max(0,abs(v.y-nearest.y)-.36));
+    if(m.radial ? gap(v)<1.70 && abs(p.y-v.y)<1.52 :
+        core<(m.hammer?1.14:.89) || (gap(v)<.77 && abs(p.y-v.y)<1.55))return 1;
+  }
+  const rock=maulSplash.set(b.x,b.y+1.34,b.z);
+  shaft.closestPointToPoint(rock,true,nearest);
+  const distance=hypot(b.x-nearest.x,b.z-nearest.z,max(0,abs(rock.y-nearest.y)-1.04));
+  return clearRay(p,b) && (m.radial ? gap(b)<3.15 && abs(p.y-b.y)<1.5 : distance<1.53) ? -1 : 0;
+}
+function maulPose(e,open) {
+  const t=e.maul, sway=sin(time*7.9);
+  for(let i=0;i<2;i++){
+    const s=i?1:-1, plate=t.plates[i];
+    plate.position.set(s*(.55+open*1.03),1.31-open*.37,.56-open*.22);
+    plate.rotation.set(-.05-open*.59,s*(.09+open*.69),s*(.09+open*.53));
+    const cable=t.hinges[i];
+    cable.visible=open>.13; cable.rotation.y=s*(.27+open*.37); cable.scale.z=.48+open*.85;
+  }
+  t.carapace.rotation.x=t.state==="drop" ? .42 : open*-.16;
+  t.fish.position.set(0,1.19-open*.03,.33+open*1.77);
+  t.fish.rotation.x=.043*sway*open;
+  t.fish.visible=open>.075;
+  t.jaw.rotation.x=.28+open*(.41+.30*sway);
+}
+function maulPhase(t,state,span) { t.state=state; t.timer=t.span=span; }
+function maulGather(e,second=false) {
+  const t=e.maul,b=e.a.position, fast=e.hp<=e.total*.5;
+  if(!second){
+    e.count++;
+    t.part=0;t.double=fast ? e.count%3!==0 : e.count%3===0;
+  } else t.part=1;
+  t.sx=b.x;t.sz=b.z;
+  maulPhase(t,"gather",second?.39:fast?.47:.63);
+  strikeSound("gurgle",second?.94:.57,.52);
+  strikeSound("iron",second?.76:.43,.41,.026);
+}
+function maulLock(e) {
+  const t=e.maul,q=e.q;
+  // This is the last sample of the player's position. The drop never homes.
+  t.tx=clamp(p.x+clamp(vx*.15,-.88,.88),q.x-q.w*.5+3.45,q.x+q.w*.5-3.45);
+  t.tz=clamp(p.z+clamp(vz*.15,-.88,.88),q.z-q.d*.5+3.53,q.z+q.d*.5-3.53);
+  const stay=hypot(t.sx-t.tx,t.sz-t.tz)<1.2;
+  t.yaw=abs(t.tx-q.x)>4.4 || abs(t.tz-q.z)>5.6 ?
+    Math.atan2(q.x-t.tx,q.z-t.tz) :
+    stay ? Math.atan2(p.x-t.sx,p.z-t.sz) : Math.atan2(t.sx-t.tx,t.sz-t.tz);
+  t.radius=t.double && t.part===0?2.45:3.14;
+  e.mark.position.set(t.tx,q.y+.103,t.tz);
+  e.mark.scale.set(t.radius,1,t.radius);
+  e.mark.visible=true;
+  maulPhase(t,"drop",t.part===1?.58:.76);
+  noiseSweep(1150,177,.29,.22);
+}
+function brineMaulStep(e,dt) {
+  const t=e.maul,b=e.a.position,q=e.q;
+  if(floor!==q && !(inside(q,p.x,p.z,.17) && p.y>q.y-.53 && p.y<q.y+5.25)){
+    e.mark.visible=t.wash.visible=false;
+    t.open=0;t.swash=0;
+    b.set(q.x,q.y,q.z);
+    maulPhase(t,"idle",.70);
+    maulPose(e,0);
+    return;
+  }
+  t.timer-=dt;
+  const u=clamp(1-t.timer/t.span,0,1);
+  if(t.swash>0){
+    t.swash-=dt;
+    const swell=3.24+2.10*clamp(1-t.swash/.43,0,1);
+    t.wash.scale.set(swell,1,swell);
+    if(t.swash<=0){
+      t.wash.visible=false;
+      const distance=gap(b);
+      if(distance>3.32 && distance<5.38 && p.y>q.y-.26 && p.y<q.y+.92) {
+        perfect();hurt(1);
+      }
+      bossWake(b,"circle",0x9ca5a0,5.40,5.40,t.yaw+.42);
+      noiseSweep(1000,190,.37,.31);
+    }
+  }
+  if(t.state==="idle"){
+    e.a.rotation.y=Math.atan2(p.x-b.x,p.z-b.z);
+    if(t.timer<=0)maulGather(e);
+  } else if(t.state==="gather"){
+    b.y=q.y+(t.part?3.5:4.15)*u*u;
+    e.a.rotation.y=Math.atan2(p.x-b.x,p.z-b.z);
+    if(t.timer<=0)maulLock(e);
+  } else if(t.state==="drop"){
+    const drift=u*u*(3-2*u);
+    b.set(t.sx+(t.tx-t.sx)*drift,q.y+(t.part?3.5:4.15)*(1-u*u*u),t.sz+(t.tz-t.sz)*drift);
+    e.a.rotation.y=t.yaw+.29*(1-u)*sin(u*pi*2);
+    if(e.mark.material.transparent)e.mark.material.opacity=.62+.36*u;
+    if(t.timer<=0){
+      b.set(t.tx,q.y,t.tz);
+      e.a.rotation.y=t.yaw;
+      e.mark.visible=false;
+      if(gap(b)<t.radius && p.y>q.y-.32 && p.y<q.y+2.35) {
+        perfect();hurt(t.double && t.part===0?2:3);
+      }
+      bossWake(b,"circle",0xca9770,t.radius,t.radius,t.yaw);
+      blood(maulSplash.set(b.x,b.y+.33,b.z),7,0x88694f);
+      strikeSound("body",.56,.60);
+      strikeSound("iron",.39,.48,.02);
+      shock=max(shock,.13);
+      if(t.double && t.part===0) maulPhase(t,"rebound",.29);
+      else {
+        maulPhase(t,"open",e.hp<=e.total*.5?2.14:2.52);
+        t.swash=t.double && e.hp<=e.total*.5?.43:0;
+        if(t.swash){
+          t.wash.position.set(b.x,q.y+.108,b.z);
+          t.wash.rotation.y=t.yaw+.42;
+          t.wash.scale.set(3.24,1,3.24);
+          t.wash.visible=true;
+        }
+        strikeSound("gasp",.63,.40,.1);
+      }
+    }
+  } else if(t.state==="rebound"){
+    if(t.timer<=0)maulGather(e,true);
+  } else if(t.state==="open" && t.timer<=0) maulPhase(t,"shut",.43);
+  else if(t.state==="shut" && t.timer<=0) maulPhase(t,"idle",.41);
+  t.open=clamp(t.open+dt*(t.state==="open"?4.65:-3.3),0,1);
+  maulPose(e,t.open);
+}
+
 function tideRandom(t) {
   t.rng=(Math.imul(t.rng,1664525)+1013904223)>>>0;
   return t.rng/4294967296;
@@ -7976,7 +8275,7 @@ function load(n, lobby = false) {
           cyl(stat, gold, x, end.y + 2.25, z, 0.1, 4.5);
           box(
             stat,
-            [gold, red, 0x514ac7][n / 3 - 1],
+            [gold, red, 0x5b302a][n / 3 - 1],
             x,
             end.y + 3,
             z,
@@ -10291,11 +10590,12 @@ function impact(e, b, heavy, kill, m) {
   blood(
     b,
     kill ? 17 : 5,
-    e.tide ? (e.tide.role==="veil"?0x789794:0x916858) : e.slime ? 0x9acf37 : e.kind === "s" || e.melee ? 0xc5b99c : 0,
+    e.maul ? 0x8c2936 : e.tide ? (e.tide.role==="veil"?0x789794:0x916858) : e.slime ? 0x9acf37 : e.kind === "s" || e.melee ? 0xc5b99c : 0,
   );
   blood(b, hard ? 9 : 4, m.hammer ? 0x8be4ff : 0xffbc68);
   strikeSound("body", hard ? 0.88 : 1.13, hard ? 0.27 : 0.19);
   monsterCry(e, kill, heavy);
+  if(e.maul)strikeSound("gurgle",kill?.55:.99,kill?.65:.38);
   if (kill) {
     corpses.push({ a: e.a, dir: e.recoil, life: 0.43, base: b.y, heavy });
     dc = max(0, dc - 0.28);
@@ -10727,7 +11027,7 @@ const movements = [
     ".0.13..6.7",
   ),
   office(
-    "Meridian • The Drowned Measure",
+    "Brine Maul • The Drowned Measure",
     112,
     38,
     [0, 1, 0, -2, 3, 1, -5, 0],
@@ -10761,7 +11061,7 @@ const strains = [
   ["a.81.3.10...", "7.0.13.1.0.."],
 ];
 // Only the acoustic flute and Flemish harpsichord from the shared sample
-// bank. Both the approach and Meridian use this pair, in the same 6/8.
+// bank. Both the approach and the Brine Maul use this pair, in the same 6/8.
 const harborTune = [
   ["0...13..7...", "1..0...a.7..", "3..0..57.a..", "7...3...1...",
    "7.8a...7.3..", "5...31..0...", "1...3...7.6.", "3..1..0....."],
@@ -11471,6 +11771,7 @@ function ashStep(e, dt) {
   strikeSound("iron", e.sweep ? 0.55 : 0.69, 0.19);
 }
 function duelStep(e, dt) {
+  if(e.maul)return brineMaulStep(e,dt);
   if(e.tide)return tideStep(e,dt);
   let { q, a, boss } = e,
     b = a.position,
@@ -11529,9 +11830,9 @@ function duelStep(e, dt) {
     if (!e.mark) {
       e.count++;
       const lane = boss === 1 && e.count % 3 !== 0;
-      const r = boss === 3 ? 2.45 : 3.85;
-      const mark = e.mark = windMesh(world, lane ? "lane" : "circle", boss === 3 ? 0xc5ac91 : 0xc97b53);
-      mark.position.set(boss === 3 ? p.x : b.x, q.y + 0.09, boss === 3 ? p.z : b.z);
+      const r = 3.85;
+      const mark = e.mark = windMesh(world, lane ? "lane" : "circle", 0xc97b53);
+      mark.position.set(b.x,q.y+.09,b.z);
       mark.rotation.y = lane ? Math.atan2(p.x - b.x, p.z - b.z) : e.count * 0.37;
       mark.scale.set(lane ? 0.91 : r, 1, lane ? 6.1 : r);
       e.lane = lane;
@@ -11554,11 +11855,8 @@ function duelStep(e, dt) {
     if (e.lane) {
       b.x = clamp(b.x + sin(m.rotation.y) * 4.7, -6, 6);
       b.z = clamp(b.z + cos(m.rotation.y) * 4.7, q.z - 6, q.z + 6);
-    } else if (boss === 3) {
-      b.x = sin(e.count * 2) * 4;
-      b.z = q.z + cos(e.count * 2) * 3;
     }
-    bossWake(m.position, e.lane ? "lane" : "circle", boss === 3 ? 0xe2c6ad : 0xe2a276,
+    bossWake(m.position, e.lane ? "lane" : "circle", 0xe2a276,
       e.lane ? 0.91 : e.radius, e.lane ? 6.1 : e.radius, m.rotation.y);
     world.remove(m);
     m.material.dispose();
@@ -12332,7 +12630,8 @@ function display() {
 
     if (!$("boss").hidden) {
       $("memory").hidden = true;
-      const coreOpen = e.boss === 4 && e.state === "open";
+      $("boss").dataset.brine = e.maul ? "yes" : "no";
+      const coreOpen = (e.boss === 4 && e.state === "open") || (e.maul?.state==="open" && e.maul.open>.63);
       const coreCue = coreOpen ? "yes" : "no";
       if ($("boss").dataset.coreOpen !== coreCue) $("boss").dataset.coreOpen = coreCue;
       let txt =
@@ -12361,7 +12660,9 @@ function display() {
           : e.boss === 2
             ? "Ash the Unbound • " + (e.ash === "windup" ? e.sweep ? "Sweep · Back off" : "Thrust · Dodge sideways" :
               e.ash === "recover" ? "Flank now" : "Shielded · Strike his back")
-            : fights[e.boss - 1] +
+            : e.maul ? "The Brine Maul" + (coreOpen ? " • Fish exposed" :
+              e.maul.state==="rebound" ? " • Second strike" : "") :
+              fights[e.boss - 1] +
             " • " +
             (e.wave
               ? "Jump!"

@@ -670,7 +670,16 @@
         }
       }
       @media (max-height: 500px) {
-        #bearing {
+        #boss[data-brine="yes"] {
+        top: max(68px, 12%);
+        padding: 3px 9px;
+        min-width: 108px;
+        font-size: 10px;
+      }
+      @media (max-height: 500px) {
+        #boss[data-brine="yes"] { top: 13%; }
+      }
+      #bearing {
           top: 16%;
           left: 30%;
         }
@@ -902,6 +911,6 @@
     <script src="three.min.js"></script>
     <script src="actors.js?v=13"></script>
     <script src="props.js?v=8"></script>
-    <script src="game.js?v=46"></script>
+    <script src="game.js?v=47"></script>
   </body>
 </html>

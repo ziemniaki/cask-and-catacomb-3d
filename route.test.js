@@ -131,6 +131,39 @@ function duelAsh(ash) {
   check(!enemies.includes(ash) && mode === "play" && health > 0);
   held = true;
 }
+function duelMaul(e) {
+  const b=e.a.position,t=e.maul,q=e.q;
+  held=false;
+  for(let i=0;i<7200 && mode==="play" && enemies.includes(e);i++){
+    const dx=sin(t.yaw),dz=cos(t.yaw);
+    let x=0,z=0;
+    if(t.state==="drop"){
+      // Wait until the stone commits, then dash toward the side that will split.
+      const tx=clamp(t.tx+dx*4.05,q.x-q.w*.5+.7,q.x+q.w*.5-.7);
+      const tz=clamp(t.tz+dz*4.05,q.z-q.d*.5+.7,q.z+q.d*.5-.7);
+      x=tx-p.x;z=tz-p.z;
+      const d=hypot(x,z);
+      if(d>2.65 && t.timer<.52 && dc<=0 && gap(e.mark.position)<2.7){
+        joyX=x/d;joyZ=z/d;action("dash");
+      }
+    } else if(t.state==="open"){
+      const tx=b.x+dx*3.48,tz=b.z+dz*3.48;
+      const v=maulCoreWorld(e,maulAimPoint);
+      x=tx-p.x;z=tz-p.z;
+      if(hypot(x,z)<.69 && t.open>.63){
+        x=v.x-p.x;z=v.z-p.z;
+        if(t.swash>0 && t.swash<.19 && floor)action("jump");
+        if(attack<.03){attackQueue=.17;}
+      }
+    }
+    const d=max(1.05,hypot(x,z));
+    joyX=x/d;joyZ=z/d;
+    step(.01);
+  }
+  joyX=joyZ=0;held=true;
+  if(enemies.includes(e))console.log("maul survival",health,e.hp,p.toArray(),e.a.position.toArray(),t.state,t.open);
+  check(mode==="play" && !enemies.includes(e));
+}
 function steerHarborFighter(q,crew) {
   const airborne=e=>e?.tide?.state==="spring" && e.a.position.y>q.y+.9;
   const e=crew.reduce((a,b)=>!a || gap(b.a.position)+(airborne(b)?4:0)<gap(a.a.position)+(airborne(a)?4:0)?b:a,null);
@@ -227,6 +260,7 @@ for (let n = 0; n < 14; n++) {
     if (level === n && mode === "play" && enemy?.boss !== 2) go(target, n, true);
     if (level === n && enemy && enemies.includes(enemy)) {
       if (enemy.boss === 2) duelAsh(enemy);
+      else if (enemy.maul) duelMaul(enemy);
       else if (enemy.boss === 4) {
         for (let t = 0; t < 4500 && level === n && mode === "play" && enemies.includes(enemy); t++) {
           if (enemy.state === "open") {
@@ -1863,7 +1897,7 @@ for (const path of [
 console.log("Needle Maze: main climb, both forks, height, wraiths, moving decks and rotating support passed");
 
 // Both harbor paths can be crossed under ordinary jump controls. The campaign
-// above fights Meridian and finishes through the real exit with hazards on.
+// above fights the Brine Maul and finishes through the real exit with hazards on.
 for (const path of [[1,2,3,4,5,8,9,10,12,13,14,18,19,20,11],[1,2,3,6,7,8,9,10,12,15,16,17,18,19,20,11]]) {
   load(9);
   check(blocks.length===0 && platforms.length===65 && harborTeeth.length===13 &&
@@ -2005,14 +2039,14 @@ console.log("Saltwall: whole climb, branch, falling-stone warning, contact, dash
 
 load(9);
 const medusas=enemies.filter(e=>e.tide?.small && e.q.coastZone==="gate");
-const meridian=enemies.find(e=>e.boss===3);
+const courtMaul=enemies.find(e=>e.boss===3);
 check(medusas.length===2 && medusas[0].q===checkpoint && medusas[1].q.harbor==="Tally Hall" &&
   medusas.every(e=>e.a.scale.x===.63 && e.hp===7) && !enemies.some(e=>e.q===goal && e.tide));
 floor=goal;
 p.set(0,goal.y,goal.z+3.1);
-const oldCD=meridian.cd;
-duelStep(meridian,.50);
-check(meridian.cd<oldCD);
+const oldBeat=courtMaul.maul.timer;
+duelStep(courtMaul,.50);
+check(courtMaul.maul.timer<oldBeat);
 wharfBattle.wave=1;
 beginWharfWave(wharfBattle);
 const duo=enemies.filter(e=>e.tide && e.wharfCrew);
@@ -2046,3 +2080,63 @@ check(gill.tide.state==="rest" && !gill.mark);
 load(0);
 check(!enemies.some(e=>e.tide));
 console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrupted, and both unload");
+
+{
+  load(9);
+  const foe=enemies.find(e=>e.maul), t=foe.maul, b=foe.a.position, q=foe.q;
+  floor=q;
+  const hit=(x,z,body=false)=> {
+    const core=body ? b.clone().add(new T.Vector3(0,1.30,0)) : maulCoreWorld(foe,new T.Vector3());
+    p.set(x,q.y,z);
+    const shaft={hit:new Set(),aim:Math.atan2(core.x-x,core.z-z)};
+    contact(shaft,p.clone().add(new T.Vector3(0,1,0)),core);
+  };
+  const full=foe.hp;
+  hit(b.x,b.z+2.6,true);
+  check(foe.hp===full && !t.fish.visible);
+  maulGather(foe);
+  p.set(2.4,q.y,q.z+2.6);
+  vx=vz=0;
+  brineMaulStep(foe,.66);
+  check(t.state==="drop" && foe.mark.visible);
+  const [x0,z0]=[t.tx,t.tz];
+  p.set(-5.4,q.y,q.z+3.1);
+  health=12;immune=dash=0;
+  brineMaulStep(foe,.31);
+  check(t.tx===x0 && t.tz===z0 && b.y>q.y+3 && health===12);
+  brineMaulStep(foe,.46);
+  check(t.state==="open" && b.x===x0 && b.z===z0 && !foe.mark.visible && health===12);
+  brineMaulStep(foe,.20);
+  check(t.fish.visible && t.open>.63);
+  const dx=sin(t.yaw),dz=cos(t.yaw);
+  hit(b.x-dx*1.95,b.z-dz*1.95,true);
+  check(foe.hp===full);
+  hit(b.x+dx*3.25,b.z+dz*3.25);
+  check(foe.hp<full);
+  t.timer=.01;
+  brineMaulStep(foe,.02);
+  const damaged=foe.hp;
+  hit(b.x+dx*2.7,b.z+dz*2.7);
+  check(foe.hp===damaged);
+  foe.hp=foe.total*.48;
+  foe.count=0;
+  maulGather(foe);
+  vx=vz=0;
+  brineMaulStep(foe,.50);
+  p.set(t.tx,q.y,t.tz);immune=dash=0;
+  brineMaulStep(foe,.77);
+  check(health===10 && t.state==="rebound" && !t.fish.visible);
+  brineMaulStep(foe,.31);
+  p.set(-2.2,q.y,q.z+3);
+  brineMaulStep(foe,.40);
+  check(t.part===1 && t.state==="drop" && foe.mark.visible);
+  p.set(6.7,q.y,q.z-4.8);
+  brineMaulStep(foe,.59);
+  check(t.state==="open" && t.swash>0 && health===10);
+  p.set(b.x+4,q.y,b.z);immune=0;
+  brineMaulStep(foe,.44);
+  check(health===9);
+  load(0);
+  check(!world.children.includes(foe.mark) && !enemies.some(e=>e.maul));
+  console.log("Brine Maul: locked target, armor, directional fish hit, rebound and delayed surf passed");
+}
