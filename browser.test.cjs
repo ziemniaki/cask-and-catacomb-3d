@@ -243,6 +243,45 @@ async function check(webgl) {
       return launch && rms(0, 0.1) > 0.018 && rms(0.24, 0.48) > 0.004 &&
         rms(1.3, 1.45) < 0.00001;
     }), "bell launches play a weighty strike with a decaying metal tail");
+    if (webgl) assert.ok(await page.evaluate(async () => {
+      const previous = [audio, master, muted];
+      const ctx = new OfflineAudioContext(1, 96000, 48000);
+      audio = ctx;
+      master = ctx.createGain();
+      master.connect(ctx.destination);
+      muted = false;
+      const examples = [
+        {kind:"s"}, {kind:"reaper"}, {kind:"guard"}, {kind:"z"},
+        {kind:"z",porter:true}, {}, {kind:"p"}, {kind:"mini"}, {beast:"ash"},
+        {tick:true}, {beast:"bull"}, {boss:1}, {boss:2}, {boss:3}, {boss:4},
+      ];
+      const signatures = new Set();
+      for (const sample of examples)
+        for (const death of [false, true]) {
+          const key = monsterVoice(sample);
+          const clip = monsterSample(key, death);
+          const data = clip.getChannelData(0);
+          if (clip !== monsterSample(key, death) || clip.sampleRate !== 12000 ||
+            !data.every(Number.isFinite) || !data.some(x => Math.abs(x) > 0.6)) return false;
+          signatures.add(data.length + ":" + data.reduce((a,x,i) => a + x * (i % 31), 0).toFixed(4));
+        }
+      monsterBank.delete("zombie:hit");
+      monsterBank.delete("zombie:die");
+      load(0);
+      const foe = spawnFoe(checkpoint, "z", false, 0, -2);
+      function swing() {
+        contact({ hit: new Set(), aim: Math.PI }, new T.Vector3(0, 1, 0), new T.Vector3(0, 1, -2));
+      }
+      swing();
+      const stagger = monsterBank.has("zombie:hit") && !monsterBank.has("zombie:die");
+      foe.hp = 1;
+      swing();
+      const killed = monsterBank.has("zombie:die") && !enemies.includes(foe);
+      [audio, master, muted] = previous;
+      const mix = (await ctx.startRendering()).getChannelData(0);
+      return stagger && killed && signatures.size === examples.length * 2 &&
+        mix.some(x => Math.abs(x) > 0.12);
+    }), "all enemy voices are distinct and cached, with separate playable hit and death clips");
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {

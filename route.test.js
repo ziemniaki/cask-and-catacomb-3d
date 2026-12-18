@@ -877,18 +877,39 @@ for (const [kind, cost] of [
   check(health === 12);
 }
 const sentryTest = fixture("guard");
-function straightHit(e, heavy) {
-  const point = e.a.position.clone();
-  point.y++;
-  contact({ hit: new Set(), heavy, aim: pi }, new T.Vector3(0, 1, 0), point);
+function straightHit(e, extra = {}) {
+  const b = e.a.position, aim = Math.atan2(b.x - p.x, b.z - p.z);
+  contact({ hit: new Set(), aim, ...extra },
+    new T.Vector3(p.x, p.y + 1, p.z), new T.Vector3(b.x, b.y + 1, b.z));
 }
-straightHit(sentryTest, false);
-check(sentryTest.hp === 12);
-straightHit(sentryTest, true);
-check(sentryTest.hp === 9 && sentryTest.recovery > 0);
-advance(28);
-check(sentryTest.a.position.z < -2.72);
-console.log("Melee skeleton attacks, evasion, shield and knockback passed");
+const hp = sentryTest.hp;
+for (const extra of [{}, { heavy: true }, { burst: true, hammer: true },
+  { special: true, radial: true }, { reflected: sentryTest }, { counter: true }]) {
+  sentryTest.wind = 0.3;
+  sentryTest.lunge = 0.1;
+  sentryTest.recovery = 0.2;
+  straightHit(sentryTest, extra);
+  check(sentryTest.hp === hp && !sentryTest.recoil && sentryTest.freeze === 0 &&
+    sentryTest.wind === 0.3 && sentryTest.lunge === 0.1 && sentryTest.recovery === 0.2);
+}
+display();
+check(sentryTest.shieldCue.visible && sentryTest.shield.position.z > 0.5);
+p.set(1.25, 0, sentryTest.a.position.z);
+straightHit(sentryTest, { hammer: true });
+check(sentryTest.hp === hp);
+p.set(0, 0, sentryTest.a.position.z - 1.4);
+straightHit(sentryTest);
+check(sentryTest.hp === hp - 3 && sentryTest.recovery > 0 && sentryTest.recoil.speed >= 6);
+const turningSentry = fixture("guard");
+p.set(0, 0, -4.5);
+foeStep(turningSentry, 0.1);
+check(abs(turningSentry.a.rotation.y) > 0.12 && abs(turningSentry.a.rotation.y) < 0.15);
+check(turningSentry.a.position.z === -2);
+turningSentry.a.rotation.y = 0;
+p.set(0, 0, 3.2);
+foeStep(turningSentry, 0.1);
+check(turningSentry.a.position.z > -1.56 && turningSentry.a.position.z < -1.52);
+console.log("Melee skeleton attacks, fast march, slow turn and rear-only shield passed");
 load(1);
 const poleItem = loot.find((l) => l.kind === "glaive");
 p.copy(poleItem.a.position);
@@ -1222,14 +1243,16 @@ console.log(
   load(4);
   const queen = enemies.find((e) => e.boss === 4);
   const crates = casks.filter((a) => a.userData.cordialFloor === goal);
-  check(crates.length === 6 && loot.filter((l) => l.reserveAtFull).length === 1);
+  check(crates.length === 12 &&
+    casks.filter((a) => a.userData.cordialFloor && a.userData.cordialFloor !== goal).length === 4 &&
+    loot.filter((l) => l.reserveAtFull).length === 1);
   floor = goal;
   for (const crate of crates) {
     p.copy(crate.position);
     slam(goal);
     check(!casks.includes(crate));
   }
-  check(loot.filter((l) => l.reserveAtFull).length === 7);
+  check(loot.filter((l) => l.reserveAtFull).length === 13);
   const tonic = loot.find((l) => l.reserveAtFull);
   health = 12;
   hitStop = joyX = joyZ = vx = vz = vy = 0;

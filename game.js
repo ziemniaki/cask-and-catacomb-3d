@@ -1745,11 +1745,18 @@ function sentry(e) {
     cyl(a, oak, 0, 0, 0.66, 0.073, 3).rotation.x = pi / 2;
     mesh(a, gem, steel, 0, 0, 2.39, 0.24, 0.093, 0.88);
     cyl(a, brass, 0, 0, 2.03, 0.14, 0.133).rotation.x = pi / 2;
-    const buckler = (e.shield = group(e.model.root));
-    box(buckler, brass, 0, 0, 0.1, 0.91, 1.24, 0.155);
-    box(buckler, escutcheon, 0, 0, 0.19, 0.83, 1.16, 0.045);
-    mesh(buckler, gem, brass, 0, -0.62, 0.11, 0.86, 0.54, 0.11);
+    // Kept braced across the chest even while the spear lunges.
+    const buckler = (e.shield = group(e.a, 0, 1.16, 0.63));
+    box(buckler, brass, 0, 0.04, 0.024, 1.36, 1.47, 0.155);
+    box(buckler, escutcheon, 0, 0.04, 0.114, 1.23, 1.33, 0.056);
+    mesh(buckler, gem, brass, 0, -0.69, 0.035, 1.34, 0.54, 0.13);
+    cyl(buckler, steel, 0, 0.025, 0.159, 0.31, 0.14).rotation.x = pi / 2;
+    for (const x of [-0.5, 0.5])
+      for (const y of [-0.52, 0.58])
+        ball(buckler, brass, x, y, 0.16, 0.095, 0.095, 0.075);
     batch(buckler);
+    e.shieldCue = mesh(buckler, gem, 0xffdca5, 0, 0.025, 0.256, 0.42, 0.36, 0.04, false);
+    e.shieldCue.visible = false;
   } else {
     cyl(a, hide, 0, 0, 0, 0.098, 0.53).rotation.x = pi / 2;
     box(a, brass, 0, 0, 0.21, 0.55, 0.073, 0.092);
@@ -1799,24 +1806,30 @@ function bladeAI(e, dt, b, d, seen) {
   if (e.recovery > 0 || !seen) return;
   let x = (p.x - b.x) / (d || 1),
     z = (p.z - b.z) / (d || 1);
-  e.a.rotation.y = Math.atan2(x, z);
-  const pace = guard ? 1.54 : 3.58,
-    side = guard ? 0 : 1.55 * sin(e.phase * 1.1);
-  if (d > (guard ? 2.54 : 1.43))
-    walkFoe(
-      e,
-      b.x + (x * pace + z * side) * dt,
-      b.z + (z * pace - x * side) * dt,
-    );
+  const target = Math.atan2(x, z);
+  let bearing = 0;
+  if (guard) {
+    const diff = target - e.a.rotation.y;
+    const turn = Math.atan2(sin(diff), cos(diff));
+    e.a.rotation.y += clamp(turn, -1.38 * dt, 1.38 * dt);
+    bearing = abs(turn);
+  } else e.a.rotation.y = target;
+  const pace = guard ? 4.65 : 3.58,
+    side = guard ? 0 : 1.55 * sin(e.phase * 1.1),
+    fx = guard ? sin(e.a.rotation.y) : x,
+    fz = guard ? cos(e.a.rotation.y) : z;
+  // Turn in place for a hard reversal; charge once the shield is lined up.
+  if (d > (guard ? 2.54 : 1.43) && (!guard || bearing < 0.48))
+    walkFoe(e, b.x + (fx * pace + z * side) * dt, b.z + (fz * pace - x * side) * dt);
   if (
     climbAfter(e) ||
     abs(b.y - p.y) > 1.16 ||
     e.cd > 0 ||
-    d > (guard ? 3.56 : 2.86)
-  )
-    return;
-  e.ax = x;
-  e.az = z;
+    d > (guard ? 3.56 : 2.86) ||
+    (guard && bearing > 0.24)
+  ) return;
+  e.ax = fx;
+  e.az = fz;
   e.wind = e.stance;
   const m = (e.warn = group(world, b.x, b.y + 0.065, b.z));
   m.rotation.y = e.a.rotation.y;
@@ -1845,7 +1858,7 @@ function bladePose(e, m) {
             : 1 - 0.3 * recover,
       );
     else
-      m.sample(gap(e.a.position) < 12 ? "walk" : "idle", (e.phase * 0.28) % 1);
+      m.sample(gap(e.a.position) < 12 ? "walk" : "idle", (e.phase * (guard ? 0.37 : 0.28)) % 1);
   }
   m.socket(e.arm, 0);
   const arc = e.wind > 0 ? -wind : e.lunge > 0 ? 2 * cut - 1 : recover;
@@ -1856,9 +1869,10 @@ function bladePose(e, m) {
     "YXZ",
   );
   if (guard) {
-    m.socket(e.shield, 3);
-    e.shield.rotation.y = 0.33 + wind * 0.82 + recover;
-    e.shield.rotation.z = 0.14 + 0.74 * recover;
+    const braced = e.shieldUntil > time;
+    e.shieldCue.visible = braced;
+    e.shield.rotation.x = braced ? -0.11 : -0.045 + 0.06 * cut;
+    e.shield.position.z = braced ? 0.57 : 0.63;
   }
 }
 
@@ -2134,6 +2148,25 @@ function traceStrike() {
     shock = max(shock, 0.092);
   }
 }
+const shieldImpact = new T.Vector3();
+function shieldCovers(e, b, d) {
+  // A rear arc of about 120° only. Heavy, plunge, dash and reflected hits
+  // follow the same rule, including during the guard's windup or recovery.
+  return (p.x - b.x) * sin(e.a.rotation.y) + (p.z - b.z) * cos(e.a.rotation.y) >= -0.5 * d;
+}
+function parryShield(e, b, heavy) {
+  const x = sin(e.a.rotation.y), z = cos(e.a.rotation.y);
+  shieldImpact.set(b.x + x * 0.83, b.y + 0.33, b.z + z * 0.83);
+  blood(shieldImpact, 5, 0xffcf82);
+  e.shieldUntil = time + 0.15;
+  shock = max(shock, heavy ? 0.08 : 0.046);
+  hitStop = max(hitStop, 0.032);
+  strikeSound("iron", heavy ? 1.19 : 1.43, 0.45);
+  if (!(time < e.shieldHint)) {
+    e.shieldHint = time + 1.8;
+    say("Shield • Strike from behind");
+  }
+}
 function contact(m, base, point) {
   const { heavy, hammer, burst, finisher, neck } = m;
   for (let i = 0; i < blocks.length; i++) {
@@ -2260,6 +2293,10 @@ function contact(m, base, point) {
     )
       continue;
     m.hit.add(e);
+    if (e.kind === "guard" && shieldCovers(e, b, d)) {
+      parryShield(e, b, heavy);
+      continue;
+    }
     if (e.boss === 4) {
       if (e.state !== "open") {
         e.flash = 0.03;
@@ -2315,19 +2352,6 @@ function contact(m, base, point) {
       dc = 0;
       ring(p, 0xf0cd88, 1.29);
     }
-    const blocked =
-      e.kind === "guard" &&
-      !heavy &&
-      !burst &&
-      !m.reflected &&
-      e.recovery <= 0 &&
-      e.lunge <= 0 &&
-      (p.x - b.x) * sin(e.a.rotation.y) + (p.z - b.z) * cos(e.a.rotation.y) >
-        0.36 * d;
-    if (blocked) {
-      dmg = 1;
-      say("Shield • Heavy or flank");
-    }
     if (e.beast && hammer) e.freeze = 0.7;
     if (e.beast === "bull" && e.state === "stunned") dmg *= 2;
     if (e.porter && e.exposed > 0) dmg *= 2;
@@ -2342,6 +2366,7 @@ function contact(m, base, point) {
       dashWindow = 0;
       if (e.phase === 1 && e.hp <= 0) {
         e.hp = 1;
+        monsterCry(e, false, heavy);
         startBroodTransform(e, b);
         continue;
       }
@@ -2364,28 +2389,27 @@ function contact(m, base, point) {
         strikeSound("iron", 0.74, 0.48);
       }
     }
-    e.flash = blocked ? 0.025 : heavy ? 0.23 : 0.155;
+    e.flash = heavy ? 0.23 : 0.155;
     let x = (b.x - p.x) / (d || 1),
       z = (b.z - p.z) / (d || 1);
     e.recoil = {
       x,
       z,
-      speed: blocked ? 1 : heavy ? 22 : burst ? 17 : m.glaive ? 10 : 6.4,
+      speed: heavy ? 22 : burst ? 17 : m.glaive ? 10 : 6.4,
     };
     if (e.kind) {
-      if (heavy || burst || (e.melee && !blocked)) e.lunge = 0;
-      if (e.melee && !blocked) {
+      if (heavy || burst || e.melee) e.lunge = 0;
+      if (e.melee) {
         e.recovery = heavy ? 0.64 : 0.23;
         e.cd = max(e.cd, e.recovery + 0.1);
       }
       if (e.porter) e.recoil.speed = 0;
-      if (blocked && e.wind > 0) e.recoil.speed = 0;
       if (hammer) e.freeze = 1.55;
       if (e.warn && !heavy && !burst && e.hp > 0 && e.kind === "z")
         e.recoil.speed = 0;
       if (
         e.warn &&
-        (heavy || burst || e.hp <= 0 || e.kind === "s" || (e.melee && !blocked))
+        (heavy || burst || e.hp <= 0 || e.kind === "s" || e.melee)
       ) {
         world.remove(e.warn);
         e.warn = null;
@@ -2394,7 +2418,7 @@ function contact(m, base, point) {
       }
     }
     const kill = e.hp <= 0;
-    impact(e, b, heavy, kill, m, blocked);
+    impact(e, b, heavy, kill, m);
     if (!kill) continue;
     enemies.splice(i--, 1);
     end--;
@@ -3962,6 +3986,9 @@ function abbess(q) {
     crate(q, s * 9.1, 2.4, true);
     crate(q, s * 9.1, -5.9, true);
     crate(q, s * 5.2, 9.2, true);
+    crate(q, s * 8.25, 6.5, true);
+    crate(q, s * 7.30, -9.1, true);
+    crate(q, s * 10.1, -2.7, true);
     // Flanking toxic sluice-towers, prison cages, leaking sludge falls, and hanging gibbets.
     for (const dz of [-5.2, 4.4]) {
       const tower = group(stat, s * 12.6, 0, q.z + dz);
@@ -6073,6 +6100,12 @@ function load(n) {
       else gibbet(-5.4, 0.18, -3.65, 0.41);
     }
   }
+  if (n === 4) {
+    for (const [row, col] of [[0, 1], [0, 3], [3, 0], [3, 4]]) {
+      const q = platforms.find(q => q.x === (col - 2) * tile && q.z === -4 - (row + 0.5) * tile);
+      if (q) crate(q, Math.sign(q.x) * 1.24, -1.1, true);
+    }
+  }
   crossingBeasts(n);
   decorateRoom();
   dressRelics(n);
@@ -8014,7 +8047,101 @@ function ring(pos, c, radius) {
   a.rotation.x = pi / 2;
   waves.push({ a, radius, life: 0.21 });
 }
-function impact(e, b, heavy, kill, m, blocked) {
+// A small bank of mono, low-rate voices. Render each clip only on its
+// first use; thereafter a hit is one cached source and a gain envelope.
+const monsterProfiles = {
+  // pitch, two mouth resonances, air, jaw speed, hit seconds, death seconds
+  bones:   [365, 1010, 2720, 0.83, 33, 0.20, 0.55],
+  reaper:  [338, 1320, 3060, 0.62, 18, 0.23, 0.65],
+  guard:   [237,  780, 1880, 0.65, 26, 0.25, 0.72],
+  zombie:  [123,  560, 1120, 0.36, 11, 0.29, 0.83],
+  porter:  [ 76,  355,  720, 0.38,  8, 0.32, 1.04],
+  bat:     [820, 2350, 3620, 0.38, 29, 0.17, 0.61],
+  slime:   [157,  470, 1330, 0.53, 14, 0.26, 0.76],
+  drop:    [320,  880, 2000, 0.56, 23, 0.16, 0.44],
+  wraith:  [284,  720, 2410, 0.73,  7, 0.32, 1.02],
+  tick:    [678, 1680, 3030, 0.71, 48, 0.18, 0.59],
+  bull:    [ 94,  420, 1160, 0.28, 12, 0.35, 1.16],
+  vesper:  [228,  870, 1640, 0.34, 12, 0.29, 0.93],
+  ash:     [106,  440, 1520, 0.51, 17, 0.31, 1.02],
+  meridian:[172,  680, 2330, 0.46,  9, 0.33, 1.12],
+  brood:   [ 58,  305,  895, 0.55, 15, 0.36, 1.23],
+};
+const monsterBank = new Map(), monsterChannels = new Set();
+function monsterVoice(e) {
+  if (e.boss) return ["", "vesper", "ash", "meridian", "brood"][e.boss];
+  if (e.porter) return "porter";
+  if (e.tick) return "tick";
+  if (e.beast) return e.beast === "bull" ? "bull" : "wraith";
+  return ({ guard:"guard", reaper:"reaper", s:"bones", z:"zombie", p:"slime", mini:"drop" })[e.kind] || "bat";
+}
+function monsterSample(id, death) {
+  const key = id + (death ? ":die" : ":hit");
+  if (monsterBank.has(key)) return monsterBank.get(key);
+  const [base, mouth, rasp, air, jaw, hitLen, dieLen] = monsterProfiles[id];
+  const rate = 12000, length = death ? dieLen : hitLen;
+  const buffer = audio.createBuffer(1, Math.round(length * rate), rate);
+  const out = buffer.getChannelData(0);
+  const bands = [mouth, rasp, mouth * (death ? 1.41 : 0.72)].map((f, j) => {
+    const r = j === 0 ? 0.93 : 0.87;
+    return [2 * r * cos(2 * pi * f / rate), r * r, 0, 0];
+  });
+  const skeleton = id === "bones" || id === "reaper" || id === "guard";
+  const wet = id === "slime" || id === "drop" || id === "brood";
+  const high = id === "bat" || id === "tick" || id === "wraith";
+  const squeal = id === "bull" || id === "brood";
+  let seed = 9241 + mouth + (death ? 53 : 0), phase = 0, grit = 0, breath = 0, peak = 0.001;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / rate, u = t / length;
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const noise = seed / 2147483648 - 1;
+    grit = 0.61 * grit + 0.39 * noise;
+    breath = 0.95 * breath + 0.05 * noise;
+    const jawWave = sin(t * jaw * 2 * pi);
+    const bend = death ? 0.42 + 0.62 * (1 - u) + (high || squeal ? 0.85 : 0.27) * sin(pi * u) :
+      0.73 + 0.33 * (1 - u) + (squeal || id === "bat" ? 0.39 : 0.14) * sin(pi * u);
+    phase += base * max(0.27, bend + (wet ? 0.27 : 0.07) * jawWave + 0.095 * grit) / rate;
+    phase -= Math.floor(phase);
+    const pulse = phase < 0.25 ? -0.74 + phase * 7.8 : 0.41 - phase * 0.55;
+    const tear = sin(6 * pi * phase) * sin(2 * pi * phase + t * 57);
+    const broken = skeleton ? max(0, jawWave) ** 2 : wet ? 0.52 + 0.48 * jawWave : 0.82 + 0.18 * jawWave;
+    const src = (pulse * (1 - air) + grit * air + tear * (high || squeal ? 0.33 : 0.14)) * broken;
+    let v = pulse * (high || skeleton ? 0.055 : 0.25) + breath * (wet ? 0.24 : 0.08);
+    for (let j = 0; j < bands.length; j++) {
+      const band = bands[j];
+      const y = src * (j === 1 ? 0.63 : 1) + band[0] * band[2] - band[1] * band[3];
+      band[3] = band[2];
+      band[2] = y;
+      v += y * (j === 0 ? 0.28 : 0.16);
+    }
+    const burst = death ? (0.50 + 0.50 * sin(pi * u) + 0.10 * jawWave) * (1 - u) ** 1.08 :
+      (1 - u) ** 1.86;
+    out[i] = Math.tanh(v * 1.25) * min(1, t * 195) * burst;
+    peak = max(peak, abs(out[i]));
+  }
+  for (let i = 0; i < out.length; i++) out[i] = Math.round(out[i] / peak * 238) / 256;
+  monsterBank.set(key, buffer);
+  return buffer;
+}
+function monsterCry(e, death, heavy) {
+  if (!audio || muted) return;
+  if (monsterChannels.size >= 5) {
+    if (!death) return;
+    const oldest = monsterChannels.values().next().value;
+    monsterChannels.delete(oldest);
+    oldest.stop();
+  }
+  const id = monsterVoice(e), src = audio.createBufferSource(), gain = audio.createGain();
+  src.buffer = monsterSample(id, death);
+  // Audio variation doesn't touch deterministic combat RNG.
+  src.playbackRate.value = (heavy && !death ? 0.935 : 1) + (Math.random() - 0.5) * (death ? 0.09 : 0.20);
+  gain.gain.value = death ? (e.boss ? 0.53 : 0.39) : (e.boss ? 0.35 : 0.27);
+  src.connect(gain).connect(master);
+  src.onended = () => { monsterChannels.delete(src); src.disconnect(); gain.disconnect(); };
+  monsterChannels.add(src);
+  src.start();
+}
+function impact(e, b, heavy, kill, m) {
   const hard = heavy || kill;
   shock = max(shock, kill ? 0.18 : heavy ? 0.129 : 0.058);
   hitStop = max(hitStop, kill ? 0.066 : heavy ? 0.054 : 0.032);
@@ -8029,33 +8156,9 @@ function impact(e, b, heavy, kill, m, blocked) {
     e.slime ? 0x9acf37 : e.kind === "s" || e.melee ? 0xc5b99c : 0,
   );
   blood(b, hard ? 9 : 4, m.hammer ? 0x8be4ff : 0xffbc68);
-  const rate = (hard ? 0.81 : 1.04) + 0.075 * sin(time * 31);
-  strikeSound("body", rate, blocked ? 0.14 : hard ? 0.65 : 0.47);
-  if (e.kind === "s" || e.melee)
-    strikeSound("bone", rate, kill ? 0.54 : 0.34, 0.013);
-  if (!e.slime)
-    strikeSound(
-      "iron",
-      rate * (blocked ? 1.31 : 0.93),
-      blocked ? 0.55 : e.boss ? 0.42 : 0.24,
-      0.003,
-    );
-  if (e.slime || e.kind === "z") noiseSweep(1660, 145, 0.23, 0.33);
+  strikeSound("body", hard ? 0.88 : 1.13, hard ? 0.27 : 0.19);
+  monsterCry(e, kill, heavy);
   if (kill) {
-    if (e.melee || e.kind === "s") {
-      strikeSound("bone", 0.74, 0.46, 0.106);
-      strikeSound("bone", 0.51, 0.34, 0.263);
-    } else
-      strikeSound(
-        e.slime ? "gurgle" : "groan",
-        e.porter || e.boss || e.beast === "bull"
-          ? 0.57
-          : e.wings?.length
-            ? 1.76
-            : 0.95 + 0.12 * sin(time * 15),
-        0.53,
-        0.042,
-      );
     corpses.push({ a: e.a, dir: e.recoil, life: 0.43, base: b.y, heavy });
     dc = max(0, dc - 0.28);
   }
