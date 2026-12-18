@@ -82,9 +82,9 @@ const torch = new T.PointLight(0xff713b, 16, 8),
 scene.add(torch, glow);
 // Shared atlases. Use coarse masonry and reserve extra pixels for character detail.
 // The software renderer reads the same pixels for perspective-correct UVs.
-const vaultPaving = 0x797473, vaultFlood = 0x5d5a5d;
+const vaultPaving = 0x6a6275, vaultFlood = 0x5d5a5d;
 const surfaces = [
-  [0x686668, vaultPaving, 0x646369, vaultFlood],
+  [0x686668, 0x797473, vaultPaving, 0x646369, vaultFlood],
   [
     0x242327, 0x28252a, 0x242228, 0x1b1716, 0x262429, 0x1d1d25, 0x514c4c,
     0x373439, 0x494442, 0x5c544e, 0x202028,
@@ -217,10 +217,10 @@ function skin(mat, c, id) {
   mat.color.setHex(
     id === 0
       ? c === vaultFlood
-        ? 0x66636a
+        ? 0x59535c
         : c === vaultPaving
-          ? 0xffffff
-          : 0xe9e5e9
+          ? 0xb9acc8
+          : c === 0x797473 ? 0xffffff : 0xe9e5e9
       : id === 1
         ? c === 0x1d1d25
           ? 0x878893
@@ -2502,7 +2502,7 @@ const gifts = [
 const pivot = group(scene);
 pivot.add(hero.a);
 const p = pivot.position;
-function platform(x, y, z, w, d, type = "stone") {
+function platform(x, y, z, w, d, type = "stone", finish = null) {
   let a = group(type === "move" || type === "bridge" ? world : stat, x, y, z),
     q = { x, y, z, w, d, type, a, base: x };
   platforms.push(q);
@@ -2561,14 +2561,14 @@ function platform(x, y, z, w, d, type = "stone") {
         const mark =
           surface !== 0 ||
           (Math.round(x / 4.4) + Math.round(z / 4.4) + i + j) % 3 === 0;
-        let c =
-          level === 2
+        let c = finish ??
+          (level === 2
             ? type === "crypt" && (Math.abs(x) > 6 || q.annex || z < -65)
               ? plank
               : vaultPaving
             : mark
               ? paving[surface]
-              : 0x797473;
+              : 0x797473);
         const slab = box(
           a,
           c,
@@ -4720,11 +4720,14 @@ function scenery() {
   rim.color.setHex(hue);
 
   let length = extent.maxZ - extent.minZ + 8;
+  const quayStart = level === 2 ? platforms.find((q) => q.annex) : null;
   for (let s of [-1, 1])
     for (let j = 0; j < length / 8; j++) {
       if (
         annexes[level] &&
-        -5 - j * 8 < goal.z + goal.d / 2 + annexes[level].length * tile + 3
+        -5 - j * 8 < (quayStart
+          ? quayStart.z + quayStart.d / 2
+          : goal.z + goal.d / 2 + annexes[level].length * tile) + 3
       )
         continue;
       const a = group(stat, rimX(s) + s * 0.9, 0, -5 - j * 8);
@@ -5107,6 +5110,60 @@ function gauntlet(n, edge) {
   return edge;
 }
 
+// A final momentum run after the old Quay. Cuts are at the ends of long
+// run-ups, not in the middle of combat. Returning the far edge places the
+// existing locked exit on the new landing without a level-specific trigger.
+const spillway = [
+  // length, gap after, deck height, center offset, width
+  [12.4, 3.05, 0, 0, 6.7],
+  [13.2, 3.7, 0.56, 1.05, 6.8],
+  [12.6, 3.35, 0, -0.85, 6.9],
+  [13.6, 4.1, 0.64, 0.55, 7.1],
+  [13.2, 0, 0, 0, 8.6],
+];
+function lanternSpillway(edge) {
+  for (const [i, [d, cut, y, x, w]] of spillway.entries()) {
+    const z = edge - d / 2;
+    const q = platform(x, y, z, w, d, "crypt", i % 2 ? boards : vaultPaving);
+    q.vaultRun = i + 1;
+    q.crossing = true;
+    q.runway = "Lantern Spillway";
+    q.save = i === 0 || i === 2;
+    for (const side of [-1, 1]) {
+      // Copper trims sit just above the deck, inside the edge. Broken
+      // segments leave the jumping line perfectly clear.
+      box(stat, brass, x + side * (w / 2 - 0.17), y + 0.018, z,
+        0.09, 0.023, d - 0.3);
+      for (const k of [-1, 1]) {
+        const lx = x + side * (w / 2 + 0.17), lz = z + k * (d / 2 - 0.65);
+        cyl(stat, ink, lx, y + 0.29, lz, .18, .61);
+        mesh(stat, gem, 0xffc689, lx, y + .69, lz, .14, .4, .14, false);
+        if (side === (i % 2 ? -1 : 1))
+          lightPool(lx, y + 1.05, lz, 0xf0af6c, 9.5, 6.4);
+      }
+    }
+    if (i === 0)
+      place(x, y, z + 4.0, 2.45, "Lantern Spillway • Run to the brass lip. Jump late.");
+    if (cut) {
+      // Three coins draw a shallow arc out from the lit takeoff.
+      for (let j = 0; j < 3; j++) {
+        pickup(q, "coin", (spillway[i + 1][3] - x) * j / 3,
+          -d / 2 + 0.55 - j * (cut + 0.35) / 2);
+        loot.at(-1).lift = [0.25, 0.95, 0.66][j];
+      }
+      // Gate machinery hangs outside the runner's line, with no hitboxes.
+      const rack = group(stat, x + (i % 2 ? -1 : 1) * (w / 2 + 1.6), y - 1.96,
+        edge - d + 2.1);
+      cyl(rack, 0x494442, 0, 2.68, 0, 0.42, 7.5);
+      mesh(rack, hoop, brass, 0, 3.9, 0, 1.65, 1.65, 0.9);
+      box(rack, oak, 0, 3.9, .06, .13, 1.46, .16).rotation.z = .6;
+      box(rack, oak, 0, 3.9, .08, .13, 1.46, .16).rotation.z = -.97;
+    }
+    edge -= d + cut;
+  }
+  return edge;
+}
+
 function buildDepth(n, duel) {
   let rows = plans[n];
   for (let i = 0; i < rows.length; i++)
@@ -5219,10 +5276,11 @@ function buildDepth(n, duel) {
       if (ch === "." && rand() < 0.09) pickup(q, "coin");
       if (ch === "m") pickup(q, "coin");
     }
-  const edge = gauntlet(
+  let edge = gauntlet(
     n,
     furnace(n, annex(n, brokenCrossing(n, -4 - rows.length * tile))),
   );
+  if (n === 2) edge = lanternSpillway(edge);
   const d =
     n === 4
       ? 24
@@ -6156,7 +6214,8 @@ function track(dt) {
   v.x = clamp(smooth(v.x, p.x, 20), p.x - 0.56, p.x + 0.56);
   v.z = clamp(smooth(v.z, p.z, 20), p.z - 0.68, p.z + 0.68);
   v.lead = smooth(v.lead, side * (portrait ? 1.18 : 1.75), 5.4);
-  v.ahead = smooth(v.ahead, north * (north < 0 ? 3.9 : 1.42), 6.4);
+  const runway = floor?.vaultRun;
+  v.ahead = smooth(v.ahead, north * (north < 0 ? 3.9 : runway ? 2.85 : 1.42), 6.4);
   if (floor) v.ground = floor.y;
   const plane = clamp(v.ground, p.y - 1.42, p.y + 1.15);
   camY = clamp(smooth(camY, max(-2, plane), 6.2), p.y - 2.22, p.y + 2.06);
@@ -6589,7 +6648,7 @@ function candles(x, y, z, size = 0.62) {
 const dusk = [
   [0xffc28a, 0xff682f, 0x331c19, 0xec9375],
   [0xe3c1a0, 0xff812a, 0x291e24, 0xab9cb6],
-  [0xbeb9b1, 0xae9b89, 0x242128, 0xa39b98],
+  [0xb7afc3, 0xc3a88a, 0x282132, 0xa29aaf],
   [0xd4b0ce, 0xffb03f, 0x38212b, 0xad8faa],
   [0xb2bf80, 0xe3f973, 0x262b17, 0x9ca570],
   [0xffac69, 0xff4b1f, 0x411e12, 0xda8058],
@@ -6878,6 +6937,50 @@ function footPier(x, z, top) {
 }
 // Two small vertical detours off the existing cats-and-gate axis. Both are
 // optional; their decks join the same navigation and collision as the hall.
+function tavernWatch() {
+  const decks = [
+    platform(-11.72, 3.42, -7.08, 3.38, 2.62, "wood"),
+    platform(-11.97, 4.16, -4.46, 3.5, 2.62, "wood"),
+    platform(-12.15, 4.95, -0.80, 3.9, 4.7, "wood"),
+  ];
+  decks.forEach((q, i) => {
+    q.hubRoom = i === 2 ? "The Night Watch" : "Watch stair " + (i + 1);
+    // Outer wall only. A low open rail looks down on the cats without
+    // putting a tall slab between the third-person camera and the room.
+    const maxX = q.x + q.w / 2, minX = q.x - q.w / 2;
+    box(stat, 0x343032, minX + .1, q.y + 1.24, q.z, .34, 2.48, q.d - .02);
+    box(stat, oak, maxX - .11, q.y + .66, q.z, .15, .12, q.d - .035);
+    keepClear(minX + .1, q.z, .34, q.d - .02, q.y + 2.49);
+    keepClear(maxX - .11, q.z, .15, q.d - .035, q.y + .74);
+    for (const dz of [-q.d / 2 + .24, q.d / 2 - .24])
+      cyl(stat, brass, maxX - .11, q.y + .32, q.z + dz, .10, .65);
+    if (i === 2) {
+      pane(minX + .35, q.y + .13, q.z, 3.72, 2.85, pi / 2);
+      prop("chair", q.x - .56, q.y, q.z + 1.42, .69, -pi / 2);
+      prop("sword_shield_broken", q.x - 1.28, q.y + .29, q.z - .64, .79, pi / 2);
+      candles(q.x - .78, q.y, q.z - 1.64, .64);
+      lightPool(q.x - .49, q.y + 1.25, q.z - 1.07, 0xc6acd3, 9.2, 6.3);
+      place(q.x, q.y, q.z, 1.48,
+        "The Night Watch · From here the Faceless count the ones who come back, not the ones who go.");
+    }
+  });
+}
+function tavernThreshold() {
+  // Put the tallest object at the end of the sightline. Side piers and
+  // candle ledges frame it, but never cut across the rug or the cats.
+  const tall = arch(stat, 0, -.2, -13.1, 3.27, 4.72);
+  for (const side of [-1, 1]) {
+    const x = side * 2.94;
+    prop("pillar_decorated", x, -.01, -12.64, .92);
+    box(tall, oak, side * 3.55, 2.7, -.1, .31, 5.38, .56);
+    prop("banner_patternA_red", side * 4.37, 3.12, -13.22, .76, side * .17);
+    candles(side * 2.36, .51, -12.59, .66);
+    lightPool(side * 2.71, 2.3, -11.34, 0xeaa76a, 10.3, 5.2);
+  }
+  mesh(stat, hoop, brass, 0, 5.9, -12.73, 1.76, 1.76, 1.05);
+  mesh(stat, gem, glass, 0, 5.9, -12.68, .69, 1.28, .13);
+}
+
 function tavernWings(home) {
   const loft = platform(-10.2, 2.7, -10.6, 4.2, 4.8, "wood");
   loft.hubRoom = "Ledger Loft";
@@ -7062,6 +7165,8 @@ function taproom(home) {
   // Suspended memorial above the cellar.
   pane(0, 3.22, -15.69, 6.8, 6.8);
   tavernWings(home);
+  tavernWatch();
+  tavernThreshold();
 }
 function tankard(q) {
   const id = level - 1;

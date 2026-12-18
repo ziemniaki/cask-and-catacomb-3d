@@ -32,15 +32,23 @@ function go(dst, n, campaign = false) {
   let leap =
     from &&
     (dst.y > from.y + 0.02 || gapAt(from, dst) > max(from.d, from.w) / 2 + 1);
-  for (let i = 0; i < 330 && mode === "play" && level === n; i++) {
+  const direction = from && Math.sign(dst.z - from.z);
+  const longRun = from?.vaultRun && dst.vaultRun &&
+    abs(dst.z - from.z) > (from.d + dst.d) / 2 + 1;
+  const lip = longRun ? from.z + direction * (from.d / 2 - 0.72) : 0;
+  let jumped = false;
+  for (let i = 0; i < (longRun ? 450 : 330) && mode === "play" && level === n; i++) {
     let xx = dst.x - p.x,
       zz = dst.z - p.z,
       dist = hypot(xx, zz);
     if (dist < 0.54 && floor) break;
     joyX = xx / max(1.75, dist);
     joyZ = zz / max(1.75, dist);
-    if (leap && floor && i === 5) action("jump");
-    if (leap && !floor && vy < 0.1 && jumps === 1 && dist > 2.25)
+    if (longRun && floor === from && !jumped && direction * (p.z - lip) >= 0) {
+      action("jump");
+      jumped = true;
+    } else if (!longRun && leap && floor && i === 5) action("jump");
+    if ((leap || longRun) && !floor && vy < 0.1 && jumps === 1 && dist > 2.25)
       action("jump");
     if (campaign) evadeCharge();
     step(0.01);
@@ -57,6 +65,13 @@ for (let n = 0; n < 14; n++) {
   held = true;
   display();
   for (let q of platforms) check(pathTo(p, q));
+  if (n === 2) {
+    const run = platforms.filter((q) => q.vaultRun);
+    check(run.length === 5 && run.filter((q) => q.save).length === 2);
+    check(run.at(0).z - door.position.z > 65);
+    check(abs(door.position.z - (run.at(-1).z - run.at(-1).d / 2 - goal.d / 2 - 1.75)) < 1e-6);
+    check(locked() && pathTo(p, door.position).some((q) => q.vaultRun === 1));
+  }
   for (let cycle = 0; cycle < 16 && level === n && mode === "play"; cycle++) {
     const enemy = enemies.find((e) => e.ward || e.boss);
     const target =
@@ -476,6 +491,10 @@ console.log("West gallery via the kegs passed");
   check(plotReachable(loft));
   go(loft, 0);
   check(floor === loft && $("memory").textContent.includes("fresh mortar"));
+  const watch = platforms.filter((q) => q.hubRoom?.startsWith("Watch stair") || q.hubRoom === "The Night Watch");
+  check(watch.length === 3 && plotReachable(watch.at(-1)));
+  for (const q of watch) go(q, 0);
+  check(floor === watch.at(-1) && $("memory").textContent.includes("who come back"));
   load(0);
   go({ x: 0, y: 0, z: 3.08 }, 0);
   go({ x: 10.74, y: 0, z: 2.92 }, 0);
@@ -1412,3 +1431,42 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   }
   console.log("Belfry Spire 12-tier climb, sky-ferries, twin crowns and assets passed");
 }
+
+// Run the whole Spillway with the stick held forward, without stopping on
+// landings, and show that the key still gates the relocated exit.
+{
+  load(2);
+  const decks = platforms.filter((q) => q.vaultRun);
+  const first = decks[0];
+  health = 12;
+  floor = first;
+  p.set(0, first.y, first.z + first.d / 2 - 0.7);
+  resetView();
+  joyX = 0;
+  joyZ = -1;
+  let hopped = 0, doubled = false, dashed = false, takeoffSpeed = Infinity;
+  for (let frame = 0; frame < 1100 && level === 2 && floor !== goal; frame++) {
+    if (floor?.vaultRun === hopped + 1 && hopped < 4 &&
+        p.z <= floor.z - floor.d / 2 + 0.72) {
+      takeoffSpeed = min(takeoffSpeed, -vz);
+      action("jump");
+      hopped++;
+    }
+    if (!floor && hopped === 2 && !doubled && jumps === 1 && vy < 0.3) {
+      action("jump");
+      doubled = true;
+    }
+    if (!floor && hopped === 4 && !dashed && jumps === 1 && vy < 3) {
+      action("dash");
+      dashed = true;
+    }
+    step(0.01);
+    check(!sinking && mode === "play");
+  }
+  check(floor === goal && hopped === 4 && doubled && dashed && takeoffSpeed > 9.6);
+  check(health === 12 && locked());
+  for (let i = 0; i < 80; i++) step(0.01);
+  joyZ = 0;
+  check(level === 2);
+}
+console.log("Nonstop Spillway sprint, four jumps, air dash and locked exit passed");

@@ -19,7 +19,7 @@ Use your shadow to judge landings. Red floors mark incoming attacks. Jump clear 
 
 The cat was lured below with a promise of wine and bricked in alive. The Faceless heard the scratching, broke the wall, and gave the survivor a place by the fire. What the cat does with the blade is their own choice. The setup takes its cue from Edgar Allan Poe’s *The Cask of Amontillado*. The rest is in small scraps of conversation off the Tavern’s main floor.
 
-The Tavern’s west gallery now climbs to a small ledger loft, and the east arch leads down to a cooper’s wake room. Both are optional. The Smuggler’s Vault keeps its grey pavers; amber dock lamps and the remains of a drowned tollhouse distinguish it from the Ossuary.
+The Tavern’s west gallery climbs from the ledger loft to the Night Watch, an overlook above the cats. The east arch leads down to a cooper’s wake room. Both detours are optional. The Smuggler’s Vault uses plum slate, old copper, and amber lights. Beyond the drowned quay, the Lantern Spillway gives you five long run-ups separated by four jumps; follow the coins and jump at the brass lip. The same key still opens the gate at the far end.
 
 ## The King’s tithe
 
