@@ -659,8 +659,8 @@ async function check(webgl) {
     }), "portrait Belfry moving traps, collapsing slabs and the mimic render in both modes");
     assert.ok(await page.evaluate(() => {
       load(3);
-      floor=goal;p.set(0,0,goal.z+3.1);resetView();
-      const e=enemies.find(e=>e.vesper),v=e.vesper;
+      const e=enemies.find(e=>e.vesper),v=e.vesper,h=belfryHall;
+      floor=e.q;p.set(0,0,e.q.z+3.1);resetView();
       vesperStep(e,.01);vesperStep(e,.90);
       for(let i=0;i<50;i++)track(.02);
       display();
@@ -668,9 +668,15 @@ async function check(webgl) {
       const aim=v.aim.visible && $("boss").textContent.includes("Parry");
       vesperStep(e,v.timer+.01);
       vesperStep(e,v.timer+.01);
+      display();
+      const hex=v.hex.visible && $("boss").textContent.includes("Hex");
+      immune=dash=0;p.copy(v.hex.position);p.y=0;
+      vesperStep(e,v.timer+.01);
       vesperStep(e,.42);
       display();
       const leap=v.landing.visible && e.a.position.y>3;
+      const frog=frogForm.visible && !hero.a.visible && $("boss").dataset.frog==="yes";
+      clearFrog();
       vesperStep(e,.52);
       for(let i=0;i<46;i++)track(.02);
       display();
@@ -687,8 +693,14 @@ async function check(webgl) {
       vesperStep(e,.59);
       for(let i=0;i<45;i++)track(.02);
       display();
-      return aim && leap && crane && armed && v.cue.visible &&
-        $("boss").dataset.coreOpen==="yes" && camera.position.y<low+1.4 &&
+      const open=v.cue.visible && $("boss").dataset.coreOpen==="yes" && camera.position.y<low+1.4;
+      vesperRaise(e);vesperLiftStep(1.3);vesperStep(e,1.6);
+      floor=goal;p.set(0,0,goal.z+8);resetView();
+      vesperStep(e,.016);vesperStep(e,1);vesperStep(e,1);vesperStep(e,1);
+      vesperStep(e,1);vesperStep(e,1);
+      display();
+      return aim && hex && leap && frog && crane && armed && open &&
+        h.lift.open && e.q===goal && e.hp===49 && v.bells.every(bell=>bell.root.visible) &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }), "portrait Vesper keeps the runner and trap in frame in both renderers");
 

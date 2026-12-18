@@ -191,10 +191,30 @@ function go(dst, n, campaign = false) {
   joyX = joyZ = 0;
 }
 function duelVesper(e) {
-  const b=e.a.position,v=e.vesper,q=e.q;
+  const b=e.a.position,v=e.vesper;
   held=false;
-  for(let i=0;i<6400&&mode==="play"&&enemies.includes(e);i++){
+  for(let i=0;i<10500&&mode==="play"&&enemies.includes(e);i++){
     let x=b.x-p.x,z=b.z-p.z;
+    if(v.state==="curtain" || v.state==="awaitReprise"){
+      const gate=belfryHall.lift;
+      const tx=clamp(-p.x*1.35,-1,1);
+      joyX=tx;joyZ=gate.open?(p.z>gate.z+3&&abs(p.x)>2.6?-.45:-1):0;
+      step(.01);continue;
+    }
+    const bell=v.bells.find(bell=>bell.root.visible && gap(bell.root.position)<2.06 &&
+      v.bellFlight>bell.delay-.49 && v.bellFlight<bell.delay+.23);
+    if(bell){
+      x=p.x-bell.root.position.x||1;z=p.z-bell.root.position.z;
+      const d=max(.3,hypot(x,z));joyX=x/d;joyZ=z/d;
+      if(floor)action("jump");
+      step(.01);continue;
+    }
+    if(v.state==="hex" && gap(v.hex.position)<2.55){
+      x=p.x-v.hex.position.x||1;z=p.z-v.hex.position.z;
+      const d=max(.3,hypot(x,z));joyX=x/d;joyZ=z/d;
+      if(floor && v.timer<.36)action("jump");
+      step(.01);continue;
+    }
     if(v.state==="leap"){x=v.target.x-p.x;z=v.target.z-p.z;}
     const track=v.armed, dist=gap(b);
     if(track && v.state!=="open"){
@@ -1887,7 +1907,9 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
 {
   start();load(3);
   const e=enemies.find(e=>e.vesper),v=e.vesper,q=e.q;
-  check(v.tracks.length===4 && locked() && q===goal && v.state==="idle");
+  check(v.tracks.length===4 && locked() && q===belfryHall.stage && v.state==="idle" &&
+    goal===belfryHall.reprise && goal.w*goal.d+q.w*q.d>1100 &&
+    solidAt(0,belfryHall.lift.z) && v.doll.spring.geometry===dollCurl);
   floor=q;p.set(0,q.y,q.z+2.55);vx=vz=0;health=12;immune=dash=0;resetView();follow();
   const lowCam=camera.position.y;
   duelStep(e,.04);duelStep(e,.86);
@@ -1904,7 +1926,11 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   check(e.hp===e.total-7 && !echoes.includes(center));
   attack=0;pending=null;
   duelStep(e,v.timer+.014);
-  check(v.state==="leap" && v.landing.visible);
+  check(v.state==="hex" && v.hex.visible && !frogTime);
+  p.y=1.30;
+  duelStep(e,v.timer+.014);
+  check(!frogTime && v.state==="leap" && v.landing.visible);
+  p.y=0;
   duelStep(e,.40);
   check(e.a.position.y>3.1 && v.target===v.used);
   duelStep(e,.48);
@@ -1940,9 +1966,43 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   p.copy(b);p.z+=1.02;floor=q;
   vesperShift(v,"open",2);e.hp=4;
   contact({hit:new Set(),radial:true},p,b);
-  check(!enemies.includes(e) && locked() && loot.some(l=>l.kind==="gift") &&
-    !v.aim.parent && !v.landing.parent && v.tracks.every(h=>!h.rack.parent));
-  console.log("Vesper: parry return, leap, feint, staged trap tells, airborne dodge, second lane, crane and relic passed");
+  const lift=belfryHall.lift;
+  check(enemies.includes(e) && v.phase===2 && !e.hp && v.state==="curtain" && lift.rising && !lift.open &&
+    !loot.some(l=>l.kind==="gift") && solidAt(0,lift.z));
+  vesperLiftStep(.49);check(lift.a.position.y>1 && solidAt(0,lift.z));
+  vesperLiftStep(.84);check(lift.open && !solidAt(0,lift.z));
+  duelStep(e,1.66);check(v.state==="awaitReprise" && e.q===goal);
+  p.set(0,0,goal.z+8);floor=goal;duelStep(e,.02);
+  check(e.hp===49 && v.state==="entry" && v.tracks===v.trackSets[1] && locked());
+  duelStep(e,v.timer+.01);duelStep(e,v.timer+.01);
+  check(missiles.filter(m=>m.source===e).length===5);
+  duelStep(e,v.timer+.01);
+  check(v.state==="hex");
+  p.copy(v.hex.position);p.y=0;immune=dash=0;
+  duelStep(e,v.timer+.01);
+  check(frogTime===2.65 && v.state==="leap");
+  action("dash");action("heavy");action("hit");slash();
+  check(dash===0 && attack===0 && heavyQueue===0);
+  display();check(frogForm.visible && !hero.a.visible);
+  hitStop=0;grace=.115;
+  joyX=1;action("jump");step(.01);joyX=0;
+  check(frogTime>0 && p.y>0 && vx>0 && attack<=0);
+  clearFrog();check(!frogForm.visible && hero.a.visible);
+  duelStep(e,v.timer+.01);
+  check(v.bellFlight>0 && v.bells.every(bell=>bell.root.visible && bell.mark.visible));
+  const drop=v.bells[0];
+  p.copy(drop.root.position);immune=dash=0;health=12;
+  vesperBellsStep(e,.78);
+  check(drop.hit && health===10);
+  vesperBellsStep(e,1);
+  check(!v.bellFlight && v.bells.every(bell=>!bell.root.visible));
+  p.copy(b);p.z+=1.02;floor=goal;
+  vesperShift(v,"open",2);e.hp=4;
+  contact({hit:new Set(),radial:true},p,b);
+  check(!enemies.includes(e) && locked() && loot.some(l=>l.kind==="gift" && l.q===goal) &&
+    !v.aim.parent && !v.landing.parent && v.trackSets.flat().every(h=>!h.rack.parent));
+  console.log("Vesper: parry return, spring leap, frog controls, lift collision, both phases and relic passed");
+
 }
 
 // The trap palace extends the viaduct without moving the Belfry's old routes.
@@ -1952,7 +2012,7 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   const h=belfryHall, [entry,choir,rest,jaws,stones,procession,threshold]=h.main;
   check(h.edge-goal.z>116 && h.blades.length===13 && h.shutters.length===3 && h.rocks.length===3);
   check(h.blades.some(b=>b.z>-6) && belfrySlabs.filter(t=>!t.parent).length===7 && belfrySlabs.filter(t=>t.parent).length===2);
-  check(goal===h.end && threshold.links.includes(goal) && goal.save && locked());
+  check(goal===h.end && threshold.links.includes(h.stage) && h.stage.links.includes(goal) && goal.save && locked());
   check(h.blades.filter(blade=>blade.q===entry).length===2 &&
     h.blades.some(blade=>blade.q===stones) &&
     h.blades.some(blade=>abs(blade.q.z+4+10.5*tile)<.05));
@@ -2058,11 +2118,11 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   // Walk the actual new route using the normal game physics and all live traps.
   stand(entry,entry.x,entry.z+1.0);
   time=6.37;
-  for(const q of [...h.main.slice(1),goal]){
+  for(const q of [...h.main.slice(1),h.stage]){
     go(q,3,true);
     check((floor===q || floor?.belfrySlab?.parent===q) && mode==="play");
   }
-  check(checkpoint===goal && health>0);
+  check(checkpoint===h.stage && health>0);
   stand(procession,h.reward[0].x,h.reward[0].z+2.1);
   held=false;
   for(const q of h.reward.slice(0,3))spireJump(q);
@@ -2157,7 +2217,8 @@ for (const n of [3,4,6,9]) {
   const gate = labGates[n - 1];
   p.set(gate.x, gate.y, gate.z);
   action("hit");
-  check(level === n && floor === goal && checkpoint === goal && labSession.boss &&
+  const duelStart=n===3?belfryHall.stage:goal;
+  check(level === n && floor === duelStart && checkpoint === duelStart && labSession.boss &&
     enemies.some(e => e.boss));
 }
 openLab();

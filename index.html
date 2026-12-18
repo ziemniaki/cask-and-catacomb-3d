@@ -226,6 +226,8 @@
         top: 12%;
         color: white;
       }
+      #pad[data-frog="yes"] :is(#heavy,#hit,#dash) { opacity: .30; }
+      #boss[data-frog="yes"] { color: #ebd0eb; background: #29152aeb; }
       #boss[data-core-open="yes"] {
         box-sizing: border-box;
         width: max-content;
@@ -937,6 +939,6 @@
     <script src="three.min.js"></script>
     <script src="actors.js?v=13"></script>
     <script src="props.js?v=8"></script>
-    <script src="game.js?v=57"></script>
+    <script src="game.js?v=58"></script>
   </body>
 </html>
