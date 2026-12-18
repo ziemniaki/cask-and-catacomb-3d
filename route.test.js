@@ -1911,6 +1911,57 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   console.log("Belfry Spire 12-tier climb, sky-ferries, twin crowns and assets passed");
 }
 
+// The stalker is a non-combat presence across the original Belfry and the
+// trap palace. Both bolts travel, have a dodge window and stop at solid cover.
+{
+  start();load(3);
+  const h=belfryHall.stalk, e=enemies.find(e=>e.vesper);
+  const attack={hit:new Set(),radial:true};
+  h.seed=94103;h.spell=0;resetVesperStalk();
+  const hover=(q)=>{floor=q;p.set(q.x,q.y,q.z);for(let i=0;i<80;i++)vesperStalkStep(.01);};
+  hover(checkpoint);
+  const first=h.a.position.clone();
+  for(let i=0;i<365;i++)vesperStalkStep(.01);
+  check(h.a.visible && h.a.position.distanceTo(first)>.15 && !enemies.some(f=>f.a===h.a));
+  contact(attack,p,h.a.position);
+  check(e.hp===vesperHealth[0] && e.vesper.state==="idle");
+  h.cool=5;hover(belfryHall.rest);
+  check(h.a.visible && gap(h.a.position)<12 && first.distanceTo(h.a.position)>30);
+  function cast(spell) {
+    h.spell=spell;h.cool=0;
+    for(let i=0;i<220 && !h.wind;i++)vesperStalkStep(.01);
+    check(h.wind>0 && h.shots[spell].mark.visible);
+    for(let i=0;i<99 && h.wind;i++)vesperStalkStep(.01);
+    check(h.life>0 && h.shots[spell].a.visible && !vesperCurse.time);
+  }
+  const healthBefore=health;
+  cast(0);
+  for(let i=0;i<125 && h.life;i++)stalkBoltStep(h,.01);
+  check(vesperCurse.kind==="slow" && vesperCurse.time===2.85 && health===healthBefore);
+  clearVesperCurse();
+  cast(1);const px=p.x; p.x+=1.55;
+  for(let i=0;i<150 && h.life;i++)stalkBoltStep(h,.01);
+  check(!vesperCurse.kind);p.x=px;
+  cast(1);dash=.125;
+  for(let i=0;i<150 && h.life;i++)stalkBoltStep(h,.01);
+  check(!vesperCurse.kind);dash=0;
+  cast(1);
+  // A barrier across the bolt's midline must protect an unmoving player.
+  const a=h.shots[1].a.position;
+  const wall=wharfBarrier((a.x+p.x)*.5,(a.z+p.z)*.5,4.4,.48,p.y+5);
+  for(let i=0;i<150 && h.life;i++)stalkBoltStep(h,.01);
+  check(!vesperCurse.kind && !h.shots[1].a.visible);fixtures.splice(fixtures.indexOf(wall),1);
+  cast(1);
+  for(let i=0;i<125 && h.life;i++)stalkBoltStep(h,.01);
+  check(vesperCurse.kind==="compass" && abs(vesperCurse.turn)===.55 && health===healthBefore);
+  clearVesperCurse();cast(0);
+  const q=belfryHall.stage;
+  p.set(0,q.y,q.z+5);floor=q;vesperStalkStep(.01);duelStep(e,.01);
+  check(h.done && !h.a.visible && !h.life && !h.wind && !h.shots.some(s=>s.a.visible||s.mark.visible));
+  check(!vesperCurse.kind && e.vesper.state==="hex" && e.vesper.hexIntro && e.hp===vesperHealth[0]);
+  console.log("Vesper stalk: route coverage, invulnerability, both curses, sidestep, dash, wall and arena handoff passed");
+}
+
 // The Bell Thief can be beaten with a normal slash or a reflected bolt,
 // and every trap gives a distinct, strictly earlier warning.
 {

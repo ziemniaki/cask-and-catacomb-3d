@@ -659,6 +659,28 @@ async function check(webgl) {
     }), "portrait Belfry moving traps, collapsing slabs and the mimic render in both modes");
     assert.ok(await page.evaluate(() => {
       load(3);
+      const h=belfryHall.stalk;
+      h.seed=94103;h.spell=1;
+      for(let i=0;i<80;i++)vesperStalkStep(.01);
+      display();
+      const head=h.a.position.clone().add(new T.Vector3(0,2.1,0)).project(camera);
+      const opening=h.a.visible && Math.abs(head.x)<.97 && Math.abs(head.y)<.96 && $("boss").hidden;
+      floor=belfryHall.rest;p.set(floor.x,floor.y,floor.z);resetView();h.cool=0;
+      for(let i=0;i<235 && !h.wind;i++)vesperStalkStep(.01);
+      display();
+      const wind=h.wind>0 && h.shots[1].mark.visible && !$("hint").hidden &&
+        $("hint").textContent.includes("Compass bolt");
+      for(let i=0;i<92 && h.wind;i++)vesperStalkStep(.01);
+      display();
+      const bolt=h.life>0 && h.shots[1].a.visible && !h.shots[1].mark.visible;
+      const back=belfryHall.stage;
+      p.set(0,back.y,back.z+4);floor=back;vesperStalkStep(.01);display();
+      return opening && wind && bolt && h.done && !h.a.visible && !h.shots[1].a.visible &&
+        (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }), "portrait Vesper stalks the entrance and fires a visible, telegraphed bolt");
+
+    assert.ok(await page.evaluate(() => {
+      load(3);
       const e=enemies.find(e=>e.vesper),v=e.vesper,h=belfryHall;
       floor=e.q;p.set(0,0,e.q.z+3.1);resetView();
       vesperStep(e,.01);
