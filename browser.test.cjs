@@ -667,7 +667,13 @@ async function check(webgl) {
       p.y=1.9;immune=3;dash=.13;
       vesperStep(e,v.timer+.01);
       display();
-      const frog=frogForm.visible && !hero.a.visible && $("boss").dataset.frog==="yes";
+      p.y=e.q.y;floor=e.q;
+      for(let i=0;i<38;i++)track(.02);
+      display();
+      const frogPoint=p.clone().add(new T.Vector3(0,.35,0)).project(camera);
+      const frog=frogSpan===5.2 && frogTime===frogSpan && frogForm.visible && !hero.a.visible &&
+        $("boss").dataset.frog==="yes" && view.frog>.99 && camera.position.y-p.y<2.1 &&
+        camera.position.z-p.z<6.0 && camera.fov>71 && Math.abs(frogPoint.y)<.8;
       clearFrog();p.y=e.q.y;immune=dash=0;resetView();
       vesperStep(e,v.timer+.01);
       for(let i=0;i<50;i++)track(.02);
@@ -705,8 +711,19 @@ async function check(webgl) {
       carillonPressStep(e,1.14);
       const slam=press.head.position.y===0 && !press.warning.visible &&
         goal.y<h.basin.middle.y && carillonPaints.get("boltstone").map.image.width===128;
+      const terrace=h.basin.middle;
+      floor=terrace;p.set(0,terrace.y,terrace.z-.50);resetView();
+      vesperHexPlayer(true);
+      for(let i=0;i<42;i++)track(.02);
       display();
-      return aim && hex && leap && frog && crane && armed && open &&
+      const ledge= camera.position.z-p.z<5.9 && camera.position.y-p.y>2.0 && camera.position.y-p.y<4.25 &&
+        checkFrame(p.clone().add(new T.Vector3(0,.33,0)));
+      const lowEye=camera.position.y;
+      clearFrog();
+      for(let i=0;i<54;i++)track(.02);
+      display();
+      const returned=hero.a.visible && !frogForm.visible && camera.position.y>lowEye+4;
+      return aim && hex && leap && frog && crane && armed && open && ledge && returned &&
         h.lift.open && e.q===goal && e.hp===49 && shadow && slam &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }), "portrait Vesper keeps the runner and trap in frame in both renderers");

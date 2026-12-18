@@ -1926,7 +1926,7 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   // skip the one introductory transformation.
   action("dash");p.y=2.3;immune=4;
   duelStep(e,v.timer+.012);
-  check(v.taughtHex && frogTime===2.65 && v.state==="entry" && dash===0);
+  check(v.taughtHex && frogTime===frogSpan && v.state==="entry" && dash===0);
   clearFrog();p.y=q.y;immune=0;
   duelStep(e,v.timer+.01);
   check(v.state==="aim" && v.aim.visible && !missiles.some(m=>m.source===e));
@@ -2000,7 +2000,7 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   check(v.state==="hex");
   p.copy(v.hex.position);p.y=goal.y;immune=dash=0;
   duelStep(e,v.timer+.01);
-  check(frogTime===2.65 && v.state==="leap");
+  check(frogTime===frogSpan && v.state==="leap");
   action("dash");action("heavy");action("hit");slash();
   check(dash===0 && attack===0 && heavyQueue===0);
   display();check(frogForm.visible && !hero.a.visible);
@@ -2031,7 +2031,14 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   contact({hit:new Set(),radial:true},p,b);
   check(!enemies.includes(e) && locked() && loot.some(l=>l.kind==="gift" && l.q===shelf) &&
     !v.aim.parent && !v.landing.parent && v.trackSets.flat().every(h=>!h.rack.parent));
-  console.log("Vesper: parry return, spring leap, frog controls, lift collision, both phases and relic passed");
+  const safe=belfryHall.rest;
+  floor=safe;p.set(safe.x,safe.y,safe.z+1);hitStop=0;vx=vy=vz=0;
+  held=false;vesperHexPlayer(true);
+  for(let i=0;i<270;i++)step(.01);
+  check(frogTime>2.45 && frogTime<2.55 && health>0);
+  for(let i=0;i<258;i++)step(.01);
+  check(frogTime===0 && hero.a.visible && !frogForm.visible && mode==="play");
+  console.log("Vesper: parry return, spring leap, longer frog timer, lift collision, both phases and relic passed");
 
 }
 

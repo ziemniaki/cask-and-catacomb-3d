@@ -3356,6 +3356,7 @@ function vesperDollPose(e,crouch,reach,spread,t) {
   crank.rotation.x=time*(phase===2?6.6:4.7)+.62*reach;
   heart.visible=reach>.3 || e.vesper.state==="open";
 }
+const frogSpan=5.20;
 let frogForm=null, frogTime=0;
 function makeFrogForm(){
   const a=group(pivot);
@@ -3382,7 +3383,7 @@ function clearFrog(){
 }
 function vesperHexPlayer(force=false){
   if(frogTime>0 || (!force && dash>0))return;
-  frogTime=2.65;
+  frogTime=frogSpan;
   attack=attackQueue=heavyQueue=dash=dashWindow=roll=0;
   plunge=false;held=false;pending=focus=null;arc.visible=false;
   for(const edge of trail)edge.visible=false;
@@ -3848,7 +3849,7 @@ function vesperStep(e,dt) {
       h.rack.visible=h.warning.visible=false;v.armed=null;
       if((v.phase===2 || e.hp<e.total*.5) && !v.echo)vesperArm(e,true);
       else{
-        vesperShift(v,"open",v.phase===2?2.45:2.84);
+        vesperShift(v,"open",max(v.phase===2?2.45:2.84,frogTime+.88));
         strikeSound("bellPlate",.45,.29);
       }
     }
@@ -11276,6 +11277,7 @@ const view = {
   climbY:0,
   eclipse:0,
   trapHall:0,
+  frog:0,
   peekX: 0,
   peekZ: 0,
   panX: 0,
@@ -11306,7 +11308,7 @@ function resetView() {
   const climb=climbFraming(floor);
   const shot=vesperFraming();
   Object.assign(view, {
-    vesper:shot.stage, crane:shot.crane, sightX:shot.x,
+    vesper:shot.stage, crane:shot.crane, sightX:shot.x,frog:0,
     x: p.x,
     z: p.z,
     ground: p.y,
@@ -11380,8 +11382,54 @@ function track(dt) {
   v.vesper=smooth(v.vesper,shot.stage,3.8);
   v.crane=smooth(v.crane,shot.crane,shot.crane>v.crane?4.7:2.55);
   v.sightX=smooth(v.sightX,shot.x,4.1);
+  const frog=frogTime>0 && !calmCamera;
+  v.frog=smooth(v.frog,frog?1:0,frog?7.2:5.7);
+  if(!frog && v.frog<.002)v.frog=0;
   v.panX = smooth(v.panX, v.peekX, v.id == null ? 5 : 15);
   v.panZ = smooth(v.panZ, v.peekZ, v.id == null ? 5 : 15);
+}
+const frogEye={x:0,eye:0,z:0,look:0,ahead:0};
+function frogFraming(v,thin) {
+  // North stays screen-up, even if the player hops back toward the camera.
+  // Keep the eye on the frog, not on her shadow as she clears a stair.
+  const x=p.x+(v.x-p.x)*.42+v.lead*.19;
+  const z=p.z+(v.z-p.z)*.37;
+  const foot=clamp(v.ground+(p.y-v.ground)*.60,p.y-1.11,p.y+.36);
+  let length=4.47+thin*.82;
+  let height=max(foot+1.57,p.y+.86);
+  const pads=belfryHall?.basin?.pads;
+  const inCarillon=pads && inside(belfryHall.basin.zone,p.x,p.z,.08);
+  if(inCarillon){
+    // Probe the ray to the frog's body, not just the camera position.
+    // A close riser can hide the frog even when the eye is above it.
+    const chest=p.y+.10;
+    for(let d=.42;d<=length;d+=.42){
+      const step=carillonSupport(x,z+d);
+      if(!step || !inside(step,x,z+d,.04) || step.y<=v.ground+.24)continue;
+      const need=chest+(step.y+.22-chest)*length/max(.26,d-.14);
+      if(need>foot+4.02){length=max(1.52,d-.25);break;}
+    }
+    for(let d=.42;d<=length+.22;d+=.42){
+      const step=carillonSupport(x,z+d);
+      if(!step || !inside(step,x,z+d,.04) || step.y<=v.ground+.24)continue;
+      height=max(height,min(foot+4.05,chest+(step.y+.24-chest)*length/max(.26,d-.14)));
+    }
+  }
+  for(const w of fixtures){
+    if(w.top<height+.23 || abs(x-w.x)>w.w*.5+.17)continue;
+    const dist=w.z-w.d*.5-z;
+    if(dist>=.22 && dist<length+.22)length=max(1.25,dist-.27);
+  }
+  // With the boom tucked against a wall, rise just enough to see the
+  // frog and the floor immediately ahead without changing the controls.
+  const snug=clamp(1-length/4.2,0,1);
+  height+=snug*.71;
+  frogEye.x=x;
+  frogEye.z=z+length;
+  frogEye.eye=height;
+  frogEye.look=foot+1.50-snug*.80;
+  frogEye.ahead=z-(3.67-snug*1.52);
+  return frogEye;
 }
 function follow() {
   const v = view,
@@ -11394,18 +11442,27 @@ function follow() {
   // Pitch down only below the recovery decks, where the departing lip
   // would otherwise hide the splash behind the player.
   const sink = clamp(((belfryHall?.basin && inside(belfryHall.basin.zone,p.x,p.z,.15)?-3.85:-1.65) - p.y) / 1.85, 0, 1);
-  camera.position.set(
-    x,
-    camY + d * (0.72 + v.crane*.16 - v.wall*.185 - v.eclipse*.102 - v.trapHall*.064 + sink * 0.21 + (needleMouth && p.z < needleMouth.z ? 0.095 : 0)),
-    z + d * (0.68 - v.crane*.20 + v.wall*.14 + v.eclipse*.075 + v.trapHall*.035 - sink * 0.43),
-  );
-  camera.lookAt(
-    x,
-    camY + .76 + v.high + v.wall*(2.15+v.climbY) + v.eclipse*2.88 + v.trapHall*.55 - sink,
-    z - (1.97 + 0.53 * thin + v.vesper*.76 + v.crane*.54) * (1 - sink),
-  );
-  camera.position.x += shock * sin(time * 130) * r;
-  camera.position.y += shock * cos(time * 144) * 0.68 * r;
+  let eyeX=x,
+    eyeY=camY+d*(0.72+v.crane*.16-v.wall*.185-v.eclipse*.102-v.trapHall*.064+sink*.21+
+      (needleMouth && p.z<needleMouth.z?.095:0)),
+    eyeZ=z+d*(0.68-v.crane*.20+v.wall*.14+v.eclipse*.075+v.trapHall*.035-sink*.43);
+  let gazeY=camY+.76+v.high+v.wall*(2.15+v.climbY)+v.eclipse*2.88+v.trapHall*.55-sink;
+  let gazeZ=z-(1.97+.53*thin+v.vesper*.76+v.crane*.54)*(1-sink);
+  const f=v.frog;
+  if(f>0){
+    const close=frogFraming(v,thin);
+    eyeX+=(close.x-eyeX)*f;
+    eyeY+=(close.eye-eyeY)*f;
+    eyeZ+=(close.z-eyeZ)*f;
+    gazeY+=(close.look-gazeY)*f;
+    gazeZ+=(close.ahead-gazeZ)*f;
+  }
+  camera.position.set(eyeX,eyeY,eyeZ);
+  camera.lookAt(eyeX,gazeY,gazeZ);
+  const tremor=shock*r*(1-f*.63);
+  camera.position.x += tremor * sin(time * 130);
+  camera.position.y += tremor * cos(time * 144) * .68;
+
 }
 function respawn() {
   clearFrog();
@@ -14910,7 +14967,13 @@ function step(dt) {
   attackQueue -= dt;
   heavyQueue -= dt;
   time += dt;
-  if(frogTime>0){frogTime=max(0,frogTime-dt);if(!frogTime)clearFrog();}
+  if(frogTime>0){
+    frogTime=max(0,frogTime-dt);
+    if(!frogTime){
+      clearFrog();
+      tone(160,370,.16,"triangle",.09);
+    }
+  }
   if (level) run += dt;
   effects(dt);
   music();
@@ -15908,7 +15971,7 @@ function display() {
 
   firelight();
   camera.fov =
-    mode === "menu" ? 48 : 55 + clamp((0.94 - camera.aspect) * 30, 0, 17);
+    mode === "menu" ? 48 : min(74,55+clamp((0.94-camera.aspect)*30,0,17)+view.frog*6);
   camera.updateProjectionMatrix();
   drawScenery(sight);
   showWarden();
