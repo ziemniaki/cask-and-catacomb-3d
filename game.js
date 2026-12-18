@@ -3053,7 +3053,8 @@ function platform(x, y, z, w, d, type = "stone", finish = null) {
         d * 0.41,
       );
   }
-  box(a, wood ? gold : 0x817460, 0, -0.31, 0, w - 0.014, 0.12, d - 0.014);
+  if(level===3 && wood)belfryPart(a,cube,"verde",0,-.31,0,w-.014,.12,d-.014);
+  else box(a, wood ? gold : 0x817460, 0, -0.31, 0, w - 0.014, 0.12, d - 0.014);
   if (level === 0 || level === 13) {
     let cols = Math.ceil(w / 4.5),
       rows = Math.ceil(d / 4.5);
@@ -3271,6 +3272,7 @@ function enemy(q, boss = 0) {
   if (boss) {
     const rig = a.userData.rig;
     if (boss === 2) ashKnight(e, rig);
+    if (boss === 1) vesperPatina(a);
     batch(rig.head);
     batch(rig.blade);
   }
@@ -3714,11 +3716,15 @@ function sweep(q) {
   let rotor = group(world, q.x, q.y, q.z);
   cyl(rotor, ink, 0, 0.24, 0, 0.47, 0.48);
   cyl(rotor, gold, 0, 0.49, 0, 0.51, 0.1);
-  box(rotor, 0x543329, 0, 0.36, 0, 4.7, 0.19, 0.19);
+  if(level===3)belfryHardware(rotor,0,.36,0,4.7,.19,.19);
+  else box(rotor, 0x543329, 0, 0.36, 0, 4.7, 0.19, 0.19);
   for (let s of [-1, 1]) {
-    ball(rotor, 0x92111a, s * 2.15, 0.36, 0, 0.54);
-    for (let j = 1; j <= 6; j++)
-      tip(rotor, steel, s * 0.35 * j, 0.54, 0, 0.18, 0.47);
+    if(level===3)belfryPart(rotor,round,"verde",s*2.15,.36,0,.54);
+    else ball(rotor, 0x92111a, s * 2.15, 0.36, 0, 0.54);
+    for (let j = 1; j <= 6; j++){
+      if(level===3)belfryPart(rotor,cone,"fang",s*.35*j,.54,0,.18,.47,.18);
+      else tip(rotor, steel, s * 0.35 * j, 0.54, 0, 0.18, 0.47);
+    }
   }
   batch(rotor);
   traps.push({ q, rotor });
@@ -3976,12 +3982,25 @@ function crate(q, dx = 0, dz = 0, cordial = false) {
 }
 function chest(q, dx = 0, dz = 0) {
   const a = group(world, q.x + dx, q.y, q.z + dz);
-  box(a, coffer, 0, 0.4, 0, 1.62, 0.8, 1.03);
+  if(level===3){
+    belfryPart(a,cube,"grain",0,.40,0,1.62,.80,1.03);
+    for(const x of [-.54,.54]){
+      belfryHardware(a,x,.43,0,.13,.78,1.058);
+      for(const y of [.23,.61])belfryPart(a,round,"verde",x,y,.543,.105,.105,.068);
+    }
+    belfryPart(a,cube,"verde",0,.665,.539,.262,.248,.082);
+    box(a,ink,0,.665,.586,.035,.092,.012);
+  } else box(a, coffer, 0, 0.4, 0, 1.62, 0.8, 1.03);
   box(a, ink, 0, 0.81, 0, 1.49, 0.05, 0.94);
   const lid = group(a, 0, 0.83, -0.5);
-  box(lid, boards, 0, 0.125, 0.51, 1.64, 0.27, 1.05);
-  for (const side of [-1, 1])
-    box(lid, brass, side * 0.55, 0.125, 0.51, 0.112, 0.303, 1.075);
+  if(level===3){
+    belfryPart(lid,cube,"grain",0,.125,.51,1.64,.27,1.05);
+    for(const side of [-1,1])belfryHardware(lid,side*.55,.125,.51,.112,.303,1.075);
+  } else{
+    box(lid, boards, 0, 0.125, 0.51, 1.64, 0.27, 1.05);
+    for(const side of [-1,1])
+      box(lid, brass, side*.55, .125, .51, .112, .303, 1.075);
+  }
   const glimmer = group(a, 0, 0.842, 0);
   for (let i = 0; i < 7; i++)
     cyl(
@@ -4928,12 +4947,15 @@ function treasure(q) {
 let plates = [];
 function grate(q) {
   const base = group(stat, q.x, q.y + 0.039, q.z),
-    rack = group(world, q.x, q.y + 0.055, q.z);
+    rack = group(world, q.x, q.y + 0.055, q.z), old=level===3;
   box(base, ink, 0, 0, 0, 3.54, 0.065, 3.54);
   for (let j = -2; j <= 2; j++) {
-    box(base, steel, j * 0.68, 0.043, 0, 0.26, 0.061, 3.41);
-    for (let k = -1; k <= 1; k++)
-      tip(rack, 0xb5ada0, j * 0.68, 0.69, k * 1.03, 0.39, 1.4, 0.39);
+    if(old)belfryHardware(base,j*.68,.043,0,.26,.061,3.41);
+    else box(base, steel, j * 0.68, 0.043, 0, 0.26, 0.061, 3.41);
+    for (let k = -1; k <= 1; k++){
+      if(old)belfryPart(rack,cone,"fang",j*.68,.69,k*1.03,.39,1.4,.39);
+      else tip(rack, 0xb5ada0, j * 0.68, 0.69, k * 1.03, 0.39, 1.4, 0.39);
+    }
   }
   for (let side of [-1, 1])
     box(base, brass, 0, 0.05, side * 1.65, 3.49, 0.07, 0.118);
@@ -8118,6 +8140,146 @@ function reliquaryGuarded() {
 
 let belfryHall=null;
 const belfryBladeRadius=3.72;
+// The Belfry's workshop palette is painted once into seven tiny diffuse
+// swatches. Wide rust blooms and old smears survive distance mipmaps.
+// No texture downloads, gloss passes, decals or frame-time noise.
+const belfryPaint=new Map(), crescentBite=[
+  [.88,.57],[.86,.18],[.69,-.22],[.42,-.45],[.25,-.52],[.16,-.45],
+  [-.08,-.54],[-.45,-.49],[-.77,-.33],[-.93,-.02],[-.95,.27],
+];
+function belfryEdgeDistance(x,y) {
+  let d=99;
+  for(let i=1;i<crescentBite.length;i++){
+    const [ax,ay]=crescentBite[i-1],[bx,by]=crescentBite[i];
+    const dx=bx-ax,dy=by-ay,t=clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy),0,1);
+    d=min(d,(x-ax-t*dx)**2+(y-ay-t*dy)**2);
+  }
+  return Math.sqrt(d);
+}
+function belfryFinish(kind) {
+  if(belfryPaint.has(kind))return belfryPaint.get(kind);
+  const n=kind==="oldCut"||kind==="granite"?64:32, px=new Uint8Array(n*n*4);
+  const hash=(x,y)=>(Math.imul(Math.imul(x+41,374761393)^Math.imul(y+757,668265263),1274126177)>>>24)/255;
+  function noise(x,y) {
+    const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,
+      s=u*u*(3-2*u),t=v*v*(3-2*v);
+    return (hash(i,j)*(1-s)+hash(i+1,j)*s)*(1-t)+(hash(i,j+1)*(1-s)+hash(i+1,j+1)*s)*t;
+  }
+  const ramps={
+    oldCut:[[31,30,36],[86,88,91],[143,143,137]],
+    fang:[[26,24,29],[69,69,71],[135,136,127]],
+    forge:[[23,22,25],[65,59,61],[115,108,99]],
+    verde:[[29,29,25],[74,69,48],[134,116,76]],
+    grain:[[22,17,17],[54,41,38],[94,69,53]],
+    granite:[[29,26,32],[77,70,72],[125,113,106]],
+    pall:[[23,16,19],[70,36,38],[103,57,51]],
+  };
+  const ramp=ramps[kind];
+  const rust=[103,49,32],blackRust=[61,31,26],blood=[67,23,23],dry=[44,19,23];
+  for(let y=0,i=0;y<n;y++)for(let x=0;x<n;x++,i+=4){
+    const u=x*64/n,v=y*64/n;
+    const grit=hash(x,y), patch=noise(u*.113+7,v*.083-8),
+      speck=noise(u*.302-2,v*.438+8), broad=noise(u*.061+8,v*.069+4);
+    let shine=.15+.37*patch+.21*speck+.15*grit, ox=0, stain=0;
+    let rustColor=rust, bloodColor=blood;
+    if(kind==="oldCut" || kind==="fang" || kind==="forge"){
+      const grind=(v+u*.37+sin(u*.22)*1.8+patch*3.1+110)%7.8;
+      const cut=kind==="oldCut"?belfryEdgeDistance(u/64*2.08-1.04,v/64*1.30-.6)
+        : kind==="fang" ? .30*(1-v/64) : .20;
+      const track=clamp(1-cut/.09,0,1);
+      const smear=(((u+v*.44+sin(v*.19)*4.3+21)%27)/27);
+      const thick=kind==="forge"?.25:kind==="fang"?.43:.87;
+      shine+=track*(.34+.16*grit);
+      if(grind<.76 && speck>.49)shine+=.18;
+      if(grind>7.23 && broad<.56)shine-=.11;
+      if(grit>.92 && speck<.58)shine*=.52; // Hammer pits in the steel.
+      if(grit>.976 && speck>.55)shine+=.21;
+      ox=clamp((patch+speck*.33-.51)*2.7,0,.81)*(1-track*.54);
+      rustColor=grit>.61?rust:blackRust;
+      // The dry blood is pigment baked in, concentrated near the edge and
+      // drawn back in old wipe marks. Keep occasional polished nicks readable.
+      if(cut>.018 && cut<.18+patch*.16 && smear<.38+patch*.11)
+        stain=thick*clamp((patch+speck*.58-.39)*2.35,.20,.95)*(1-track*.37);
+      if(cut<.071 && smear>.78 && patch>.57)stain=thick*.39;
+      bloodColor=grit>.68?blood:dry;
+      if(kind==="fang"){
+        // Retain a scar of worn steel on the exposed tips, not a white outline.
+        const wear=clamp((v-43)/22,0,1)*(.68+.32*speck);
+        shine+=wear*.24;
+        ox*=1-.62*wear;
+        stain*=1-.81*wear;
+      }
+    } else if(kind==="verde"){
+      const crawl=noise(u*.219,v*.163);
+      rustColor=grit>.74?[75,96,79]:[40,66,59];
+      ox=clamp((patch+crawl*.42-.54)*2.8,0,.82);
+      if((x+1)%9===0)shine+=.13;
+      if(v<5 || v>60)shine+=.18;
+    } else if(kind==="grain"){
+      const warp=u+sin(v*.19+u*.11)*1.7+(patch-.45)*4.8;
+      const fibre=(warp+64)%12.8;
+      shine=.17+.23*broad+.19*grit+.18*noise(warp*.58,v*.056);
+      if(fibre<1.6 || (x%5===0 && speck<.41))shine*=.44;
+      else if(fibre<2.8)shine+=.19;
+      if(speck>.77 && v>48)shine+=.14;
+      stain=.24*clamp(1.7*(patch+speck-.91),0,1);
+    } else if(kind==="granite"){
+      const ridge=(v+u*.31+sin(u*.20+v*.18)*2.2+(broad-.5)*8+64)%11.2;
+      if(ridge<1.13 && speck>.27)shine*=.55;
+      if(ridge>=1.13 && ridge<2.21 && speck>.47)shine+=.20;
+      if((grit>.934 && patch>.45) || (speck>.76 && broad>.56))shine+=.26;
+      if(v<5 || v>59 || u<4 || u>60)shine+=.14;
+      stain=.48*clamp((speck+broad*.57-.81)*2.4,0,1);
+    } else {
+      shine-=.14*(x%4===0)+.16*(y%5===0);
+      if(y<5 || x<2 || x>n-3)shine*=.59;
+      ox=patch>.56?.37:0;rustColor=[49,39,39];
+    }
+    const tone=2*clamp(shine,0,.99), j=tone>=1?1:0, f=tone-j;
+    for(let k=0;k<3;k++){
+      const base=ramp[j][k]+(ramp[j+1][k]-ramp[j][k])*f;
+      px[i+k]=(base*(1-ox)+rustColor[k]*ox)*(1-stain)+bloodColor[k]*stain;
+    }
+    px[i+3]=255;
+  }
+  const map=new T.DataTexture(px,n,n);
+  map.colorSpace=T.SRGBColorSpace;
+  map.wrapS=map.wrapT=T.RepeatWrapping;
+  map.magFilter=T.NearestFilter;
+  map.minFilter=T.LinearMipmapLinearFilter;
+  map.generateMipmaps=map.needsUpdate=true;
+  const mat=new T.MeshLambertMaterial({map,flatShading:true});
+  mat.userData.pixels=px;
+  mat.userData.patina=true;
+  mat.userData.belfry=kind;
+  mat.onBeforeCompile=radialFog;
+  belfryPaint.set(kind,mat);
+  return mat;
+}
+function belfryPart(g,shape,finish,x,y,z,w=1,h=w,d=w){
+  const a=new T.Mesh(shape,belfryFinish(finish));
+  a.position.set(x,y,z);
+  a.scale.set(w,h,d);
+  g.add(a);
+  return a;
+}
+function belfryHardware(g,x,y,z,w,h,d){
+  return belfryPart(g,cube,"forge",x,y,z,w,h,d);
+}
+function vesperPatina(a) {
+  const finishes=new Map([
+    [surfaceMaterial(gold),"verde"],[surfaceMaterial(steel),"fang"],
+    [surfaceMaterial(0x453c32),"fang"],[surfaceMaterial(0x455462),"forge"],
+    [surfaceMaterial(0x454451),"forge"],[surfaceMaterial(0x343542),"forge"],
+    [surfaceMaterial(0x292a36),"forge"],[surfaceMaterial(0x252631),"forge"],
+    [surfaceMaterial(0x352428),"pall"],[surfaceMaterial(0xb6ab91),"granite"],
+    [surfaceMaterial(0xf5ebca),"fang"],[surfaceMaterial(0xe6e5d7),"fang"],
+    [surfaceMaterial(0xe5e6db),"fang"],[surfaceMaterial(0x514539),"forge"],
+    [surfaceMaterial(0xb12716),"pall"],
+  ]);
+  a.traverse(o=>{if(o.isMesh && finishes.has(o.material))o.material=belfryFinish(finishes.get(o.material));});
+}
+
 let belfryCrescent;
 function crescentSteel() {
   if(belfryCrescent)return belfryCrescent;
@@ -8130,6 +8292,9 @@ function crescentSteel() {
   const geo=new T.ExtrudeGeometry(shape,{depth:.105,bevelEnabled:true,
     bevelThickness:.036,bevelSize:.038,bevelSegments:1,steps:1});
   geo.translate(0,0,-.055);
+  const xy=geo.attributes.position, uv=geo.attributes.uv;
+  for(let i=0;i<xy.count;i++)
+    uv.setXY(i,(xy.getX(i)+1.04)/2.08,(xy.getY(i)+.60)/1.30);
   return belfryCrescent=geo;
 }
 function belfryDeck(name,x,y,z,w,d,finish=paving[0]) {
@@ -8152,7 +8317,7 @@ function belfryMasonry(q,archAt=0) {
     // decaying palace, rather than a row of floating platforms.
     box(g,0x28252a,x,3.8,0,.98,8.0,q.d+.055);
     box(g,0x5c544e,x-s*.49,1.05,0,.20,.27,q.d-.035);
-    box(g,0x493a36,x-s*.51,3.25,0,.22,.14,q.d-.023);
+    belfryPart(g,cube,"grain",x-s*.51,3.25,0,.22,.14,q.d-.023);
     for(const z of [-q.d*.31,q.d*.31]){
       // Ornament is tied into the side wall, not a jumpable pedestal.
       const pilaster=prop("pillar_decorated",q.x+x-s*.38,q.y-.75,q.z+z,1.04);
@@ -8160,7 +8325,11 @@ function belfryMasonry(q,archAt=0) {
       box(g,0x514c4c,x-s*.38,2.245,z,1.38,.13,1.38);
       const rib=arch(g,x-s*.59,1.12,z,1.37,2.96);
       rib.rotation.y=-s*pi/2;
-      if(s>0)box(g,crest,x-s*.74,2.08,z,.074,1.92,.66);
+      if(s>0){
+        belfryPart(g,cube,"pall",x-s*.74,2.28,z,.074,1.72,.66);
+        belfryPart(g,gem,"pall",x-s*.74,1.46,z+(.06*s),.079,.65,.63);
+        belfryHardware(g,x-s*.73,3.15,z,.14,.12,.87);
+      }
     }
     const rear=q.z+q.d*.39;
     lamp(group(stat,0,q.y,0),q.x+s*(q.w/2-.57),rear);
@@ -8180,15 +8349,15 @@ function belfryMasonry(q,archAt=0) {
 function belfryIndent(parent,x,z,w) {
   // Flat warning inlays do not block or add a flickering floor overlay.
   for(const s of [-1,1]){
-    box(parent,0x7d563d,x,.01,z+s*.65,w,.020,.064);
+    belfryPart(parent,cube,"verde",x,.010,z+s*.65,w,.020,.064);
     for(let i=0;i<3;i++)
-      box(parent,0x723a32,x+(i-1)*.52,.013,z+s*.27,.17,.020,.33).rotation.y=s*.48;
+      belfryPart(parent,cube,"pall",x+(i-1)*.52,.013,z+s*.27,.17,.020,.33).rotation.y=s*.48;
   }
 }
 function belfryMedallion(q) {
   const a=group(stat,q.x,q.y,q.z);
   // A seven-stroke key hammered into an old circular brass floor seal.
-  const disc=mesh(a,hoop,0x8e6e52,0,.025,0,3.87,3.87,.35);
+  const disc=belfryPart(a,hoop,"verde",0,.025,0,3.87,3.87,.35);
   disc.rotation.x=pi*.5;
   for(let i=0;i<8;i++){
     const t=i*pi*.25;
@@ -8214,8 +8383,8 @@ function belfryRest(q,side,words) {
   place(q.x,q.y,q.z+q.d*.34,2.35,words);
   const g=group(stat,q.x+side*(q.w*.5-.82),q.y,q.z+q.d*.21);
   prop("sword_shield_broken",g.position.x,q.y,g.position.z-.71,.74,-side*.35);
-  box(g,0x614738,0,.37,0,.48,.74,1.38);
-  box(g,brass,0,.76,0,.55,.084,1.51);
+  belfryPart(g,cube,"grain",0,.37,0,.48,.74,1.38);
+  belfryPart(g,cube,"verde",0,.76,0,.55,.084,1.51);
 }
 function belfryPendulum(q,x,z,phase,period=3.52,damage=3) {
   const pivotY=q.y+belfryBladeRadius+.72;
@@ -8223,23 +8392,27 @@ function belfryPendulum(q,x,z,phase,period=3.52,damage=3) {
   for(const s of [-1,1]){
     // Supporting arch sits behind the swinging silhouette.
     const side=q.x-x+s*(q.w*.5-.35);
-    box(frame,0x503b39,side,2.18,-.34,.53,4.42,.77);
+    belfryPart(frame,cube,"grain",side,2.18,-.34,.53,4.42,.77);
+    for(const y of [.24,1.34,3.54,4.18]){
+      belfryHardware(frame,side,y,-.33,.565,.13,.83);
+      belfryPart(frame,round,"verde",side,y,.103,.119,.110,.071);
+    }
     harborCord(frame,0,pivotY-q.y+.16,-.32,side,3.16,-.34,.105);
   }
-  box(frame,0x28252a,q.x-x,pivotY-q.y+1.06,-.34,q.w-.11,.23,.49);
-  relicPart(frame,cube,"iron",0,pivotY-q.y+.52,-.17,.145,1.14,.20);
-  relicPart(frame,hoop,"iron",0,pivotY-q.y,.216,.96,.96,.83);
-  cyl(frame,brass,0,pivotY-q.y,.248,.42,.26).rotation.x=pi/2;
+  belfryPart(frame,cube,"grain",q.x-x,pivotY-q.y+1.06,-.34,q.w-.11,.23,.49);
+  belfryPart(frame,cube,"forge",0,pivotY-q.y+.52,-.17,.145,1.14,.20);
+  belfryPart(frame,hoop,"forge",0,pivotY-q.y,.216,.96,.96,.83);
+  belfryPart(frame,tube,"verde",0,pivotY-q.y,.248,.42,.26,.42).rotation.x=pi/2;
   belfryIndent(frame,0,0,q.w*.78);
   const a=group(world,x,pivotY,z);
   const metal=group(a);
-  relicPart(metal,cube,"iron",0,-1.77,0,.112,3.52,.148);
+  belfryPart(metal,cube,"forge",0,-1.77,0,.112,3.52,.148);
   for(const y of [-.54,-2.16,-3.22])
-    relicPart(metal,round,"amber",0,y,0,.233,.220,.231);
-  const edge=relicPart(metal,crescentSteel(),"nick",0,-belfryBladeRadius,0,1.08,1.08,1.05);
-  const backing=relicPart(metal,crescentSteel(),"iron",.019,-belfryBladeRadius+.105,.024,.91,.85,1.15);
-  backing.rotation.z=.074;
-  relicPart(metal,gem,"wax",-.08,-belfryBladeRadius+.19,.138,.31,.22,.072);
+    belfryPart(metal,round,"verde",0,y,0,.233,.220,.231);
+  belfryPart(metal,crescentSteel(),"oldCut",0,-belfryBladeRadius,0,1.08,1.08,1.05);
+  belfryHardware(metal,0,-belfryBladeRadius+.18,.044,.23,.47,.14);
+  for(const x of [-.50,-.22,.21,.53])
+    belfryPart(metal,round,"verde",x,-belfryBladeRadius-.12+.21*abs(x),.094,.10,.10,.067);
   batch(metal);
   const warn=mesh(a,gem,0xe39a55,0,-belfryBladeRadius+.28,.166,.088,.14,.061,false);
   warn.visible=false;
@@ -8279,26 +8452,29 @@ function belfryShutter(q,z,side,offset,stroke=6.75) {
   const mount=group(stat,q.x,q.y,z);
   for(const s of [-1,1]){
     // Two recessed bronze rails and a fixed keeper, never a floor collider.
-    box(mount,0x76604a,0,.014,s*.46,q.w,.025,.089);
-    box(mount,0x513a38,side*(q.w*.5-.76),.022,s*.68,1.35,.032,.24);
-    box(mount,0x58413b,side*(q.w*.5+.38),1.81,s*.91,1.62,3.66,.51);
+    belfryPart(mount,cube,"verde",0,.014,s*.46,q.w,.025,.089);
+    belfryHardware(mount,side*(q.w*.5-.76),.022,s*.68,1.35,.032,.24);
+    belfryPart(mount,cube,"granite",side*(q.w*.5+.38),1.81,s*.91,1.62,3.66,.51);
   }
   belfryIndent(mount,0,0,q.w*.92);
   const a=group(world,out,q.y,z);
   const slab=group(a);
-  box(slab,0x494442,0,1.45,0,width,2.90,.75);
+  belfryPart(slab,cube,"granite",0,1.45,0,width,2.90,.75);
   for(let i=0;i<3;i++){
-    box(slab,0x5c544e,0,.52+i*.91,.38,width-.14,.78,.141);
-    relicPart(slab,cube,"iron",0,.14+i*.91,.444,width+.07,.096,.18);
+    belfryPart(slab,cube,"forge",0,.52+i*.91,.38,width-.14,.78,.141);
+    belfryHardware(slab,0,.14+i*.91,.444,width+.07,.096,.18);
   }
-  for(const x of [-.96,0,.96])
-    relicPart(slab,cube,"iron",x,1.45,.435,.085,2.78,.149);
+  for(const x of [-.96,0,.96]){
+    belfryHardware(slab,x,1.45,.435,.085,2.78,.149);
+    for(const y of [.24,1.19,2.11,2.71])
+      belfryPart(slab,round,"verde",x,y,.524,.116,.116,.070);
+  }
   for(const sideZ of [-1,1])for(let i=0;i<5;i++){
-    const tooth=relicPart(slab,cone,"iron",width*(i*.20-.40),1.03+(i%2)*.80,sideZ*.54,.28,.67,.29);
+    const tooth=belfryPart(slab,cone,"fang",width*(i*.20-.40),1.03+(i%2)*.80,sideZ*.54,.28,.67,.29);
     tooth.rotation.x=sideZ*pi*.5;
   }
   for(const y of [.64,1.36,2.08]){
-    const tooth=relicPart(slab,cone,"nick",-side*1.72,y,0,.31,.69,.32);
+    const tooth=belfryPart(slab,cone,"fang",-side*1.72,y,0,.31,.69,.32);
     tooth.rotation.z=side*pi*.5;
   }
   batch(slab);
@@ -8366,26 +8542,26 @@ function makeBelfryBoulder(q,{x,z,sign,offset=0,travel=undefined,dropHeight=.34,
   const runner=(parent,dx,y,span,slope)=>{
     const axle=group(parent,dir*dx,y,0);
     axle.rotation.z=-dir*slope;
-    box(axle,0x42302b,0,-.076,0,span,.194,1.69);
+    belfryPart(axle,cube,"grain",0,-.076,0,span,.194,1.69);
     for(const s of [-1,1]){
-      box(axle,0x514c4c,0,.052,s*.716,span,.126,.11);
-      box(axle,0x8b6a51,0,.130,s*.716,span-.045,.042,.063);
+      belfryHardware(axle,0,.052,s*.716,span,.126,.11);
+      belfryPart(axle,cube,"verde",0,.130,s*.716,span-.045,.042,.063);
     }
   };
   if(dropHeight>.7){
     const rollIn=dropHeight+.66;
     runner(cradle,1.10,dropHeight*.5+.09,hypot(rollIn,dropHeight),Math.atan2(dropHeight,rollIn));
     for(const s of [-1,1]){
-      box(cradle,0x514c4c,-dir*.16,dropHeight*.50,s*.68,.18,dropHeight+.19,.18);
-      relicPart(cradle,cube,"iron",-dir*.49,dropHeight*.75,s*.82,.24,.14,.24);
+      belfryHardware(cradle,-dir*.16,dropHeight*.50,s*.68,.18,dropHeight+.19,.18);
+      belfryHardware(cradle,-dir*.49,dropHeight*.75,s*.82,.24,.14,.24);
     }
   } else runner(cradle,-.39,.242,2.38,.207);
   for(const s of [-1,1]){
-    const ratchet=cyl(cradle,0x514c4c,-dir*.88,.132+dropHeight,s*.891,.429,.113);
+    const ratchet=belfryPart(cradle,tube,"forge",-dir*.88,.132+dropHeight,s*.891,.429,.113,.429);
     ratchet.rotation.x=pi/2;
-    const axle=cyl(cradle,0x8c6b51,-dir*.88,.132+dropHeight,s*.958,.135,.141);
+    const axle=belfryPart(cradle,tube,"verde",-dir*.88,.132+dropHeight,s*.958,.135,.141,.135);
     axle.rotation.x=pi/2;
-    box(cradle,0x343032,-dir*1.22,.19,s*.792,.34,.62,.289).rotation.z=-dir*.19;
+    belfryHardware(cradle,-dir*1.22,.19,s*.792,.34,.62,.289).rotation.z=-dir*.19;
   }
   const trackStart=clamp(x+dir*.82,q.x-q.w/2+.07,q.x+q.w/2-.07),
     trackEnd=clamp(end-dir*.21,q.x-q.w/2+.07,q.x+q.w/2-.07);
@@ -8400,21 +8576,21 @@ function makeBelfryBoulder(q,{x,z,sign,offset=0,travel=undefined,dropHeight=.34,
   }
   const catchX=clamp(end-dir*.40,q.x-q.w/2+.19,q.x+q.w/2-.19),
     catcher=group(stat,catchX,q.y,z);
-  box(catcher,0x42302b,0,.1,0,.66,.29,1.78);
+  belfryPart(catcher,cube,"grain",0,.1,0,.66,.29,1.78);
   for(const s of [-1,1]){
-    box(catcher,0x494442,0,.255,s*.75,.47,.49,.262).rotation.z=dir*.25;
-    cyl(catcher,0x8a6a4f,0,.437,s*.75,.204,.095);
+    belfryHardware(catcher,0,.255,s*.75,.47,.49,.262).rotation.z=dir*.25;
+    belfryPart(catcher,tube,"verde",0,.437,s*.75,.204,.095,.204);
   }
 
-  ball(a,0x797473,0,0,0,1.52,1.50,1.51);
+  belfryPart(a,round,"granite",0,0,0,1.52,1.50,1.51);
   for(const [sx,sy,sz,scale] of [[.42,.12,.43,.38],[-.37,.31,.42,.35],[-.44,-.28,-.15,.42],
     [.15,-.44,-.48,.357],[.24,.49,-.41,.349]]) {
-    const chip=mesh(a,gem,0x514c4c,sx,sy,sz,scale,.65*scale,.74*scale);
+    const chip=belfryPart(a,gem,"granite",sx,sy,sz,scale,.65*scale,.74*scale);
     chip.rotation.set(sy,.63+sx,sz);
   }
   // An asymmetric seam makes the rotation legible even in a dark renderer.
-  box(a,0x483633,.065,.515,.438,.137,.043,.50).rotation.z=.34;
-  box(a,0x765d4d,-.112,.507,.439,.088,.045,.36).rotation.z=-.42;
+  belfryHardware(a,.065,.515,.438,.137,.043,.50).rotation.z=.34;
+  belfryPart(a,cube,"verde",-.112,.507,.439,.088,.045,.36).rotation.z=-.42;
   batch(a);
   for(const s of [-1,1])box(warn,0xc17d4b,railMid-x,0,s*.735,railSpan,.018,.11,false);
   for(let i=0,n=Math.ceil(railSpan/1.53);i<n;i++){
@@ -8518,13 +8694,13 @@ function crackPieces() {
   });
   return belfryShards;
 }
-function makeBelfrySlab(q,delay,finish=0x797473) {
+function makeBelfrySlab(q,delay) {
   world.add(q.a);
   q.a.clear();
   q.bottom=q.y-.24;
   const w=q.w*.498,d=q.d*.498;
   const chips=crackPieces().map(({stone,ox,oz},i)=>{
-    const a=mesh(q.a,stone,i===1?shrineStone:finish,ox*w,0,oz*d,w,1,d);
+    const a=belfryPart(q.a,stone,i===1?"forge":"granite",ox*w,0,oz*d,w,1,d);
     return {a,ox:ox*w,oz:oz*d};
   });
   const a=group(q.a);
@@ -8610,7 +8786,7 @@ function belfryStrip(q,lz,depth,lo,hi,delay) {
     a:group(world,q.x+(lo+hi)*.5,q.y,q.z+lz),type:"slab"};
   q.belfryCuts??=[];
   q.belfryCuts.push(tile);
-  const slab=makeBelfrySlab(tile,delay,nightstone);
+  const slab=makeBelfrySlab(tile,delay);
   slab.parent=q;
   return slab;
 }
@@ -8677,7 +8853,7 @@ function belfryMimicArt(e) {
     tideMesh(eye,round,"hide",0,0,0,.421,.421,.372);
     tideMesh(eye,round,"flesh",s*.047,-.021,.063,.366,.323,.318);
     ball(eye,0x241d24,s*.023,.022,.171,.306,.210,.169);
-    ball(eye,0xb8a568,s*.037,.022,.235,.216,.135,.066,false);
+    ball(eye,0xa9985d,s*.037,.022,.235,.216,.135,.066,false);
     box(eye,0x28191f,s*.032,.022,.272,.124,.026,.022,false).rotation.z=s*.16;
     mesh(eye,gem,0xd4c187,s*.069,.049,.289,.052,.026,.029,false);
     batch(eye);eyes.push(eye);
@@ -10020,9 +10196,9 @@ function load(n, lobby = false) {
     if (duel && n !== 9) {
       let emblem = group(stat, 0, end.y + 6, end.z - end.d / 2);
       if (n === 3) {
-        cyl(emblem, gold, 0, 0, 0, 2.1, 2.2);
-        cyl(emblem, oak, 0, -1.05, 0, 2.55, 0.19);
-        ball(emblem, gold, 0, -1.21, 0, 0.7);
+        belfryPart(emblem,tube,"verde",0,0,0,2.1,2.2,2.1);
+        belfryPart(emblem,tube,"forge",0,-1.05,0,2.55,.19,2.55);
+        belfryPart(emblem,round,"verde",0,-1.21,0,.7);
       } else {
         for (const i of [-1, 1])
           relicPart(emblem, cube, "iron", 0, 0, 0, 0.47, 4.6, 0.16).rotation.z = i * 0.65;
@@ -10959,7 +11135,7 @@ const dusk = [
   [0xffc28a, 0xff682f, 0x331c19, 0xec9375],
   [0xe3c1a0, 0xff812a, 0x291e24, 0xab9cb6],
   [0xb7afc3, 0xc3a88a, 0x282132, 0xa29aaf],
-  [0xd4b0ce, 0xffb03f, 0x38212b, 0xad8faa],
+  [0xc0b9cc, 0xca9964, 0x31252e, 0x9e99ac],
   [0xb2bf80, 0xe3f973, 0x262b17, 0x9ca570],
   [0xffac69, 0xff4b1f, 0x411e12, 0xda8058],
   [0xfc8b84, 0xff3026, 0x3c1419, 0xc65866],
@@ -11040,7 +11216,7 @@ function illumination(n) {
   rim.color.setHex(back);
   rim.intensity = 2.16;
   scene.fog.color.setHex(air);
-  torch.color.setHex(0xffa456);
+  torch.color.setHex(n===3?0xffab68:0xffa456);
   if (n === 9) {
     sun.color.setHex(0xb9c5c7);
     sun.intensity=1.19;
@@ -11077,10 +11253,10 @@ function illumination(n) {
       for (let j of [-1, 1]) {
         let x = s * 8.15,
           z = goal.z + j * 5;
-        cyl(stat, brass, x, 4.2, z, 1.52, 1.78);
-        cyl(stat, brass, x, 3.32, z, 2.1, 0.24);
-        ball(stat, gold, x, 3, z, 0.6);
-        cyl(stat, ink, x, 9, z, 0.135, 8);
+        belfryPart(stat,tube,"verde",x,4.2,z,1.52,1.78,1.52);
+        belfryPart(stat,tube,"verde",x,3.32,z,2.1,.24,2.1);
+        belfryPart(stat,round,"forge",x,3,z,.6);
+        belfryPart(stat,tube,"forge",x,9,z,.135,8,.135);
         haze(x, 3, z, 0xffb33e, 4);
       }
     }

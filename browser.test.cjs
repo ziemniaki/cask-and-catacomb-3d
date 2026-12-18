@@ -609,6 +609,23 @@ async function check(webgl) {
       time=(4*pi-b.phase)*b.period/(2*pi);
       belfryMoveShutters();belfryStep();display();
       const cut=b.a.visible && b.warn.visible && Math.abs(b.a.rotation.z)<.001 && view.trapHall===1;
+      const finish=(group,kind)=>{
+        let found=false;
+        group.traverse(o=>{if(o.isMesh && o.material.userData.belfry===kind)found=true;});
+        return found;
+      };
+      const aged=belfryPaint.get("oldCut");
+      let dry=0,bright=0;
+      const px=aged.userData.pixels;
+      for(let i=0;i<px.length;i+=4){
+        dry+=Number(px[i]>px[i+1]*1.6 && px[i+1]<69 && px[i]>px[i+2]+13);
+        bright+=Number(px[i+1]>105 && Math.abs(px[i]-px[i+1])<12);
+      }
+      const weather=aged.map.image.width===64 && dry>100 && bright>20 &&
+        finish(b.a,"oldCut") && finish(s.a,"fang") && finish(r.a,"granite") &&
+        finish(h.blades[0].a,"forge") &&
+        finish(enemies.find(e=>e.boss===1).a,"verde") &&
+        [...belfryPaint.values()].every(m=>[32,64].includes(m.map.image.width));
       stand(s.q,s.q.x,s.z+2.1);
       time=s.period+.30-s.offset;
       belfryMoveShutters();belfryStep();display();
@@ -637,7 +654,7 @@ async function check(webgl) {
       display();
       const monster=mimic.a.visible && mimic.mimic.art.eyes.length===2 &&
         mimic.mimic.chest.lid.rotation.x<-.3;
-      return cut && signal && track && cracked && open && closed && monster && h.end===goal && !($("boss").textContent.includes("Vesper") && !$("boss").hidden) &&
+      return cut && weather && signal && track && cracked && open && closed && monster && h.end===goal && !($("boss").textContent.includes("Vesper") && !$("boss").hidden) &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }), "portrait Belfry moving traps, collapsing slabs and the mimic render in both modes");
     assert.ok(await page.evaluate(() => {
