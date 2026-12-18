@@ -644,7 +644,7 @@ async function check(webgl) {
       belfrySlabStep(.73);
       display();
       const open=tile.down && !tile.q.a.visible && !belfrySupport(tile.q,tile.q.x,tile.q.z,.109);
-      const mimic=enemies.find(e=>e.mimic);
+      const mimic=enemies.find(e=>e.mimic && e.q.mimicCourt);
       const pos=mimic.a.position;
       stand(mimic.q,pos.x,pos.z+2.49);
       display();
@@ -686,6 +686,9 @@ async function check(webgl) {
       vesperStep(e,.01);
       display();
       const hex=v.hex.visible && v.hexIntro && $("boss").textContent.includes("Opening hex");
+      const iris=v.doll.eyes.map(o=>o.rotation.z);
+      time+=.34;vesperDollPose(e,0,.7,.53,.2);display();
+      const eyed=v.doll.eyes.length===2 && v.doll.eyes.every((o,i)=>o.rotation.z!==iris[i]);
       p.y=1.9;immune=3;dash=.13;
       vesperStep(e,v.timer+.01);
       display();
@@ -755,15 +758,19 @@ async function check(webgl) {
       const full=e.hp===76;
       e.hp=e.total*.50;carillonLightingStep(.8);time=v.alarmAt+.6;carillonLightingStep(.8);
       display();
-      const colors=carillonAir.alarm===1 && carillonAir.fog>.99 && scene.fog.density>.135 &&
+      const colors=carillonAir.alarm===1 && carillonAir.fog>.99 && scene.fog.density>.172 &&
         carillonMist.value.w>.9 && carillonAir.rgb[0]>carillonAir.rgb[1]+35;
       time=v.alarmAt+2.9;carillonLightingStep(.6);display();
       const noStrobe=carillonAir.alarm===0 && carillonAir.fog>.99 && $("boss").dataset.alarm==="no";
       vesperCurseCast(e,"compass");vesperCurseHit(e,"compass");display();
       const curse=$("boss").dataset.hex==="compass" && $("boss").textContent.includes("COMPASS");
       const paving=boltPaving.attributes.uv.array.some(n=>n===4);
-      return aim && hex && leap && frog && crane && armed && open && ledge && returned &&
-        h.lift.open && e.q===goal && full && shadow && slam && colors && noStrobe && throughHerEyes && curse && paving &&
+      // The former 3x17 painted rugs hovered 2.7 m above this floor.
+      const legacyRug=masonry.some(bin=>bin.mesh.material.color?.getHex()===0x351b26 &&
+        bin.parts.some(({bounds})=>Math.abs(bounds.center.z-goal.z)<.1));
+      const extra=enemies.filter(e=>e.mimic && e.q===h.stage).length===2;
+      return aim && hex && eyed && leap && frog && crane && armed && open && ledge && returned &&
+        h.lift.open && e.q===goal && full && shadow && slam && colors && noStrobe && throughHerEyes && curse && paving && !legacyRug && extra &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }), "portrait Vesper keeps the runner and trap in frame in both renderers");
 

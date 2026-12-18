@@ -1932,7 +1932,7 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
     for(let i=0;i<220 && !h.wind;i++)vesperStalkStep(.01);
     check(h.wind>0 && h.shots[spell].mark.visible);
     for(let i=0;i<99 && h.wind;i++)vesperStalkStep(.01);
-    check(h.life>0 && h.shots[spell].a.visible && !vesperCurse.time);
+    check(h.life>0 && h.shots[spell].a.visible && !vesperCurse.time && h.velocity.length()>20);
   }
   const healthBefore=health;
   cast(0);
@@ -1954,7 +1954,12 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   cast(1);
   for(let i=0;i<125 && h.life;i++)stalkBoltStep(h,.01);
   check(vesperCurse.kind==="compass" && abs(vesperCurse.turn)===.55 && health===healthBefore);
-  clearVesperCurse();cast(0);
+  clearVesperCurse();
+  stalkWaypoint(h,false,true);
+  check(h.detour && h.to.z<p.z-17 && abs(h.to.x-p.x)>6);
+  for(let i=0;i<320 && !h.returning;i++)vesperStalkStep(.01);
+  check(h.returning && !h.wind);
+  resetVesperStalk();cast(0);
   const q=belfryHall.stage;
   p.set(0,q.y,q.z+5);floor=q;vesperStalkStep(.01);duelStep(e,.01);
   check(h.done && !h.a.visible && !h.life && !h.wind && !h.shots.some(s=>s.a.visible||s.mark.visible));
@@ -1971,6 +1976,7 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
     goal===belfryHall.reprise && belfryHall.basin.pads.length===8 && goal.y===-2.70 &&
     solidAt(0,belfryHall.lift.z) && v.doll.spring.geometry===dollCurl);
   floor=q;p.set(0,q.y,q.z+2.55);vx=vz=0;health=12;immune=dash=0;resetView();follow();
+  check(v.doll.eyes.length===2 && v.doll.eyes.every(eye=>eye.material.map.image.width===32));
   const lowCam=camera.position.y;
   duelStep(e,.04);
   check(v.state==="hex" && v.hexIntro && v.hex.visible);
@@ -2089,10 +2095,10 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   const oldTime=time;
   time=v.alarmAt+.7;carillonLightingStep(.5);display();
   check(carillonAir.alarm===1 && carillonAir.fog>.99 && carillonMist.value.w>.9 &&
-    scene.fog.density>.134 && carillonAir.rgb[0]>carillonAir.rgb[1]+35 &&
+    scene.fog.density>.172 && carillonAir.rgb[0]>carillonAir.rgb[1]+35 &&
     $("boss").dataset.alarm==="yes");
   time=v.alarmAt+2.9;carillonLightingStep(.5);display();
-  check(!carillonAir.alarm && carillonAir.fog>.99 && rim.intensity>2.1 &&
+  check(!carillonAir.alarm && carillonAir.fog>.99 && rim.intensity>.52 && rim.intensity<1.06 &&
     $("boss").dataset.alarm==="no");
   time=v.lightingAt+.5;carillonLightingStep(.5);display();
   check(carillonAir.light>.95 && sun.intensity<.10 && glow.color.getHex()===carillonAir.tint.getHex());
@@ -2243,7 +2249,12 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   const strip=belfrySlabs.find(t=>t.parent===procession);
   check(!belfrySupport(procession,strip.q.x,strip.q.z,.109) && belfrySupport(strip.q,strip.q.x,strip.q.z,.109));
 
-  const frog=enemies.find(e=>e.mimic);
+  const allMimics=enemies.filter(e=>e.mimic);
+  check(allMimics.length===5 && allMimics.filter(e=>e.q===belfryHall.stage).length===2 &&
+    allMimics.filter(e=>belfryHall.main.includes(e.q)).length===2 &&
+    allMimics.every(e=>inside(e.q,e.a.position.x,e.a.position.z,-.55) &&
+      e.mimic.mode==="dormant" && !e.mimic.art));
+  const frog=enemies.find(e=>e.mimic && e.q.mimicCourt);
   const c=frog.a.position;
   stand(frog.q,c.x,c.z+1.50);
   const coins=goldCount;
