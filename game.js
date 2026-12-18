@@ -1259,9 +1259,15 @@ function muzzle(parent, face, fur, x, y, z, w, h, d) {
   mesh(a, cranium, fur, 0, -1.85, 0);
   return a;
 }
-function cat(g, x, z, dark) {
-  const a = group(world, x, 0, z),
+function cat(companion) {
+  const { side, name } = companion,
+    x = side * tavernCatX,
+    z = tavernCatZ,
+    dark = side > 0,
+    a = group(world, x, 0, z),
     fur = dark ? pelt : tabby;
+  a.name = name;
+  a.scale.setScalar(2.85);
   const body = group(a),
     head = group(a, 0, 0.845, 0.21),
     tail = group(a, 0.23, 0.17, -0.265);
@@ -1290,14 +1296,20 @@ function cat(g, x, z, dark) {
   batch(tail);
   a.rotation.y = x < 0 ? 0.42 : -0.42;
   motion.push((t) => {
-    const player = mode === "play" && hypot(p.x - x, p.z - z) < 4;
+    const player = mode === "play" && hypot(p.x - x, p.z - z) < 7;
     head.rotation.y = player
       ? clamp(Math.atan2(p.x - x, p.z - z) - a.rotation.y, -0.89, 0.89)
       : 0.17 * sin(t * 1.63 + x);
     head.rotation.x = -0.19 + 0.049 * cos(t * 2.7 + x);
     head.rotation.z = 0.074 * sin(t * 1.45 + x);
-    tail.rotation.y = 0.72 * sin(t * 1.92 + x);
+    tail.rotation.y = 0.54 * sin(t * 1.02 + x);
   });
+  // Keep the oversized bodies solid, leaving both the rug and the side lanes clear.
+  keepClear(x, z, 1.65, 1.88, 2.25);
+  box(stat, dark ? 0x252b42 : 0x553024, x, 0.028, z, 2.86, 0.028, 3.14);
+  for (const edge of [-1, 1])
+    box(stat, brass, x + edge * 1.39, 0.048, z, 0.05, 0.028, 3.12);
+  lightPool(x, 2.1, z + 1.35, dark ? 0xb8c9ff : 0xffc588, 9.5, 5);
 }
 // Fan of scalloped membrane triangles, rigged at the shoulder.
 const wingSkin = (() => {
@@ -2450,6 +2462,7 @@ let traps = [],
   relics = 0,
   checkpoint,
   notice = 0;
+const tavernCatX = 3.42, tavernCatZ = -2.94;
 const tavernCats = [
   { name: "Frida", side: -1, words: "Frida presses against your boot. She still remembers the way home." },
   { name: "Zuza", side: 1, words: "Zuza purrs like she did by your old hearth. She casts no shadow in this one." },
@@ -5898,17 +5911,17 @@ function load(n) {
 
   const hub = n === 0 || n === 13;
   let duel = [3, 6, 9].includes(n),
-    start = platform(0, 0, 0, hub ? 20 : 10, hub ? 14 : 8);
+    start = platform(0, 0, 0, hub ? 24 : 10, hub ? 14 : 8);
   if (hub) {
     for (let s of [-1, 1]) {
       arch(stat, s * 4.68, -1, -5.7, 1.52, 4.7);
       for (let i = 0; i < 4; i++)
         cyl(stat, ink, s * 4.52, 1.25, -3.6 + i * 0.39, 0.112, 2.52);
       cask(stat, s * 3.35, -1);
-      cask(stat, s * 3.7, 1.35);
+      cask(stat, s * 4.65, 2.4);
       lamp(stat, s * 2.95, -3.4);
-      cat(stat, s * 1.93, -1.47, s > 0);
     }
+    for (const companion of tavernCats) cat(companion);
     box(stat, 0x510c14, 0, 0.011, 0.06, 2.9, 0.024, 12.1);
     for (let s of [-1, 1])
       box(stat, 0x927444, s * 1.31, 0.031, 0.06, 0.075, 0.016, 12.1);
@@ -6172,7 +6185,8 @@ function track(dt) {
 function follow() {
   const v = view,
     thin = clamp((0.9 - camera.aspect) / 0.46, 0, 1);
-  const d = 9.1 + thin * 2.08 + v.wide * 2.05;
+  const d = 9.1 + thin * 2.08 + v.wide * 2.05 +
+    (level === 0 || level === 13 ? 1.45 + thin * 1.2 : 0);
   const x = v.x + v.lead + v.panX,
     z = v.z - v.ahead + v.panZ;
   const r = touch ? 0.12 : 1;
@@ -6941,6 +6955,7 @@ function taproom(home) {
   lightPool(-3.3, 2.1, -2.11, 0xffb358, 9, 5);
   const phantom = group(world, 6.03, 1.88, -10.98);
   giraffe(phantom);
+  phantom.scale.setScalar(1.25);
   motion.push((t) => {
     phantom.position.y = 2.12 + 0.14 * sin(t * 2);
     phantom.rotation.y = -0.64 + 0.27 * sin(t * 1.47);
@@ -7385,6 +7400,7 @@ function belfrySpire() {
 function tavernMonk(x, z, turn, name, line) {
   const a = group(stat, x, 0, z);
   a.rotation.y = turn;
+  a.scale.setScalar(1.38);
   tip(a, 0x3e605c, 0, 0.86, 0, 1.25, 1.75, 0.94);
   ball(a, 0x425e59, 0, 1.72, 0.03, 0.76, 0.89, 0.67);
   ball(a, ink, 0, 1.72, 0.305, 0.48, 0.63, 0.145, false);
@@ -7393,35 +7409,36 @@ function tavernMonk(x, z, turn, name, line) {
     cyl(a, stitched, side * 0.28, 0.965, 0.18, 0.17, 0.43).rotation.z = side * 0.76;
   }
   cyl(a, brass, 0, 0.78, 0, 0.80, 0.055, 0.65);
-  mesh(a, gem, 0xffcb76, 0.02, 1.3, 0.37, 0.08, 0.13, 0.065, false);
-  keepClear(x, z, 0.82, 0.72, 1.95);
-  place(x + sin(turn) * 0.8, 0, z + cos(turn) * 0.8, 1.25, name + " · “" + line + "”");
+  mesh(a, gem, 0xffcb76, 0.02, 1.3, 0.37, 0.13, 0.18, 0.085, false);
+  keepClear(x, z, 1.12, 1, 2.65);
+  lightPool(x + sin(turn), 2.1, z + cos(turn), 0x9bdbca, 12, 4.8);
+  place(x + sin(turn) * 1.08, 0, z + cos(turn) * 1.08, 1.45, name + " · “" + line + "”");
 }
 
 function tavern() {
-  // A 20-by-14 hall, with clear lanes beside the rug and two screened alcoves
+  // A 24-by-14 hall, with clear lanes beside the rug and two screened alcoves
   // behind the arrival point. Keep the raised cellar galleries and gate route.
-  box(stat, boards, 0, 0.008, 1.75, 19.65, 0.015, 10.25);
+  box(stat, boards, 0, 0.008, 1.75, 23.65, 0.015, 10.25);
   for (const side of [-1, 1]) {
-    box(stat, 0x343032, side * 9.91, 2.05, 2.15, 0.34, 4.1, 8.98);
-    box(stat, 0x343032, side * 5.85, 0.42, 6.86, 8.16, 0.84, 0.37);
-    box(stat, oak, side * 5.85, 0.87, 6.86, 8.18, 0.11, 0.45);
-    keepClear(side * 9.91, 2.15, 0.34, 8.98, 4.1);
-    keepClear(side * 5.85, 6.86, 8.16, 0.37, 0.93);
+    box(stat, 0x343032, side * 11.91, 2.05, 2.15, 0.34, 4.1, 8.98);
+    box(stat, 0x343032, side * 6.85, 0.42, 6.86, 10.16, 0.84, 0.37);
+    box(stat, oak, side * 6.85, 0.87, 6.86, 10.18, 0.11, 0.45);
+    keepClear(side * 11.91, 2.15, 0.34, 8.98, 4.1);
+    keepClear(side * 6.85, 6.86, 10.16, 0.37, 0.93);
     for (const z of [1.4, 5.9]) {
-      box(stat, oak, side * 9.58, 2.05, z, 0.37, 4.15, 0.42);
-      lamp(stat, side * 9.25, z);
+      box(stat, oak, side * 11.58, 2.05, z, 0.37, 4.15, 0.42);
+      lamp(stat, side * 11.25, z);
     }
-    pane(side * 9.68, 0.66, 4.83, 2.7, 2.48, -side * pi / 2);
+    pane(side * 11.68, 0.66, 4.83, 2.7, 2.48, -side * pi / 2);
     // Low screens mark the nooks without covering the player from above.
-    box(stat, oak, side * 7.95, 0.63, 4.67, 3.58, 1.26, 0.24);
-    box(stat, brass, side * 7.95, 1.28, 4.67, 3.64, 0.07, 0.28);
-    keepClear(side * 7.95, 4.67, 3.58, 0.24, 1.32);
-    const x = side * 6.9;
+    box(stat, oak, side * 9.15, 0.63, 4.67, 4.25, 1.26, 0.24);
+    box(stat, brass, side * 9.15, 1.28, 4.67, 4.31, 0.07, 0.28);
+    keepClear(side * 9.15, 4.67, 4.25, 0.24, 1.32);
+    const x = side * 8.1;
     prop("table_long_tablecloth_decorated_A", x, 0, 6.01, 0.67);
     keepClear(x, 6.01, 1.05, 1.28, 0.87);
-    candles(side * 7.18, 0.88, 6.0, 0.62);
-    lightPool(side * 7.75, 1.35, 4.95, 0xffb358, 8, 4.3);
+    candles(side * 8.38, 0.88, 6.0, 0.62);
+    lightPool(side * 8.95, 1.35, 4.95, 0xffb358, 8, 4.3);
   }
   box(stat, 0x343032, 0, 0.51, 6.86, 3.8, 1.02, 0.37);
   keepClear(0, 6.86, 3.8, 0.37, 1.06);
@@ -7433,9 +7450,9 @@ function tavern() {
   mesh(stat, hoop, brass, 0, 0.12, 5.83, 0.72, 0.72, 0.24);
   candles(-0.74, 0, 6.04, 0.64);
   if (!level) {
-    tavernMonk(-8.75, 5.75, 1.16, "Brother Flint",
+    tavernMonk(-10.22, 5.68, 1.16, "Brother Flint",
       "They call us the Faceless. We heard you behind the new bricks. Three nights you scratched.");
-    tavernMonk(8.75, 5.75, -1.18, "Sister Sable",
+    tavernMonk(10.22, 5.68, -1.18, "Sister Sable",
       "I left the blade by your bed. The one who bricked you in still has the Reliquary.");
   }
   for (let s of [-1, 1]) {
@@ -7444,8 +7461,16 @@ function tavern() {
     cyl(a, light, 0, 0.49, 0, 0.14, 0.21);
     ball(a, s < 0 ? 0x85ecca : 0xff3717, 0, 0.63, 0, 0.13, 0.16, 0.13, false);
   }
-  // The barkeep keeps the party's tab.
-  const npc = group(stat, -3.3, 0, -1.98);
+  // The barkeep has a station of their own, off the cat and tasting lanes.
+  const npc = group(stat, -6.5, 0, 2.48);
+  npc.scale.setScalar(1.42);
+  box(stat, oak, -6.92, 0.55, 3.78, 2.62, 1.1, 0.72);
+  box(stat, brass, -6.92, 1.1, 3.78, 2.72, 0.09, 0.78);
+  keepClear(-6.92, 3.78, 2.62, 0.72, 1.15);
+  keepClear(-6.5, 2.48, 1.35, 0.86, 2.51);
+  candles(-7.58, 1.16, 3.78, 0.48);
+  lightPool(-6.2, 1.97, 3.48, 0xffbb75, 12, 4.6);
+  place(-5.4, 0, 2.65, 1.16, "Barkeep · “Warm yourself. Your seat was never given away.”");
   cyl(npc, 0x423431, 0, 0.73, 0, 0.83, 1.45);
   box(npc, 0x92816d, 0, 0.86, 0.37, 0.53, 0.98, 0.12);
   ball(npc, 0x946753, 0, 1.64, 0, 0.6, 0.62, 0.56);
@@ -7454,7 +7479,7 @@ function tavern() {
     box(npc, ink, s * 0.122, 1.68, 0.251, 0.116, 0.048, 0.052);
     cyl(npc, 0x4c3021, s * 0.46, 1.05, 0.13, 0.24, 0.71).rotation.x = -0.56;
   }
-  npc.rotation.y = 0.62;
+  npc.rotation.y = 1.36;
 }
 
 function giraffe(g) {
@@ -9097,7 +9122,7 @@ function step(dt) {
   if (!level)
     for (const companion of tavernCats) {
       const bit = companion.side < 0 ? 1 : 2;
-      if (hypot(p.x - companion.side * 1.93, p.z + 1.47) >= 1.12) continue;
+      if (abs(p.y) > 1.65 || hypot(p.x - companion.side * tavernCatX, p.z - tavernCatZ) >= 1.95) continue;
       if (pet & bit) continue;
       pet |= bit;
       goldCount += 25;

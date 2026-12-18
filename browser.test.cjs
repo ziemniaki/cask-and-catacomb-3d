@@ -166,7 +166,14 @@ async function check(webgl) {
       const hint = document.getElementById("hint");
       const toast = document.getElementById("toast");
       const memory = document.getElementById("memory");
-      const initial = !title.hidden && hint.hidden;
+      const catsFramed = tavernCats.every(({name}) => {
+        const cat = world.getObjectByName(name);
+        const point = cat.position.clone();
+        point.y += 2.8;
+        point.project(camera);
+        return cat.scale.x >= 2.8 && Math.abs(point.x) < 0.9 && Math.abs(point.y) < 0.95;
+      });
+      const initial = !title.hidden && hint.hidden && catsFramed;
       for (let i = 0; i < 123; i++) step(0.01);
       display();
       const quick = title.hidden;

@@ -157,10 +157,10 @@ console.log("Both pours, Ghostraffe, double jump, sprint and resets passed");
 // The larger hub remains level and both optional witnesses are reachable.
 {
   load(0);
-  check(checkpoint.w === 20 && checkpoint.d === 14);
-  check(inside(checkpoint, -8, 5) && inside(checkpoint, 8, 5));
+  check(checkpoint.w === 24 && checkpoint.d === 14);
+  check(inside(checkpoint, -11, 5) && inside(checkpoint, 11, 5));
   check(!solidAt(0, -4) && !solidAt(0, 4));
-  for (const name of ["Brother Flint", "Sister Sable"]) {
+  for (const name of ["Brother Flint", "Sister Sable", "Barkeep"]) {
     const spot = places.find((q) => q.words.startsWith(name));
     check(spot && !solidAt(spot.x, spot.z));
     p.set(spot.x, spot.y, spot.z);
@@ -172,7 +172,10 @@ console.log("Both pours, Ghostraffe, double jump, sprint and resets passed");
   joyX = joyZ = 0;
   const before = goldCount;
   for (const c of tavernCats) {
-    p.set(c.side * 1.93, 0, -1.47);
+    const body = world.getObjectByName(c.name);
+    check(body.scale.x >= 2.8 && solidAt(body.position.x, body.position.z));
+    p.set(body.position.x - c.side * 1.5, 0, body.position.z);
+    check(!solidAt(p.x, p.z));
     step(0.01);
     check($("memory").textContent.startsWith(c.name));
     step(0.01);
