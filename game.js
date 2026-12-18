@@ -5530,6 +5530,7 @@ function showWarden() {
 }
 
 function objective() {
+  if (labHall) return [nearLabGate() || goal, ""];
   let e = enemies.find((v) => v.ward);
   if (e)
     return [
@@ -5969,8 +5970,175 @@ function lightField(root) {
   });
 }
 
-function load(n) {
+// A separate scene behind a normally inert piece of Tavern scenery.
+let labHall = false, labSession = null, labGates = [];
+const cooperLatch = {x: 19.65, y: -1.38, z: 1.78};
+const labBoss = (n) => n === 3 || n === 4 || n === 6 || n === 9;
+function labLabel(n) {
+  return n === 13 ? "13 · The Tavern (finale)" : n + " · " + names[n];
+}
+function labNumber(parent, n) {
+  const segments = [
+    [0,0.19,0.19,0.031], [0.105,0.094,0.031,0.18], [0.105,-0.094,0.031,0.18],
+    [0,-0.19,0.19,0.031], [-0.105,-0.094,0.031,0.18], [-0.105,0.094,0.031,0.18],
+    [0,0,0.19,0.031],
+  ];
+  const glyphs = ["012345", "12", "01643", "01236", "5612", "05623", "056234", "012", "0123456", "012356"];
+  const digits = String(n);
+  for (let i=0; i<digits.length; i++) {
+    for (const k of glyphs[Number(digits[i])]) {
+      const [x,y,w,h] = segments[k];
+      box(parent, 0xd8bc8d, x + (i - (digits.length - 1) / 2) * 0.30,
+        y + 2.45, 0.34, w, h, 0.028, false);
+    }
+  }
+}
+function buildLab() {
+  const passage = platform(0, 0, 8.8, 3.8, 7.4, "wood");
+  const gallery = platform(0, 0, -7.45, 14.2, 25.1);
+  passage.hubRoom = "The Unlisted Door";
+  gallery.hubRoom = "The Index";
+  for (const side of [-1,1]) {
+    const x = side * 1.92;
+    box(stat, 0x343032, x, 1.78, 8.8, 0.30, 3.56, 7.39);
+    keepClear(x, 8.8, 0.30, 7.4, 3.6);
+    box(stat, 0x343032, side * 7.0, 1.95, -7.45, 0.30, 3.9, 25.1);
+    keepClear(side * 7.0, -7.45, 0.30, 25.1, 3.9);
+    lightPool(side * 1.35, 1.32, 7.55, 0xd49566, 9.5, 5.2);
+  }
+  arch(stat, 0, 0, 5.09, 1.73, 2.36);
+  box(stat, 0x343032, 0, 1.8, -19.86, 14.02, 3.6, 0.32);
+  keepClear(0, -19.86, 14.02, 0.32, 3.6);
+  box(stat, 0x343032, 0, 1.8, 12.35, 3.6, 3.6, 0.29);
+  keepClear(0, 12.35, 3.58, 0.29, 3.6);
+  for (let n = 1; n <= 13; n++) {
+    const side = n <= 7 ? -1 : 1, row = n <= 7 ? n - 1 : n - 8;
+    const z = 2.9 - row * 3.48, a = group(stat, side * 6.46, 0, z);
+    a.rotation.y = -side * pi / 2;
+    arch(a, 0, 0.01, 0, 0.64, 1.58);
+    box(a, ink, 0, 0.98, 0.08, 1.30, 1.86, 0.14);
+    box(a, labBoss(n) ? 0x884a33 : 0x405e56, 0, 1.06, 0.16, 0.77, 1.54, 0.035, false);
+    for (const k of [-1,1])
+      mesh(a, gem, labBoss(n) ? 0xcd8050 : 0x8db7a1, k * 0.16, 1.08, 0.19,
+        0.14, 0.89 - 0.07 * k, 0.04, false);
+    labNumber(a,n);
+    // Flat engraved step, not a blocking or damaging portal.
+    box(a, brass, 0, 0.024, 0.68, 1.14, 0.041, 0.56);
+    labGates.push({n, x:side * 5.74, y:0, z});
+    if (row % 2 === 0) lightPool(side * 5.43, 1.55, z + 1.48, 0xcb9266, 7, 5.15);
+  }
+  goal = gallery;
+  door = group(world, 0, 0, -25); // Camera/light helpers expect a normal gate reference.
+  return passage;
+}
+function nearLabGate() {
+  if (!labHall || !floor || abs(p.y) > 0.41) return null;
+  return labGates.find(g => abs(p.x - g.x) < 0.82 && abs(p.z - g.z) < 0.77) || null;
+}
+function labLootKey(l) {
+  return [l.kind, l.q.x, l.q.z, l.dx, l.a.position.z].join("/");
+}
+function labCrateKey(a) {
+  return a.position.toArray().join("/");
+}
+function labLoadout({ hp = 12, relic = 0, cash = 0, tabsHeld = 0, pets = 0,
+    drink = 0, spear = false, ice = false, giraffe = false } = {}) {
+  health = hp; relics = relic; goldCount = cash; tabs = tabsHeld; pet = pets;
+  pour = drink; glaive = spear; hammer = ice; neck = giraffe;
+  pole.visible = spear; glacier.visible = ice; ghost.visible = giraffe;
+  hero.blade.visible = !spear && !ice && !giraffe;
+}
+function labResetInput() {
+  keys.clear();
+  held = false;
+  resetStick();
+  frozenFrame = null;
+}
+function labButtons() {
+  $("labBack").hidden = !labSession || labHall;
+  $("labLeave").hidden = !labSession;
+}
+function openLab() {
+  labSession.n = 0;
+  labSession.boss = false;
+  labLoadout();
+  run = time = beat = next = 0;
+  splits = [];
+  splitText = "";
+  load(0, true);
+  labResetInput();
+  labButtons();
+}
+function useCooperDoor() {
+  if (labSession || level !== 0 || floor?.hubRoom !== "Cooper’s Wake" ||
+      abs(cooperLatch.y - p.y) > 0.16 || gap(cooperLatch) > 0.57) return false;
+  labSession = {
+    n: 0, boss: false,
+    kit: {hp:health,relic:relics,cash:goldCount,tabsHeld:tabs,pets:pet,
+      drink:pour,spear:glaive,ice:hammer,giraffe:neck},
+    time, beat, next, run, splits: splits.slice(), splitText,
+    loot: new Set(loot.map(labLootKey)),
+    casks: new Set(casks.map(labCrateKey)),
+    seen: new Set(places.filter(x => x.seen).map(x => x.words)),
+  };
+  openLab();
+  strikeSound("iron", 0.57, 0.27);
+  say("The bolt slides. The passage leads to the Index.");
+  return true;
+}
+function launchLab(n, boss = false) {
+  if (!labSession || !Number.isInteger(n) || n < 1 || n > 13 ||
+      (boss && !labBoss(n))) return false;
+  labSession.n = n;
+  labSession.boss = boss;
+  // Match the guaranteed story upgrades upon first reaching each floor.
+  labLoadout({hp:n > 10 ? 13 : 12, relic:Math.min(3, Math.floor((n - 1) / 3))});
+  run = time = beat = next = 0;
+  splits = [];
+  splitText = "";
+  load(n);
+  if (boss) {
+    checkpoint = goal;
+    respawn();
+  }
+  clockAt = performance.now();
+  labResetInput();
+  labButtons();
+  return true;
+}
+function leaveLab() {
+  if (!labSession) return;
+  const saved = labSession;
+  labSession = null;
+  labLoadout(saved.kit);
+  ({time, beat, next, run, splits, splitText} = saved);
+  load(0);
+  for (let i = loot.length - 1; i >= 0; i--)
+    if (!saved.loot.has(labLootKey(loot[i]))) world.remove(loot.splice(i, 1)[0].a);
+  for (let i = casks.length - 1; i >= 0; i--)
+    if (!saved.casks.has(labCrateKey(casks[i]))) world.remove(casks.splice(i, 1)[0]);
+  for (const place of places) place.seen = saved.seen.has(place.words);
+  const caskRoom = platforms.find(q => q.hubRoom === "Cooper’s Wake");
+  if (caskRoom) {
+    floor = caskRoom;
+    p.set(cooperLatch.x - 0.75, caskRoom.y, cooperLatch.z);
+    resetView();
+  }
+  finishLabMenu();
+}
+function finishLabMenu() {
+  mode = "play";
+  clockAt = performance.now() - run * 1000;
+  $("veil").hidden = true;
+  $("ui").hidden = $("pause").hidden = false;
+  labResetInput();
+  labButtons();
+  hud();
+}
+function load(n, lobby = false) {
   finishPhrase();
+  labHall = lobby;
+  labGates = [];
   lantern = rekindled = false;
   wicks = [];
   nets = [];
@@ -6029,8 +6197,18 @@ function load(n) {
 
   const hub = n === 0 || n === 13;
   let duel = [3, 6, 9].includes(n),
-    start = platform(0, 0, 0, hub ? 24 : 10, hub ? 14 : 8);
-  if (hub) {
+    start = labHall ? buildLab() : platform(0, 0, 0, hub ? 24 : 10, hub ? 14 : 8);
+  if (labHall) {
+    sun.color.setHex(0xe4c69e);
+    sun.intensity = 1.45;
+    vaultLight.color.setHex(0xb9a382);
+    vaultLight.intensity = 0.88;
+    rim.color.setHex(0x9ca5c5);
+    rim.intensity = 0.85;
+    torch.color.setHex(0xffa456);
+    pitY = cellarY;
+    pitKind = 4;
+  } else if (hub) {
     for (let s of [-1, 1]) {
       arch(stat, s * 4.68, -1, -5.7, 1.52, 4.7);
       for (let i = 0; i < 4; i++)
@@ -6161,19 +6339,23 @@ function load(n) {
       if (q) crate(q, Math.sign(q.x) * 1.24, -1.1, true);
     }
   }
-  crossingBeasts(n);
-  decorateRoom();
-  dressRelics(n);
-  rafters(n);
-  if (n === 3) belfrySpire();
+  if (!labHall) {
+    crossingBeasts(n);
+    decorateRoom();
+    dressRelics(n);
+    rafters(n);
+    if (n === 3) belfrySpire();
+  }
   landings = [...fixtures, ...lofts, ...platforms, ...nets];
   extent = measureLevel();
   navigationAt = -1;
   linkMap();
-  nave();
-  scenery();
-  depths();
-  illumination(n);
+  if (!labHall) {
+    nave();
+    scenery();
+    depths();
+    illumination(n);
+  }
   packScenery();
   lightField(scene);
   checkpoint = start;
@@ -6181,7 +6363,7 @@ function load(n) {
   levelBanner = 2.35;
   lastMobileHint = "";
   mobileHintAge = 0;
-  $("place").innerHTML =
+  $("place").innerHTML = labHall ? "<small>PLAYTEST</small>The Index" :
     "<small>" +
     (n === 0
       ? "SAFE HUB"
@@ -6616,6 +6798,7 @@ function syncClock() {
   run = (performance.now() - clockAt) / 1000;
 }
 function split(i) {
+  if (labSession) return;
   syncClock();
   splits[i] = run;
   let delta = run - recordSplits[i];
@@ -9883,7 +10066,7 @@ function step(dt) {
   remember(dt);
   if (
     !level &&
-    !pour &&
+    !pour && !labHall &&
     abs(abs(p.x) - tastingX) < 0.76 &&
     abs(p.z - tastingZ) < 0.94
   ) {
@@ -9895,7 +10078,7 @@ function step(dt) {
     );
     tone(216, 53, 0.54);
   }
-  if (!level)
+  if (!level && !labHall)
     for (const companion of tavernCats) {
       const bit = companion.side < 0 ? 1 : 2;
       if (abs(p.y) > 1.65 || hypot(p.x - companion.side * tavernCatX, p.z - tavernCatZ) >= 1.95) continue;
@@ -9906,7 +10089,13 @@ function step(dt) {
       tone(490, 740, 0.35);
       hud();
     }
-  if (throughGate(startX, old, startZ) && !locked()) {
+  if (!labHall && throughGate(startX, old, startZ) && !locked()) {
+    if (labSession) {
+      const cleared = level;
+      openLab();
+      say(labLabel(cleared) + " cleared · Back at the Index");
+      return;
+    }
     tone(146, 36, 1.43, "triangle", 0.19);
     if (level === 13) {
       goldCount += 5000 + (tabs === 7 ? 1000 : 0);
@@ -9977,7 +10166,8 @@ function menu(state) {
   mode = state;
   $("retry").hidden = state !== "pause";
   $("recover").hidden = state !== "pause" || !!sinking;
-  if (state === "won" && (!best || run < best)) {
+  labButtons();
+  if (!labSession && state === "won" && (!best || run < best)) {
     best = run;
     recordSplits = splits.slice();
     try {
@@ -9996,11 +10186,11 @@ function menu(state) {
     pause = state === "pause";
   $("title").innerHTML =
     "<span>" + (won ? "Home!" : pause ? "Paused" : "Fallen") + "</span>";
-  $("sub").textContent = names[level];
+  $("sub").textContent = labHall ? "The Index · Playtest" : labSession ? labLabel(level) + " · Playtest" : names[level];
   let record = 0;
   try {
     record = Number(localStorage.getItem("astral-best-v9")) || 0;
-    if (won && goldCount > record)
+    if (!labSession && won && goldCount > record)
       localStorage.setItem("astral-best-v9", (record = goldCount));
   } catch {}
   $("story").innerHTML =
@@ -10021,7 +10211,7 @@ function menu(state) {
     clock(run) +
     (best ? "<br>Fastest • " + clock(best) : "") +
     (record ? "<br>Best return  •  " + record + " gold" : "");
-  $("go").textContent = pause ? "Resume" : "New adventure";
+  $("go").textContent = pause ? "Resume" : labSession ? "Retry playtest" : "New adventure";
 }
 function openAudio() {
   if (!audio && window.AudioContext) {
@@ -10039,6 +10229,12 @@ function openAudio() {
 function start() {
   if (mode === "play") return;
   openAudio();
+  if (mode !== "pause" && labSession) {
+    if (labSession.n) launchLab(labSession.n, labSession.boss);
+    else openLab();
+    finishLabMenu();
+    return;
+  }
   if (mode !== "pause") {
     tabs = 0;
     pet = goldCount = relics = run = 0;
@@ -10063,6 +10259,12 @@ function start() {
   $("go").blur();
 }
 $("go").onclick = start;
+$("labBack").onclick = () => {
+  if (!labSession) return;
+  openLab();
+  finishLabMenu();
+};
+$("labLeave").onclick = leaveLab;
 $("recover").onclick = () => {
   if (mode !== "pause" || sinking) return;
   respawn();
@@ -10094,6 +10296,12 @@ onblur = pauseIfPlaying;
 function action(k) {
   if (sinking) return;
   if (mode !== "play") return;
+  if (k === "heavy" && useCooperDoor()) return true;
+  if (labHall && (k === "heavy" || k === "hit")) {
+    const gate = nearLabGate();
+    if (gate && (k === "heavy" || labBoss(gate.n))) launchLab(gate.n, k === "hit");
+    return true;
+  }
   if (k === "heavy") heavyQueue = 0.28;
   if (k === "jump") buffer = 0.15;
   if (k === "dash" && dc <= 0) {
@@ -10145,8 +10353,11 @@ onkeydown = (e) => {
     if (k === "Space" || k === "Enter") start();
     return;
   }
-  if (k === "KeyJ" || k === "KeyX") attackQueue = 0.17;
-  if (k === "KeyL" || k === "KeyC") action("heavy");
+  if (k === "KeyJ" || k === "KeyX") {
+    if (action("hit")) return;
+    attackQueue = 0.17;
+  }
+  if ((k === "KeyL" || k === "KeyC") && action("heavy")) return;
   keys.add(k);
   if (k === "Space") action("jump");
   if (k.startsWith("Shift") || k === "KeyK") action("dash");
@@ -10179,6 +10390,7 @@ $("stick").onlostpointercapture = resetStick;
 for (let k of ["jump", "dash", "hit", "heavy"]) {
   $(k).onpointerdown = (e) => {
     e.preventDefault();
+    if (k === "hit" && action("hit")) return;
     $(k).setPointerCapture(e.pointerId);
     if (k === "hit") {
       held = true;
@@ -10285,7 +10497,7 @@ function display() {
     $("toast").hidden = notice <= (compact ? 0.45 : 0) || bossHud ||
       (compact && levelBanner > 1.2);
     let [target, task] = objective();
-    target = guide(target);
+    if (!labHall) target = guide(target);
     let hint =
       poison > 0
         ? "Poison • Jump clear"
@@ -10350,6 +10562,11 @@ function display() {
               ? "Stand clear • True form emerging"
               : "Armored • Dodge attacks until she splits open";
     }
+    if (labHall) {
+      const gate = nearLabGate();
+      hint = gate ? labLabel(gate.n) + (labBoss(gate.n) ? " · Heavy: start / Slash: boss" : " · Heavy to enter")
+        : "The Index · Approach a numbered portal";
+    }
     if (sinking) hint = sinkNames[pitKind];
     if (hint !== lastMobileHint) {
       lastMobileHint = hint;
@@ -10365,13 +10582,14 @@ function display() {
       const blocked = bossHud || !memory.hidden || !toast.hidden ||
         (!urgent && levelBanner > 1.2);
       if (blocked) mobileHintAge = 0;
-      if (blocked || (!urgent && mobileHintAge > 1.6)) hint = "";
+      if (blocked || (!urgent && !labHall && mobileHintAge > 1.6)) hint = "";
     }
     $("hint").hidden = !hint;
     $("wound").style.opacity = stagger * 2;
 
     if ($("hint").textContent !== hint) $("hint").textContent = hint;
-    $("clock").textContent = clock(run) + (best ? "  /  " + clock(best) : "");
+    $("clock").textContent = labSession ? "PLAYTEST" + (labHall ? "" : "  " + clock(run)) :
+      clock(run) + (best ? "  /  " + clock(best) : "");
     const gearLabel =
       (glaive
         ? "Grave Glaive"
@@ -10390,7 +10608,7 @@ function display() {
     (compactHud() && (!$("boss").hidden || !$("memory").hidden || !$("toast").hidden ||
       !$("hint").hidden));
   if (!banner.hidden) banner.style.opacity = clamp(titleTime / 0.28, 0, 1);
-  $("bearing").hidden = !banner.hidden && compactHud();
+  $("bearing").hidden = labHall || (!banner.hidden && compactHud());
   for (const q of lofts) {
     // Cut away overhead decking as the camera passes underneath.
     q.a.visible = p.y > q.y - 2.28 || q.z < p.z - 5.3;
@@ -10456,10 +10674,12 @@ function display() {
       v.scale.z = 1.6 + 1.9 * sin(f * pi);
     }
   });
-  let { disk, gate } = door.userData;
-  disk.visible = !locked();
-  disk.position.y = 2.31 + sin(time * 2.7) * 0.047;
-  gate.material.color.setHex(locked() ? 0xff2647 : 0xe0b57b);
+  if (!labHall) {
+    const { disk, gate } = door.userData;
+    disk.visible = !locked();
+    disk.position.y = 2.31 + sin(time * 2.7) * 0.047;
+    gate.material.color.setHex(locked() ? 0xff2647 : 0xe0b57b);
+  }
   hero.model.deform();
   drawMantle();
   for (const e of enemies) {

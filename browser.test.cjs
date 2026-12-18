@@ -306,6 +306,43 @@ async function check(webgl) {
       return wind && readable && sweep && !bossWakes.length &&
         queen.snapRing.children[0].userData.wind === "circle";
     }), "Ash's textured telegraph and released wake render with a bounded mesh");
+    await page.evaluate(() => {
+      load(0);
+      floor = platforms.find(q => q.hubRoom === "Cooper’s Wake");
+      p.set(cooperLatch.x, floor.y, cooperLatch.z);
+      goldCount = 91;
+      resize();
+      display();
+    });
+    assert.ok(await page.evaluate(() => !labHall && !labGates.length &&
+      document.getElementById("labLeave").hidden &&
+      !document.querySelector("#ui").textContent.includes("The Index")));
+    await page.tap("#heavy");
+    assert.ok(await page.evaluate(() => labHall && labGates.length === 13));
+    await page.evaluate(() => {
+      floor = goal;
+      const gate = labGates[5];
+      p.set(gate.x,gate.y,gate.z);
+      display();
+    });
+    await page.tap("#hit");
+    assert.ok(await page.evaluate(() => level === 6 && labSession.boss && checkpoint === goal));
+    await page.tap("#pause");
+    await page.tap("#labBack");
+    assert.ok(await page.evaluate(() => {
+      const current = [localStorage.getItem("astral-clock-v10"), localStorage.getItem("astral-best-v9"), best, recordSplits];
+      launchLab(13);
+      goldCount = 10000000;
+      p.set(door.position.x, goal.y, door.position.z + 0.4);
+      floor = goal;
+      step(0.01);
+      return labHall && current[0] === localStorage.getItem("astral-clock-v10") &&
+        current[1] === localStorage.getItem("astral-best-v9") && current[2] === best && current[3] === recordSplits;
+    }), "playtest finishes cannot overwrite records");
+    await page.tap("#pause");
+    await page.tap("#labLeave");
+    assert.ok(await page.evaluate(() => level === 0 && !labHall && !labSession &&
+      goldCount === 91 && floor.hubRoom === "Cooper’s Wake"));
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {

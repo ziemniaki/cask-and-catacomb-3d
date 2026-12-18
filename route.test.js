@@ -1593,3 +1593,69 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   check(level === 2);
 }
 console.log("Nonstop Spillway sprint, four jumps, air dash and locked exit passed");
+
+// The normal Tavern has no room geometry or hint; the latch needs a deliberate Heavy.
+load(0);
+let cellarLab = platforms.find(q => q.hubRoom === "Cooper’s Wake");
+const regularFloors = platforms.length;
+const savedLootList = new Set(loot.map(labLootKey));
+const consumed = loot.find(l => l.q.hubRoom === "Ledger Loft");
+check(consumed);
+savedLootList.delete(labLootKey(consumed));
+world.remove(consumed.a);
+loot.splice(loot.indexOf(consumed), 1);
+goldCount = 57;
+pet = 2;
+pour = 1;
+health = 9;
+action("heavy");
+check(!labSession && !labHall && !labGates.length && platforms.length === regularFloors);
+floor = cellarLab;
+p.set(cooperLatch.x, cellarLab.y, cooperLatch.z);
+attack = attackQueue = heavyQueue = 0;
+advance(18);
+check(!labSession && floor === cellarLab);
+action("heavy");
+check(labSession && labHall && labGates.length === 13 && goldCount === 0 && health === 12);
+check(!loot.length && !enemies.length);
+const portalOne = labGates[0];
+go(goal, 0);
+go(portalOne, 0);
+check(nearLabGate()?.n === 1 && labHall);
+action("heavy");
+check(level === 1 && !labHall && floor === checkpoint && checkpoint !== goal);
+for (let n=2; n<=13; n++) {
+  openLab();
+  floor = goal;
+  const gate = labGates[n - 1];
+  p.set(gate.x, gate.y, gate.z);
+  action("heavy");
+  check(level === n && labSession.n === n && floor === checkpoint && checkpoint !== goal);
+  check(relics === Math.min(3, Math.floor((n - 1) / 3)) && health === (n > 10 ? 13 : 12));
+}
+for (const n of [3,4,6,9]) {
+  openLab();
+  floor = goal;
+  const gate = labGates[n - 1];
+  p.set(gate.x, gate.y, gate.z);
+  action("hit");
+  check(level === n && floor === goal && checkpoint === goal && labSession.boss &&
+    enemies.some(e => e.boss));
+}
+menu("lost");
+start();
+check(level === 9 && labSession.boss && checkpoint === goal);
+menu("pause");
+$("labBack").onclick();
+check(labHall && labGates.length === 13);
+launchLab(13);
+p.set(door.position.x, goal.y, door.position.z + 0.4);
+floor = goal;
+advance(2);
+check(labHall && mode === "play");
+menu("pause");
+$("labLeave").onclick();
+check(!labSession && !labHall && !labGates.length && platforms.length === regularFloors &&
+  goldCount === 57 && pet === 2 && pour === 1 && health === 9 &&
+  loot.length === savedLootList.size && loot.every(l => savedLootList.has(labLootKey(l))));
+console.log("Hidden latch, thirteen level portals, four boss shortcuts, retry, finish and Tavern restoration passed");
