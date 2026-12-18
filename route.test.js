@@ -131,65 +131,64 @@ function duelAsh(ash) {
   check(!enemies.includes(ash) && mode === "play" && health > 0);
   held = true;
 }
+function steerHarborFighter(q,crew) {
+  const airborne=e=>e?.tide?.state==="spring" && e.a.position.y>q.y+.9;
+  const e=crew.reduce((a,b)=>!a || gap(b.a.position)+(airborne(b)?4:0)<gap(a.a.position)+(airborne(a)?4:0)?b:a,null);
+  if(!e){joyX=joyZ=0;return;}
+  const b=e.a.position, x=b.x-p.x,z=b.z-p.z,d=hypot(x,z);
+  joyX=x/max(.8,d);joyZ=z/max(.8,d);
+  const threat=crew.find(v=>v.tide?.state==="wind" && v.tide.timer<.18 &&
+    (v.tide.role==="gill"?gap(v.a.position)<6:hypot(v.tide.tx-p.x,v.tide.tz-p.z)<2.13));
+  if(threat && dc<=0){
+    const theta=threat.a.rotation.y;
+    for(const s of [-1,1]){
+      const xx=s*cos(theta),zz=-s*sin(theta);
+      if(inside(q,p.x+xx*3.5,p.z+zz*3.5,-1.37)){
+        joyX=xx;joyZ=zz;action("dash");return;
+      }
+    }
+  }
+  if(d<2.66 && abs(b.y-p.y)<1.36)attackQueue=.17;
+  if(d>2.65 && d<6.4 && dc<=0 && (!e.tide || e.tide.state==="rest") &&
+    inside(q,p.x+joyX*4,p.z+joyZ*4,-1.8)){
+    action("dash");
+    if(e.tide)attackQueue=.17;
+  }
+}
 function clearLoadingWharf() {
   const encounter=wharfBattle;
   const before=pathTo(p,encounter.deck);
   for(const q of before) {
     go(q,9);
     check(floor===q && !sinking);
+    if(enemies.some(e=>e.tide?.small && e.q===q))fightMedusa(q);
   }
   check(!encounter.open && encounter.wave===1 && fixtures.includes(encounter.blocker));
-  let seen=0;
-  let peak=0;
+  let seen=0,peak=0,mixed=false;
   for(let i=0;i<5100 && mode==="play" && !encounter.open;i++) {
     const crew=enemies.filter(e=>e.wharfCrew);
-    const e=crew.reduce((a,b)=>!a || gap(b.a.position)<gap(a.a.position)?b:a,null);
     peak=max(peak,crew.length);
-    if(e) {
-      seen |= 1<<(encounter.wave-1);
-      const b=e.a.position, x=b.x-p.x, z=b.z-p.z, d=hypot(x,z);
-      joyX=x/max(.8,d); joyZ=z/max(.8,d);
-      if(d<2.48)attackQueue=.17;
-      if(d>2.8 && d<6.4 && dc<=0 && inside(encounter.deck,p.x+joyX*4,p.z+joyZ*4,-1.8))action("dash");
-    } else joyX=joyZ=0;
+    if(crew.length)seen|=1<<(encounter.wave-1);
+    if(crew.some(e=>e.tide?.role==="veil") && crew.some(e=>e.tide?.role==="gill") &&
+      crew.some(e=>e.kind==="s" || e.kind==="reaper"))mixed=true;
+    steerHarborFighter(encounter.deck,crew);
     step(.01);
   }
   joyX=joyZ=0;
-  check(mode==="play" && encounter.open && encounter.wave===2 && seen===3 && peak===4 &&
+  check(mode==="play" && encounter.open && encounter.wave===2 && seen===3 && peak===4 && mixed &&
     !fixtures.includes(encounter.blocker) && !landings.includes(encounter.blocker));
 }
-function fightTideAt(q) {
+function fightMedusa(q) {
   const prior=held;
   held=false;
-  for(let i=0;i<4500 && mode==="play";i++){
-    const hunters=enemies.filter(e=>e.tide && e.q===q);
+  for(let i=0;i<1700 && mode==="play";i++){
+    const hunters=enemies.filter(e=>e.tide?.small && e.q===q);
     if(!hunters.length)break;
-    const target=hunters.reduce((a,b)=>
-      (a.tide.state==="spring"?5:0)+gap(a.a.position) < (b.tide.state==="spring"?5:0)+gap(b.a.position)?a:b);
-    const b=target.a.position, x=b.x-p.x, z=b.z-p.z, d=hypot(x,z);
-    joyX=x/max(.78,d);
-    joyZ=z/max(.78,d);
-    const threat=hunters.find(e=>e.tide.state==="wind" && e.tide.timer<.18 &&
-      (e.tide.role==="gill"?gap(e.a.position)<6:hypot(e.tide.tx-p.x,e.tide.tz-p.z)<2.13));
-    if(threat && dc<=0){
-      const theta=threat.a.rotation.y;
-      for(const s of [-1,1]){
-        const xx=s*cos(theta), zz=-s*sin(theta);
-        if(inside(q,p.x+xx*3.6,p.z+zz*3.6,-1.37)){
-          joyX=xx;joyZ=zz;action("dash");break;
-        }
-      }
-    } else if(d<5.5 && d>2.65 && target.tide.state==="rest" && dc<=0 &&
-      inside(q,p.x+joyX*4,p.z+joyZ*4,-1.50)) {
-      action("dash");
-      attackQueue=.17;
-    } else if (d<2.66 && abs(b.y-p.y)<1.36)attackQueue=.17;
+    steerHarborFighter(q,hunters);
     step(.01);
   }
-  joyX=joyZ=0;
-  held=prior;
-  check(!enemies.some(e=>e.tide?.court && e.q===q) || q!==goal);
-  check(mode==="play" && !enemies.some(e=>e.tide && e.q===q));
+  joyX=joyZ=0;held=prior;
+  check(mode==="play" && !enemies.some(e=>e.tide?.small && e.q===q));
 }
 for (let n = 0; n < 14; n++) {
   check(level === n);
@@ -208,7 +207,7 @@ for (let n = 0; n < 14; n++) {
     check(abs(door.position.z - (run.at(-1).z - run.at(-1).d / 2 - goal.d / 2 - 1.75)) < 1e-6);
     check(locked() && pathTo(p, door.position).some((q) => q.vaultRun === 1));
   }
-  if (n===9) clearLoadingWharf();
+  if (n===9) { fightMedusa(floor); clearLoadingWharf(); }
   for (let cycle = 0; cycle < 16 && level === n && mode === "play"; cycle++) {
     const enemy = enemies.find((e) => e.ward || e.boss);
     const target =
@@ -221,16 +220,6 @@ for (let n = 0; n < 14; n++) {
     for (let i=0;i<route.length;i++) {
       if (level !== n || mode !== "play") break;
       go(route[i], n, true);
-      if(n===9 && floor===route[i] && enemies.some(e=>e.tide && e.q===floor)) {
-        const q=floor;
-        fightTideAt(q);
-        if(q===goal && health<9)for(let s=0;s<2;s++){
-          const supply=loot.filter(l=>l.kind==="heal" && l.q===q)
-            .sort((a,b)=>gap(a.a.position)-gap(b.a.position))[0];
-          if(!supply || health>=10)break;
-          go(supply.a.position,n,true);
-        }
-      }
       // The wall supports deliberate jumps past a low ledge. Do not have the
       // campaign pilot walk back down if it is already on the next step.
       if(n===9 && floor?.wallShelf) i=max(i,route.indexOf(floor));
@@ -1989,19 +1978,28 @@ check(!saltWallTraps.length && !view.wall);
 console.log("Saltwall: whole climb, branch, falling-stone warning, contact, dash and unload passed");
 
 load(9);
-const duo=enemies.filter(e=>e.tide?.court);
-const veil=duo.find(e=>e.tide.role==="veil"), gill=duo.find(e=>e.tide.role==="gill");
+const medusas=enemies.filter(e=>e.tide?.small);
 const meridian=enemies.find(e=>e.boss===3);
-check(duo.length===2 && courtTideCount===2 && veil.total>13 && gill.total>veil.total &&
-  enemies.filter(e=>e.tide&&!e.tide.court).length===3);
+check(medusas.length===2 && medusas[0].q===checkpoint && medusas[1].q.harbor==="Tally Hall" &&
+  medusas.every(e=>e.a.scale.x===.63 && e.hp===7) && !enemies.some(e=>e.q===goal && e.tide));
 floor=goal;
 p.set(0,goal.y,goal.z+3.1);
 const oldCD=meridian.cd;
 duelStep(meridian,.50);
-check(meridian.cd===oldCD && !meridian.mark);
+check(meridian.cd<oldCD);
+wharfBattle.wave=1;
+beginWharfWave(wharfBattle);
+const duo=enemies.filter(e=>e.tide && e.wharfCrew);
+const veil=duo.find(e=>e.tide.role==="veil"),gill=duo.find(e=>e.tide.role==="gill");
+const deck=wharfBattle.deck;
+check(duo.length===2 && veil.total>13 && gill.total>veil.total &&
+  enemies.filter(e=>e.wharfCrew && !e.tide).length===2);
+floor=deck;
+p.set(0,deck.y,deck.z+3.1);
 health=12;dash=0;immune=0;
-veil.a.position.set(-2.2,goal.y,goal.z+2.6);
-gill.a.position.set(3.1,goal.y,goal.z+3.5);
+veil.a.position.set(-2.2,deck.y,deck.z+2.6);
+gill.a.position.set(3.1,deck.y,deck.z+3.5);
+veil.freeze=gill.freeze=0;
 tideWind(veil);
 gill.tide.cd=-1;
 for(let i=0;i<20;i++){time+=.01;tideStep(veil,.01);tideStep(gill,.01);}
@@ -2020,5 +2018,5 @@ check(gill.tide.state==="wind" && gill.mark.visible && veil.tide.state!=="wind")
 interruptTide(gill,false);
 check(gill.tide.state==="rest" && !gill.mark);
 load(0);
-check(!courtTideCount && !enemies.some(e=>e.tide));
+check(!enemies.some(e=>e.tide));
 console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrupted, and both unload");

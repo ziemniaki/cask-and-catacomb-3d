@@ -469,24 +469,41 @@ async function check(webgl) {
     }), "cliff camera, visible Salt Court boss, and high gate on both renderers");
     assert.ok(await page.evaluate(() => {
       load(9);
-      const duo=enemies.filter(e=>e.tide?.court);
+      display();
+      const medusas=enemies.filter(e=>e.tide?.small);
+      const entry=medusas.find(e=>e.q===checkpoint);
+      if (!entry || medusas.length!==2 || !entry.a.visible || entry.a.scale.x!==.63 ||
+          enemies.some(e=>e.tide && e.q===goal))return false;
+      const front=entry.a.position.clone().add(new THREE.Vector3(0,.64,0)).project(camera);
+      floor=wharfBattle.deck;
+      p.set(0,0,floor.z-1.6);
+      wharfBattle.wave=1;
+      beginWharfWave(wharfBattle);
+      resetView();
+      display();
+      const duo=enemies.filter(e=>e.tide && e.wharfCrew);
+      const art=[entry,...duo].every(e=>{
+        const skins=new Set();
+        e.a.traverse(o=>{
+          if(o.isMesh && o.material.map?.image?.width===32 && o.material.userData.pixels?.length===4096 &&
+            o.geometry.attributes.uv)skins.add(o.material.map);
+        });
+        return skins.size>=2;
+      });
+      const positioned=duo.every(e=>e.a.visible && e.q===floor);
+      const veil=duo.find(e=>e.tide.role==="veil");
+      tideWind(veil);
+      display();
+      const showsAsMobs=$("boss").hidden && veil.mark.visible;
       floor=goal;
       p.set(0,goal.y,goal.z+7.7);
       resetView();
       display();
-      const names=duo.map(e=>e.a.name);
-      const bodies=duo.every(e=>{
-        const f=e.a.position.clone().add(new THREE.Vector3(0,1.1,0)).project(camera);
-        return e.a.visible && Math.abs(f.x)<.94 && Math.abs(f.y)<.94 &&
-          e.a.children.length>0;
-      });
-      const veil=duo.find(e=>e.tide.role==="veil");
-      tideWind(veil);
-      display();
-      return bodies && names.includes("Veilspawn") && names.includes("Gill Revenant") &&
-        veil.mark.visible && $("boss").textContent.includes("Drowned hunters") &&
+      return Math.abs(front.x)<.94 && Math.abs(front.y)<.94 && duo.length===2 &&
+        positioned && art && showsAsMobs && $("boss").textContent.includes("Sister Meridian") &&
+        !$("boss").textContent.includes("Drowned hunters") &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
-    }), "portrait Salt Court duo silhouettes and windup render in both modes");
+    }), "portrait entry Medusas, mixed wharf encounter, and Meridian without tide guards");
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {

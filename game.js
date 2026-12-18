@@ -2299,10 +2299,9 @@ function contact(m, base, point) {
     )
       continue;
     if (m.reflected && m.reflected !== e) continue;
-    if (e.boss===3 && level===9 && courtTideCount>0) continue;
     // Upright capsule with reach forgiveness at the hilt for tightly packed foes.
     let center = contactCenter.copy(b);
-    center.y += e.tide ? (e.tide.role==="veil"?.79:1.23) : e.porter
+    center.y += e.tide ? (e.tide.small?.54:e.tide.role==="veil"?.79:1.23) : e.porter
       ? 1.72
       : e.slime
         ? (e.kind === "mini" ? 0.34 : 0.61) + e.core.position.y * e.a.scale.y
@@ -2342,7 +2341,7 @@ function contact(m, base, point) {
               ? 0.51
               : e.slime
                 ? 0.89
-                : e.tide ? (e.tide.role==="veil"?.83:.93) : 0.72) + (hammer ? 0.39 : burst ? 0.21 : 0);
+                : e.tide ? (e.tide.small?.59:e.tide.role==="veil"?.83:.93) : 0.72) + (hammer ? 0.39 : burst ? 0.21 : 0);
     if (
       !m.reflected &&
       !m.radial &&
@@ -2479,13 +2478,6 @@ function contact(m, base, point) {
     if(e.tide) {
       if(kill) {
         removeTideMark(e);
-        if(e.tide.court && --courtTideCount===0) {
-          const boss=enemies.find(v=>v.boss===3);
-          if(boss)boss.cd=2.05;
-          // A breath between the two-hunter bout and the actual duel.
-          pickup(e.q,"heal",b.x-e.q.x,b.z-e.q.z).reserveAtFull=true;
-          say("Meridian steps forward");
-        }
       } else if(heavy || burst || hammer)interruptTide(e,hammer);
     }
     impact(e, b, heavy, kill, m);
@@ -5757,7 +5749,7 @@ function coastStone(x,y,z,w,d,name,zone) {
 let wharfBattle = null;
 const wharfWaves = [
   [["reaper",-3.6,21.6],["z",4.4,22.4],["reaper",1.3,15.1],["s",-8.1,10.2]],
-  [["z",-7.3,12.7],["reaper",-5.4,10.4],["z",7.7,12.0],["s",7.0,8.0]],
+  [["veil",-7.3,12.7],["reaper",-4.1,10.4],["gill",7.7,12.0],["s",5.9,8.0]],
 ];
 function wharfBarrier(x,z,w,d,top) {
   const shape={x,z,w,d,top,y:top};
@@ -5813,15 +5805,18 @@ function rigLoadingWharf(deck) {
   wharfBattle={deck,gate,blocker,wave:0,wait:null,openAt:null,open:false};
 }
 function beginWharfWave(s) {
-  const wave=wharfWaves[s.wave++];
+  const wave=wharfWaves[s.wave++], pair={lastLanding:-99};
+  if(s.wave===2)pickup(s.deck,"heal",-.55,4.52).reserveAtFull=true;
   for(const [i,[kind,x,z]] of wave.entries()) {
-    const e=spawnFoe(s.deck,kind,false,x,z);
+    const e=kind==="veil"||kind==="gill"
+      ? spawnTide(s.deck,kind,x-s.deck.x,z-s.deck.z,pair)
+      : spawnFoe(s.deck,kind,false,x,z);
     e.wharfCrew=true;
     e.cd=.74+i*.24;
     e.freeze=.18+i*.06;
     if(s.wave===2) ring(e.a.position,0xb6ab92,.85);
   }
-  say(s.wave===1 ? "Hold the Loading Wharf" : "More drowned hands climb through the hatches");
+  say(s.wave===1 ? "Hold the Loading Wharf" : "The hatches split • Something comes up with the skeletons");
   strikeSound("iron",.68,.37);
 }
 function wharfStep() {
@@ -5978,12 +5973,11 @@ function saltKeep(start,landing) {
     box(shrine,0x514c4c,0,1.19,0,1.75,.22,.86);
     mesh(shrine,gem,0x9a694e,0,1.52,0,.27,.54,.24,false);
   }
-  spawnFoe(tally,"guard",false,tally.x+.96,tally.z-1.2);
-  spawnTide(stores,"veil",-3.52,-.73);
-  tidePair(chapel);
-  crate(chapel,-4.24,2.77,true);
-  place(stores.x,stores.y,stores.z+4.05,2.03,"Something from the tide pools has climbed inside.");
-  place(chapel.x,chapel.y,chapel.z+4.3,2.2,"Veilspawn and Gill Revenant · Dodge the landing. Watch the second hunter.");
+  spawnTide(start,"veil",1.94,-4.52,null,true);
+  spawnTide(tally,"veil",-2.64,-3.07,null,true);
+  spawnFoe(stores,"guard",false,stores.x-.73,stores.z-1.29);
+  spawnFoe(chapel,"z",false,chapel.x+1.84,chapel.z-3.1);
+  place(start.x,start.y,start.z-3.72,1.66,"Salt Medusa · It came up through the drains.");
   crate(halls[6],-halls[6].w*.31,.61,true);
   for(const i of [2,3,4,5,6])pickup(halls[i],"coin",0,-1.69);
   exit.save=true;
@@ -6062,7 +6056,6 @@ function saltCourt(court) {
   box(a,0x433938,0,.008,portalZ+2.43,4.28,.014,5.76);
   for(const s of [-1,1])box(a,0x807467,s*2.08,.015,portalZ+2.41,.054,.021,5.77);
   pickup(court,"heal",5.91,7.29).reserveAtFull=true;
-  crate(court,-6.9,6.32,true);
 }
 const saltWallTraps = [];
 const saltWallRun = ["Ragged Step","Under the Chute","West Shoulder","Mason’s Walk","Chain Landing",
@@ -6302,73 +6295,222 @@ function buildSaltCliff(wreck) {
   return buildSaltWall(shelves[12]);
 }
 
-const veilBell = new T.LatheGeometry([
-  new T.Vector2(.03,-.33),new T.Vector2(.59,-.34),new T.Vector2(.83,-.27),
-  new T.Vector2(.86,-.10),new T.Vector2(.71,.23),new T.Vector2(.44,.49),new T.Vector2(.025,.56),
-],9);
-const tideLift = .76, veilRadius = 1.49;
+const veilRadius = 1.49;
+// Four small shared skins, painted in texture space. Coarse stains and
+// stitch-pits survive mipmapping; finer sand speckling shows at blade range.
+const tidePaint = new Map(), tidePalettes = {
+  sail: [[29,32,40],[70,92,88],[139,145,116]],
+  flesh: [[32,23,36],[83,60,67],[135,104,101]],
+  hide: [[23,34,32],[67,90,78],[118,135,105]],
+  bone: [[48,35,33],[137,119,91],[184,171,129]],
+};
+function tideSkin(kind) {
+  if (tidePaint.has(kind)) return tidePaint.get(kind);
+  const c=tidePalettes[kind], n=32, pixels=new Uint8Array(n*n*4);
+  const hash=(x,y)=>(Math.imul((x+15)^Math.imul(y+27,668265261),374761393)>>>24)/255;
+  for(let y=0,i=0;y<n;y++) for(let x=0;x<n;x++,i+=4) {
+    const grain=hash(x,y), blot=hash(x>>2,y>>2), nick=hash(x>>1,y>>1);
+    let t=.19 + .43*blot + .20*grain + .12*nick;
+    if(kind==="sail") {
+      const seam=(x+(y>>3)+(blot>.78?1:0))%6;
+      if(seam===0)t*=.53;
+      if(seam===1 && y%4===0)t+=.32;
+      t*=.78+.22*sin(y*.26+x*.14)**2;
+    } else if (kind==="hide") {
+      if((x+2*(y>>1))%5===0)t*=.68;
+      if((((x>>1)+(y>>3))%9)===0)t*=.71;
+      if(grain>.89 && nick>.38)t+=.15;
+    } else if(kind==="flesh") {
+      t*=.75+.25*cos(y*.28-x*.31)**2;
+      if(grain>.91)t*=.46;
+    } else if (x%5===1 && grain>.32)t*=.6;
+    t=clamp(t,0,.98)*2;
+    const j=t>=1?1:0, f=t-j;
+    for(let k=0;k<3;k++)pixels[i+k]=c[j][k]*(1-f)+c[j+1][k]*f;
+    pixels[i+3]=255;
+  }
+  const map=new T.DataTexture(pixels,n,n);
+  map.colorSpace=T.SRGBColorSpace;
+  map.magFilter=T.NearestFilter;
+  map.minFilter=T.LinearMipmapLinearFilter;
+  map.generateMipmaps=map.needsUpdate=true;
+  const mat=new T.MeshLambertMaterial({map,flatShading:true});
+  mat.userData.pixels=pixels;
+  mat.userData.patina=true;
+  mat.onBeforeCompile=radialFog;
+  tidePaint.set(kind,mat);
+  return mat;
+}
+// Organic low-poly profiles: each row is a centre and two oval radii.
+// Fixed axial bases keep UVs stable and give curved silhouettes at low cost.
+function tideProfile(axis,rows,sides,phase=0) {
+  const pos=[],uv=[],idx=[];
+  for(let i=0;i<rows.length;i++) {
+    const [x,y,z,rx,rv]=rows[i];
+    for(let j=0;j<=sides;j++) {
+      const k=j%sides, t=2*pi*k/sides+phase;
+      const wobble=1+.095*sin(k*2.7+i*.82)+.052*cos(k*1.72-i*.51);
+      const a=rx*cos(t)*wobble, b=rv*sin(t)*wobble;
+      pos.push(x+a,y+(axis==="z"?b:0),z+(axis==="z"?0:b));
+      uv.push(j/sides,i/(rows.length-1));
+      if(i && j) {
+        const q=i*(sides+1)+j, m=q-sides-1;
+        if(axis==="z")idx.push(m-1,m,q-1,m,q,q-1);
+        else idx.push(m-1,q-1,m,m,q-1,q);
+      }
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute("position",new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+function tideMesh(parent,shape,finish,x=0,y=0,z=0,w=1,h=1,d=1) {
+  const a=new T.Mesh(shape,tideSkin(finish));
+  a.position.set(x,y,z);
+  a.scale.set(w,h,d);
+  parent.add(a);
+  return a;
+}
+const veilBell=tideProfile("y",[
+  [0,-.36,0,.03,.03],[0,-.33,0,.64,.59],[0,-.24,0,.82,.77],
+  [0,-.04,-.015,.87,.79],[-.015,.23,-.025,.73,.68],
+  [-.049,.47,-.048,.43,.42],[-.074,.58,-.061,.012,.013],
+],12,.13);
+const veilSkirt=tideProfile("y",[
+  [0,-.47,.03,.09,.11],[0,-.38,.014,.72,.69],
+  [0,-.235,0,.84,.78],[0,-.21,0,.81,.74],
+],12,.17);
+const veilSpine=tideProfile("y",[
+  [0,-.20,0,.018,.024],[0,-.13,0,.11,.08],[0,.09,-.045,.076,.064],
+  [0,.28,-.11,.023,.023],[0,.36,-.18,.007,.008],
+],5,.14);
+const veilTentacles=[
+  [[.09,-1.01,.57,.008,.013],[.048,-.84,.53,.038,.045],[.0,-.62,.35,.071,.061],
+    [-.026,-.40,.29,.097,.083],[.014,-.21,.17,.106,.091],[0,0,0,.137,.116]],
+  [[-.19,-.84,.35,.008,.011],[-.15,-.66,.48,.035,.041],[-.128,-.49,.42,.057,.063],
+    [-.052,-.28,.25,.079,.087],[.01,-.14,.12,.105,.096],[0,0,0,.131,.113]],
+  [[.12,-.66,.54,.008,.012],[.183,-.59,.47,.035,.038],[.145,-.49,.33,.06,.062],
+    [.079,-.34,.26,.092,.084],[.011,-.14,.105,.119,.099],[0,0,0,.144,.118]],
+].map(rows=>tideProfile("y",rows,6));
 function veilBody(a) {
   const b=group(a,0,.81,0);
-  mesh(b,veilBell,0x344953,0,0,0,1.06,1.02,1.0);
-  const lip=mesh(b,hoop,0x6a726c,0,-.224,0,1.84,1.76,.52);
-  lip.rotation.x=pi/2;
-  for(let i=0;i<7;i++) {
-    const t=i*pi*2/7;
-    const rib=mesh(b,gem,i%2?0x808474:0x556b69,sin(t)*.66,.25,cos(t)*.58,.22,.46,.19);
-    rib.rotation.z=-sin(t)*.5;
-    rib.rotation.x=cos(t)*.5;
+  tideMesh(b,veilBell,"sail");
+  tideMesh(b,veilSkirt,"flesh");
+  for(let i=0;i<8;i++) {
+    const t=i*pi/4+.18;
+    const rib=tideMesh(b,veilSpine,i%3===0?"bone":"sail",sin(t)*.67,.08,cos(t)*.61,.71,.98,.85);
+    rib.rotation.z=-sin(t)*.61;
+    rib.rotation.x=cos(t)*.61;
   }
-  ball(b,0x241d29,0,-.29,.40,.66,.28,.81);
-  for(const [x,y,z,sz] of [[-.27,-.042,.817,.083],[0,.065,.875,.12],[.265,-.058,.813,.076]]) {
-    mesh(b,gem,0x96886a,x,y,z,sz,.54*sz,.044,false);
+  tideMesh(b,round,"flesh",0,-.205,.55,.72,.41,.64);
+  // Drowned lanterns in deep sockets, with one weak reflected pinprick.
+  for(const [x,y,z,s] of [[-.31,-.129,.722,.12],[-.13,-.073,.830,.14],[.085,-.067,.844,.16],[.292,-.12,.748,.11]]) {
+    ball(b,0x211c28,x,y,z,s*1.54,s*.9,s*.92);
+    ball(b,0x77aa91,x,y-.008,z+.042,s,s*.45,.055,false);
+    ball(b,0xb7bd8a,x-s*.18,y+.012,z+.066,s*.29,s*.24,.021,false);
   }
   batch(b);
   const threads=[];
-  for(let i=0;i<7;i++) {
-    const t=i*pi*2/7,len=.66+.24*(i%3)*.52;
-    const a=group(b,sin(t)*.63,-.25,cos(t)*.58);
-    const y=a.rotation.y=t;
-    box(a,i%2?0x3e5556:0x64776d,0,-.17,.155,.13,.43,.15).rotation.x=-.63;
-    box(a,0x504954,0,-.40,.295,.106,.34,.14).rotation.x=-.49;
-    tip(a,i%2?0x81796a:0x9a8b72,0,-len+.14,.36,.078,.28,.11).rotation.x=2.63;
-    if(i%2===0) {
-      const horn=tip(b,0x667874,sin(t)*.61,.39,cos(t)*.53,.145,.43,.20);
-      horn.rotation.z=-sin(t)*.58;
-      horn.rotation.x=cos(t)*.47;
-    }
-    threads.push({a,y,t});
+  for(let i=0;i<8;i++) {
+    const t=i*pi/4+.27, anchor=group(b,sin(t)*.58,-.275,cos(t)*.57);
+    const y=anchor.rotation.y=t;
+    tideMesh(anchor,veilTentacles[i%3],i%3===1?"sail":"flesh",0,0,0,
+      i%3===1?.83:1,i%2===0?.94:1.04,i%3===2?.95:1);
+    threads.push({a:anchor,y,t});
   }
   const cue=mesh(b,hoop,0xd18d56,0,-.163,0,1.80,1.71,.56,false);
   cue.rotation.x=pi/2;
   cue.visible=false;
   return {b,threads,cue};
 }
+const gillChest=tideProfile("y",[
+  [0,-.61,-.08,.12,.14],[0,-.43,-.07,.35,.29],[0,-.10,.004,.36,.33],
+  [0,.24,.055,.50,.414],[.018,.49,.032,.66,.46],[.019,.69,-.027,.60,.39],
+  [0,.85,.047,.36,.289],[0,.98,.10,.10,.095],
+],9,.12);
+const gillMask=tideProfile("z",[
+  [0,.20,-.61,.065,.09],[0,.21,-.37,.37,.31],[0,.20,-.06,.53,.386],
+  [0,.198,.28,.59,.312],[0,.149,.64,.51,.254],[-.011,.133,.91,.33,.18],
+  [-.015,.122,1.087,.125,.095],[-.02,.108,1.125,.012,.015],
+],9,.12);
+const gillJaw=tideProfile("z",[
+  [0,-.036,-.32,.19,.09],[0,-.028,-.08,.42,.125],[0,-.049,.20,.46,.165],
+  [0,-.061,.47,.40,.131],[-.002,-.069,.72,.26,.089],
+  [-.009,-.058,.84,.016,.018],
+],8,.1);
+const gillRib=tideProfile("z",[
+  [0,0,-.23,.013,.012],[.019,-.012,-.11,.041,.039],
+  [.008,-.026,.036,.048,.042],[0,-.022,.18,.036,.030],
+  [0,-.006,.25,.010,.011],
+],5);
+const gillArm=[
+  [.14,-1.12,.22,.11,.093],[.135,-.95,.16,.148,.156],[.09,-.70,.071,.119,.128],
+  [.035,-.48,-.01,.143,.152],[.01,-.25,-.055,.23,.197],[0,-.03,-.01,.24,.206],
+  [-.04,.10,0,.13,.115],[-.04,.16,0,.021,.027],
+];
+const gillArms=[-1,1].map(s=>tideProfile("y",gillArm.map(([x,...rest])=>[s*x,...rest]),7,.13));
+const gillLeg=tideProfile("y",[
+  [0,-1.04,.04,.07,.078],[.018,-.93,.017,.106,.115],[.022,-.76,-.07,.105,.106],
+  [.028,-.54,-.055,.137,.152],[.021,-.29,.033,.18,.189],[0,-.09,.025,.201,.208],
+  [0,.036,.007,.07,.093],
+],7,.11);
+const gillClaw=tideProfile("y",[
+  [.018,-.31,.102,.008,.008],[.014,-.237,.096,.027,.039],
+  [0,-.116,.038,.043,.047],[0,.01,0,.051,.056],
+],5,.11);
+const tideFin=(() => {
+  const pos=[-.043,-.27,.28, .043,-.27,.28, 0,-.34,-.20,.005,.12,-.28,
+    .008,.61,-.77, .011,.22,-.58,.018,.06,-.65,.022,-.12,-.46],
+    idx=[0,3,4,0,4,5,0,5,6,0,6,7,0,7,2,1,4,3,1,5,4,1,6,5,1,7,6,1,2,7,0,1,3,0,2,1],
+    geo=new T.BufferGeometry();
+  geo.setAttribute("position",new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute("uv",new T.Float32BufferAttribute([1,0,1,0,0,0,.65,.49,0,1,.21,.65,.11,.48,.18,.27],2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+})();
 function gillBody(a) {
   const b=group(a,0,1.13,0);
-  const skin=0x52615b, deep=0x2d4143, scar=0x826455, bone=0xa39778;
-  ball(b,deep,0,.45,0,1.19,1.08,.89);
-  mesh(b,gem,skin,0,-.08,-.08,.92,1.01,.70);
-  for(const s of [-1,1]) {
-    for(let i=0;i<3;i++)
-      box(b,i===0?scar:bone,s*(.26+.034*i),.16+i*.18,.44-.047*i,.34,.045,.080).rotation.z=s*.21;
+  tideMesh(b,gillChest,"hide");
+  tideMesh(b,round,"flesh",0,.125,.32,.61,.855,.35);
+  tideMesh(b,tideFin,"sail",0,.67,-.23,1.71,1.47,1.09);
+  for(const side of [-1,1]) for(let i=0;i<4;i++) {
+    if(side<0 && i===1)continue;
+    const r=tideMesh(b,gillRib,i===2?"flesh":"bone",side*(.29+.02*i),-.125+i*.174,.445,.69,1,.87);
+    r.rotation.y=side*(1.60+i*.097);
+    r.rotation.x=.25-i*.03;
   }
-  tip(b,deep,0,.94,-.49,.29,1.55,.65).rotation.x=-.81;
   const head=group(b,0,.93,.15);
   head.rotation.x=.22;
-  ball(head,skin,0,.17,.12,1.0,.62,.99);
-  mesh(head,gem,deep,0,.19,.71,.99,.43,1.51);
-  mesh(head,gem,0x43333a,0,-.016,.61,.88,.18,.91);
+  tideMesh(head,gillMask,"hide");
+  tideMesh(head,round,"flesh",0,-.092,.534,.83,.26,1.06);
   for(const s of [-1,1]) {
-    mesh(head,gem,0xaa7451,s*.394,.20,.63,.123,.082,.081,false);
+    tideMesh(head,round,"bone",s*.43,.038,.465,.26,.14,.53).rotation.y=-s*.222;
+    ball(head,0x211e21,s*.447,.221,.64,.217,.132,.18);
+    ball(head,0x929e78,s*.498,.229,.671,.093,.064,.109,false);
+    ball(head,0x161b22,s*.548,.234,.698,.034,.029,.045,false);
     for(let i=0;i<3;i++) {
-      box(head,0x343032,s*(.448+i*.025),.095,.22-i*.139,.043,.31,.077).rotation.x=.26;
-      tip(head,bone,s*(.078+i*.118),-.065,.88-i*.116,.070,.145,.081).rotation.z=pi;
+      const slit=tideMesh(head,gillClaw,"flesh",s*(.475+.026*i),.207+i*.015,.365-i*.170,
+        .94,1.32-.09*i,1.21);
+      slit.rotation.x=.41;
+      slit.rotation.z=-s*.13;
+    }
+    for(let i=0;i<6;i++) {
+      const tooth=tideMesh(head,gillClaw,"bone",s*(.044+i*.073),.017-i*.011,
+        1.058-i*.082,.78,.31+i*.041,.69);
+      tooth.rotation.z=s*.10;
     }
   }
-  const jaw=group(head,0,-.12,.15);
-  mesh(jaw,gem,0x796f58,0,-.033,.55,.81,.21,1.13);
-  for(const s of [-1,1]) for(let i=0;i<3;i++)
-    tip(jaw,bone,s*(.081+i*.107),.075,.73-i*.083,.069,.131,.071);
+  const jaw=group(head,0,-.122,.145);
+  tideMesh(jaw,gillJaw,"flesh");
+  for(const s of [-1,1])for(let i=0;i<5;i++) {
+    const tooth=tideMesh(jaw,gillClaw,"bone",s*(.061+i*.073),.011,.754-i*.098,
+      .72,.36,.69);
+    tooth.rotation.z=pi+s*.21;
+  }
   head.remove(jaw);
   batch(head);
   batch(jaw);
@@ -6377,49 +6519,37 @@ function gillBody(a) {
   // Long clawed forelimbs; no costume, harness or weapon.
   for(const s of [-1,1]) {
     const arm=group(b,s*.68,.66,.035);
-    mesh(arm,gem,s<0?scar:skin,0,-.14,0,.35,.51,.37);
-    box(arm,skin,s*.09,-.58,.04,.30,.67,.34).rotation.z=s*.11;
-    box(arm,deep,s*.17,-.98,.14,.30,.40,.32).rotation.x=-.21;
-    for(let i=-1;i<2;i++)tip(arm,bone,s*.18+i*.102,-1.23,.20,.075,.24,.086).rotation.z=pi;
+    tideMesh(arm,gillArms[(s+1)/2],s===1?"hide":"flesh").rotation.y = s*.10;
+    tideMesh(arm,tideFin,"sail",s*.097,-.52,.11,.66,1,.64).rotation.z=s*.69;
+    for(let j=0;j<3;j++)
+      tideMesh(arm,gillClaw,"bone",s*.137+(j-1)*.063,-1.08,.22,1,.88+(j===1?.32:0),1).rotation.z=(j-1)*.27;
     batch(arm);
     const leg=group(a,s*.27,1.05,-.13);
-    box(leg,skin,0,-.26,0,.29,.56,.36);
-    ball(leg,scar,0,-.56,.024,.33,.32,.38);
-    box(leg,deep,0,-.78,-.012,.27,.39,.29);
-    mesh(leg,gem,deep,0,-.99,.167,.32,.24,.53);
+    tideMesh(leg,gillLeg,s===1?"flesh":"hide").rotation.y = s*.22;
+    tideMesh(leg,round,"hide",0,-.96,.148,.36,.24,.53);
+    for(let j=-1;j<=1;j++)
+      tideMesh(leg,gillClaw,"bone",j*.087,-.999,.208,.81,.51,.57).rotation.x=-1.24;
     batch(leg);
     arms.push(arm);legs.push(leg);
   }
-  // Batch torso alone; retain the jaw, head and limb joints.
   b.remove(head,...arms);
   batch(b);
   b.add(head,...arms);
   return {b,head,jaw,arms,legs};
 }
-let courtTideCount=0;
-function spawnTide(q,role,x,z,pair=null,court=false) {
+function spawnTide(q,role,x,z,pair=null,small=false) {
   const a=group(world,q.x+x,q.y,q.z+z);
-  a.name=role==="veil"?"Veilspawn":"Gill Revenant";
-  const hp=role==="veil"?15:22;
-  const e={q,a,hp,total:hp,coins:role==="veil"?35:46,flash:0,freeze:0,
-    tide:{role,court,pair,homeX:a.position.x,homeZ:a.position.z,
-      state:"stalk",timer:0,span:0,cd:role==="veil"?.31:.72,age:0,
+  a.name=small?"Salt Medusa":role==="veil"?"Veilspawn":"Gill Revenant";
+  if(small)a.scale.setScalar(.63);
+  const hp=small?7:role==="veil"?15:22;
+  const e={q,a,hp,total:hp,coins:small?16:role==="veil"?35:46,flash:0,freeze:0,
+    tide:{role,small,pair,homeX:a.position.x,homeZ:a.position.z,
+      state:"stalk",timer:0,span:0,cd:small?.89:role==="veil"?.31:.72,age:0,
       phase:(q.z*.317+z*.772)**2%6, serial:0,rng:(16037+Math.round(q.z*31+x*71))>>>0,
       parts:role==="veil"?veilBody(a):gillBody(a)}};
   if(pair)pair[role]=e;
-  if(court)courtTideCount++;
   enemies.push(e);
   return e;
-}
-function tidePair(q,court=false) {
-  const pair={lastLanding:-99};
-  if(court) {
-    spawnTide(q,"veil",-2.82,4.29,pair,true);
-    spawnTide(q,"gill",3.02,3.55,pair,true);
-  } else {
-    spawnTide(q,"veil",-2.65,-1.72,pair);
-    spawnTide(q,"gill",3.42,-3.87,pair);
-  }
 }
 function tideRandom(t) {
   t.rng=(Math.imul(t.rng,1664525)+1013904223)>>>0;
@@ -6430,9 +6560,10 @@ function tideMark(e,t) {
   const q=e.q,b=e.a.position;
   if(t.role==="veil") {
     const m=e.mark=group(world,t.tx,q.y+.075,t.tz);
+    const radius=t.small?.91:veilRadius;
     for(let i=0;i<6;i++) {
       const a=i*pi/3;
-      box(m,0xadc2ad,veilRadius*sin(a),0,veilRadius*cos(a),.28,.022,.059,false).rotation.y=a;
+      box(m,0xadc2ad,radius*sin(a),0,radius*cos(a),t.small?.21:.28,.022,.059,false).rotation.y=a;
     }
     batch(m);
   } else {
@@ -6463,7 +6594,7 @@ function tideAim(e,attackMove) {
     const lead=t.role==="gill"?.14:.18;
     const x=dx+clamp(vx*lead,-1.1,1.1)+(t.role==="veil"?.40*dz/d*side:0);
     const z=dz+clamp(vz*lead,-1.1,1.1)-(t.role==="veil"?.40*dx/d*side:0);
-    const reach=clamp(hypot(x,z)+(t.role==="gill"?1.5:0),1.25,t.role==="gill"?6.85:6.42);
+    const reach=clamp(hypot(x,z)+(t.role==="gill"?1.5:0),1.25,t.small?4.18:t.role==="gill"?6.85:6.42);
     const norm=hypot(x,z)||1;
     t.tx=clamp(b.x+x/norm*reach,q.x-q.w/2+1.02,q.x+q.w/2-1.02);
     t.tz=clamp(b.z+z/norm*reach,q.z-q.d/2+1.02,q.z+q.d/2-1.02);
@@ -6474,7 +6605,7 @@ function tideWind(e) {
   const t=e.tide;
   t.serial++;
   tideAim(e,true);
-  tideState(t,"wind",t.role==="veil"?.35:.47);
+  tideState(t,"wind",t.small?.40:t.role==="veil"?.35:.47);
   tideMark(e,t);
   noiseSweep(t.role==="veil"?1130:436,t.role==="veil"?390:163,.31,.18);
 }
@@ -6493,7 +6624,7 @@ function tideStrike(e,dist,limit) {
     immune>0 || dash>0 || mode!=="play")return;
   t.hit=true;
   perfect();
-  hurt(t.role==="veil"?2:3);
+  hurt(t.small?1:t.role==="veil"?2:3);
 }
 function tideStep(e,dt) {
   const {a,q,tide:t}=e,b=a.position, v=t.parts;
@@ -6517,14 +6648,14 @@ function tideStep(e,dt) {
   if(!frozen && t.state==="rest" && t.timer<=0)tideState(t,"stalk",0);
   if(!frozen && wind && t.timer<=0) {
     t.hit=false;
-    const duration=jelly?.48:min(.58,max(.22,hypot(t.tx-t.ox,t.tz-t.oz)/10.7));
+    const duration=t.small?.37:jelly?.48:min(.58,max(.22,hypot(t.tx-t.ox,t.tz-t.oz)/10.7));
     tideState(t,jelly?"spring":"rush",duration);
     if(!jelly)removeTideMark(e);
   } else if(!frozen && (reel||charge)) {
     const u=clamp(1-t.timer/t.span,0,1), feint=t.state==="feint";
     b.x=t.ox+(t.tx-t.ox)*u;
     b.z=t.oz+(t.tz-t.oz)*u;
-    b.y=q.y+(jelly?sin(pi*u)*(feint?.67:1.76):.10*sin(pi*u));
+    b.y=q.y+(jelly?sin(pi*u)*(t.small ? (feint?.37:1.01) : (feint?.67:1.76)):.10*sin(pi*u));
     if(charge) {
       // The visible jaws and front of the torso, not the entire dash lane.
       const kx=sin(a.rotation.y)*.65,kz=cos(a.rotation.y)*.65;
@@ -6534,9 +6665,10 @@ function tideStep(e,dt) {
       b.y=q.y;
       if(jelly && !feint) {
         removeTideMark(e);
-        ring(b,0xa0bca8,veilRadius);
-        noiseSweep(620,140,.20,.23);
-        tideStrike(e,gap(b),veilRadius);
+        const radius=t.small?.91:veilRadius;
+        ring(b,0xa0bca8,radius);
+        noiseSweep(t.small?795:620,140,.20,t.small?.14:.23);
+        tideStrike(e,gap(b),radius);
         if(t.pair)t.pair.lastLanding=time;
       }
       tideState(t,"rest",feint?.23:jelly?.53:.68);
@@ -6549,7 +6681,7 @@ function tideStep(e,dt) {
     const since=time-(t.pair?.lastLanding??-99);
     const intercept=!jelly && mateAlive && since>.21 && since<1.10;
     const crowded=mateAlive && gap(mate.a.position)<2.95;
-    if(jelly && t.cd<=0 && d<7.7) {
+    if(jelly && t.cd<=0 && d<(t.small?5.0:7.7)) {
       if(!partnerAttack && (!crowded || d<2 || t.serial%2===1) && (t.serial%3!==0 || d<3.2))tideWind(e);
       else {
         t.serial++;
@@ -6560,7 +6692,7 @@ function tideStep(e,dt) {
       d<(intercept?8.1:6.5) && (!mateAlive || since>.20) && p.y<q.y+1.75) {
       tideWind(e);
     } else {
-      const speed=jelly?3.23:4.54, orbit=(jelly?.65:.55)*side;
+      const speed=t.small?3.02:jelly?3.23:4.54, orbit=(jelly?.65:.55)*side;
       const follow=d>(jelly?3.58:2.41)?1:-.30;
       let tx=dx/d*follow+dz/d*orbit,tz=dz/d*follow-dx/d*orbit;
       if(d<.08){tx=0;tz=0;}
@@ -7606,7 +7738,6 @@ function load(n, lobby = false) {
   needleMouth = null;
   needleMotion.length = harborTeeth.length = saltWallTraps.length = 0;
   wharfBattle = null;
-  courtTideCount=0;
   harborMist.value = sky.material.uniforms.harborMist.value = n === 9 ? 1 : 0;
   labHall = lobby;
   labGates = [];
@@ -7711,7 +7842,6 @@ function load(n, lobby = false) {
     if (duel) {
       enemy(end, n / 3);
       markWarden(enemies.at(-1));
-      if(n===9)tidePair(end,true);
       end.save = true;
     }
     if (duel && n !== 9) {
@@ -10042,7 +10172,8 @@ function monsterCry(e, death, heavy) {
   const id = monsterVoice(e), src = audio.createBufferSource(), gain = audio.createGain();
   src.buffer = monsterSample(id, death);
   // Audio variation doesn't touch deterministic combat RNG.
-  src.playbackRate.value = (heavy && !death ? 0.935 : 1) + (Math.random() - 0.5) * (death ? 0.09 : 0.20);
+  src.playbackRate.value = (e.tide?.small ? 1.17 : 1) *
+    ((heavy && !death ? 0.935 : 1) + (Math.random() - 0.5) * (death ? 0.09 : 0.20));
   gain.gain.value = death ? (e.boss ? 0.53 : 0.39) : (e.boss ? 0.35 : 0.27);
   src.connect(gain).connect(master);
   src.onended = () => { monsterChannels.delete(src); src.disconnect(); gain.disconnect(); };
@@ -11242,7 +11373,6 @@ function ashStep(e, dt) {
 }
 function duelStep(e, dt) {
   if(e.tide)return tideStep(e,dt);
-  if(e.boss===3 && level===9 && courtTideCount>0)return;
   let { q, a, boss } = e,
     b = a.position,
     dist = gap(b);
@@ -12107,7 +12237,6 @@ function display() {
       const coreCue = coreOpen ? "yes" : "no";
       if ($("boss").dataset.coreOpen !== coreCue) $("boss").dataset.coreOpen = coreCue;
       let txt =
-        e.boss === 3 && level === 9 && courtTideCount > 0 ? "Salt Court • Drowned hunters (" + courtTideCount + ")" :
         e.boss === 4
           ? (e.phase === 2
               ? e.frenzy
@@ -12207,7 +12336,8 @@ function display() {
     if (foe?.state === "stunned") hint = "Stunned • Double damage";
     if (foe?.state === "forming") hint = "Wraith • Turn and strike";
     const hunter=enemies.find(v=>v.tide?.state==="wind" && abs(p.y-v.q.y)<2 && gap(v.a.position)<9);
-    if(hunter)hint=hunter.tide.role==="veil"?"Veilspawn • Clear the landing":"Revenant • Dodge the rush";
+    if(hunter)hint=hunter.tide.small?"Salt Medusa • Clear the landing":
+      hunter.tide.role==="veil"?"Veilspawn • Clear the landing":"Revenant • Dodge the rush";
     if (crucible?.start && !crucible.paid && p.z < crucible.z + 1) {
       const left = Math.ceil(crucible.limit - (time - crucible.start));
       hint =
