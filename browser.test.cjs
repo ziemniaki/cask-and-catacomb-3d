@@ -470,7 +470,7 @@ async function check(webgl) {
     assert.ok(await page.evaluate(() => {
       load(9);
       display();
-      const medusas=enemies.filter(e=>e.tide?.small);
+      const medusas=enemies.filter(e=>e.tide?.small && e.q.coastZone==="gate");
       const entry=medusas.find(e=>e.q===checkpoint);
       if (!entry || medusas.length!==2 || !entry.a.visible || entry.a.scale.x!==.63 ||
           enemies.some(e=>e.tide && e.q===goal))return false;
@@ -504,6 +504,29 @@ async function check(webgl) {
         !$("boss").textContent.includes("Drowned hunters") &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }), "portrait entry Medusas, mixed wharf encounter, and Meridian without tide guards");
+    assert.ok(await page.evaluate(() => {
+      load(9);
+      const q=platforms.find(q=>q.harbor==="The Net House");
+      floor=q;
+      p.set(q.x,q.y,q.z+2.7);
+      resetView();
+      display();
+      const mixed=q.save && enemies.some(e=>e.q===q && e.tide?.small && e.a.visible) &&
+        enemies.some(e=>e.q===q && e.kind==="s" && e.a.visible) && $("boss").hidden;
+      const bay=platforms.find(q=>q.harbor==="Sounding Posts");
+      floor=bay;
+      p.set(bay.x,bay.y,bay.z+.3);
+      resetView();
+      const shark=harborTeeth.find(h=>h.dz);
+      time=shark.period+.78-shark.offset;
+      harborSharks(); display();
+      const warning=shark.wake.visible && !shark.a.visible;
+      time=shark.period+1.54-shark.offset;
+      harborSharks(); display();
+      return mixed && warning && shark.a.visible &&
+        Math.abs(shark.a.position.x-shark.x)<.001 &&
+        (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }), "portrait Net House mixed fight and longitudinal shark on both renderers");
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {

@@ -1864,11 +1864,11 @@ console.log("Needle Maze: main climb, both forks, height, wraiths, moving decks 
 
 // Both harbor paths can be crossed under ordinary jump controls. The campaign
 // above fights Meridian and finishes through the real exit with hazards on.
-for (const path of [[1,2,3,4,5,8,9,10,11],[1,2,3,6,7,8,9,10,11]]) {
+for (const path of [[1,2,3,4,5,8,9,10,12,13,14,18,19,20,11],[1,2,3,6,7,8,9,10,12,15,16,17,18,19,20,11]]) {
   load(9);
-  check(blocks.length===0 && platforms.length===56 && harborTeeth.length===6 &&
+  check(blocks.length===0 && platforms.length===65 && harborTeeth.length===13 &&
     enemies.some(e=>e.boss===3 && e.q===goal) && checkpoint.coastZone==="gate" &&
-    goal.coastZone==="court" && goal.y>42 && checkpoint.z-goal.z>270 && saltWallTraps.length===4);
+    goal.coastZone==="court" && goal.y>42 && checkpoint.z-goal.z>350 && saltWallTraps.length===4);
   check(world.getObjectByName("Lethal floor").children[0].material===surfaceMaterial(pits[3]));
   for (const e of enemies) world.remove(e.a);
   enemies=[];
@@ -1890,7 +1890,7 @@ for (const path of [[1,2,3,4,5,8,9,10,11],[1,2,3,6,7,8,9,10,11]]) {
     const q=docks[i];
     go(q,9);
     check(floor===q && !sinking);
-    if (i===3 || i===8) check(checkpoint===q);
+    if (i===3 || i===8 || i===12 || i===18) check(checkpoint===q);
   }
   check(floor.harbor==="The Bellwreck" && checkpoint===floor);
   // One run follows the main rock face, the other takes the exposed cache branch.
@@ -1924,6 +1924,32 @@ for (const path of [[1,2,3,4,5,8,9,10,11],[1,2,3,6,7,8,9,10,11]]) {
     check(floor===checkpoint && wharfBattle===battle && battle.open && battle.wave===2);
   }
 }
+load(9);
+const net=platforms.find(q=>q.harbor==="The Net House");
+const breaker=platforms.find(q=>q.harbor==="Breakwater");
+const bellwreck=platforms.find(q=>q.harbor==="The Bellwreck");
+check(net.w*net.d>215 && net.save && breaker.save && net.z-bellwreck.z>80 &&
+  [net,breaker].every(q=>enemies.some(e=>e.q===q && e.tide?.role==="veil") &&
+    enemies.some(e=>e.q===q && ["guard","s","reaper"].includes(e.kind))) &&
+  !enemies.some(e=>e.q===bellwreck && e.tide));
+for(const h of harborTeeth.filter(h=>h.dz)){
+  health=12; immune=dash=0;
+  time=h.period+.78-h.offset;
+  p.set(h.x,0,h.z);
+  harborSharks();
+  check(h.wake.visible && !h.a.visible && h.wake.position.x===h.x &&
+    (h.wake.position.z-h.z)*h.dz < -1);
+  time=h.period+1.54-h.offset;
+  const jump=harborSharkFrame(h,time);
+  // A player waiting to the side is safe; the same attack punishes standing in the lane.
+  p.set(jump.x+1.7,jump.y-.64,jump.z+h.dz);
+  harborSharks();
+  check(h.a.visible && health===12);
+  p.x=jump.x;
+  harborSharks();
+  check(h.a.visible && health===10);
+}
+
 load(9);
 health=12;immune=dash=0;
 const reef=harborTeeth[0];
@@ -1978,7 +2004,7 @@ check(!saltWallTraps.length && !view.wall);
 console.log("Saltwall: whole climb, branch, falling-stone warning, contact, dash and unload passed");
 
 load(9);
-const medusas=enemies.filter(e=>e.tide?.small);
+const medusas=enemies.filter(e=>e.tide?.small && e.q.coastZone==="gate");
 const meridian=enemies.find(e=>e.boss===3);
 check(medusas.length===2 && medusas[0].q===checkpoint && medusas[1].q.harbor==="Tally Hall" &&
   medusas.every(e=>e.a.scale.x===.63 && e.hp===7) && !enemies.some(e=>e.q===goal && e.tide));

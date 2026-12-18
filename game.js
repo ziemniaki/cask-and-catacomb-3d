@@ -5548,7 +5548,7 @@ function seaGateView() {
   scene.fog.color.setHex(0xa4afb1);
   scene.fog.density=(.080+.021*blend)-.028*clamp((p.y-7)/14,0,1);
 }
-const harborTeeth = [];
+const harborTeeth = [], drownedReach = 78;
 
 function harborDeck(x,y,z,w,d,name) {
   const a=group(stat,x,y,z), q={x,y,z,w,d,a,base:x,bottom:y-.41,type:"dock",harbor:name,links:[]};
@@ -5644,7 +5644,8 @@ function harborWreck(x,z,yaw,wreck,scale=1) {
   }
   box(a,0x5b453a,0,.4,-7.11,.24,2.1,.31).rotation.x=-.48;
 }
-function harborShark(x,z,sign,offset) {
+function harborShark(x,z,sign,offset,along=false,period=4.24) {
+  const dx=along?0:sign, dz=along?sign:0;
   const a=group(world,x,harborWaterY,z), body=group(a);
   ball(body,0x26373c,0,0,0,1.15,.78,2.88);
   mesh(body,gem,0x425658,0,.12,.87,.99,.61,1.44);
@@ -5662,19 +5663,29 @@ function harborShark(x,z,sign,offset) {
     }
   }
   batch(body);
-  const wake=group(world,x-sign*3.93,harborWaterY+.037,z);
+  const wake=group(world,x-dx*3.93,harborWaterY+.037,z-dz*3.93);
+  wake.rotation.y=along?pi/2:0;
   for(const [radius,tint] of [[1.14,0xd3ddce],[1.68,0x879e99]])
     mesh(wake,hoop,tint,0,0,0,radius,radius,.14,false).rotation.x=pi/2;
   for(let i=0;i<3;i++)
     box(wake,0xaabfb6,-sign*i*.29,.011,(i-1)*.27,1.35-i*.26,.025,.048,false);
   batch(wake);
   a.visible=wake.visible=false;
-  harborTeeth.push({x,z,sign,offset,a,body,wake,cue:-1,bite:-1});
+  harborTeeth.push({x,z,sign,dx,dz,offset,period,a,body,wake,cue:-1,bite:-1});
 }
-function harborSharkFrame(h,t) {
-  const span=4.24, loop=t+h.offset, cycle=Math.floor(loop/span), phase=loop-cycle*span;
+function harborSharkFrame(h,t,out={}) {
+  const span=h.period, loop=t+h.offset, cycle=Math.floor(loop/span), phase=loop-cycle*span;
   const u=clamp((phase-1.10)/.88,0,1);
-  return {cycle,phase,u,x:h.x+h.sign*(-4.30+8.60*u),y:harborWaterY-.25+3.99*sin(pi*u)};
+  const travel=-4.30+8.60*u;
+  out.cycle=cycle; out.phase=phase; out.u=u;
+  out.x=h.x+h.dx*travel; out.z=h.z+h.dz*travel;
+  out.y=harborWaterY-.25+3.99*sin(pi*u);
+  return out;
+}
+const harborBreachFrame={};
+function moveSharkWake(h,along) {
+  h.wake.position.x=h.x+h.dx*along;
+  h.wake.position.z=h.z+h.dz*along;
 }
 function harborSharks() {
   for(const h of harborTeeth) {
@@ -5682,14 +5693,14 @@ function harborSharks() {
       h.a.visible=h.wake.visible=false;
       continue;
     }
-    const f=harborSharkFrame(h,time);
+    const f=harborSharkFrame(h,time,harborBreachFrame);
     const warning=f.phase>.32 && f.phase<1.10, active=f.u>0 && f.u<1;
     const splash=f.phase>=1.98 && f.phase<2.31;
     h.a.visible=active;
     h.wake.visible=warning || splash;
     if(splash) {
       const t=(f.phase-1.98)/.33, swell=.42+1.23*sin(t*pi/2);
-      h.wake.position.x=h.x+h.sign*4.22;
+      moveSharkWake(h,4.22);
       h.wake.scale.set(swell,1,swell*.73);
       if(h.splash!==f.cycle && gap(h)<13) {
         h.splash=f.cycle;
@@ -5699,19 +5710,19 @@ function harborSharks() {
     if(warning){
       const size=.63+.24*sin((f.phase-.32)*21)+.4*f.phase;
       h.wake.scale.set(size,1,size*.76);
-      h.wake.position.x=h.x-h.sign*(3.93-2.27*clamp((f.phase-.32)/.78,0,1));
+      moveSharkWake(h,-3.93+2.27*clamp((f.phase-.32)/.78,0,1));
       if(h.cue!==f.cycle && f.phase>.56 && gap(h)<11){
         h.cue=f.cycle;
         noiseSweep(710,195,.42,.17);
       }
     }
     if(!active)continue;
-    h.a.position.set(f.x,f.y,h.z);
-    h.a.rotation.y=h.sign*pi/2;
+    h.a.position.set(f.x,f.y,f.z);
+    h.a.rotation.y=Math.atan2(h.dx,h.dz);
     h.body.rotation.x=.70*cos(f.u*pi);
-    const jaw=f.x+h.sign*(.66+.39*sin(pi*f.u));
+    const jaw=.66+.39*sin(pi*f.u);
     if(h.bite!==f.cycle && f.u>.18 && f.u<.82 && immune<=0 && dash<=0 &&
-      abs(p.x-jaw)<1.07 && abs(p.z-h.z)<.73 && abs(p.y+.64-f.y)<.99) {
+      abs(p.x-f.x-h.dx*jaw)<(h.dx?1.07:.73) && abs(p.z-f.z-h.dz*jaw)<(h.dz?1.07:.73) && abs(p.y+.64-f.y)<.99) {
       h.bite=f.cycle;
       noiseSweep(1480,130,.23,.34);
       hurt(2);
@@ -6082,7 +6093,7 @@ function wallShelf(name,x,y,z,w,d,wood=false) {
   }
   q.wallShelf=true;
   // Each walk keys visibly into the curtain; no freestanding pillars.
-  const back=-152.42, reach=max(.48,z+d*.33-back);
+  const back=-152.42-drownedReach, reach=max(.48,z+d*.33-back);
   for(const s of [-1,1]) {
     const a=group(stat,x+s*w*.34,y,z);
     const color=wood?0x42302b:0x494442;
@@ -6093,10 +6104,10 @@ function wallShelf(name,x,y,z,w,d,wood=false) {
   return q;
 }
 function saltWallBackdrop() {
-  const z=-153.63;
+  const z=-153.63-drownedReach;
   // An unbroken battered stone curtain with buttresses and scar marks.
   box(stat,0x333139,0,20.72,z,25.7,43.53,2.52);
-  wharfBarrier(0,-153.04,25.1,1.66,42.08);
+  wharfBarrier(0,z+.59,25.1,1.66,42.08);
   for(let i=0;i<11;i++) {
     const y=1+i*3.86, stagger=i%2?.91:-.84;
     for(let j=0;j<6;j++) {
@@ -6214,11 +6225,11 @@ function buildSaltWall(base) {
     [.38,28.46,-146.78,3.25,2.67,true],[1.60,34.98,-146.34,3.25,2.67,true],
     [-2.34,36.07,-147.14,3.04,2.66,false],
   ];
-  const shelves=specs.map((a,i)=>wallShelf([...saltWallRun,...saltWallSide][i],...a));
+  const shelves=specs.map((a,i)=>wallShelf([...saltWallRun,...saltWallSide][i],a[0],a[1],a[2]-drownedReach,...a.slice(3)));
   harborLink(base,shelves[0]);
   for(let i=1;i<12;i++)harborLink(shelves[i-1],shelves[i]);
   for(const [a,b] of [[3,12],[12,4],[7,13],[13,14],[14,9]])harborLink(shelves[a],shelves[b]);
-  const court=coastStone(0,42.08,-163.15,19.1,21.5,"Salt Court","court");
+  const court=coastStone(0,42.08,-163.15-drownedReach,19.1,21.5,"Salt Court","court");
   harborLink(shelves[11],court);
   saltWallBackdrop();
   base.save=true;
@@ -6236,10 +6247,10 @@ function buildSaltWall(base) {
     e.saltSentry=q;
     e.cd=i===4?1.52:1.75;
   }
-  saltWallHazard({x:-6.37,z:-148.98,top:32.95,bottom:22.45,offset:1.65,period:5.48});
-  saltWallHazard({x:1.90,z:-150.04,top:39.08,bottom:27.10,offset:2.62,period:5.94});
-  saltWallHazard({x:-5.91,z:-150.48,top:42.13,bottom:34.04,offset:.87,period:6.25});
-  saltWallHazard({x:-6.95,z:-148.65,top:28.27,bottom:26.3,offset:1.11,period:5.38,span:1.61,roll:true});
+  saltWallHazard({x:-6.37,z:-148.98-drownedReach,top:32.95,bottom:22.45,offset:1.65,period:5.48});
+  saltWallHazard({x:1.90,z:-150.04-drownedReach,top:39.08,bottom:27.10,offset:2.62,period:5.94});
+  saltWallHazard({x:-5.91,z:-150.48-drownedReach,top:42.13,bottom:34.04,offset:.87,period:6.25});
+  saltWallHazard({x:-6.95,z:-148.65-drownedReach,top:28.27,bottom:26.3,offset:1.11,period:5.38,span:1.61,roll:true});
   place(base.x,base.y,base.z,1.74,"The Saltwall · Climb sideways. Dust warns of falling stone.");
   place(rest.x,rest.y,rest.z,1.65,"Winch Refuge · The court is directly overhead.");
   place(court.x,court.y,court.z+6.6,3.1,"Salt Court · Sister Meridian guards the way back inside.");
@@ -6265,7 +6276,7 @@ function buildSaltCliff(wreck) {
     ["Gull’s Cache",5.58,11.86,-129.1,2.90,2.54],
     ["Drip Shelf",4.31,13.43,-133.3,2.72,2.48],
     ["Old Drain",2.58,15.77,-137.0,2.73,2.43],
-  ].map(p=>coastStone(p[1],p[2],p[3],p[4],p[5],p[0],"cliff"));
+  ].map(p=>coastStone(p[1],p[2],p[3]-drownedReach,p[4],p[5],p[0],"cliff"));
   harborLink(wreck,shelves[0]);
   for(let i=1;i<=12;i++)harborLink(shelves[i-1],shelves[i]);
   for(const [a,b] of [[6,13],[13,14],[14,15],[15,10]])harborLink(shelves[a],shelves[b]);
@@ -6285,7 +6296,7 @@ function buildSaltCliff(wreck) {
     [10.5,-133.08,18.9,6.37,10.43,1],[-10.6,-139.7,22.7,8.4,12.3,-1],
     [11.8,-146.5,23.5,9.12,12.9,1],[-8.26,-152.8,21.1,8.75,9.5,-1],
     [-6.91,-163.2,21.9,10.65,21.5,-1],[6.79,-166.2,21.88,10.81,19.6,1],
-  ])cliffFace(x,z,height,w,d,lean);
+  ])cliffFace(x,z-drownedReach,height,w,d,lean);
   place(0,0,wreck.z-6.2,3.1,"The Bellwreck · Take the tide stair to the castle wall.");
   for(const [i,s] of [[1,"The Salt Scar · Follow the pale ledges. Double-jump late."],
     [5,"Wallwatch · A dry ledge above the surf."],[10,"Gate Sill · The wall climb begins above the next footholds."]]) {
@@ -6727,6 +6738,92 @@ function tideStep(e,dt) {
   }
 }
 
+// Half-submerged ribs frame the water without making invisible walls.
+function drownedCradle(q,side) {
+  const x=q.x+side*(q.w*.5-.42), a=group(stat,x,q.y,q.z);
+  for(let i=0;i<5;i++) {
+    const z=(i-2)*1.47, height=2.7+.47*sin(i*1.72);
+    const rib=box(a,i%2?oak:0x624234,0,height*.32,z,.23,height,.32);
+    rib.rotation.z=-side*(.21+i*.054);
+    const knee=box(a,0x42302b,-side*.54,-.74,z,.22,1.69,.32);
+    knee.rotation.z=-side*.72;
+  }
+  harborCord(a,0,1.11,-2.89,side*.44,1.14,2.88,.056);
+  for(const z of [-2.26,.81,2.23])
+    mesh(a,gem,0x756755,side*.26,1.13,z,.16,.22,.11);
+}
+function drownedNet(q) {
+  // A torn, coarse diagonal net over a tide-stained frame, kept outside the fight lane.
+  const a=group(stat,q.x-q.w*.5+.66,q.y,q.z+.42);
+  for(const z of [-2.84,2.84]){
+    cyl(a,oak,0,1.58,z,.34,3.8).rotation.x=.075*Math.sign(z);
+    cyl(a,0x514c4c,0,3.03,z,.41,.13);
+  }
+  box(a,timber,0,3.37,0,.34,.33,6.42).rotation.x=.071;
+  for(let i=0;i<8;i++){
+    const z=-2.46+i*.62, sag=.21+.19*sin(i*.88);
+    harborCord(a,.05,3.26-z*.071,z,.16,1.87+sag,z+.43,.031);
+    if(i!==3 && i!==4)
+      harborCord(a,.16,1.87+sag,z+.43,.20,.63+sag,z-.39,.031);
+    if(i!==0)
+      harborCord(a,.16,1.87+sag,z+.43,.12,3.16-z*.076,z-.62,.029);
+    if(i>=5)
+      harborCord(a,.16,1.87+sag,z+.43,.20,.55+sag,z+1.00,.031);
+    if(i%2===0)ball(a,0x867453,.2,.6+sag,z-.4,.16,.23,.17);
+  }
+}
+function buildDrownedReach(near,far) {
+  const q=[
+    ["The Net House",.2,.12,-81.2,15.2,15.0],
+    ["West Float",-4.75,.41,-94.5,5.3,7.8],
+    ["Scuttled Lighter",-4.65,.78,-105.2,6.0,8.35],
+    ["Outer Spar",5.33,.68,-93.9,3.8,7.2],
+    ["Sounding Posts",6.20,1.12,-102.6,3.1,5.45],
+    ["The Cant",4.44,.89,-110.1,4.35,5.25],
+    ["Breakwater",0,.44,-120.2,13.2,12.0],
+    ["Split Boom",-1.67,.43,-131.6,4.25,7.2],
+    ["The Last Sounding",.83,.24,-142.7,4.85,9.3],
+  ].map(p=>harborDeck(p[1],p[2],p[3],p[4],p[5],p[0]));
+  const [net,west,lighter,spar,posts,cant,breaker,boom,final]=q;
+  harborLink(near,net);
+  for(const [a,b] of [[0,1],[1,2],[2,6],[0,3],[3,4],[4,5],[5,6],[6,7],[7,8]])
+    harborLink(q[a],q[b]);
+  harborLink(final,far);
+  for(const dock of [net,breaker]) {
+    dock.save=true;
+    pickup(dock,"heal",-dock.w*.36,dock.d*.33).reserveAtFull=true;
+    crate(dock,dock.w*.34,dock.d*.28,false);
+    for(const side of [-1,1])lamp(group(stat,0,dock.y,0),dock.x+side*dock.w*.43,dock.z-1.11);
+  }
+  drownedNet(net);
+  drownedCradle(lighter,-1);
+  drownedCradle(breaker,1);
+  harborWreck(-12.2,-103.7,.34,true,1.21);
+  harborWreck(13.3,-122.1,-.28,false,1.14);
+  harborWreck(-10.2,-141.7,-.56,true,1.12);
+  for(const [deck,x,z] of [[net,-5.02,4.72],[net,-5.92,5.82],[lighter,-1.7,-1.46],[breaker,4.8,3.61]])
+    cask(group(stat,0,deck.y,0),deck.x+x,deck.z+z);
+  for(const [deck,k,x,z] of [[net,"guard",-2.95,-.89],[net,"s",4.0,-4.41],
+    [lighter,"s",-1.1,-1.76],[breaker,"reaper",2.0,-1.41],[breaker,"s",-3.63,-3.88]])
+    spawnFoe(deck,k,false,deck.x+x,deck.z+z);
+  spawnTide(net,"veil",3.64,-2.95,null,true);
+  spawnTide(lighter,"veil",1.01,.50,null,true);
+  spawnTide(breaker,"veil",-2.1,2.19);
+  for(const dock of [west,lighter,spar,posts,cant,boom,final]) {
+    pickup(dock,"coin",0,dock.d*.32);
+    pickup(dock,"coin",0,-dock.d*.27);
+  }
+  pickup(posts,"diamond",0,-.96);
+  place(net.x,net.y,net.z+2.2,2.8,"The Net House · Go west through the ribs or east across the old soundings.");
+  place(breaker.x,breaker.y,breaker.z+.7,2.7,"Breakwater · Watch which way the foam runs.");
+  for(const h of [
+    [-4.6,-99.7,1,.62,false,4.72],[5.83,-97.93,-1,1.26,false,4.88],
+    [6.45,-105.6,-1,.29,true,4.88],[-3.14,-112.2,-1,1.78,false,5.06],
+    [-1.25,-127.43,1,1.05,false,5.24],[.33,-136.9,-1,2.73,true,5.24],
+    [.65,-148.56,-1,.24,false,4.63],
+  ])harborShark(...h);
+}
+
 function buildHarbor(start) {
   const arrival=harborDeck(0,0,0,10,8,"Arrival");
   saltKeep(start,arrival);
@@ -6737,9 +6834,9 @@ function buildHarbor(start) {
     ["The Keel",-4.4,.42,-43.0,4.9,6.3],["Loose Spar",3.3,.48,-33.5,3.45,6.5],
     ["Smuggler’s Jetty",4.0,.63,-42.25,3.65,6.7],["Wreckers’ Rest",0,.12,-51.1,11.1,7.0],
     ["Broken Wharf",2.0,.45,-59.9,4.3,6.2],["Gangplank",1.4,.20,-68.5,4.25,6.3],
-    ["The Bellwreck",0,0,-83.9,18.3,22.0],
+    ["The Bellwreck",0,0,-83.9-drownedReach,18.3,22.0],
   ]) q.push(harborDeck(x,y,z,w,d,name));
-  const links=[[0,1],[1,2],[2,3],[3,4],[4,5],[5,8],[3,6],[6,7],[7,8],[8,9],[9,10],[10,11]];
+  const links=[[0,1],[1,2],[2,3],[3,4],[4,5],[5,8],[3,6],[6,7],[7,8],[8,9],[9,10]];
   for(const [i,j] of links){q[i].links.push(q[j]);q[j].links.push(q[i]);}
   for(const i of [3,8]) {
     const p=q[i];
@@ -6778,15 +6875,16 @@ function buildHarbor(start) {
   chest(q[5],-1.3,.34);
   place(0,0,-5.7,2.7,"The Drowned Docks · Watch for wakes before you jump.");
   place(-.65,0,-24.4,3.1,"Lantern Quay · Cargo pier left. Narrow smuggler’s route right.");
-  place(0,.12,-50,3,"Wreckers’ Rest · The Bellwreck lies beyond the gangplank.");
+  place(0,.12,-50,3,"Wreckers’ Rest · Cross the open reach to the Bellwreck.");
   for(const [x,z,sign,phase] of [[0,-14.5,1,.3],[-.55,-21.95,-1,1.4],[-4.3,-38.7,-1,2.1],
     [3.7,-37.76,1,2.65],[1.6,-55.65,-1,.9],[1.45,-64.25,1,2.05]])harborShark(x,z,sign,phase);
   harborWreck(-7.3,-7.2,.23,false,1.03);
   harborWreck(10.2,-28.3,-.48,true,1.17);
   harborWreck(-13,-38.7,.53,true,1.05);
   harborWreck(11.9,-57.1,-.56,false,1.12);
-  harborWreck(-11.5,-81.4,.25,true,1.22);
+  harborWreck(-11.5,-81.4-drownedReach,.25,true,1.22);
   const end=q.at(-1);
+  buildDrownedReach(q[10],end);
   // The old arena survives as the Bellwreck, the final ship before the climb.
   for(const s of [-1,1]) {
     const xx=s*(end.w/2-.24);
@@ -7110,7 +7208,7 @@ function showWarden() {
       : innerHeight < 500
         ? "29%"
         : "22%";
-  tag.hidden = !inView && (compactHud() || notice > 0);
+  tag.hidden = !inView && (level === 9 || compactHud() || notice > 0);
 }
 
 function objective() {
@@ -8027,6 +8125,7 @@ function catchLip(x, z) {
 // takeoff plane for a normal jump; only a high vault pulls the boom up.
 function saltWallView(x,y,z) {
   if(level!==9)return 0;
+  z+=drownedReach;
   const t=clamp((y-19.2)/2.75,0,1)*clamp((-143.2-z)/4.3,0,1)*clamp((z+156.0)/4.5,0,1);
   return t*t*(3-2*t);
 }
@@ -12294,7 +12393,7 @@ function display() {
               ? tabs
                 ? "Your guests are waiting on the right"
                 : "Return to the Tavern"
-              : e
+              : e && (level !== 9 || bossHud)
                 ? "Defeat " + fights[e.boss - 1]
                 : level === 9 ? (floor?.wallShelf ? "Saltwall • Watch the dust" :
                   floor?.coastZone === "cliff" ? "Pale ledges • Double-jump late" :
