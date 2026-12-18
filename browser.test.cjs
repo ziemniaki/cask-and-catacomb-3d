@@ -402,7 +402,9 @@ async function check(webgl) {
     }), "portrait Observatory, moving counterweight and elevated exit render");
     assert.ok(await page.evaluate(() => {
       load(9);
-      const h=harborTeeth[0], q=platforms[1];
+      const h=harborTeeth[0], q=platforms.find(q => q.harbor==="Mooring");
+      display();
+      const indoors=harborMist.value===0 && checkpoint.coastZone==="gate";
       floor=q;
       p.set(q.x,q.y,q.z);
       resetView();
@@ -416,9 +418,25 @@ async function check(webgl) {
       display();
       const pool=world.getObjectByName("Lethal floor");
       const glOk=!renderer.isWebGLRenderer || !renderer.getContext().getError();
-      return warns && glOk && !blocks.length &&
+      return indoors && warns && glOk && !blocks.length &&
         pool.children[0].material.map===swatches[19].map && h.a.visible && !h.wake.visible;
     }), "Drowned Docks water, pale fog and shark breach render in portrait");
+    assert.ok(await page.evaluate(() => {
+      const q=platforms.find(q=>q.harbor==="Wallwatch");
+      floor=q;
+      p.set(q.x,q.y,q.z);
+      resetView();
+      display();
+      const screen = p.clone().add(new THREE.Vector3(0,1,0)).project(camera);
+      floor=goal;
+      p.set(0,goal.y,goal.z+6.6);
+      resetView();
+      display();
+      return goal.y>22 && harborMist.value===1 && goal.coastZone==="court" &&
+        Math.abs(screen.x)<.8 && Math.abs(screen.y)<.8 &&
+        door.position.y===goal.y && !$("boss").hidden &&
+        (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }), "cliff camera, visible Salt Court boss, and high gate on both renderers");
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {

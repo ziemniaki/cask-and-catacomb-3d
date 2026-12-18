@@ -29,14 +29,14 @@ function advance(t, stop, campaign = false) {
 }
 const predictedSpire = {x:0,y:0,z:0,yaw:0};
 function spireJump(dst) {
-  const source = floor;
+  const source = floor, stage = level;
   // At the counterweight, board on its low pass and ride before jumping off.
   if (dst.counterweight)
     advance(700, () => spirePose(dst, time + 0.74, predictedSpire).y < source.y + 2.45);
   if (source?.counterweight)
     advance(700, () => source.y >= dst.y - 2.12);
   let jumped = false, doubled = false;
-  for (let i=0; i<270 && mode === "play" && level === 7; i++) {
+  for (let i=0; i<270 && mode === "play" && level === stage; i++) {
     if (floor === dst) break;
     if (jumped && floor && floor !== source && floor !== dst) break;
     if (jumped && p.y < Math.min(source?.y ?? dst.y,dst.y) - 1.8) break;
@@ -59,6 +59,8 @@ function spireJump(dst) {
 function go(dst, n, campaign = false) {
   if (n === 7 && (floor?.spire || floor?.spireApproach) && dst.links && floor !== dst &&
     (dst.spire || dst.spireApproach)) return spireJump(dst);
+  if (n === 9 && floor?.coastZone === "cliff" && floor !== dst &&
+    (dst.coastZone === "cliff" || dst.coastZone === "court")) return spireJump(dst);
   let from = floor;
   let leap =
     from &&
@@ -1115,7 +1117,7 @@ console.log("Vault pier caps are separated from the masonry");
 
 for (let n = 1; n <= 12; n++) {
   load(n);
-  const nearby = enemies.filter((e) => !e.q.loft && e.a.position.z >= -20);
+  const nearby = enemies.filter((e) => !e.q.loft && e.a.position.z >= checkpoint.z - 20);
   check(nearby.length <= 1);
 }
 load(1);
@@ -1231,6 +1233,23 @@ console.log(
   "15 movements, instrumentation, procedural variation, combat and tempo passed",
 );
 check(offsets.at(-1) === 48);
+{
+  const cove = harborSurfMix(0, 0, 0), cave = harborSurfMix(0, -2, 24),
+    cliff = harborSurfMix(0, 22, -142), edge = harborSurfMix(10, 0, -8);
+  check(cave[0] < cliff[0] && cliff[0] < cove[0] && edge[0] > cove[0] &&
+    cave[1] < cliff[1] && cliff[1] < cove[1]);
+  const surf = new Float32Array(surfRate * surfLength);
+  printHarborSurf(surf);
+  const energy = (start, end) => {
+    let ms = 0;
+    for (let i = start * surfRate; i < end * surfRate; i++) ms += surf[i] ** 2;
+    return ms / ((end - start) * surfRate);
+  };
+  check(surf[0] === 0 && abs(surf.at(-1)) < .0001 &&
+    energy(2, 3) > 20 * energy(4, 5) && energy(14, 15) > 20 * energy(16, 17) &&
+    energy(7, 8) > energy(14, 15));
+}
+console.log("Unequal sea breakers and muffled cave-to-coast surge passed");
 let peakVoices = 0;
 for (let id = 1; id <= 15; id++)
   for (const hp of [1, 0.2]) {
@@ -1777,19 +1796,36 @@ console.log("Needle Maze: main climb, both forks, height, wraiths, moving decks 
 // above fights Meridian and finishes through the real exit with hazards on.
 for (const path of [[1,2,3,4,5,8,9,10,11],[1,2,3,6,7,8,9,10,11]]) {
   load(9);
-  check(blocks.length===0 && platforms.length===12 && harborTeeth.length===6 &&
-    enemies.some(e=>e.boss===3 && e.q===goal));
+  check(blocks.length===0 && platforms.length===33 && harborTeeth.length===6 &&
+    enemies.some(e=>e.boss===3 && e.q===goal) && checkpoint.coastZone==="gate" &&
+    goal.coastZone==="court" && goal.y>22 && checkpoint.z-goal.z>185);
   check(world.getObjectByName("Lethal floor").children[0].material===surfaceMaterial(pits[3]));
   for (const e of enemies) world.remove(e.a);
   enemies=[];
   for (const h of harborTeeth) {world.remove(h.a,h.wake);}
   harborTeeth.length=0; // Isolate both routes; test the trap timings below.
-  for (const i of path) {
-    go(platforms[i],9);
-    check(floor===platforms[i] && !sinking);
-    if (i===3 || i===8) check(checkpoint===platforms[i]);
+  const docks=platforms.filter(q=>!q.coastZone), arrival=docks[0];
+  for (const q of pathTo(p, arrival)) {
+    go(q,9);
+    check(floor===q && !sinking);
   }
-  check(floor===goal && checkpoint===goal);
+  for (const i of path) {
+    const q=docks[i];
+    go(q,9);
+    check(floor===q && !sinking);
+    if (i===3 || i===8) check(checkpoint===q);
+  }
+  check(floor.harbor==="The Bellwreck" && checkpoint===floor);
+  // One run follows the main rock face, the other takes the exposed cache branch.
+  const rock=platforms.filter(q=>q.coastZone==="cliff" || q.coastZone==="court");
+  const ascent=path.includes(4) ? [0,1,2,3,4,5,6,7,8,9,10,11,12,13]
+    : [0,1,2,3,4,5,6,14,15,16,10,11,12,13];
+  for (const i of ascent) {
+    go(rock[i],9);
+    check(floor===rock[i] && !sinking);
+    if (i===5 || i===10) check(checkpoint===rock[i]);
+  }
+  check(floor===goal && checkpoint===goal && door.position.y===goal.y);
 }
 load(9);
 health=12;immune=dash=0;
