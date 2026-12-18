@@ -158,6 +158,32 @@ async function check(webgl) {
         );
       }), "Broodmother core cue fits " + viewport.width);
     }
+    await page.setViewportSize({ width: 390, height: 844 });
+    const quietHud = await page.evaluate(() => {
+      load(0);
+      display();
+      const title = document.getElementById("place");
+      const hint = document.getElementById("hint");
+      const toast = document.getElementById("toast");
+      const memory = document.getElementById("memory");
+      const initial = !title.hidden && hint.hidden;
+      for (let i = 0; i < 123; i++) step(0.01);
+      display();
+      const quick = title.hidden;
+      for (let i = 0; i < 165; i++) { step(0.01); display(); }
+      const calm = hint.hidden;
+      const monk = places.find((v) => v.words.startsWith("Brother Flint"));
+      p.set(monk.x, monk.y, monk.z);
+      say("Test simultaneous pickup");
+      step(0.01);
+      display();
+      const onePrompt = !memory.hidden && toast.hidden && hint.hidden &&
+        memory.textContent.includes("new bricks");
+      const r = memory.getBoundingClientRect();
+      return initial && quick && calm && onePrompt && r.left >= 0 &&
+        r.right <= innerWidth && r.top > innerHeight / 2;
+    });
+    assert.ok(quietHud, "mobile title expires and minor prompts do not stack");
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {

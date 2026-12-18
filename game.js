@@ -2450,6 +2450,11 @@ let traps = [],
   relics = 0,
   checkpoint,
   notice = 0;
+const tavernCats = [
+  { name: "Frida", side: -1, words: "Frida presses against your boot. She still remembers the way home." },
+  { name: "Zuza", side: 1, words: "Zuza purrs like she did by your old hearth. She casts no shadow in this one." },
+];
+let levelBanner = 0, lastMobileHint = "", mobileHintAge = 0;
 const names = [
   "The Tavern",
   "The Ossuary",
@@ -4564,7 +4569,7 @@ const sinkLines = [
   "The dregs have eaten through your boots.",
   "The bellows scatter your ashes.",
   "The choir has found its missing voice.",
-  "Marmalade has fished you out again.",
+  "Frida has fished you out again.",
 ];
 const spray = [0xebc19c, 0xb6eb46, 0xff6d17, 0x71e5dc, 0xc79955];
 let sinking = 0,
@@ -5391,7 +5396,7 @@ function showWarden() {
       : innerHeight < 500
         ? "29%"
         : "22%";
-  tag.hidden = !inView && notice > 0;
+  tag.hidden = !inView && (compactHud() || notice > 0);
 }
 
 function objective() {
@@ -5891,9 +5896,10 @@ function load(n) {
     0.036,
   );
 
+  const hub = n === 0 || n === 13;
   let duel = [3, 6, 9].includes(n),
-    start = platform(0, 0, 0, 10, 8);
-  if (n === 0 || n === 13) {
+    start = platform(0, 0, 0, hub ? 20 : 10, hub ? 14 : 8);
+  if (hub) {
     for (let s of [-1, 1]) {
       arch(stat, s * 4.68, -1, -5.7, 1.52, 4.7);
       for (let i = 0; i < 4; i++)
@@ -5903,9 +5909,9 @@ function load(n) {
       lamp(stat, s * 2.95, -3.4);
       cat(stat, s * 1.93, -1.47, s > 0);
     }
-    box(stat, 0x510c14, 0, 0.011, -0.14, 2.47, 0.024, 7.63);
+    box(stat, 0x510c14, 0, 0.011, 0.06, 2.9, 0.024, 12.1);
     for (let s of [-1, 1])
-      box(stat, 0x927444, s * 1.12, 0.031, -0.14, 0.075, 0.016, 7.63);
+      box(stat, 0x927444, s * 1.31, 0.031, 0.06, 0.075, 0.016, 12.1);
     tavern();
     platform(0, 0, -6, 3, 4, "wood");
     portal(platform(0, 0, -11, 8, 6));
@@ -6025,6 +6031,9 @@ function load(n) {
   lightField(scene);
   checkpoint = start;
   respawn();
+  levelBanner = 2.35;
+  lastMobileHint = "";
+  mobileHintAge = 0;
   $("place").innerHTML =
     "<small>" +
     (n === 0
@@ -7371,7 +7380,64 @@ function belfrySpire() {
   }
 }
 
+// The Faceless have no features, not even eyes. Warm cloth distinguishes
+// these allies from the things wearing faces deeper in the catacombs.
+function tavernMonk(x, z, turn, name, line) {
+  const a = group(stat, x, 0, z);
+  a.rotation.y = turn;
+  tip(a, 0x3e605c, 0, 0.86, 0, 1.25, 1.75, 0.94);
+  ball(a, 0x425e59, 0, 1.72, 0.03, 0.76, 0.89, 0.67);
+  ball(a, ink, 0, 1.72, 0.305, 0.48, 0.63, 0.145, false);
+  for (const side of [-1, 1]) {
+    ball(a, 0x506b64, side * 0.25, 1.07, 0.29, 0.43, 0.37, 0.44);
+    cyl(a, stitched, side * 0.28, 0.965, 0.18, 0.17, 0.43).rotation.z = side * 0.76;
+  }
+  cyl(a, brass, 0, 0.78, 0, 0.80, 0.055, 0.65);
+  mesh(a, gem, 0xffcb76, 0.02, 1.3, 0.37, 0.08, 0.13, 0.065, false);
+  keepClear(x, z, 0.82, 0.72, 1.95);
+  place(x + sin(turn) * 0.8, 0, z + cos(turn) * 0.8, 1.25, name + " · “" + line + "”");
+}
+
 function tavern() {
+  // A 20-by-14 hall, with clear lanes beside the rug and two screened alcoves
+  // behind the arrival point. Keep the raised cellar galleries and gate route.
+  box(stat, boards, 0, 0.008, 1.75, 19.65, 0.015, 10.25);
+  for (const side of [-1, 1]) {
+    box(stat, 0x343032, side * 9.91, 2.05, 2.15, 0.34, 4.1, 8.98);
+    box(stat, 0x343032, side * 5.85, 0.42, 6.86, 8.16, 0.84, 0.37);
+    box(stat, oak, side * 5.85, 0.87, 6.86, 8.18, 0.11, 0.45);
+    keepClear(side * 9.91, 2.15, 0.34, 8.98, 4.1);
+    keepClear(side * 5.85, 6.86, 8.16, 0.37, 0.93);
+    for (const z of [1.4, 5.9]) {
+      box(stat, oak, side * 9.58, 2.05, z, 0.37, 4.15, 0.42);
+      lamp(stat, side * 9.25, z);
+    }
+    pane(side * 9.68, 0.66, 4.83, 2.7, 2.48, -side * pi / 2);
+    // Low screens mark the nooks without covering the player from above.
+    box(stat, oak, side * 7.95, 0.63, 4.67, 3.58, 1.26, 0.24);
+    box(stat, brass, side * 7.95, 1.28, 4.67, 3.64, 0.07, 0.28);
+    keepClear(side * 7.95, 4.67, 3.58, 0.24, 1.32);
+    const x = side * 6.9;
+    prop("table_long_tablecloth_decorated_A", x, 0, 6.01, 0.67);
+    keepClear(x, 6.01, 1.05, 1.28, 0.87);
+    candles(side * 7.18, 0.88, 6.0, 0.62);
+    lightPool(side * 7.75, 1.35, 4.95, 0xffb358, 8, 4.3);
+  }
+  box(stat, 0x343032, 0, 0.51, 6.86, 3.8, 1.02, 0.37);
+  keepClear(0, 6.86, 3.8, 0.37, 1.06);
+  // A scar of new mortar, a broken cask hoop and a candle: no exposition needed.
+  for (let row = 0; row < 3; row++)
+    for (let i = -1; i <= 1; i++)
+      box(stat, row === 1 ? 0x6c5347 : 0x554240, i * 0.49 + (row % 2) * 0.12,
+        0.37 + row * 0.25, 6.63, 0.46, 0.22, 0.16);
+  mesh(stat, hoop, brass, 0, 0.12, 5.83, 0.72, 0.72, 0.24);
+  candles(-0.74, 0, 6.04, 0.64);
+  if (!level) {
+    tavernMonk(-8.75, 5.75, 1.16, "Brother Flint",
+      "They call us the Faceless. We heard you behind the new bricks. Three nights you scratched.");
+    tavernMonk(8.75, 5.75, -1.18, "Sister Sable",
+      "I left the blade by your bed. The one who bricked you in still has the Reliquary.");
+  }
   for (let s of [-1, 1]) {
     let a = group(stat, s * 3.35, 1.1, -1);
     cyl(a, s < 0 ? 0x36554c : 0x811422, 0, 0.24, 0, 0.27, 0.39);
@@ -8687,6 +8753,8 @@ function locked() {
   );
 }
 function step(dt) {
+  levelBanner -= dt;
+  mobileHintAge += dt;
   if (sinking) {
     sinkStep(dt);
     return;
@@ -9027,15 +9095,15 @@ function step(dt) {
     tone(216, 53, 0.54);
   }
   if (!level)
-    for (let s of [-1, 1]) {
-      let bit = s < 0 ? 1 : 2;
-      if (!(pet & bit) && hypot(p.x - s * 1.93, p.z + 1.47) < 1.12) {
-        pet |= bit;
-        goldCount += 25;
-        say((s < 0 ? "Marmalade" : "Cinder") + " purrs!  +25 gold");
-        tone(490, 740, 0.35);
-        hud();
-      }
+    for (const companion of tavernCats) {
+      const bit = companion.side < 0 ? 1 : 2;
+      if (hypot(p.x - companion.side * 1.93, p.z + 1.47) >= 1.12) continue;
+      if (pet & bit) continue;
+      pet |= bit;
+      goldCount += 25;
+      story(companion.words);
+      tone(490, 740, 0.35);
+      hud();
     }
   if (throughGate(startX, old, startZ) && !locked()) {
     tone(146, 36, 1.43, "triangle", 0.19);
@@ -9095,6 +9163,9 @@ function step(dt) {
   track(dt);
 }
 const touch = navigator.maxTouchPoints > 0;
+function compactHud() {
+  return touch || innerWidth <= 540;
+}
 document.body.classList.toggle("touch", touch);
 $("guide").innerHTML = touch
   ? "Left thumb to move • Tap jump twice to double jump<br>Slash to cut • Heavy in air to plunge"
@@ -9406,7 +9477,9 @@ function display() {
           txt + '<meter max="' + e.total + '" value="' + e.hp + '"></meter>';
       }
     }
-    $("toast").hidden = notice <= 0 || !$("boss").hidden;
+    const compact = compactHud(), bossHud = !$("boss").hidden;
+    $("toast").hidden = notice <= (compact ? 0.45 : 0) || bossHud ||
+      (compact && levelBanner > 1.2);
     let [target, task] = objective();
     target = guide(target);
     let hint =
@@ -9474,6 +9547,22 @@ function display() {
               : "Armored • Dodge attacks until she splits open";
     }
     if (sinking) hint = sinkNames[pitKind];
+    if (hint !== lastMobileHint) {
+      lastMobileHint = hint;
+      mobileHintAge = 0;
+    }
+    if (compact) {
+      const urgent = sinking || poison > 0 || riposte > 0 ||
+        foe?.state === "lower" || foe?.state === "stunned" ||
+        foe?.state === "forming" || !!(crucible?.start && !crucible.paid && p.z < crucible.z + 1);
+      const memory = $("memory"), toast = $("toast");
+      if (urgent) { memory.hidden = true; toast.hidden = true; }
+      else if (!memory.hidden) toast.hidden = true;
+      const blocked = bossHud || !memory.hidden || !toast.hidden ||
+        (!urgent && levelBanner > 1.2);
+      if (blocked) mobileHintAge = 0;
+      if (blocked || (!urgent && mobileHintAge > 1.6)) hint = "";
+    }
     $("hint").hidden = !hint;
     $("wound").style.opacity = stagger * 2;
 
@@ -9491,6 +9580,13 @@ function display() {
     if ($("gear").textContent !== gearLabel) $("gear").textContent = gearLabel;
     $("dash").style.opacity = dc > 0 ? 0.4 : 1;
   }
+  const banner = $("place");
+  const titleTime = levelBanner - (compactHud() ? 1.2 : 0);
+  banner.hidden = mode !== "play" || titleTime <= 0 ||
+    (compactHud() && (!$("boss").hidden || !$("memory").hidden || !$("toast").hidden ||
+      !$("hint").hidden));
+  if (!banner.hidden) banner.style.opacity = clamp(titleTime / 0.28, 0, 1);
+  $("bearing").hidden = !banner.hidden && compactHud();
   for (const q of lofts) {
     // Cut away overhead decking as the camera passes underneath.
     q.a.visible = p.y > q.y - 2.28 || q.z < p.z - 5.3;

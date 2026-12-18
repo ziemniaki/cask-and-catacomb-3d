@@ -154,6 +154,32 @@ joyZ = -1;
 for (let i = 0; i < 100; i++) step(0.01);
 check(boost > 0.7 && vz < -9);
 console.log("Both pours, Ghostraffe, double jump, sprint and resets passed");
+// The larger hub remains level and both optional witnesses are reachable.
+{
+  load(0);
+  check(checkpoint.w === 20 && checkpoint.d === 14);
+  check(inside(checkpoint, -8, 5) && inside(checkpoint, 8, 5));
+  check(!solidAt(0, -4) && !solidAt(0, 4));
+  for (const name of ["Brother Flint", "Sister Sable"]) {
+    const spot = places.find((q) => q.words.startsWith(name));
+    check(spot && !solidAt(spot.x, spot.z));
+    p.set(spot.x, spot.y, spot.z);
+    remember(0.01);
+    check(spot.seen && $("memory").textContent.startsWith(name));
+  }
+  load(0);
+  pet = 0;
+  joyX = joyZ = 0;
+  const before = goldCount;
+  for (const c of tavernCats) {
+    p.set(c.side * 1.93, 0, -1.47);
+    step(0.01);
+    check($("memory").textContent.startsWith(c.name));
+    step(0.01);
+  }
+  check(goldCount === before + 50 && pet === 3);
+}
+
 // Isolated mechanics. Fixtures below are independent of the continuous run.
 joyZ = joyX = 0;
 held = false;
@@ -426,8 +452,10 @@ console.log(
   "Optional routes, tankard rewards, homecoming and fresh run passed",
 );
 go({ x: -6.4, y: 0, z: 0.18, w: 2, d: 2 }, 0);
-go(fixtures[0], 0);
-check(floor === fixtures[0]);
+const westKegPier = fixtures.find((q) => q.pier && q.x < 0 && q.z > 0);
+check(westKegPier);
+go(westKegPier, 0);
+check(floor === westKegPier);
 for (const x of [-6.65, -5.85]) {
   const landing = platforms.find((q) => q.x === x);
   go(landing, 0);

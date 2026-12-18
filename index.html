@@ -715,6 +715,42 @@
           padding: 5px 10px;
         }
       }
+      @media (pointer: coarse), (max-width: 540px) {
+        #ui #place {
+          top: max(66px, calc(env(safe-area-inset-top) + 52px));
+          font-size: 15px;
+          text-shadow: 0 2px 3px #000;
+          white-space: normal;
+          width: 76vw;
+        }
+        #ui #place small { display: none; }
+        #ui #hint,
+        #ui #toast,
+        #ui #memory {
+          box-sizing: border-box;
+          top: auto;
+          bottom: max(81px, calc(env(safe-area-inset-bottom) + 72px));
+          width: max-content;
+          max-width: min(46vw, 430px);
+          padding: 3px 8px;
+          white-space: normal;
+          font: 11px/1.26 system-ui, sans-serif;
+          letter-spacing: 0.02em;
+          text-transform: none;
+          background: #100b0ac4;
+          border-radius: 3px;
+          pointer-events: none;
+        }
+        #ui #memory { font-style: italic; }
+        #ui #warden { font-size: 9px; padding: 2px 6px; }
+      }
+      @media (max-aspect-ratio: 4/5) and (pointer: coarse),
+             (max-aspect-ratio: 4/5) and (max-width: 540px) {
+        #ui #hint, #ui #toast, #ui #memory {
+          bottom: max(161px, calc(env(safe-area-inset-bottom) + 151px));
+          max-width: 76vw;
+        }
+      }
       #loft {
         position: fixed;
         inset: 0;
@@ -802,7 +838,7 @@
           /><span id="cash"></span> <b id="gifts"></b>
         </div>
       </div>
-      <div id="place"></div>
+      <div id="place" hidden></div>
       <div id="boss" hidden></div>
       <div id="memory" hidden></div>
       <div id="toast" hidden></div>
@@ -855,6 +891,6 @@
     <script src="three.min.js"></script>
     <script src="actors.js?v=13"></script>
     <script src="props.js?v=8"></script>
-    <script src="game.js?v=25"></script>
+    <script src="game.js?v=26"></script>
   </body>
 </html>

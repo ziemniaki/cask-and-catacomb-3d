@@ -2,7 +2,7 @@
 
 [Play in your browser](https://ziemniaki.github.io/cask-and-catacomb-3d/)
 
-A single-player, third-person platform adventure. Start at the Tavern, greet Marmalade and Cinder, then follow the compass across ten depths. Steal the Clockwork Astral Reliquary and escape through the Royal Portal, the Last Crossing and the Tavern for 5,000 gold.
+A single-player, third-person platform adventure. Start at the Tavern, greet Frida and Zuza, then follow the compass across ten depths. Steal the Clockwork Astral Reliquary and escape through the Royal Portal, the Last Crossing and the Tavern for 5,000 gold.
 
 | Action | Keyboard | Touch |
 | --- | --- | --- |
@@ -14,6 +14,10 @@ A single-player, third-person platform adventure. Start at the Tavern, greet Mar
 | Pause | Escape | II |
 
 Use your shadow to judge landings. Red floors mark incoming attacks. Jump clear or dash through them, then close in during recovery for 1.5× damage. Walk onto each blue relic to unlock the portal. A fall into a dungeon pit costs 2 HP. Landing on a lower deck is free. Side passages hold optional 500-gold diamonds. The best successful haul stays in this browser.
+
+## A room for the living
+
+The cat was lured below with a promise of wine and bricked in alive. The Faceless heard the scratching, broke the wall, and gave the survivor a place by the fire. What the cat does with the blade is their own choice. The setup takes its cue from Edgar Allan Poe’s *The Cask of Amontillado*. The rest is in small scraps of conversation off the Tavern’s main floor.
 
 ## The King’s tithe
 
@@ -54,7 +58,7 @@ Each district has an entrance checkpoint and another on the central landing. Thr
 
 Follow the coins over the bone pit in the Ossuary. Jump near the lip and save your second jump for the crest. In Barrel Rot, wait for the skeleton to fire before committing to the turn. Shadow Steps adds a rising zigzag. On the return journey, line up with the ferry at the Royal Portal and watch the volleys over the lava at the Last Crossing.
 
-Each of the five crossings saves your progress on the bank. If you miss a landing, the bones, bile, fire or ghosts below catch you and send you back to your checkpoint if you survive. In the Tavern, Marmalade fishes you out of the cellar for free.
+Each of the five crossings saves your progress on the bank. If you miss a landing, the bones, bile, fire or ghosts below catch you and send you back to your checkpoint if you survive. In the Tavern, Frida fishes you out of the cellar for free.
 
 ## Looking around on a phone
 
