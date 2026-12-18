@@ -254,6 +254,7 @@ async function check(webgl) {
         {kind:"s"}, {kind:"reaper"}, {kind:"guard"}, {kind:"z"},
         {kind:"z",porter:true}, {}, {kind:"p"}, {kind:"mini"}, {beast:"ash"},
         {tick:true}, {beast:"bull"}, {boss:1}, {boss:2}, {boss:3}, {boss:4},
+        {tide:{role:"veil"}}, {tide:{role:"gill"}},
       ];
       const signatures = new Set();
       for (const sample of examples)
@@ -466,6 +467,26 @@ async function check(webgl) {
         door.position.y===goal.y && !$("boss").hidden &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }), "cliff camera, visible Salt Court boss, and high gate on both renderers");
+    assert.ok(await page.evaluate(() => {
+      load(9);
+      const duo=enemies.filter(e=>e.tide?.court);
+      floor=goal;
+      p.set(0,goal.y,goal.z+7.7);
+      resetView();
+      display();
+      const names=duo.map(e=>e.a.name);
+      const bodies=duo.every(e=>{
+        const f=e.a.position.clone().add(new THREE.Vector3(0,1.1,0)).project(camera);
+        return e.a.visible && Math.abs(f.x)<.94 && Math.abs(f.y)<.94 &&
+          e.a.children.length>0;
+      });
+      const veil=duo.find(e=>e.tide.role==="veil");
+      tideWind(veil);
+      display();
+      return bodies && names.includes("Veilspawn") && names.includes("Gill Revenant") &&
+        veil.mark.visible && $("boss").textContent.includes("Drowned hunters") &&
+        (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }), "portrait Salt Court duo silhouettes and windup render in both modes");
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {

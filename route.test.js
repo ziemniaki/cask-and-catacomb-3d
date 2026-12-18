@@ -158,6 +158,39 @@ function clearLoadingWharf() {
   check(mode==="play" && encounter.open && encounter.wave===2 && seen===3 && peak===4 &&
     !fixtures.includes(encounter.blocker) && !landings.includes(encounter.blocker));
 }
+function fightTideAt(q) {
+  const prior=held;
+  held=false;
+  for(let i=0;i<4500 && mode==="play";i++){
+    const hunters=enemies.filter(e=>e.tide && e.q===q);
+    if(!hunters.length)break;
+    const target=hunters.reduce((a,b)=>
+      (a.tide.state==="spring"?5:0)+gap(a.a.position) < (b.tide.state==="spring"?5:0)+gap(b.a.position)?a:b);
+    const b=target.a.position, x=b.x-p.x, z=b.z-p.z, d=hypot(x,z);
+    joyX=x/max(.78,d);
+    joyZ=z/max(.78,d);
+    const threat=hunters.find(e=>e.tide.state==="wind" && e.tide.timer<.18 &&
+      (e.tide.role==="gill"?gap(e.a.position)<6:hypot(e.tide.tx-p.x,e.tide.tz-p.z)<2.13));
+    if(threat && dc<=0){
+      const theta=threat.a.rotation.y;
+      for(const s of [-1,1]){
+        const xx=s*cos(theta), zz=-s*sin(theta);
+        if(inside(q,p.x+xx*3.6,p.z+zz*3.6,-1.37)){
+          joyX=xx;joyZ=zz;action("dash");break;
+        }
+      }
+    } else if(d<5.5 && d>2.65 && target.tide.state==="rest" && dc<=0 &&
+      inside(q,p.x+joyX*4,p.z+joyZ*4,-1.50)) {
+      action("dash");
+      attackQueue=.17;
+    } else if (d<2.66 && abs(b.y-p.y)<1.36)attackQueue=.17;
+    step(.01);
+  }
+  joyX=joyZ=0;
+  held=prior;
+  check(!enemies.some(e=>e.tide?.court && e.q===q) || q!==goal);
+  check(mode==="play" && !enemies.some(e=>e.tide && e.q===q));
+}
 for (let n = 0; n < 14; n++) {
   check(level === n);
   // Only the Broodmother's deeper arena needs the new portal inset.
@@ -188,6 +221,16 @@ for (let n = 0; n < 14; n++) {
     for (let i=0;i<route.length;i++) {
       if (level !== n || mode !== "play") break;
       go(route[i], n, true);
+      if(n===9 && floor===route[i] && enemies.some(e=>e.tide && e.q===floor)) {
+        const q=floor;
+        fightTideAt(q);
+        if(q===goal && health<9)for(let s=0;s<2;s++){
+          const supply=loot.filter(l=>l.kind==="heal" && l.q===q)
+            .sort((a,b)=>gap(a.a.position)-gap(b.a.position))[0];
+          if(!supply || health>=10)break;
+          go(supply.a.position,n,true);
+        }
+      }
       // The wall supports deliberate jumps past a low ledge. Do not have the
       // campaign pilot walk back down if it is already on the next step.
       if(n===9 && floor?.wallShelf) i=max(i,route.indexOf(floor));
@@ -1944,3 +1987,38 @@ check(health===10);
 load(0);
 check(!saltWallTraps.length && !view.wall);
 console.log("Saltwall: whole climb, branch, falling-stone warning, contact, dash and unload passed");
+
+load(9);
+const duo=enemies.filter(e=>e.tide?.court);
+const veil=duo.find(e=>e.tide.role==="veil"), gill=duo.find(e=>e.tide.role==="gill");
+const meridian=enemies.find(e=>e.boss===3);
+check(duo.length===2 && courtTideCount===2 && veil.total>13 && gill.total>veil.total &&
+  enemies.filter(e=>e.tide&&!e.tide.court).length===3);
+floor=goal;
+p.set(0,goal.y,goal.z+3.1);
+const oldCD=meridian.cd;
+duelStep(meridian,.50);
+check(meridian.cd===oldCD && !meridian.mark);
+health=12;dash=0;immune=0;
+veil.a.position.set(-2.2,goal.y,goal.z+2.6);
+gill.a.position.set(3.1,goal.y,goal.z+3.5);
+tideWind(veil);
+gill.tide.cd=-1;
+for(let i=0;i<20;i++){time+=.01;tideStep(veil,.01);tideStep(gill,.01);}
+check(veil.tide.state==="wind" && veil.mark.visible && gill.tide.state==="stalk");
+const lockedX=veil.tide.tx, lockedZ=veil.tide.tz;
+p.x+=.38;
+for(let i=0;i<69;i++){
+  time+=.01;
+  tideStep(veil,.01);tideStep(gill,.01);
+}
+check(veil.tide.tx===lockedX && veil.tide.tz===lockedZ && health===10 &&
+  time-veil.tide.pair.lastLanding<.21 && gill.tide.state!=="wind");
+for(let i=0;i<27;i++){time+=.01;tideStep(veil,.01);tideStep(gill,.01);}
+check(gill.tide.state==="wind" && gill.mark.visible && veil.tide.state!=="wind");
+// A heavy hit creates an opening instead of an uninterruptible rush.
+interruptTide(gill,false);
+check(gill.tide.state==="rest" && !gill.mark);
+load(0);
+check(!courtTideCount && !enemies.some(e=>e.tide));
+console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrupted, and both unload");

@@ -2299,9 +2299,10 @@ function contact(m, base, point) {
     )
       continue;
     if (m.reflected && m.reflected !== e) continue;
+    if (e.boss===3 && level===9 && courtTideCount>0) continue;
     // Upright capsule with reach forgiveness at the hilt for tightly packed foes.
     let center = contactCenter.copy(b);
-    center.y += e.porter
+    center.y += e.tide ? (e.tide.role==="veil"?.79:1.23) : e.porter
       ? 1.72
       : e.slime
         ? (e.kind === "mini" ? 0.34 : 0.61) + e.core.position.y * e.a.scale.y
@@ -2323,7 +2324,7 @@ function contact(m, base, point) {
               ? 1.39
               : e.boss || e.beast === "bull"
                 ? 0.89
-                : e.kind || e.beast
+                : e.kind || e.beast || e.tide?.role==="gill"
                   ? 0.61
                   : 0.24),
       ),
@@ -2341,7 +2342,7 @@ function contact(m, base, point) {
               ? 0.51
               : e.slime
                 ? 0.89
-                : 0.72) + (hammer ? 0.39 : burst ? 0.21 : 0);
+                : e.tide ? (e.tide.role==="veil"?.83:.93) : 0.72) + (hammer ? 0.39 : burst ? 0.21 : 0);
     if (
       !m.reflected &&
       !m.radial &&
@@ -2475,6 +2476,18 @@ function contact(m, base, point) {
       }
     }
     const kill = e.hp <= 0;
+    if(e.tide) {
+      if(kill) {
+        removeTideMark(e);
+        if(e.tide.court && --courtTideCount===0) {
+          const boss=enemies.find(v=>v.boss===3);
+          if(boss)boss.cd=2.05;
+          // A breath between the two-hunter bout and the actual duel.
+          pickup(e.q,"heal",b.x-e.q.x,b.z-e.q.z).reserveAtFull=true;
+          say("Meridian steps forward");
+        }
+      } else if(heavy || burst || hammer)interruptTide(e,hammer);
+    }
     impact(e, b, heavy, kill, m);
     if (!kill) continue;
     enemies.splice(i--, 1);
@@ -5966,8 +5979,11 @@ function saltKeep(start,landing) {
     mesh(shrine,gem,0x9a694e,0,1.52,0,.27,.54,.24,false);
   }
   spawnFoe(tally,"guard",false,tally.x+.96,tally.z-1.2);
-  spawnFoe(stores,"s",false,stores.x-3.52,stores.z-.73);
-  spawnFoe(chapel,"z",false,chapel.x+1.84,chapel.z-3.1);
+  spawnTide(stores,"veil",-3.52,-.73);
+  tidePair(chapel);
+  crate(chapel,-4.24,2.77,true);
+  place(stores.x,stores.y,stores.z+4.05,2.03,"Something from the tide pools has climbed inside.");
+  place(chapel.x,chapel.y,chapel.z+4.3,2.2,"Veilspawn and Gill Revenant · Dodge the landing. Watch the second hunter.");
   crate(halls[6],-halls[6].w*.31,.61,true);
   for(const i of [2,3,4,5,6])pickup(halls[i],"coin",0,-1.69);
   exit.save=true;
@@ -6046,6 +6062,7 @@ function saltCourt(court) {
   box(a,0x433938,0,.008,portalZ+2.43,4.28,.014,5.76);
   for(const s of [-1,1])box(a,0x807467,s*2.08,.015,portalZ+2.41,.054,.021,5.77);
   pickup(court,"heal",5.91,7.29).reserveAtFull=true;
+  crate(court,-6.9,6.32,true);
 }
 const saltWallTraps = [];
 const saltWallRun = ["Ragged Step","Under the Chute","West Shoulder","Mason’s Walk","Chain Landing",
@@ -6283,6 +6300,299 @@ function buildSaltCliff(wreck) {
     place(p.x,p.y,p.z,1.75,s);
   }
   return buildSaltWall(shelves[12]);
+}
+
+const veilBell = new T.LatheGeometry([
+  new T.Vector2(.03,-.33),new T.Vector2(.59,-.34),new T.Vector2(.83,-.27),
+  new T.Vector2(.86,-.10),new T.Vector2(.71,.23),new T.Vector2(.44,.49),new T.Vector2(.025,.56),
+],9);
+const tideLift = .76, veilRadius = 1.49;
+function veilBody(a) {
+  const b=group(a,0,.81,0);
+  mesh(b,veilBell,0x344953,0,0,0,1.06,1.02,1.0);
+  const lip=mesh(b,hoop,0x6a726c,0,-.224,0,1.84,1.76,.52);
+  lip.rotation.x=pi/2;
+  for(let i=0;i<7;i++) {
+    const t=i*pi*2/7;
+    const rib=mesh(b,gem,i%2?0x808474:0x556b69,sin(t)*.66,.25,cos(t)*.58,.22,.46,.19);
+    rib.rotation.z=-sin(t)*.5;
+    rib.rotation.x=cos(t)*.5;
+  }
+  ball(b,0x241d29,0,-.29,.40,.66,.28,.81);
+  for(const [x,y,z,sz] of [[-.27,-.042,.817,.083],[0,.065,.875,.12],[.265,-.058,.813,.076]]) {
+    mesh(b,gem,0x96886a,x,y,z,sz,.54*sz,.044,false);
+  }
+  batch(b);
+  const threads=[];
+  for(let i=0;i<7;i++) {
+    const t=i*pi*2/7,len=.66+.24*(i%3)*.52;
+    const a=group(b,sin(t)*.63,-.25,cos(t)*.58);
+    const y=a.rotation.y=t;
+    box(a,i%2?0x3e5556:0x64776d,0,-.17,.155,.13,.43,.15).rotation.x=-.63;
+    box(a,0x504954,0,-.40,.295,.106,.34,.14).rotation.x=-.49;
+    tip(a,i%2?0x81796a:0x9a8b72,0,-len+.14,.36,.078,.28,.11).rotation.x=2.63;
+    if(i%2===0) {
+      const horn=tip(b,0x667874,sin(t)*.61,.39,cos(t)*.53,.145,.43,.20);
+      horn.rotation.z=-sin(t)*.58;
+      horn.rotation.x=cos(t)*.47;
+    }
+    threads.push({a,y,t});
+  }
+  const cue=mesh(b,hoop,0xd18d56,0,-.163,0,1.80,1.71,.56,false);
+  cue.rotation.x=pi/2;
+  cue.visible=false;
+  return {b,threads,cue};
+}
+function gillBody(a) {
+  const b=group(a,0,1.13,0);
+  const skin=0x52615b, deep=0x2d4143, scar=0x826455, bone=0xa39778;
+  ball(b,deep,0,.45,0,1.19,1.08,.89);
+  mesh(b,gem,skin,0,-.08,-.08,.92,1.01,.70);
+  for(const s of [-1,1]) {
+    for(let i=0;i<3;i++)
+      box(b,i===0?scar:bone,s*(.26+.034*i),.16+i*.18,.44-.047*i,.34,.045,.080).rotation.z=s*.21;
+  }
+  tip(b,deep,0,.94,-.49,.29,1.55,.65).rotation.x=-.81;
+  const head=group(b,0,.93,.15);
+  head.rotation.x=.22;
+  ball(head,skin,0,.17,.12,1.0,.62,.99);
+  mesh(head,gem,deep,0,.19,.71,.99,.43,1.51);
+  mesh(head,gem,0x43333a,0,-.016,.61,.88,.18,.91);
+  for(const s of [-1,1]) {
+    mesh(head,gem,0xaa7451,s*.394,.20,.63,.123,.082,.081,false);
+    for(let i=0;i<3;i++) {
+      box(head,0x343032,s*(.448+i*.025),.095,.22-i*.139,.043,.31,.077).rotation.x=.26;
+      tip(head,bone,s*(.078+i*.118),-.065,.88-i*.116,.070,.145,.081).rotation.z=pi;
+    }
+  }
+  const jaw=group(head,0,-.12,.15);
+  mesh(jaw,gem,0x796f58,0,-.033,.55,.81,.21,1.13);
+  for(const s of [-1,1]) for(let i=0;i<3;i++)
+    tip(jaw,bone,s*(.081+i*.107),.075,.73-i*.083,.069,.131,.071);
+  head.remove(jaw);
+  batch(head);
+  batch(jaw);
+  head.add(jaw);
+  const arms=[],legs=[];
+  // Long clawed forelimbs; no costume, harness or weapon.
+  for(const s of [-1,1]) {
+    const arm=group(b,s*.68,.66,.035);
+    mesh(arm,gem,s<0?scar:skin,0,-.14,0,.35,.51,.37);
+    box(arm,skin,s*.09,-.58,.04,.30,.67,.34).rotation.z=s*.11;
+    box(arm,deep,s*.17,-.98,.14,.30,.40,.32).rotation.x=-.21;
+    for(let i=-1;i<2;i++)tip(arm,bone,s*.18+i*.102,-1.23,.20,.075,.24,.086).rotation.z=pi;
+    batch(arm);
+    const leg=group(a,s*.27,1.05,-.13);
+    box(leg,skin,0,-.26,0,.29,.56,.36);
+    ball(leg,scar,0,-.56,.024,.33,.32,.38);
+    box(leg,deep,0,-.78,-.012,.27,.39,.29);
+    mesh(leg,gem,deep,0,-.99,.167,.32,.24,.53);
+    batch(leg);
+    arms.push(arm);legs.push(leg);
+  }
+  // Batch torso alone; retain the jaw, head and limb joints.
+  b.remove(head,...arms);
+  batch(b);
+  b.add(head,...arms);
+  return {b,head,jaw,arms,legs};
+}
+let courtTideCount=0;
+function spawnTide(q,role,x,z,pair=null,court=false) {
+  const a=group(world,q.x+x,q.y,q.z+z);
+  a.name=role==="veil"?"Veilspawn":"Gill Revenant";
+  const hp=role==="veil"?15:22;
+  const e={q,a,hp,total:hp,coins:role==="veil"?35:46,flash:0,freeze:0,
+    tide:{role,court,pair,homeX:a.position.x,homeZ:a.position.z,
+      state:"stalk",timer:0,span:0,cd:role==="veil"?.31:.72,age:0,
+      phase:(q.z*.317+z*.772)**2%6, serial:0,rng:(16037+Math.round(q.z*31+x*71))>>>0,
+      parts:role==="veil"?veilBody(a):gillBody(a)}};
+  if(pair)pair[role]=e;
+  if(court)courtTideCount++;
+  enemies.push(e);
+  return e;
+}
+function tidePair(q,court=false) {
+  const pair={lastLanding:-99};
+  if(court) {
+    spawnTide(q,"veil",-2.82,4.29,pair,true);
+    spawnTide(q,"gill",3.02,3.55,pair,true);
+  } else {
+    spawnTide(q,"veil",-2.65,-1.72,pair);
+    spawnTide(q,"gill",3.42,-3.87,pair);
+  }
+}
+function tideRandom(t) {
+  t.rng=(Math.imul(t.rng,1664525)+1013904223)>>>0;
+  return t.rng/4294967296;
+}
+function tideState(t,state,duration) {t.state=state;t.timer=t.span=duration;}
+function tideMark(e,t) {
+  const q=e.q,b=e.a.position;
+  if(t.role==="veil") {
+    const m=e.mark=group(world,t.tx,q.y+.075,t.tz);
+    for(let i=0;i<6;i++) {
+      const a=i*pi/3;
+      box(m,0xadc2ad,veilRadius*sin(a),0,veilRadius*cos(a),.28,.022,.059,false).rotation.y=a;
+    }
+    batch(m);
+  } else {
+    const len=hypot(t.tx-b.x,t.tz-b.z);
+    const m=e.mark=group(world,b.x,q.y+.075,b.z);
+    m.rotation.y=e.a.rotation.y;
+    for(const s of [-1,1])
+      for(let i=0;i<4;i++) box(m,0xd0936d,s*.55,.018,len*(i+.58)/4,.054,.024,len*.164,false);
+    batch(m);
+  }
+}
+function removeTideMark(e) {
+  if(!e.mark)return;
+  e.mark.traverse(o=>{if(o.isInstancedMesh)o.dispose();});
+  world.remove(e.mark);
+  e.mark=null;
+}
+function tideAim(e,attackMove) {
+  const t=e.tide,b=e.a.position,q=e.q;
+  const dx=p.x-b.x,dz=p.z-b.z,d=hypot(dx,dz)||.01;
+  const side=tideRandom(t)<.5?-1:1, flank=(.74 + tideRandom(t)*1.44)*side;
+  t.ox=b.x;t.oz=b.z;
+  if(t.role==="veil" && !attackMove) {
+    // Short, harmless changes of side make the true amber windup readable.
+    t.tx=clamp(b.x+dz/d*flank*1.48+dx/d*1.38,q.x-q.w/2+.92,q.x+q.w/2-.92);
+    t.tz=clamp(b.z-dx/d*flank*1.48+dz/d*1.38,q.z-q.d/2+.92,q.z+q.d/2-.92);
+  } else {
+    const lead=t.role==="gill"?.14:.18;
+    const x=dx+clamp(vx*lead,-1.1,1.1)+(t.role==="veil"?.40*dz/d*side:0);
+    const z=dz+clamp(vz*lead,-1.1,1.1)-(t.role==="veil"?.40*dx/d*side:0);
+    const reach=clamp(hypot(x,z)+(t.role==="gill"?1.5:0),1.25,t.role==="gill"?6.85:6.42);
+    const norm=hypot(x,z)||1;
+    t.tx=clamp(b.x+x/norm*reach,q.x-q.w/2+1.02,q.x+q.w/2-1.02);
+    t.tz=clamp(b.z+z/norm*reach,q.z-q.d/2+1.02,q.z+q.d/2-1.02);
+  }
+  e.a.rotation.y=Math.atan2(t.tx-b.x,t.tz-b.z);
+}
+function tideWind(e) {
+  const t=e.tide;
+  t.serial++;
+  tideAim(e,true);
+  tideState(t,"wind",t.role==="veil"?.35:.47);
+  tideMark(e,t);
+  noiseSweep(t.role==="veil"?1130:436,t.role==="veil"?390:163,.31,.18);
+}
+function interruptTide(e,hammer) {
+  const t=e.tide;
+  if(t.state==="wind"){
+    removeTideMark(e);
+    tideState(t,"rest",.46);
+    t.cd=.38;
+  }
+  if(hammer)e.freeze=max(e.freeze,.83);
+}
+function tideStrike(e,dist,limit) {
+  const t=e.tide,pad=e.q;
+  if(t.hit || dist>limit || p.y<pad.y-.45 || p.y>pad.y+(t.role==="veil"?.93:1.28) ||
+    immune>0 || dash>0 || mode!=="play")return;
+  t.hit=true;
+  perfect();
+  hurt(t.role==="veil"?2:3);
+}
+function tideStep(e,dt) {
+  const {a,q,tide:t}=e,b=a.position, v=t.parts;
+  const jelly=t.role==="veil", mate=t.pair?.[jelly?"gill":"veil"];
+  const dx=p.x-b.x,dz=p.z-b.z,d=hypot(dx,dz);
+  const near=inside(q,p.x,p.z,.8) && p.y>q.y-.65 && p.y<q.y+4.0 && d<15.2 && clearRay(b,p);
+  t.age+=dt;
+  const reel=t.state==="spring"||t.state==="feint", charge=t.state==="rush", wind=t.state==="wind";
+  e.freeze-=dt;
+  const frozen=e.freeze>0 && !reel && !charge;
+  if(!frozen)t.timer-=dt;
+  if(near && !frozen)t.cd-=dt;
+  // Offscreen groups do no attacks or target searches. Finish a committed
+  // move at its original endpoint even if the player leaves the room.
+  if(!near && !wind && !reel && !charge && t.state==="stalk"){
+    if(d<27) {
+      b.x+=(t.homeX-b.x)*min(1,dt*1.02);
+      b.z+=(t.homeZ-b.z)*min(1,dt*1.02);
+    } else return;
+  }
+  if(!frozen && t.state==="rest" && t.timer<=0)tideState(t,"stalk",0);
+  if(!frozen && wind && t.timer<=0) {
+    t.hit=false;
+    const duration=jelly?.48:min(.58,max(.22,hypot(t.tx-t.ox,t.tz-t.oz)/10.7));
+    tideState(t,jelly?"spring":"rush",duration);
+    if(!jelly)removeTideMark(e);
+  } else if(!frozen && (reel||charge)) {
+    const u=clamp(1-t.timer/t.span,0,1), feint=t.state==="feint";
+    b.x=t.ox+(t.tx-t.ox)*u;
+    b.z=t.oz+(t.tz-t.oz)*u;
+    b.y=q.y+(jelly?sin(pi*u)*(feint?.67:1.76):.10*sin(pi*u));
+    if(charge) {
+      // The visible jaws and front of the torso, not the entire dash lane.
+      const kx=sin(a.rotation.y)*.65,kz=cos(a.rotation.y)*.65;
+      tideStrike(e,hypot(p.x-b.x-kx,p.z-b.z-kz),1.02);
+    }
+    if(t.timer<=0) {
+      b.y=q.y;
+      if(jelly && !feint) {
+        removeTideMark(e);
+        ring(b,0xa0bca8,veilRadius);
+        noiseSweep(620,140,.20,.23);
+        tideStrike(e,gap(b),veilRadius);
+        if(t.pair)t.pair.lastLanding=time;
+      }
+      tideState(t,"rest",feint?.23:jelly?.53:.68);
+      t.cd=feint?.24:.42+.25*tideRandom(t);
+    }
+  } else if(!frozen && near && t.state==="stalk") {
+    const side=sin(t.age*3.1+t.phase)>0?1:-1;
+    const mateAlive=mate && mate.hp>0;
+    const partnerAttack=mateAlive && ["wind","rush","spring"].includes(mate.tide.state);
+    const since=time-(t.pair?.lastLanding??-99);
+    const intercept=!jelly && mateAlive && since>.21 && since<1.10;
+    const crowded=mateAlive && gap(mate.a.position)<2.95;
+    if(jelly && t.cd<=0 && d<7.7) {
+      if(!partnerAttack && (!crowded || d<2 || t.serial%2===1) && (t.serial%3!==0 || d<3.2))tideWind(e);
+      else {
+        t.serial++;
+        tideAim(e,false);
+        tideState(t,"feint",.30);
+      }
+    } else if(!jelly && !partnerAttack && (intercept || t.cd<=0) &&
+      d<(intercept?8.1:6.5) && (!mateAlive || since>.20) && p.y<q.y+1.75) {
+      tideWind(e);
+    } else {
+      const speed=jelly?3.23:4.54, orbit=(jelly?.65:.55)*side;
+      const follow=d>(jelly?3.58:2.41)?1:-.30;
+      let tx=dx/d*follow+dz/d*orbit,tz=dz/d*follow-dx/d*orbit;
+      if(d<.08){tx=0;tz=0;}
+      if(crowded) {
+        const pos=mate.a.position;
+        tx+=(b.x-pos.x)*.18; tz+=(b.z-pos.z)*.18;
+      }
+      b.x=clamp(b.x+tx*speed*dt,q.x-q.w/2+.84,q.x+q.w/2-.84);
+      b.z=clamp(b.z+tz*speed*dt,q.z-q.d/2+.84,q.z+q.d/2-.84);
+      a.rotation.y=Math.atan2(dx,dz);
+    }
+  }
+  const winding=t.state==="wind", air=t.state==="spring"||t.state==="feint", lunging=t.state==="rush";
+  const squeeze=winding?clamp(1-t.timer/t.span,0,1):0, beat=t.age*(jelly?11:13);
+  if(jelly) {
+    v.b.position.y=.79+.08*sin(beat)-squeeze*.27;
+    v.b.scale.set(1+.12*squeeze,1-.28*squeeze,1+.12*squeeze);
+    v.b.rotation.x=air?-.30:.05*sin(beat*.41);
+    v.cue.visible=winding;
+    for(const j of v.threads)
+      j.a.rotation.set(.15*sin(beat+j.t)+(air?.62:0),j.y,.22*cos(beat*.81+j.t));
+  } else {
+    const stride=t.state==="stalk" && near ? .61 : 0;
+    v.b.rotation.x=.24+squeeze*.31+(lunging?.38:0);
+    v.b.position.y=1.13-.23*squeeze+.065*abs(sin(beat))*stride;
+    v.jaw.rotation.x=.08+.64*squeeze+(lunging?.67:0);
+    for(let i=0;i<2;i++){
+      const s=i?1:-1;
+      v.arms[i].rotation.set(s*stride*sin(beat)+.51*squeeze-(lunging?1.32:0),0,s*(.11+.18*squeeze));
+      v.legs[i].rotation.x=-s*stride*sin(beat)+(lunging?s*.83:0);
+    }
+  }
 }
 
 function buildHarbor(start) {
@@ -7296,6 +7606,7 @@ function load(n, lobby = false) {
   needleMouth = null;
   needleMotion.length = harborTeeth.length = saltWallTraps.length = 0;
   wharfBattle = null;
+  courtTideCount=0;
   harborMist.value = sky.material.uniforms.harborMist.value = n === 9 ? 1 : 0;
   labHall = lobby;
   labGates = [];
@@ -7400,6 +7711,7 @@ function load(n, lobby = false) {
     if (duel) {
       enemy(end, n / 3);
       markWarden(enemies.at(-1));
+      if(n===9)tidePair(end,true);
       end.save = true;
     }
     if (duel && n !== 9) {
@@ -7611,7 +7923,7 @@ function resetView() {
     ahead: 0,
     high: 0,
     wide: 0,
-    wall: saltWallView(p.x,p.y,p.z),
+    wall: floor===goal ? 0 : saltWallView(p.x,p.y,p.z),
     peekX: 0,
     peekZ: 0,
     panX: 0,
@@ -7660,7 +7972,7 @@ function track(dt) {
     ),
     4,
   );
-  v.wall = smooth(v.wall,saltWallView(p.x,p.y,p.z),3.7);
+  v.wall = smooth(v.wall,floor===goal ? 0 : saltWallView(p.x,p.y,p.z),floor===goal ? 7.1 : 3.7);
   v.panX = smooth(v.panX, v.peekX, v.id == null ? 5 : 15);
   v.panZ = smooth(v.panZ, v.peekZ, v.id == null ? 5 : 15);
 }
@@ -9659,9 +9971,12 @@ const monsterProfiles = {
   ash:     [106,  440, 1520, 0.51, 17, 0.31, 1.02],
   meridian:[172,  680, 2330, 0.46,  9, 0.33, 1.12],
   brood:   [ 58,  305,  895, 0.55, 15, 0.36, 1.23],
+  veil:    [532, 1255, 2830, 0.61, 25, 0.21, 0.73],
+  gill:    [ 83,  498, 1137, 0.44, 13, 0.32, 1.06],
 };
 const monsterBank = new Map(), monsterChannels = new Set();
 function monsterVoice(e) {
+  if(e.tide)return e.tide.role;
   if (e.boss) return ["", "vesper", "ash", "meridian", "brood"][e.boss];
   if (e.porter) return "porter";
   if (e.tick) return "tick";
@@ -9680,8 +9995,8 @@ function monsterSample(id, death) {
     return [2 * r * cos(2 * pi * f / rate), r * r, 0, 0];
   });
   const skeleton = id === "bones" || id === "reaper" || id === "guard";
-  const wet = id === "slime" || id === "drop" || id === "brood";
-  const high = id === "bat" || id === "tick" || id === "wraith";
+  const wet = id === "slime" || id === "drop" || id === "brood" || id==="veil" || id==="gill";
+  const high = id === "bat" || id === "tick" || id === "wraith" || id==="veil";
   const squeal = id === "bull" || id === "brood";
   let seed = 9241 + mouth + (death ? 53 : 0), phase = 0, grit = 0, breath = 0, peak = 0.001;
   for (let i = 0; i < out.length; i++) {
@@ -9746,7 +10061,7 @@ function impact(e, b, heavy, kill, m) {
   blood(
     b,
     kill ? 17 : 5,
-    e.slime ? 0x9acf37 : e.kind === "s" || e.melee ? 0xc5b99c : 0,
+    e.tide ? (e.tide.role==="veil"?0x789794:0x916858) : e.slime ? 0x9acf37 : e.kind === "s" || e.melee ? 0xc5b99c : 0,
   );
   blood(b, hard ? 9 : 4, m.hammer ? 0x8be4ff : 0xffbc68);
   strikeSound("body", hard ? 0.88 : 1.13, hard ? 0.27 : 0.19);
@@ -10926,6 +11241,8 @@ function ashStep(e, dt) {
   strikeSound("iron", e.sweep ? 0.55 : 0.69, 0.19);
 }
 function duelStep(e, dt) {
+  if(e.tide)return tideStep(e,dt);
+  if(e.boss===3 && level===9 && courtTideCount>0)return;
   let { q, a, boss } = e,
     b = a.position,
     dist = gap(b);
@@ -11790,6 +12107,7 @@ function display() {
       const coreCue = coreOpen ? "yes" : "no";
       if ($("boss").dataset.coreOpen !== coreCue) $("boss").dataset.coreOpen = coreCue;
       let txt =
+        e.boss === 3 && level === 9 && courtTideCount > 0 ? "Salt Court • Drowned hunters (" + courtTideCount + ")" :
         e.boss === 4
           ? (e.phase === 2
               ? e.frenzy
@@ -11888,6 +12206,8 @@ function display() {
     if (foe?.state === "lower") hint = "Charge • Dodge sideways";
     if (foe?.state === "stunned") hint = "Stunned • Double damage";
     if (foe?.state === "forming") hint = "Wraith • Turn and strike";
+    const hunter=enemies.find(v=>v.tide?.state==="wind" && abs(p.y-v.q.y)<2 && gap(v.a.position)<9);
+    if(hunter)hint=hunter.tide.role==="veil"?"Veilspawn • Clear the landing":"Revenant • Dodge the rush";
     if (crucible?.start && !crucible.paid && p.z < crucible.z + 1) {
       const left = Math.ceil(crucible.limit - (time - crucible.start));
       hint =
@@ -11918,7 +12238,7 @@ function display() {
       mobileHintAge = 0;
     }
     if (compact) {
-      const urgent = sinking || poison > 0 || riposte > 0 ||
+      const urgent = sinking || poison > 0 || riposte > 0 || !!hunter ||
         foe?.state === "lower" || foe?.state === "stunned" ||
         foe?.state === "forming" || !!(crucible?.start && !crucible.paid && p.z < crucible.z + 1);
       const memory = $("memory"), toast = $("toast");
