@@ -669,17 +669,20 @@
           top: 7%;
         }
       }
-      @media (max-height: 500px) {
-        #boss[data-brine="yes"] {
-        top: max(68px, 12%);
+      #boss[data-brine="yes"] {
+        top: max(45px, 9%, calc(env(safe-area-inset-top) + 24px));
         padding: 3px 9px;
         min-width: 108px;
         font-size: 10px;
       }
-      @media (max-height: 500px) {
-        #boss[data-brine="yes"] { top: 13%; }
+      #boss[data-brine="yes"][data-core-open="yes"] {
+        border-color: #b39371;
+        background: #231b19ef;
+        color: #ead2aa;
+        box-shadow: none;
       }
-      #bearing {
+      @media (max-height: 500px) {
+        #bearing {
           top: 16%;
           left: 30%;
         }
@@ -911,6 +914,6 @@
     <script src="three.min.js"></script>
     <script src="actors.js?v=13"></script>
     <script src="props.js?v=8"></script>
-    <script src="game.js?v=49"></script>
+    <script src="game.js?v=50"></script>
   </body>
 </html>

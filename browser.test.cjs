@@ -553,12 +553,19 @@ async function check(webgl) {
       resetView();
       display();
       const materials=new Set();
+      let layeredStone=false;
       e.a.traverse(o=>{
-        if(o.isMesh && o.material.map?.image?.width===32 && o.material.userData.pixels?.length===4096)
+        const w=o.material?.map?.image?.width;
+        if(o.isMesh && (w===32 || w===64) && o.material.userData.pixels?.length===w*w*4){
           materials.add(o.material.map);
+          if(w===64 && o.geometry.attributes.position.count>=120)layeredStone=true;
+        }
       });
-      return full===e.hp && materials.size>=4 && quiet && airborne &&
+      const fullArt=materials.size>=5 && layeredStone && t.plates.every(plate=>plate.children.length>0);
+      const screenBoss=$("boss").getBoundingClientRect();
+      return full===e.hp && fullArt && quiet && airborne &&
         t.fish.visible && $("boss").dataset.coreOpen==="yes" && $("boss").textContent.includes("Fish exposed") &&
+        screenBoss.bottom<innerHeight*.17 &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }), "portrait Brine Maul renders textured shell, locked ascent, and exposed fish in both renderers");
     assert.ok(await page.evaluate(() => {

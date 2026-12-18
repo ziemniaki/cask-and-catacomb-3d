@@ -6827,15 +6827,23 @@ const tidePaint = new Map(), tidePalettes = {
   sail: [[29,32,40],[70,92,88],[139,145,116]],
   flesh: [[32,23,36],[83,60,67],[135,104,101]],
   hide: [[23,34,32],[67,90,78],[118,135,105]],
-  shell: [[35,33,38],[91,89,85],[143,144,122]],
-  scales: [[28,39,39],[65,87,74],[143,142,88]],
-  wound: [[34,10,19],[109,38,47],[176,83,77]],
+  shell: [[28,33,41],[76,82,86],[141,143,128]],
+  shellLip: [[35,32,31],[90,78,65],[149,137,104]],
+  scales: [[17,26,34],[53,67,70],[114,126,116]],
+  wound: [[29,15,20],[83,49,47],[132,94,83]],
+  gill: [[24,25,29],[75,73,71],[142,135,117]],
   bone: [[48,35,33],[137,119,91],[184,171,129]],
 };
 function tideSkin(kind) {
   if (tidePaint.has(kind)) return tidePaint.get(kind);
-  const c=tidePalettes[kind], n=32, pixels=new Uint8Array(n*n*4);
+  const c=tidePalettes[kind], n=kind==="shell"?64:32, pixels=new Uint8Array(n*n*4);
   const hash=(x,y)=>(Math.imul((x+15)^Math.imul(y+27,668265261),374761393)>>>24)/255;
+  const smooth=(a)=>a*a*(3-2*a);
+  const sample=(u,v)=>{
+    const i=Math.floor(u),j=Math.floor(v),a=smooth(u-i),b=smooth(v-j);
+    return (hash(i,j)*(1-a)+hash(i+1,j)*a)*(1-b)+
+      (hash(i,j+1)*(1-a)+hash(i+1,j+1)*a)*b;
+  };
   for(let y=0,i=0;y<n;y++) for(let x=0;x<n;x++,i+=4) {
     const grain=hash(x,y), blot=hash(x>>2,y>>2), nick=hash(x>>1,y>>1);
     let t=.19 + .43*blot + .20*grain + .12*nick;
@@ -6848,16 +6856,29 @@ function tideSkin(kind) {
       if((x+2*(y>>1))%5===0)t*=.68;
       if((((x>>1)+(y>>3))%9)===0)t*=.71;
       if(grain>.89 && nick>.38)t+=.15;
-    } else if(kind==="shell") {
-      const vein=(x+Math.round(y*.71+2*sin(y*.26)))%11;
-      t*=vein===0?.34:vein===1?1.18:.82+.28*blot;
-      if((x>>2)%3===1 && grain>.79)t+=.18;
+    } else if(kind==="shell"||kind==="shellLip") {
+      // Continuous interpolated mineral grain, chipped shale and thin warped veins.
+      // No translucent or normal map pass: one opaque pixel texture.
+      const u=x*64/n,v=y*64/n,
+        broad=sample(u*.091,v*.072), chip=sample(u*.21+19,v*.35-7),
+        stratum=v+u*.36+sin(u*.22+v*.11)*2.1+(broad-.5)*8.3,
+        mid=(stratum+96)%9.4;
+      t=.14+.36*broad+.29*chip+.16*grain;
+      if(mid<.73 && chip>.29)t*=.47;
+      else if(mid<1.38 && chip>.37)t+=.26;
+      if(chip>.74 && sample(u*.35,v*.38)>.56)t+=.27;
+      if(grain<.16 && chip<.42)t*=.77;
+      if(kind==="shellLip")t+=.10*(.6-nick);
     } else if(kind==="scales") {
-      if((x+3*(y>>2))%6===0 || y%5===1)t*=.65;
-      if(nick>.68 && grain>.71)t+=.19;
-    } else if(kind==="wound") {
+      const wave=(x+2.7*sin(y*.66)+2.4*(y>>2)+1.2*sin(x*.59))%5.8;
+      if(wave>.4 && wave<1.08 && nick>.30)t*=.73;
+      if(y%5===1 && nick>.5)t+=.10;
+      t*=.69+.22*cos(y*.24+x*.43)**2;
+      if(grain>.91 && nick>.68)t+=.17;
+    } else if(kind==="wound"||kind==="gill") {
       const streak=(x+Math.round(2*sin(y*.33)))%7;
-      t*=streak===0?.44:streak===1?1.13:.88;
+      t*=streak===0?.52:streak===1?1.13:.83;
+      if(kind==="gill" && y<7)t*=.55;
     } else if(kind==="flesh") {
       t*=.75+.25*cos(y*.28-x*.31)**2;
       if(grain>.91)t*=.46;
@@ -7089,70 +7110,120 @@ function spawnTide(q,role,x,z,pair=null,small=false) {
   enemies.push(e);
   return e;
 }
-const maulBoulder=tideProfile("y",[
-  [.09,-.61,-.02,.04,.04],[.07,-.48,.06,.65,.59],[-.05,-.2,.01,.88,.77],
-  [.04,.21,-.05,.81,.76],[-.11,.47,.02,.61,.58],[-.22,.63,-.04,.04,.06],
-],7,.26);
+// The shell is one eroded mass with two thin fracture plates, not a pile
+// of similar-sized rocks. The ledges of shale turn across each profile.
+function maulStone(rows,sides,phase) {
+  const geo=tideProfile("y",rows,sides,phase), xyz=geo.attributes.position;
+  for(let i=0;i<rows.length;i++)for(let j=0;j<=sides;j++){
+    const k=j%sides, ix=i*(sides+1)+j, w=2*pi*k/sides+phase;
+    const [x,y,z,rx,rz]=rows[i];
+    const ripple=.032*sin(3*w+y*4.51)+.015*cos(5*w-i*.7),
+      shelf=.064*sin(w*2.0+i*.58)+.028*cos(w*3.0-i*1.1);
+    xyz.setXYZ(ix,xyz.getX(ix)+rx*ripple*cos(w),xyz.getY(ix)+shelf*min(1.0,rx*2.6),
+      xyz.getZ(ix)+rz*ripple*sin(w));
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+const maulIdol=maulStone([
+  [.08,-1.12,-.07,.05,.06],[.01,-1.04,-.015,.79,.64],[-.07,-.90,.06,1.05,.72],
+  [.015,-.62,.02,1.12,.73],[.11,-.31,-.13,1.01,.71],[.08,.015,-.14,1.12,.63],
+  [-.15,.42,-.19,1.03,.60],[-.22,.72,-.26,.80,.54],[-.32,.90,-.27,.64,.43],
+  [-.39,1.11,-.22,.40,.32],[-.28,1.24,-.17,.23,.22],[-.29,1.28,-.175,.04,.05],
+],11,.15);
+const maulFlake=[
+  [[.09,-.79,.02,.025,.02],[.13,-.68,.04,.50,.30],[.10,-.41,.03,.69,.43],
+    [-.03,-.06,.02,.72,.44],[-.15,.20,-.06,.61,.41],[-.25,.53,-.01,.56,.31],
+    [-.17,.74,.03,.40,.23],[-.12,.85,-.03,.037,.036]],
+  [[-.04,-.85,.02,.025,.02],[.04,-.65,.01,.57,.30],[.13,-.36,.05,.72,.42],
+    [.11,-.06,.05,.69,.42],[.17,.30,-.04,.63,.36],[.14,.55,-.07,.46,.30],
+    [.07,.75,-.10,.36,.19],[.04,.90,-.13,.027,.02]],
+].map((rows,i)=>maulStone(rows,10,i*.46+.22));
+const maulSpall=maulStone([
+  [0,-.55,0,.03,.03],[.06,-.44,-.06,.57,.43],[.06,-.15,-.02,.71,.50],
+  [-.07,.14,-.07,.67,.40],[-.19,.40,-.12,.57,.36],[-.37,.56,-.11,.03,.04],
+],8,.42);
 const maulFish=tideProfile("z",[
-  [0,-.04,-1.47,.05,.06],[.01,-.16,-1.03,.22,.21],[0,-.09,-.58,.44,.49],
-  [0,.03,.16,.57,.53],[0,.14,.56,.58,.41],[0,.09,.97,.45,.28],
-  [0,.03,1.26,.18,.13],[0,-.01,1.29,.033,.031],
-],10,.08);
+  [.03,.03,-1.56,.027,.031],[-.02,-.105,-1.11,.16,.19],[.024,-.075,-.65,.34,.36],
+  [.02,.04,-.23,.43,.45],[.012,.115,.22,.46,.455],[-.018,.16,.53,.425,.335],
+  [-.036,.11,.86,.325,.215],[-.053,.066,1.08,.23,.128],[-.040,.038,1.23,.114,.08],
+  [-.038,.022,1.275,.017,.024],
+],12,.13);
+const maulMandible=tideProfile("z",[
+  [0,-.06,-.12,.14,.08],[.02,-.14,.09,.34,.17],[0,-.15,.41,.30,.13],
+  [-.07,-.12,.69,.23,.095],[-.065,-.075,.84,.105,.06],[-.079,-.04,.95,.021,.022],
+],9,.24);
 const maulFin=tideProfile("y",[
-  [0,-.46,0,.24,.63],[.02,-.26,-.04,.18,.53],[-.06,.22,-.12,.11,.31],
-  [-.14,.72,-.34,.012,.024],
+  [0,-.34,.08,.102,.69],[-.016,-.21,.06,.080,.64],[.02,.04,.035,.057,.48],
+  [-.048,.32,-.13,.044,.32],[-.061,.61,-.32,.020,.20],[-.14,.77,-.46,.008,.02],
 ],5,.36);
+const maulSinew=tideProfile("z",[
+  [-.015,.045,-.06,.040,.048],[.028,.002,.21,.052,.041],
+  [-.05,-.08,.51,.039,.037],[-.014,-.12,.78,.024,.027],[.013,-.11,1.02,.015,.017],
+],5,.21);
 function spawnBrineMaul(q,a) {
   a.name="The Brine Maul";
   const carapace=group(a), plates=[], hinges=[];
-  const rock=(g,x,y,z,w,h,d)=>tideMesh(g,maulBoulder,"shell",x,y,z,w,h,d);
-  rock(carapace,0,1.35,-.65,1.72,2.14,1.0).rotation.x=.12;
-  rock(carapace,-.31,2.61,-.46,1.23,.94,.98).rotation.z=.34;
-  rock(carapace,.86,2.42,-.49,.73,.77,.94).rotation.x=.5;
-  rock(carapace,.12,.43,-.29,1.48,.61,1.15).rotation.z=-.08;
-  // A snapped lifting shank and a crooked eyelet give the airborne stone a hammer silhouette.
-  rock(carapace,-.38,3.06,-.73,.32,1.17,.37).rotation.z=.39;
-  rock(carapace,-.08,3.42,-.75,.41,.26,.41).rotation.z=.32;
-  tideMesh(carapace,hoop,"shell",.16,3.26,-.64,.42,.49,.15).rotation.y=-.19;
-  tideMesh(carapace,cube,"wound",0,1.35,-.13,1.27,1.09,.45);
-  tideMesh(carapace,hoop,"shell",-.30,2.96,-.54,.42,.54,.22).rotation.x=.17;
-  for(let i=0;i<5;i++) {
+  const rock=(g,x,y,z,w,h,d)=>tideMesh(g,maulSpall,"shell",x,y,z,w,h,d);
+  tideMesh(carapace,maulIdol,"shell",-.14,1.38,-.58,1.29,1.15,1.19).rotation.z=.085;
+  rock(carapace,.68,.44,-.46,1.29,.80,1.56).rotation.z=-.11;
+  rock(carapace,.18,2.38,-.64,1.26,.76,1.44).rotation.y=.63;
+  rock(carapace,-.51,2.71,-.67,1.05,.94,1.0).rotation.y=-.19;
+  // A crooked iron staple is half petrified in the old lifting shank.
+  rock(carapace,-.72,2.98,-.70,.47,.86,.58).rotation.z=.22;
+  tideMesh(carapace,hoop,"shellLip",-.54,3.04,-.73,.40,.49,.33).rotation.y=.42;
+  tideMesh(carapace,maulSpall,"wound",.06,1.37,.26,.88,1.06,.12).rotation.z=-.19;
+  for(let i=0;i<4;i++){
     const s=i%2?1:-1;
-    tideMesh(carapace,cube,"bone",s*(.25+i*.115),2.13+i*.112,-1.21,.069,.29,.094).rotation.z=s*.48;
+    tideMesh(carapace,maulSinew,"shellLip",s*(.53+i*.085),1.85+i*.20,-1.17,
+      1.07,1.04,.59).rotation.x=.54+s*.37;
   }
   batch(carapace);
   for(const s of [-1,1]) {
-    const plate=group(a), fin=group(plate);
-    rock(fin,s*.26,.08,.19,.68,1.53,.81).rotation.z=s*.23;
-    rock(fin,s*.46,.54,-.27,.55,.83,.72).rotation.x=s*.47;
-    rock(fin,s*.62,-.52,.04,.49,.59,.63).rotation.z=-s*.18;
-    rock(fin,-s*.07,-.38,.56,.39,.61,.57).rotation.z=s*.27;
-    tideMesh(fin,maulFin,"scales",s*.58,.40,-.28,.63,1.35,.85).rotation.z=-s*.77;
-    for(let i=0;i<3;i++)
-      tideMesh(fin,tube,"wound",-s*(.16+.1*i),-.18+i*.28,.40,.09,.63,.089).rotation.z=s*(.88-i*.23);
+    const plate=group(a), fin=group(plate), i=s>0?1:0;
+    tideMesh(fin,maulFlake[i],"shell",s*.047,-.033,.22,1.06,1.23,1.16).rotation.z=s*.152;
+    tideMesh(fin,maulFlake[1-i],"shellLip",-s*.14,-.14,.11,.72,.97,.56).rotation.z=s*.226;
+    rock(fin,s*.26,.52,.06,.60,.63,.75).rotation.y=s*.52;
+    rock(fin,s*.33,-.53,.04,.50,.42,.70).rotation.z=s*.35;
+    for(let j=0;j<3;j++)
+      tideMesh(fin,maulSinew,"wound",-s*(.21+.068*j),-.27+j*.245,.13,
+        .86,.83,.50).rotation.y=-s*(.31+j*.25);
     batch(fin);
     plates.push(plate);
-    const cable=group(a,s*.50,1.67,.43);
-    for(let i=0;i<3;i++)
-      tideMesh(cable,tube,"wound",(i-1)*.142,0,.47,.065,.97,.064).rotation.x=pi*.50;
+    const cable=group(a,s*.50,1.54,.43);
+    for(let j=0;j<3;j++)
+      tideMesh(cable,maulSinew,j===1?"gill":"wound",(j-1)*.142,0,.38,.96,.91,.84).rotation.y=(j-1)*.25;
     batch(cable);
     hinges.push(cable);
   }
-  const fish=group(a), fishBody=group(fish), jaw=group(fish,0,-.09,.49);
+  const fish=group(a), fishBody=group(fish), jaw=group(fish,0,-.058,.44);
   tideMesh(fishBody,maulFish,"scales");
-  tideMesh(fishBody,maulFin,"scales",0,.45,-.58,1.16,1.0,.73);
-  tideMesh(fishBody,maulFin,"wound",0,-.23,-1.30,1.2,.71,.63).rotation.x=.21;
-  tideMesh(fishBody,maulFin,"scales",0,.08,-1.32,1.1,.69,.66).rotation.x=-.24;
-  tideMesh(jaw,maulFish,"wound",0,-.12,.24,.86,.46,.78);
+  tideMesh(fishBody,maulFin,"scales",.086,.40,-.58,.85,.82,1.0).rotation.z=-.21;
+  tideMesh(fishBody,maulFin,"gill",-.04,-.19,-1.18,.74,.71,.61).rotation.x=.38;
+  tideMesh(fishBody,maulFin,"scales",.039,.11,-1.25,.97,.70,.67).rotation.x=-.24;
+  tideMesh(jaw,maulMandible,"wound");
+  tideMesh(jaw,maulMandible,"gill",0,-.028,.035,.92,.72,1.03);
   for(const s of [-1,1]) {
-    tideMesh(fishBody,round,"wound",s*.40,.116,.52,.33,.32,.32);
-    ball(fishBody,0xcbb265,s*.534,.175,.55,.21,.23,.22,false);
-    ball(fishBody,0x151219,s*.604,.175,.56,.076,.146,.11,false);
-    tideMesh(fishBody,maulFin,"wound",s*.44,-.13,-.39,.69,.63,.83).rotation.z=s*1.14;
+    tideMesh(fishBody,round,"gill",s*.365,.194,.61,.24,.20,.27);
+    tideMesh(fishBody,maulSpall,"scales",s*.328,.267,.53,.20,.145,.27).rotation.z=-s*.32;
+    // Broken cheek plates catch the light; the central mouth stays dark.
+    tideMesh(fishBody,maulSinew,"gill",s*.31,.052,.68,.74,.50,.30).rotation.y=-s*.30;
+    tideMesh(fishBody,maulSinew,"gill",s*.29,.19,.39,.61,.48,.21).rotation.y=-s*.51;
+    // The tiny blind lens sits down inside a shield of weathered bone.
+    ball(fishBody,0x151b1c,s*.452,.19,.624,.086,.092,.102);
+    ball(fishBody,0xa0a59a,s*.495,.184,.636,.031,.034,.047,false);
+    tideMesh(fishBody,maulFin,"gill",s*.37,-.13,-.43,.67,.51,.89).rotation.z=s*1.19;
+    for(let j=0;j<3;j++) {
+      const strip=tideMesh(fishBody,maulSinew,j===1?"wound":"gill",s*(.406-j*.024),.173,.062-j*.132,.62,.75,.30);
+      strip.rotation.set(.98,s*.14,s*.20);
+    }
     for(let j=0;j<4;j++) {
-      tideMesh(fishBody,cube,"wound",s*(.49-j*.034),.07,.08-j*.103,.078,.33,.061).rotation.x=-.38;
-      const fang=tideMesh(jaw,cone,"bone",s*(.14+j*.055),-.035,.93-j*.095,.093,.19+.024*j,.104);
-      fang.rotation.z=s*.18;
+      const z=.69-j*.147, x=s*(.159+j*.039);
+      const upper=tideMesh(fishBody,cone,"bone",x,-.045,.44+z,.048,.083+(j===2?.071:.023),.068);
+      upper.rotation.z=pi+s*.21;
+      const fang=tideMesh(jaw,cone,"bone",x,-.043,z-.025,.056,.098+(j===1?.066:0),.068);
+      fang.rotation.z=s*.26;
+      fang.rotation.x=-.29;
     }
   }
   batch(fishBody);batch(jaw);
@@ -7202,7 +7273,7 @@ function maulPose(e,open) {
   t.fish.position.set(0,1.19-open*.03,.33+open*1.77);
   t.fish.rotation.x=.043*sway*open;
   t.fish.visible=open>.075;
-  t.jaw.rotation.x=.28+open*(.41+.30*sway);
+  t.jaw.rotation.x=.11+open*(.27+.11*sway);
 }
 function maulPhase(t,state,span) { t.state=state; t.timer=t.span=span; }
 function maulGather(e,second=false) {
@@ -13538,7 +13609,8 @@ function display() {
   if (!banner.hidden) banner.style.opacity = clamp(titleTime / 0.28, 0, 1);
   const voidScreen = level === 7 && (sinking || fallFade > 0.2);
   $("ui").style.opacity = voidScreen ? "0" : "";
-  $("bearing").hidden = voidScreen || labHall || (!banner.hidden && compactHud());
+  $("bearing").hidden = voidScreen || labHall || (!banner.hidden && compactHud()) ||
+    (level===9 && !$("boss").hidden && $("boss").dataset.brine==="yes");
   for (const q of lofts) {
     // Cut away overhead decking as the camera passes underneath.
     q.a.visible = p.y > q.y - 2.28 || q.z < p.z - 5.3;
