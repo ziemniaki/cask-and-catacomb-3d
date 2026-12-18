@@ -30,6 +30,11 @@ function advance(t, stop, campaign = false) {
 const predictedSpire = {x:0,y:0,z:0,yaw:0};
 function spireJump(dst) {
   const source = floor;
+  // At the counterweight, board on its low pass and ride before jumping off.
+  if (dst.counterweight)
+    advance(700, () => spirePose(dst, time + 0.74, predictedSpire).y < source.y + 2.45);
+  if (source?.counterweight)
+    advance(700, () => source.y >= dst.y - 2.12);
   let jumped = false, doubled = false;
   for (let i=0; i<270 && mode === "play" && level === 7; i++) {
     if (floor === dst) break;
@@ -930,8 +935,8 @@ for (let n = 1; n <= 12; n++) {
   if (annexes[n]) {
     const rooms = platforms.filter((q) => q.annex);
     check(
-      rooms.filter((q) => q.save).length === (n === 7 ? 3 : 2) &&
-        Math.max(...rooms.map((q) => q.y)) >= (n === 7 ? 35 : 2),
+      rooms.filter((q) => q.save).length === (n === 7 ? 5 : 2) &&
+        Math.max(...rooms.map((q) => q.y)) >= (n === 7 ? 53 : 2),
     );
   }
   if ([3, 6, 9].includes(n)) check(goal.w * goal.d > 300);
@@ -1726,21 +1731,24 @@ console.log("Hidden latch, thirteen level portals, four boss shortcuts, retry, f
 // Isolate the atrium and force the main path, including every moving deck,
 // plus both optional branches. Freeze nothing and use real input for the jumps.
 for (const path of [
-  Array.from({length:19}, (_,i) => i),
+  [...Array.from({length:18}, (_,i) => i), ...observatoryRoute],
   [0,1,2,19,20,5,6,7,8,9,21,22,11,12],
+  [18,23,24,25,33,34,27,28,29,30,31,32],
 ]) {
   load(7);
   const crowns = platforms.filter(q => q.spire);
-  check(crowns.length === 23 && needleMotion.length === 4 && goal.y > 35 && goal.y - pitY > 50);
-  check(enemies.filter(e => e.spireGuard).length === 4 && enemies.some(e => e.ward && e.q === goal));
+  check(crowns.length === 35 && needleMotion.length === 7 && goal.y > 53 && goal.y - pitY > 70);
+  check(enemies.filter(e => e.spireGuard).length === 5 && enemies.some(e => e.ward && e.q === goal));
   check(needleMouth.links.some(q => q.spireApproach) && pathTo(needleMouth, goal));
   for (const e of enemies) world.remove(e.a);
   enemies = [];
   wardens = 1; // Keep the exit locked while testing landings in isolation.
-  checkpoint = needleMouth;
+  checkpoint = crowns[path[0]];
   respawn();
   for (const id of path.slice(1)) spireJump(crowns[id]);
   check(floor === crowns[path.at(-1)] && mode === "play");
+  if (floor === goal) check(checkpoint === crowns[27] && door.position.y === goal.y &&
+    door.position.z < crowns[31].z && inside(goal, door.position.x, door.position.z, 0));
 }
 {
   load(7);

@@ -366,8 +366,9 @@ async function check(webgl) {
       const q = platforms.find(q => q.needleIndex === 12);
       checkpoint = q;
       health = 2;
-      if (q.a.children[0].material !== surfaceMaterial(shrineStone) ||
-        !q.a.children[0].material.map) return false;
+      const tile = surfaceMaterial(widowStar);
+      if (!q.a.children.some(o => o.material === tile) ||
+        tile.map !== widowStarSwatch.map || widowStarSwatch.map === swatches[7].map) return false;
       p.set(q.x + 3, pitY - 0.02, q.z);
       step(0.01);
       for (let i=0; i<100; i++) step(0.01);
@@ -383,6 +384,22 @@ async function check(webgl) {
       return concealed && Number($("fallShade").style.opacity) === 0 &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }), "abyss fades on both renderers, defeat stays dark, and replay clears the fade");
+    assert.ok(await page.evaluate(() => {
+      load(7);
+      const q = platforms.find(q => q.needleIndex === 27);
+      const lift = platforms.find(q => q.counterweight);
+      const height = lift.y;
+      floor = q;
+      p.set(q.x, q.y, q.z);
+      resetView();
+      display();
+      for (let i=0; i<10; i++) step(0.01);
+      display();
+      const f = new THREE.Vector3(q.x, q.y + 0.9, q.z).project(camera);
+      return goal.y > 53 && goal.z < q.z - 20 && lift.y !== height &&
+        Math.abs(f.x) < 0.8 && Math.abs(f.y) < 0.88 &&
+        (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }), "portrait Observatory, moving counterweight and elevated exit render");
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {

@@ -84,7 +84,8 @@ scene.add(torch, glow);
 // The software renderer reads the same pixels for perspective-correct UVs.
 const vaultPaving = 0x6a6275, vaultFlood = 0x5d5a5d;
 // Level VII reuses the coarse masonry atlas, not the blue Astral district tiles.
-const nightstone = 0x463031, shrineStone = 0x615052, pallidStone = 0x705349;
+const nightstone = 0x463031, shrineStone = 0x615052, pallidStone = 0x705349, widowStar = 0x563a43;
+let widowStarSwatch;
 const needleTints = new Map([
   [nightstone, 0x735550], [shrineStone, 0xa28483], [pallidStone, 0xae8d73],
 ]);
@@ -99,7 +100,7 @@ const surfaces = [
 ];
 const districts = [-1, 0, 1, 0, 1, 2, 2, 3, 2, 3, 3, 1, 2, -1],
   paving = [0x97856d, 0x557252, 0x904933, 0x394467];
-surfaces.push(...paving.map((c) => [c]));
+surfaces.push(...paving.map((c, i) => i === 3 ? [c, widowStar] : [c]));
 surfaces.push([0x663827], [0xcf7635], [0x735e4e], [0x52654d]);
 const skullTone = 0xc4b491,
   deadTone = 0x9b7661,
@@ -218,6 +219,17 @@ function skin(mat, c, id) {
   if (id >= 38) id -= 2;
   if (inset) id -= 2;
   if (!swatches[id]) return;
+  if (c === widowStar) {
+    // Keep the original sun, moons and stars; remap only the color of the
+    // 64-pixel swatch, once. The two renderers consume the same result.
+    mat.map = widowStarSwatch.map;
+    mat.userData.pixels = widowStarSwatch.pixels;
+    mat.color.setHex(0xf4e8e4);
+    mat.specular.setHex(0x302228);
+    mat.shininess = 8;
+    mat.needsUpdate = true;
+    return;
+  }
   mat.map = swatches[id].map;
   mat.color.setHex(
     id === 0
@@ -344,6 +356,27 @@ if (typeof Image !== "undefined" && location.protocol !== "file:") {
             ? cx.getImageData(0, 0, res, res).data
             : null;
         swatches[id] = { map, pixels };
+        if (id === 7) {
+          const recolor = document.createElement("canvas");
+          recolor.width = recolor.height = res;
+          const rc = recolor.getContext("2d");
+          rc.drawImage(cn, 0, 0);
+          const tile = rc.getImageData(0, 0, res, res), data = tile.data;
+          for (let k = 0; k < data.length; k += 4) {
+            const r = data[k], g = data[k + 1], b = data[k + 2];
+            const lum = 0.26 * r + 0.61 * g + 0.13 * b;
+            const gilt = clamp((r * 0.57 + g * 0.43 - b + 4) / 33, 0, 1);
+            data[k]     = 22 + 0.79 * lum + 0.32 * lum * gilt;
+            data[k + 1] = 9  + 0.51 * lum + 0.36 * lum * gilt;
+            data[k + 2] = 18 + 0.62 * lum + 0.14 * lum * gilt;
+          }
+          rc.putImageData(tile, 0, 0);
+          const stars = new T.CanvasTexture(recolor);
+          stars.colorSpace = T.SRGBColorSpace;
+          stars.magFilter = T.NearestFilter;
+          stars.minFilter = T.LinearMipmapLinearFilter;
+          widowStarSwatch = {map: stars, pixels: renderer.isWebGLRenderer ? null : data};
+        }
       });
       y += Math.ceil(ids.length / cols) * res;
     }
@@ -2605,7 +2638,7 @@ function platform(x, y, z, w, d, type = "stone", finish = null) {
               ? plank
               : vaultPaving
             : level === 7
-              ? ((i + j + abs(Math.round(z / tile))) % 4 === 0 ? shrineStone : nightstone)
+              ? widowStar
             : mark
               ? paving[surface]
               : 0x797473);
@@ -3186,7 +3219,7 @@ function wall(x, z, seal, height = 0) {
   if (!seal) {
     box(
       a,
-      level === 2 ? vaultPaving : level === 7 ? shrineStone : paving[districts[level]],
+      level === 2 ? vaultPaving : level === 7 ? widowStar : paving[districts[level]],
       0,
       4.19,
       0,
@@ -4906,6 +4939,8 @@ function scenery() {
         }
         for (let k = 0; k < 8; k++)
           box(a, hue, -s * 0.82, k * 0.38 - 0.22, 0, 0.12, 0.13, 4.36, false);
+      } else if (level === 7) {
+        if (j % 3 === 1) eclipseRelief(a, -s, 0.9);
       } else if (district === 3) {
         const g = group(a, 0, 2, 0);
         g.rotation.y = -s * 1.26;
@@ -4970,7 +5005,7 @@ function brokenCrossing(n, edge) {
       q.crossing = true;
       // Bossed stone and inset reliefs identify the landing above the pit.
       if (!drift) {
-        const face = [ossuary, ivy, brass, paving[3]][districts[n]];
+        const face = [ossuary, ivy, brass, widowStar][districts[n]];
         box(stat, face, q.x, y - 1.88, z + 2.218, 3.8, 3.16, 0.076);
         for (let side of [-1, 1]) {
           cyl(
@@ -5313,7 +5348,16 @@ const needleSteps = [
   [-3.05,5.3,12.9,1.85,1.68], [-4.6,8.35,16.65,1.72,1.76],
   // The right split is more exposed, with a wraith at the fork.
   [7.6,20.3,39.1,1.85,1.74], [3.65,22.60,43.2,1.72,1.65],
+  // The Cracked Observatory: ride the counterweight, then cross the broken dome.
+  [3.15,37.05,76.15,2.38,2.32], [1.3,39.1,79.8,2.65,2.50,"lift"],
+  [-1.9,42.15,82.5,2.06,2.0], [-4.75,43.9,86.05,2.04,1.94],
+  [-2.35,45.1,90.1,6.1,5.3], [1.3,46.6,94.8,2.68,2.68,"draw"],
+  [4.1,48.35,98.8,2.08,1.97], [2.05,50.0,102.45,1.85,3.30,"turn"],
+  [-1.25,52.1,106.0,2.03,1.97], [0,53.35,111.55,9.1,8.4],
+  // Optional lower traverse beneath the meridian, then back to the refuge.
+  [1.1,40.55,85.6,2.13,2.0], [1.65,42.85,88.45,2.04,2.0],
 ];
+const observatoryRoute = [18,23,24,25,26,27,28,29,30,31,32];
 const needleMotion = [];
 let needleMouth = null;
 const moveSample = {x:0,y:0,z:0,yaw:0};
@@ -5341,15 +5385,23 @@ function moveSpire(q, t) {
 }
 function needleDeck(x,y,z,w,d,kind,i) {
   const a = group(kind ? world : stat,x,y,z);
-  const dock = [0,6,12,18].includes(i), spur = i > 18;
+  const dock = [0,6,12,18,27,32].includes(i), spur = (i >= 19 && i <= 22) || i >= 33;
   const q = {x,y,z,w,d,a, type:"needle", spire:true, needleIndex:i, base:x, baseY:y, baseZ:z,
     bottom:y - (dock ? 1.65 : 0.87), yaw:0, prevY:y, links:[], annex:true};
   platforms.push(q);
   const rim = spur ? 0xab898b : kind ? 0xd5b98d : 0xb6a094;
-  box(a, kind ? pallidStone : dock ? shrineStone : nightstone, 0,-0.175,0,w,0.35,d);
+  box(a, kind ? pallidStone : nightstone, 0,dock ? -0.22 : -0.175,0,w,0.35,d);
+  if (dock) {
+    const cols = max(1, Math.round(w / 3.63)), rows = max(1, Math.round(d / 3.63));
+    for (let j=0;j<rows;j++) for (let k=0;k<cols;k++) {
+      const slab = box(a,widowStar, w*((k+0.5)/cols-0.5),-0.034,d*((j+0.5)/rows-0.5),
+        w/cols-0.019,0.068,d/rows-0.019);
+      slab.rotation.y = (j+k) % 2 * pi;
+    }
+  }
   box(a, 0x362629, 0,-0.27,0,w * 0.91,0.26,d * 0.91);
   // Engraved meridians, kept flat so they never read as another collider.
-  if (dock || kind) {
+  if (kind) {
     for (const sign of [-1,1]) {
       box(a, 0x957770, sign * w * 0.19, 0.006, 0, 0.022, 0.012, d * 0.54, false);
       box(a, rim, 0, 0.006, sign * d * 0.21, w * 0.47, 0.012, 0.026, false);
@@ -5363,12 +5415,18 @@ function needleDeck(x,y,z,w,d,kind,i) {
   }
   if (kind) {
     const phase = i === 4 ? -0.85 : i === 14 ? 0.74 : i * 0.71;
-    q.spireMotion = kind === "slide"
+    q.spireMotion = kind === "lift"
+      ? {x:0.19,z:0.12,y:1.55,rate:1.05,phase,spin:0}
+      : kind === "draw" ? {x:0.49,z:0.98,y:0.38,rate:1.23,phase,spin:0}
+      : kind === "slide"
       ? {x:i === 4 ? 1.48 : 1.72, z:i === 4 ? 0.33 : 0.52, y:i === 4 ? 0.45 : 0.67, rate:1.04, phase, spin:0}
       : {x:0.31, z:0.43, y:i === 9 ? 0.46 : 0.61, rate:1.12, phase, spin:i === 9 ? 0.54 : -0.69};
     for (const sign of [-1,1]) {
       box(a, brass,0,-0.43,sign * d * 0.36, w * 0.74,0.19,0.24);
-      mesh(a,gem, kind === "slide" ? 0xe7be86 : 0xc8a4b7,0,0.26,sign * d * 0.38,0.13,0.39,0.13,false);
+      mesh(a,gem, kind === "turn" ? 0xc8a4b7 : 0xd4a57a,0,0.26,sign * d * 0.38,0.13,0.39,0.13,false);
+      if (kind === "lift")
+        box(a, 0x7d584b, sign * w * 0.36, -0.67, 0, 0.14, 0.73, d * 0.68);
+
     }
     batch(a);
     needleMotion.push(q);
@@ -5393,36 +5451,53 @@ function needleMaze(edge) {
   approach.spireApproach = true;
   approach.links = [needleMouth];
   needleMouth.links.push(approach);
-  const pairs = [[2,19],[19,20],[20,5],[9,21],[21,22],[22,11]];
+  const pairs = [[2,19],[19,20],[20,5],[9,21],[21,22],[22,11],[25,33],[33,34],[34,27]];
+  for (let i=1;i<observatoryRoute.length;i++) pairs.push([observatoryRoute[i-1],observatoryRoute[i]]);
+  steps[24].counterweight = true;
   for (let i=0;i<18;i++) pairs.push([i,i+1]);
   for (const [a,b] of pairs) {
     steps[a].links.push(steps[b]);
     steps[b].links.push(steps[a]);
   }
-  for (const i of [0,6,12]) {
+  for (const [i,text] of [
+    [0,"The Widow’s Needle Maze · Double-jump late. Pale rims mark solid tops."],
+    [6,"First refuge · Aim for the centre of rotating caps."],
+    [12,"Second refuge · The next shuttle rises as it crosses."],
+    [18,"The Cracked Observatory · Board the counterweight low; jump off high."],
+    [27,"The Meridian · Cross the broken dome to the Warden."],
+  ]) {
     const q = steps[i];
     q.save = true;
-    const text = [
-      "The Widow’s Needle Maze · Double-jump late. Pale rims mark solid tops.",
-      "First refuge · Wait for the shuttle. Aim for the centre of rotating caps.",
-      "Second refuge · The next shuttle rises as it crosses. Watch its return.",
-    ][i === 0 ? 0 : i === 6 ? 1 : 2];
     place(q.x,q.y,q.z,2.0,text);
-    for (const s of [-1,1]) lamp(group(stat,0,q.y,0),q.x+s * q.w * 0.36,q.z + q.d * 0.31);
+    for (const side of [-1,1]) lamp(group(stat,0,q.y,0),q.x+side*q.w*0.36,q.z+q.d*0.31);
     if (i) {
       pickup(q,"heal", -q.w * 0.27, 0.93).reserveAtFull = true;
+      if (i === 18) continue; // Safe staging point for timing the lift.
       const e = haunt(q);
       e.a.position.set(q.x + q.w * 0.26,q.y,q.z - q.d * 0.36);
       e.spireGuard = q;
       e.cd = 0.9;
     }
   }
+  // Skeleton of the upper dome and a stationary lift frame. No collisions
+  // or physics bodies, and all scenery is packed into the existing batches.
+  const lift = steps[24], upper = steps[27];
+  for (const side of [-1,1]) {
+    const x = lift.x + side * 2.15;
+    cyl(stat, 0x493640, x, lift.y - 2.4, lift.z, 0.29, 11.6);
+    for (const y of [-1.75,1.75])
+      mesh(stat, gem, 0x9a6f5c, x, lift.y+y, lift.z, 0.21, 0.35, 0.21, false);
+    const archRib = mesh(stat, hoop, 0x59404b, side * 11.3, upper.y+3.15, upper.z-10.5, 15.4,15.4,2.1);
+    archRib.rotation.set(0.65,side*0.82,side*0.46);
+    eclipseRelief(group(stat, side*5.7, steps[18].y-0.18, steps[18].z-0.8), -side, 1.25);
+  }
+  place(steps[25].x,steps[25].y,steps[25].z,1.28,"Lower meridian · A diamond glints to the right.");
   {
     const e = haunt(steps[21]);
     e.spireGuard = e.q;
     e.cd = 1.25;
   }
-  const end = steps[18], warden = haunt(end,false,true);
+  const end = steps[32], warden = haunt(end,false,true);
   warden.spireGuard = end;
   warden.cd = 1.05;
   arch(stat,0,end.y,end.z-3.85,2.35,4.5);
@@ -8011,7 +8086,7 @@ function districtLife() {
             -1.4 + 3.4 * Math.pow(abs(sin(t * 1.02 + s)), 0.36)),
       );
     }
-  } else {
+  } else if (level !== 7) {
     for (let s of [-1, 1]) {
       let arms = group(world, s * 8, -0.81, -3.43);
       for (let j = 0; j < 3; j++) {
@@ -8087,6 +8162,25 @@ function dressRelics(n) {
     }
   }
 }
+// Broken eclipse shrines: hammered iron, carved moons and a coal-red slit.
+function eclipseRelief(parent, inward, scale) {
+  const a = group(parent);
+  a.rotation.y = inward * pi / 2;
+  a.scale.setScalar(scale);
+  box(a, 0x28252a, 0, -0.75, 0, 2.85, 1.1, 1.4);
+  box(a, 0x494442, 0, -0.14, 0, 2.55, 0.28, 1.11);
+  for (const x of [-1.04, 1.04]) {
+    box(a, 0x494442, x, 1.35, 0, 0.26, 3.43, 0.56);
+    tip(a, 0x544249, x, 3.22, 0.02, 0.39, 0.85, 0.39);
+  }
+  const face = cyl(a, nightstone, 0, 1.62, 0, 1.76, 0.31);
+  face.rotation.x = pi / 2;
+  mesh(a, hoop, 0x8c7161, 0, 1.62, 0.19, 1.88, 1.88, 0.83);
+  mesh(a, hoop, 0x514249, 0.26, 1.70, 0.23, 1.29, 1.29, 0.68);
+  box(a, 0xbd563b, -0.64, 1.61, 0.23, 0.063, 0.72, 0.042, false);
+  for (let i=0; i<5; i++)
+    mesh(a, gem, 0x9a8272, 0.79*sin(i*1.14), 1.62+0.79*cos(i*1.14), 0.21, 0.077, 0.133, 0.059);
+}
 function decorateRoom() {
   districtLife();
   if (!level || level === 13) {
@@ -8107,6 +8201,8 @@ function decorateRoom() {
       prop("box_stacked", s * 8, -1.54, -1.15, 0.87);
     } else if (districts[level] === 2) {
       blaze(x, 0.27, -2.49, 1.28);
+    } else if (level === 7) {
+      eclipseRelief(group(stat, 4.77 * s, 0.13, -3.1), -s, 1.05);
     } else {
       const moon = group(world, x, 2.66, -2.17);
       for (let i = 0; i < 3; i++)
@@ -9587,7 +9683,9 @@ function wraithStep(e, dt, b, d) {
     return;
   }
   const anchor = e.spireGuard;
-  if (anchor && (gap(anchor) > 10 || abs(p.y - anchor.y) > 5.2)) {
+  // The gatekeeper duels on the observatory's solid crown, not in midair.
+  const gatekeeper = !!anchor && e.ward;
+  if (anchor && (gap(anchor) > 10 || abs(p.y - anchor.y) > 5.2 || (gatekeeper && floor !== anchor))) {
     b.x += (anchor.x - b.x) * min(1, dt * 2.5);
     b.z += (anchor.z - b.z) * min(1, dt * 2.5);
     b.y += (anchor.y - b.y) * min(1, dt * 2.5);
@@ -9612,6 +9710,7 @@ function wraithStep(e, dt, b, d) {
         dest.x > extent.maxX ||
         dest.z < extent.minZ ||
         dest.z > extent.maxZ ||
+        (gatekeeper && !inside(anchor, dest.x, dest.z, -0.65)) ||
         !clearRay(p, dest) ||
         blocks.some((w) => inside(w, dest.x, dest.z, 0.5)) ||
         platforms.some(
@@ -9637,8 +9736,11 @@ function wraithStep(e, dt, b, d) {
     return;
   }
   const speed = e.state === "withdraw" ? -5.8 : 5.4;
-  const xx = b.x + x * dt * speed,
-    zz = b.z + z * dt * speed;
+  let xx = b.x + x * dt * speed, zz = b.z + z * dt * speed;
+  if (gatekeeper) {
+    xx = clamp(xx, anchor.x - anchor.w / 2 + 0.6, anchor.x + anchor.w / 2 - 0.6);
+    zz = clamp(zz, anchor.z - anchor.d / 2 + 0.6, anchor.z + anchor.d / 2 - 0.6);
+  }
   let h = clamp(floor?.y ?? view.ground, -1.4, extent.maxY);
   for (let q of platforms)
     if (inside(q, xx, zz, 0.33) && blocksBody(q, h)) h = max(h, q.y);
@@ -10770,6 +10872,7 @@ function display() {
       hint = streak + " hits" + (rush > 0 ? "  •  Blood rush" : "");
     if (riposte > 0) hint = "Riposte  •  Slash";
     if (floor?.runway) hint = floor.runway + " • Keep running";
+    else if (floor?.counterweight) hint = "Counterweight • Ride up, then jump";
     else if (floor?.spireMotion?.spin) hint = "Turning cap • Jump from the centre";
     else if (floor?.spireMotion) hint = "Shuttle • Jump on the near pass";
     else if (floor?.spire) hint = "Widow’s Needle Maze • Double-jump late";
