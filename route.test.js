@@ -3036,28 +3036,51 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   console.log("The Rootfall: carving poses, predictable hinged spikes, ballistic waist-centred flips, shark phases, checkpoints and legacy route passed");
 }
 
-// Both banks and the mid-basin switchback must be playable, not just
-// connected in the navigation graph. Ordinary jumps are enough.
+// Both banks, both maze routes and a boardwalk switchback must be
+// playable with ordinary controls, not just reachable in the route graph.
 {
   const west=[1,2,3,4,5,6,13,18,19,20,21,27];
   const east=[1,7,8,9,10,11,12,13,22,23,24,25,26,27];
   const switchback=[1,2,3,14,15,16,17,9,10,11,12,13,22,23,24,25,26,27];
   for(const path of [west,east,switchback]){
     start();load(11);checkpoint=rootSwamp.landing;respawn();health=13;
-    const mire=rootSwamp;
+    const mire=rootSwamp, maze=mire.maze;
     check(rootfall.end===mire.landing && mire.split.save && mire.ring.save &&
       !blocks.length && pitKind===1 && pitY===swampWaterY &&
-      goal===mire.goal && mire.q.length===28 && goal.y>4);
-    for(const i of path){
-      const dst=mire.q[i],from=floor;
+      goal===mire.goal && mire.q.length===28 && goal.y>4 && maze.threshold.save);
+    const route=path.flatMap(i=>i===13?[mire.q[i],...(path===east?maze.east:maze.west)]:[mire.q[i]]);
+    for(const dst of route){
+      const from=floor;
       check(from.links.includes(dst));
       go(dst,11,true);
-      if(floor!==dst)console.log("Mire jump miss",from.swamp,dst.swamp,p.toArray(),floor?.swamp);
+      if(floor!==dst)console.log("Mire jump miss",from.swamp,dst.swamp,p.toArray(),[dst.x,dst.y,dst.z],floor?.swamp);
       check(floor===dst && mode==="play");
     }
     go(door.position,11,true);
-    check(level===12 && !rootSwamp && !rootfall && !harborTeeth.length);
+    check(level===12 && !rootSwamp && !rootfall && !harborTeeth.length && !enemies.some(e=>e.mimic?.mire));
   }
+  load(11);
+  const maze=rootSwamp.maze;
+  check(maze.ends.length===10 && maze.ends.every(e=>e.q.links.length===1) &&
+    maze.ends.filter(e=>e.kind==="diamond").length===3 &&
+    enemies.filter(e=>e.mimic?.mire).length===3 && !locked());
+  const empty=maze.ends.find(e=>e.kind==="empty").q;
+  checkpoint=empty.links[0];respawn();go(empty,11);check(floor===empty);
+  go(empty.links[0],11);check(floor===empty.links[0]);
+  const gem=maze.ends.find(e=>e.kind==="diamond").q;
+  const reward=loot.find(l=>l.q===gem),gold=goldCount;
+  p.set(gem.x,gem.y,gem.z);floor=gem;step(.01);
+  check(!loot.includes(reward) && goldCount===gold+500*mult());
+  const mimic=enemies.find(e=>e.mimic?.mire),pad=mimic.q;
+  p.set(pad.x,pad.y,pad.z+2.25);floor=pad;step(.01);
+  check(mimic.mimic.mode==="dormant" && !mimic.mimic.art);
+  p.z=pad.z+1.50;step(.01);
+  check(mimic.mimic.mode==="rise" && mimic.a.name==="Bog Mimic" &&
+    mimic.mimic.art.eyes.length>0 && !locked());
+  const snare=plates.find(v=>v.q.mireMaze);
+  p.set(snare.q.x,snare.q.y,snare.q.z);floor=snare.q;immune=dash=0;health=13;
+  springPlates(.10);check(snare.lamp.visible && health===13);
+  springPlates(.37);check(health===12 && snare.rack.scale.y>1);
   load(11);
   const h=harborTeeth[0];
   health=12;immune=dash=0;time=.78-h.offset;
@@ -3073,5 +3096,5 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   p.set(34,pitY-.02,-23);
   hitPool();advance(55);
   check(floor===checkpoint && health===8);
-  console.log("Witchmire: both banks, cross-basin route, Wicker Gate, shark warning and poison recovery passed");
+  console.log("Witchmire: both maze routes, dead-end diamonds, mimic reveal, spike plate, gate and poison recovery passed");
 }

@@ -5077,7 +5077,7 @@ function crate(q, dx = 0, dz = 0, cordial = false) {
 }
 function chest(q, dx = 0, dz = 0) {
   const a = group(world, q.x + dx, q.y, q.z + dz);
-  if(level===3){
+  if(level===3 || level===11){
     belfryPart(a,cube,"grain",0,.40,0,1.62,.80,1.03);
     for(const x of [-.54,.54]){
       belfryHardware(a,x,.43,0,.13,.78,1.058);
@@ -5088,7 +5088,7 @@ function chest(q, dx = 0, dz = 0) {
   } else box(a, coffer, 0, 0.4, 0, 1.62, 0.8, 1.03);
   box(a, ink, 0, 0.81, 0, 1.49, 0.05, 0.94);
   const lid = group(a, 0, 0.83, -0.5);
-  if(level===3){
+  if(level===3 || level===11){
     belfryPart(lid,cube,"grain",0,.125,.51,1.64,.27,1.05);
     for(const side of [-1,1])belfryHardware(lid,side*.55,.125,.51,.112,.303,1.075);
   } else{
@@ -6042,7 +6042,7 @@ function treasure(q) {
 let plates = [];
 function grate(q) {
   const base = group(stat, q.x, q.y + 0.039, q.z),
-    rack = group(world, q.x, q.y + 0.055, q.z), old=level===3;
+    rack = group(world, q.x, q.y + 0.055, q.z), old=level===3 || level===11;
   box(base, ink, 0, 0, 0, 3.54, 0.065, 3.54);
   for (let j = -2; j <= 2; j++) {
     if(old)belfryHardware(base,j*.68,.043,0,.26,.061,3.41);
@@ -10125,7 +10125,7 @@ function wakeBelfryMimic(e) {
   const i=chests.indexOf(m.chest);
   if(i>=0)chests.splice(i,1);
   m.art=belfryMimicArt(e);
-  e.a.name="The Coffin Toad";
+  e.a.name=m.mire?"Bog Mimic":"The Coffin Toad";
   belfryMimicShift(m,"rise",.48);
   strikeSound("iron",.74,.22);
   noiseSweep(760,171,.32,.24);
@@ -10167,7 +10167,11 @@ function belfryMimicSnap(e) {
 }
 function belfryMimicStep(e,dt) {
   const m=e.mimic,b=e.a.position;
-  if(m.mode==="dormant")return;
+  if(m.mode==="dormant"){
+    if(m.mire && floor===m.q && gap(b)<1.70 && abs(p.y-b.y)<.8 && clearRay(b,p))
+      wakeBelfryMimic(e);
+    return;
+  }
   e.freeze-=dt;
   if(e.freeze>0 && m.mode!=="hop")return;
   m.ttl-=dt;
@@ -11010,6 +11014,123 @@ function swampRushes(x,y,z,phase,size=1){
     belfryPart(a,gem,"pall",x*1.68,h+.06,z+.19,.14,.29,.135);
   }
 }
+const mireMazeShift=79, mireMazeFloor=.74, mireMazeDark=[48,59,54];
+function mireMazeFog(z){
+  return clamp((-z-46)/9,0,1)*clamp((z+125)/9,0,1);
+}
+function mireMazeDeck(x,y,z,w,d,turn=false){
+  const q=swampShelf(x,y,z,turn?d:w,turn?w:d,"boards","The Drowned Maze");
+  if(turn){q.a.rotation.y=pi/2;q.w=w;q.d=d;}
+  q.mireMaze=true;
+  return q;
+}
+function buildMireMaze(ring){
+  const nodes=new Map(),edges=new Map(),decks=[],ends=[];
+  const key=(x,z)=>x+":"+z;
+  const routes=[
+    [[0,0],[-1,0],[-1,1],[-2,1],[-2,2],[-1,2],[-1,3],[0,3]],
+    [[0,0],[1,0],[1,1],[2,1],[2,2],[1,2],[1,3],[0,3]],
+    [[0,3],[0,4],[1,4],[1,5],[0,5]],
+  ];
+  const branches=[
+    ["mimic",[[-1,0],[-2,0],[-3,0]]],
+    ["diamond",[[1,0],[2,0],[3,0]]],
+    ["empty",[[2,1],[3,1]]],
+    ["diamond",[[-2,1],[-3,1]]],
+    ["spikes",[[-2,2],[-3,2],[-3,3]]],
+    ["mimic",[[-1,2],[0,2],[0,1]]],
+    ["diamond",[[2,2],[3,2],[3,3]]],
+    ["chest",[[1,3],[2,3]]],
+    ["mimic",[[0,4],[-1,4],[-2,4],[-2,5]]],
+    ["empty",[[1,5],[2,5],[2,4]]],
+  ];
+  const terminal=new Map(branches.map(([kind,path])=>[key(...path.at(-1)),kind]));
+  const deck=(...args)=>{const q=mireMazeDeck(...args);decks.push(q);return q;};
+  function junction(ix,iz){
+    const id=key(ix,iz);
+    if(nodes.has(id))return nodes.get(id);
+    const kind=terminal.get(id),size=kind?5.4:3.85;
+    const q=deck(-3+ix*12.3,mireMazeFloor,-56.2-iz*11.7,size,size);
+    nodes.set(id,q);
+    const timber=group(stat,q.x,q.y,q.z);
+    const phase=ix*1.82+iz*2.39;
+    // Corner stakes catch a little light and make a junction readable
+    // without telling the player which of its branches is the exit.
+    for(const k of [-1,1]) {
+      const px=k*(size*.5-.29),pz=k*(size*.5-.22);
+      rootBranch(timber,"cooper",px,-.32,pz,px+.11*sin(phase),.62+.23*cos(phase+k),pz+.12,.16);
+      belfryPart(timber,cube,"forge",px,.34,pz,.20,.12,.19);
+    }
+    if(kind){
+      if(kind==="mimic"){
+        const e=placeBelfryMimic(q,0,0);
+        e.mimic.mire=true;
+      }else if(kind==="diamond"){
+        belfryPart(timber,round,"verde",0,.055,0,.81,.13,.81);
+        pickup(q,"diamond");
+      }else if(kind==="spikes")grate(q);
+      else if(kind==="chest")chest(q);
+      else {
+        for(let i=0;i<3;i++)
+          belfryPart(timber,cube,"root",-.88+i*.78,.075,-.45+i*.36,.54,.15,.68).rotation.y=i*.41;
+      }
+      ends.push({q,kind});
+    }
+    return q;
+  }
+  function weave(path){
+    const walk=[];
+    for(let i=0;i<path.length;i++){
+      const here=junction(...path[i]);
+      if(i){
+        const prev=junction(...path[i-1]), east=here.x!==prev.x;
+        const id=[key(...path[i]),key(...path[i-1])].sort().join("/");
+        let span=edges.get(id);
+        if(!span){
+          const width=east?abs(here.x-prev.x)-(here.w+prev.w)*.5:2.72;
+          const depth=east?2.72:abs(here.z-prev.z)-(here.d+prev.d)*.5;
+          span=deck((here.x+prev.x)*.5+Math.sign(here.x-prev.x)*(prev.w-here.w)*.25,
+            mireMazeFloor,(here.z+prev.z)*.5+Math.sign(here.z-prev.z)*(prev.d-here.d)*.25,width,depth,east);
+          edges.set(id,span);
+          harborLink(prev,span);harborLink(span,here);
+        }
+        walk.push(span);
+      }
+      walk.push(here);
+    }
+    return walk;
+  }
+  const [west,east,rejoin]=routes.map(weave);
+  branches.forEach(([,path])=>weave(path));
+  const mouthA=deck(-3,1.98,-50.01,4.35,3.02);
+  const mouthB=deck(-3,1.31,-53.10,3.4,3.16);
+  const exitA=deck(-3,1.16,-118.16,3.35,3.12);
+  const threshold=swampShelf(-3,2.1,-124.15,10.4,8.75,"peat","The Ferry Cairn");
+  threshold.save=true;
+  [ring,mouthA,mouthB,west[0]].reduce((a,b)=>(harborLink(a,b),b));
+  [rejoin.at(-1),exitA,threshold].reduce((a,b)=>(harborLink(a,b),b));
+  // The bell behind the first bend and the broken ferry are local
+  // landmarks, not route arrows. Both paths use the same timber palette.
+  for(const [x,z,height,tilt] of [[-21,-73,3.4,.15],[16,-94,4.1,-.38],[-10,-107,3.8,.22]]){
+    const a=group(stat,x,swampWaterY,z);a.rotation.z=tilt;
+    rootBranch(a,"root",0,-.55,0,.26,height,0,.57,.53);
+    rootBranch(a,"root",.26,height,0,1.58,height+.18,-.21,.26);
+    rootBranch(a,"forge",1.58,height+.18,-.21,1.59,height-.56,-.21,.081);
+    belfryPart(a,cone,"verde",1.6,height-.70,-.21,.76,.58,.76).rotation.z=pi;
+    belfryPart(a,round,"forge",1.6,height-1,-.20,.77,.13,.78);
+  }
+  for(const [x,z,size] of [[-9.17,-62.05,1.16],[3.16,-66.6,.89],[-20.9,-80.2,1.43],[14.5,-85.7,1.09],
+    [28.2,-85.6,1.38],[-32,-84,1.21],[3.18,-99.1,1.37],[-20,-109,1.18],[14.1,-120,1.36]]){
+    swampTree(x,swampWaterY+.16,z,size,abs(x+z*.87),size>1.3);
+    swampRushes(x+1.4,swampWaterY+.17,z+.41,size*4.19,.88);
+  }
+  lightPool(-3,threshold.y+1.8,threshold.z+.77,0xc7ab73,10.3,9.3,false);
+  place(-3,mouthA.y,mouthA.z,1.95,"The Drowned Maze · Even the compass goes quiet.");
+  place(-3,threshold.y,threshold.z,3.2,"The Ferry Cairn · Solid ground at last.");
+  return {decks,ends,nodes,edges,threshold,mouth:mouthA,
+    west:[mouthA,mouthB,...west,...rejoin.slice(1),exitA,threshold],
+    east:[mouthA,mouthB,...east,...rejoin.slice(1),exitA,threshold]};
+}
 function buildRootSwamp(){
   const cfg=[
     // Landing and split. The west banks climb quickly; the east crossing
@@ -11045,10 +11166,12 @@ function buildRootSwamp(){
     [10,3.55,-73,6,7,"boards","Last Crossing"],
     [1,4.3,-79,14,12,"rune","The Wicker Gate"],
   ];
-  const q=cfg.map(v=>swampShelf(...v));
+  const q=cfg.map(([x,y,z,...shape],i)=>swampShelf(x,y,i>=18?z-mireMazeShift:z,...shape));
+  const maze=buildMireMaze(q[13]);
   const paths=[[0,1,2,3,4,5,6,13],[1,7,8,9,10,11,12,13],[3,14,15,16,17,9],[8,17],
-    [13,18,19,20,21,27],[13,22,23,24,25,26,27]];
+    [18,19,20,21,27],[22,23,24,25,26,27]];
   for(const path of paths)for(let i=1;i<path.length;i++)harborLink(q[path[i-1]],q[path[i]]);
+  for(const end of [q[18],q[22]])harborLink(maze.threshold,end);
   for(const i of [1,13,27])q[i].save=true;
   pickup(q[15],"diamond",.84,-1.2);
   bell(q[19]);
@@ -11058,14 +11181,18 @@ function buildRootSwamp(){
     for(const k of [-1,1])pickup(q[i],"coin",.48*k,.91*k);
   place(0,0,1.9,3.7,"Rootwash · The catacombs empty into the mire.");
   place(0,.28,-11,2.85,"Follow the lanterns. Two ways across.");
-  place(-3,2.65,-44,2.1,"The Witches’ Ring · The gate lies beyond the cypresses.");
+  place(-3,2.65,-44,2.1,"The Witches’ Ring · The planks disappear into the fog.");
   for(const [x,z,sign,along,offset] of [[11.75,-19,1,false,.24],[23.25,-34,-1,false,2.45],
     [9.5,-27.8,1,true,1.52],[-21.45,-26.4,-1,false,3.34]])
     harborShark(x,z,sign,offset,along,4.55+offset*.19,swampWaterY);
   // A staggered tree line, far water visible between trunks. Avoid placing
   // any collision props outside the paths or enclosing the swamp in a rim.
-  for(const side of [-1,1])for(let i=0;i<13;i++){
-    const x=side*(32.7+6.85*sin(i*2.6)**2+2.35*sin(i*4.2)),z=5-i*7.9+1.5*sin(i);
+  for(const side of [-1,1])for(let i=0;i<23;i++){
+    const z=5-i*7.9+1.5*sin(i);
+    // Keep peripheral willow fronds out of the close maze camera and
+    // off the end platforms. Inside the maze, only authored trees grow.
+    const clearance=z<-43 && z>-124 ? (side<0?14.5:9.6):0;
+    const x=side*(32.7+clearance+6.85*sin(i*2.6)**2+2.35*sin(i*4.2));
     swampTree(x,swampWaterY+.16,z,.98+.74*sin(i*3.7+side)**2,i*1.24+side, i%4===0);
     if(i%2===0)swampTree(x+side*7.7,swampWaterY+.052,z-2.37,1.33+.32*cos(i),i*.88+side);
   }
@@ -11074,7 +11201,7 @@ function buildRootSwamp(){
     [28,-39,1.59,1],[-15,-34,1.44,1],[2,-35,1.3,1],[14,-35,1.32,0],[-29,-47,1.47,1],
     [0,-54,1.69,1],[-8,-58,1.38,1],[4,-61,1.24,0],[10,-64,1.54,0],[-29,-66,1.56,0],
     [26,-75,1.38,1],[-12,-82,1.66,1],[-6,-86,1.9,1],[9,-88,2.2,1],[19,-84,1.61,1]])
-    swampTree(x,swampWaterY+.14,z,size,abs(x*.64+z*.37),!!willow);
+    swampTree(x,swampWaterY+.14,z<-48?z-mireMazeShift:z,size,abs(x*.64+z*.37),!!willow);
   for(let i=0;i<q.length;i++){
     const b=q[i];
     for(const side of [-1,1])swampRushes(b.x+side*(b.w*.49+.45),max(swampWaterY+.08,b.y-.75),
@@ -11124,7 +11251,7 @@ function buildRootSwamp(){
     const leaf=belfryPart(wicker,rootLeaf,"vineLeaf",k*2.92,3.8,-.25,1.1,.9,2.57);
     leaf.rotation.set(-1.31,k*.5,k*.15,"YXZ");
   }
-  return rootSwamp={landing:q[0],split:q[1],ring:q[13],goal:q[27],paths,q};
+  return rootSwamp={landing:q[0],split:q[1],ring:q[13],goal:q[27],paths,q,maze};
 }
 function buildRootfall(end){
   const start=platform(0,rootTop,rootLip+4.4,11.4,8.8,"stone",pallidStone);
@@ -13141,7 +13268,7 @@ function track(dt) {
     v.wide,
     max(
       lift,
-      mire?.78:0,
+      mire?.78-.47*mireMazeFog(p.z):0,
       clamp(abs(p.y - v.ground) * 0.25, 0, 1),
       floor === goal
         ? goal.d >= 15
@@ -13221,7 +13348,7 @@ function follow() {
     thin = clamp((0.9 - camera.aspect) / 0.46, 0, 1);
   const d = 9.1 + thin * 2.08 + v.wide * 2.05 + v.wall * (4.26 + thin*.83) + v.eclipse*2.35 + v.trapHall*1.52 + v.vesper*(1.68+thin*.72) + v.crane*(3.25+thin*.86) +
     (level === 0 || level === 13 ? 2.05 + thin * 3.65 : 0) +
-    (rootSwamp?2.45*thin*clamp(1-abs(p.z-rootSwamp.split.z)/8,0,1):0);
+    (rootSwamp?2.45*thin*clamp(1-abs(p.z-rootSwamp.split.z)/8,0,1)-1.4*mireMazeFog(p.z):0);
   const x = v.x * (1-.09*v.wall) + v.lead*(1-.46*v.wall) + v.panX + v.climbX*v.wall + v.sightX,
     z = v.z - v.ahead*(1-.69*v.wall) + v.panZ;
   const r = touch ? 0.12 : 1;
@@ -17513,6 +17640,7 @@ function display() {
   scene.fog.density =
     level === 0 || level === 13 ? 0.062 : level === 2 ? 0.086 : level === 9 ? 0.101 : needleMouth && p.z < needleMouth.z + 3 ? 0.076 + 0.10 * fallFade : 0.098 + 0.10 * fallFade;
   if (level === 9) seaGateView();
+  const mazeMist=rootSwamp?mireMazeFog(p.z):0;
   if(rootfall && p.z>4.1){
     sky.material.uniforms.edge.value.set(.026,.105,.15);
     const reach=clamp((p.z-4.1)/16,0,1);
@@ -17523,12 +17651,16 @@ function display() {
     carillonMist.value.set(rootMistRGB[0]/255,rootMistRGB[1]/255,rootMistRGB[2]/255,amount);
     for(let i=0;i<3;i++)rootFogRGB[i]=darkFogRGB[i]+(rootMistRGB[i]-darkFogRGB[i])*amount;
   } else if(rootfall){
-    const wet=clamp((8-p.z)/12,0,1), amount=.66*wet;
+    const wet=clamp((8-p.z)/12,0,1), amount=.66*wet+.25*mazeMist;
     sky.material.uniforms.edge.value.set(.026+.038*wet,.105+.016*wet,.15-.055*wet);
     scene.fog.color.setHex(0x243830);
-    scene.fog.density=.086-.020*wet;
-    carillonMist.value.set(swampFogRGB[0]/255,swampFogRGB[1]/255,swampFogRGB[2]/255,amount);
-    for(let i=0;i<3;i++)rootFogRGB[i]=darkFogRGB[i]+(swampFogRGB[i]-darkFogRGB[i])*amount;
+    scene.fog.density=.086-.020*wet+.096*mazeMist;
+    for(let i=0;i<3;i++){
+      const channel=swampFogRGB[i]+(mireMazeDark[i]-swampFogRGB[i])*mazeMist;
+      carillonMist.value.setComponent(i,channel/255);
+      rootFogRGB[i]=darkFogRGB[i]+(channel-darkFogRGB[i])*amount;
+    }
+    carillonMist.value.w=amount;
   }
   const bossEye=level===3 ? enemies.find(e=>e.vesper) : null;
   let eyeShot=false;
@@ -17638,7 +17770,7 @@ function display() {
     let [target, task] = objective();
     if(rootfall?.ride){
       const s=rootfall.s+15;target={x:rootX(s),y:rootY(s),z:rootZ(s)};
-    } else if (!labHall) target = guide(target);
+    } else if (!labHall && mazeMist<.2) target = guide(target);
     let hint =
       poison > 0
         ? "Poison • Jump clear"
@@ -17787,14 +17919,14 @@ function display() {
   if (!banner.hidden) banner.style.opacity = clamp(titleTime / 0.28, 0, 1);
   const voidScreen = (level === 7 || (rootfall && p.z>5)) && (sinking || rootfall?.fall || fallFade > 0.2);
   $("ui").style.opacity = voidScreen ? "0" : "";
-  $("bearing").hidden = voidScreen || !!rootfall?.ride || labHall || (!banner.hidden && compactHud()) ||
+  $("bearing").hidden = voidScreen || mazeMist>.2 || !!rootfall?.ride || labHall || (!banner.hidden && compactHud()) ||
     (level===9 && !$("boss").hidden && $("boss").dataset.brine==="yes");
   for (const q of lofts) {
     // Cut away overhead decking as the camera passes underneath.
     q.a.visible = p.y > q.y - 2.28 || q.z < p.z - 5.3;
   }
   // Keep the simulation running beyond the fog, skip rendering distant actors.
-  const sight = rootfall && p.z>5 ? 43 : reliquaryWing && p.z<reliquaryWing.edge-30 ? 42 : needleMouth ? 36 : level === 0 || level === 13 ? 36 : 32;
+  const sight = mazeMist>.6 ? 21 : rootfall && p.z>5 ? 43 : reliquaryWing && p.z<reliquaryWing.edge-30 ? 42 : needleMouth ? 36 : level === 0 || level === 13 ? 36 : 32;
   for (const q of needleMotion) {
     q.a.visible = rangeXZ(q) < sight;
     if(q.hoistCable)q.hoistCable.visible=q.a.visible;

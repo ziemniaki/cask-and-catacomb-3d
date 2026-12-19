@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v75");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v76");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -1007,6 +1007,25 @@ async function check(webgl) {
         goal===rootSwamp.goal && pitY===swampWaterY &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }),"the vine hands off to the wall-free Witchmire; both routes are visible at the portrait fork");
+    assert.ok(await page.evaluate(()=>{
+      load(11);
+      const maze=rootSwamp.maze,e=enemies.find(e=>e.mimic?.mire);
+      const q=maze.nodes.get("-1:2");
+      p.set(q.x,q.y,q.z);floor=q;resetView();
+      for(let i=0;i<35;i++)track(.01);
+      levelBanner=0;display();
+      const concealed=$("bearing").hidden && scene.fog.density>.15 &&
+        q.links.length>=3 && maze.ends.length===10 && !blocks.length;
+      const pad=e.q;
+      p.set(pad.x,pad.y,pad.z+2.25);floor=pad;resetView();display();
+      const asleep=e.a.visible && e.mimic.mode==="dormant";
+      p.z=pad.z+1.50;step(.01);display();
+      const awakened=e.a.visible && e.mimic.mode==="rise" && !!e.mimic.art;
+      const exit=maze.threshold;
+      p.set(exit.x,exit.y,exit.z);floor=exit;resetView();display();
+      return concealed && asleep && awakened && !$("bearing").hidden &&
+        scene.fog.density<.096 && (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }),"the portrait maze conceals the bearing without hiding local junctions, wakes its mimics, and restores bearings at the far bank");
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {
