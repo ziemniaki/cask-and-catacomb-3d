@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v89");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v90");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -1159,6 +1159,18 @@ async function check(webgl) {
       await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       await cdp.detach();
     }
+    assert.ok(await page.evaluate(()=>{
+      load(12);
+      const q=jungle.ashStair[0],land=jungle.landscape;
+      p.set(q.x,q.y,q.z+.87);floor=q;resetView();display();
+      const sectors=[...land.sectors.values()],near=sectors.filter(g=>g.visible);
+      const wall=new T.Raycaster(new T.Vector3(q.x-q.w*.5-2.44,q.y-3.05,q.z),new T.Vector3(1,0,0));
+      const hit=wall.intersectObjects(near,true).find(h=>h.object.geometry.userData.landscape);
+      const untouchable=near.every(g=>g.children.every(o=>!landings.some(pad=>pad.a===o)));
+      return near.length<=7 && near.length>=5 && sectors.length>35 && !!hit && hit.distance<3.6 &&
+        hit.point.y<q.y-3 && untouchable &&
+        (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }),"the Ash Switchback is backed by textured rock in both renderers, not by new collision");
     for(const jump of [false,true]){
       await page.evaluate(()=>{
         load(12);

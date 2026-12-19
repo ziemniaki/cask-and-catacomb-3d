@@ -282,3 +282,8 @@ wait was added, and each sequence hits at most once.
 Walkable joins in the village now have closed thresholds or shallow stone
 treads. Their collision follows the visible tops in both directions. The
 canopy, the alternate stone ford and the Rafter Teeth still require jumps.
+
+The Hollow Canopy's surroundings now use continuous banks and terraced
+ravine rock beneath the route. Stone footings, traceable roots and a
+layered canopy replace the disconnected scenery pads. Only nearby 32 m
+sections are rendered; the scenery adds no walls, platforms or pickups.

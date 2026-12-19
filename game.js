@@ -6350,10 +6350,11 @@ function depths() {
   const d = districts[level];
   const k = pitKind = level === 12 ? 1 : d < 0 ? 4 : d, cellar = k === 4;
   pitY = pitDepth(level);
+  if(jungle){jungleDeepWater(pitY);return;}
   if (level === 7) return; // A failure altitude, not a physical floor.
-  const y = pitY, pool = group(jungle?stat:world);
+  const y = pitY, pool = group(world);
   pool.name = cellar ? "Wine cellar floor" : "Lethal floor";
-  const mat = surfaceMaterial(jungle ? vaultFlood : level === 2 ? vaultFlood : (pits[k] ?? boards));
+  const mat = surfaceMaterial(level === 2 ? vaultFlood : (pits[k] ?? boards));
   // One batched mesh, no extra lamps or transparency passes.
   const apron = level === 9 || rootSwamp ? 4 : 1, near = level === 9 ? 38 : rootfall ? 22 : extent.maxZ + 8;
   for (let x = Math.floor(extent.minX / 8) - apron; x <= Math.ceil(extent.maxX / 8) + apron; x++)
@@ -6365,7 +6366,6 @@ function depths() {
       a.rotation.y = ((x + j) % 2) * pi;
       pool.add(a);
     }
-  if(jungle)return; // Static water uses the same spatial pack as the village.
   batch(pool);
   if (cellar) {
     for (let side of [-1, 1])
@@ -6375,7 +6375,7 @@ function depths() {
   }
   const count = level === 2 ? 0 : [0, 4, 9, 0][k];
   if (!count) return;
-  const accents = [0, jungle?0x688766:0xa6c541, 0xff7c28];
+  const accents = [0, 0xa6c541, 0xff7c28];
   const sparks = count ? new T.InstancedMesh(
     k === 1 ? round : gem, surfaceMaterial(accents[k], false), count,
   ) : null;
@@ -9345,6 +9345,11 @@ function belfryFinish(kind) {
     forestDuft:[[25,24,20],[64,59,39],[105,93,67]],
     litterLeaf:[[36,24,20],[88,62,38],[154,115,60]],
     wetOnyx:[[19,23,23],[52,60,55],[85,94,83]],
+    ravineAshlar:[[18,23,20],[72,75,60],[121,114,89]],
+    ravineSlate:[[17,21,21],[59,64,59],[94,101,83]],
+    ravineCut:[[19,21,21],[51,55,47],[88,86,66]],
+    ravineCanopy:[[12,21,16],[39,61,40],[78,97,54]],
+    ravineWater:[[10,18,19],[23,38,34],[49,59,48]],
     palmThatch:[[18,15,16],[49,41,34],[100,77,53]],
     jungleLoam:[[29,24,17],[77,60,35],[114,101,64]],
     bambooSkin:[[26,27,19],[72,69,39],[141,124,71]],
@@ -9416,6 +9421,24 @@ function belfryFinish(kind) {
       if(grit>.84 && speck>.44)shine+=.13;
       ox=clamp((broad*.75+speck*.63-.6)*2.24,0,.8);
       rustColor=patch>.56?[58,77,51]:[44,54,38];
+    } else if(kind.startsWith("ravine")){
+      shine=.18+.33*patch+.15*grit+.18*speck;
+      if(kind==="ravineAshlar"){
+        const row=Math.floor(v/16),joint=(u+row%2*13+(patch-.45)*2.3+64)%32,bed=v%16;
+        if(joint<1.6 || bed<1.6)shine*=.39;
+        else if(joint<3 || bed<3.25)shine+=.24;
+        ox=clamp((broad*.71+speck*.62-.58)*1.68,0,.68);
+        rustColor=[52,76,45];
+      }else if(kind==="ravineWater"){
+        const wave=sin(v*pi/8+.63*sin(u*pi/16))*.5+.5,gleam=sin(v*pi/16+u*pi/32);
+        shine=.17+.37*wave+.19*gleam*gleam+.14*sin(u*pi/8+v*pi/32)**2;
+      }else{
+        const seam=(v+7*sin(u*.084)+4.8*patch+128)%12.7;
+        if(seam<1.35)shine*=.59;
+        else if(seam<2.5)shine+=.16;
+        ox=clamp((broad*.73+speck*.52-.55)*1.99,0,.61);
+        rustColor=kind==="ravineCut"?[59,56,43]:[49,74,45];
+      }
     } else if(kind==="verde"){
       const crawl=noise(u*.219,v*.163);
       rustColor=grit>.74?[75,96,79]:[40,66,59];
@@ -12634,6 +12657,7 @@ function buildJungle(){
   buildJungleFootings(j);
   dressJungleTrail(j);
   jungleScenery(j);
+  buildJungleLandscape(j);
   jungleLandmarks(j);
   jungleOssuary(j);
   jungleAirLandmarks(j);
@@ -13109,24 +13133,11 @@ function villageRainforest(j){
         const z=q.z+q.d*(.35-n*.34)+.69*sin(ph+n*3), xx=q.x+s*(q.w*.5+1.28+.58*cos(ph+n));
         const routeClear=(i===3 && s>0 && (k>=2 && k<=4 || k===1 && n===2)) ||
           i===4 && (s<0 && k===2 || (k===3 && n===2) || (k===4 && n===0));
-        if(!routeClear)villageBush(xx,q.y-.66-.47*(n%2),z,1.42+.5*sin(ph+n)**2,ph+n*1.32);
-        if(!routeClear && (i+k+n+(s>0?1:0))%3!==0)
+        if(!routeClear && (i!==2 || n===1))villageBush(xx,q.y-.66-.47*(n%2),z,1.42+.5*sin(ph+n)**2,ph+n*1.32);
+        if(!routeClear && (i===2?n===0:(i+k+n+(s>0?1:0))%3!==0))
           mirePalm(xx+s*(2.3+.59*n),q.y-(i===2?3.2:3.85),z+1.68,
             1.17+.31*sin(ph+n)**2,ph+n*2.7,n!==1);
-        const outerX=xx+s*(8.1+2.9*cos(ph+n)**2);
-        // Hillside underpainting under continuous staggered foliage. Artist
-        // strips remain scenery, never invisible barriers or fake jump slabs.
-        if(n===0 || n===2){
-          const base=i===2?-.76:q.y-7.35;
-          belfryPart(stat,swampSkirt,"forestDuft",outerX,base-1.2,z,12.7,4.90,q.d*.78).rotation.y=.10*cos(ph);
-          villageBush(outerX,base+1.2,z-3.3,4.3,ph+.57*n);
-          for(let l=0;l<3;l++){
-            const dz=(l-1)*4.7;
-            belfryPart(stat,round,l===1?"oliveFrond":"mireFrond",outerX+s*(2.6+l*.83),base+6.6+l*.83,z+dz,
-              5.85+.9*l,3.35+.56*l,7.5).rotation.y=ph+l;
-          }
-          if(n===2)swampTree(outerX+s*4,base,z,1.52+.58*sin(ph)**2,ph,n===0);
-        }
+
       }
     }
   }
@@ -13410,16 +13421,194 @@ function jungleScenery(j){
       for(let n=0;n<3;n++)witchStitch(stat,a.x+a.w*.29,a.y,a.z+1.4-n*.73,1.19);
     }
   }
-  // Background has several depth bands and no collision walls.
-  for(let i=0;i<31;i++)for(const s of [-1,1]){
-    const z=8-i*7.7+1.7*sin(i*3.24+s),phase=i*2.39+s*.75;
-    const x=s*(23.8+3.8*sin(i)**2+(i%3)*3.95);
-    mirePalm(x,-7+10.4*smooth(clamp((-z-24)/139,0,1)),z,
-      1.28+ .77*sin(phase)**2,phase,i%3!==0);
-    if(i%2===0)swampTree(x+s*7,-7,z-5,1.82+.42*cos(i),phase,false);
+
+}
+
+// The village is cut into a ravine. This layer is static scenery, not
+// support: the ledges and deliberate gaps are still v89's collision shapes.
+const jungleRavineWater = (()=>{
+  const g=new T.PlaneGeometry(1,1,4,4).rotateX(-pi*.5),uv=g.attributes.uv;
+  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*3,uv.getY(i)*3);
+  return g;
+})();
+function jungleDeepWater(y){
+  const n=32;
+  for(let x=Math.floor((extent.minX-18)/n);x<=Math.ceil((extent.maxX+18)/n);x++)
+    for(let z=Math.floor((extent.minZ-36)/n);z<=Math.ceil((extent.maxZ+36)/n);z++)
+      belfryPart(stat,jungleRavineWater,"ravineWater",n*x,y,n*z,n,1,n);
+}
+
+function buildJungleLandscape(j){
+  const bed=pitDepth(12)-.65, chunks=new Map(), profile=[];
+  const data=(x,z,finish)=>{
+    const index=Math.floor(z/32), xbin=renderer.isWebGLRenderer?0:Math.floor(x/16),key=index+":"+xbin+":"+finish;
+    if(!chunks.has(key))chunks.set(key,{index,finish,xyz:[],uv:[]});
+    return chunks.get(key);
+  };
+  const tile=(finish,a,b,c,d,flip=false,s=5)=>{
+    const out=data((a[0]+b[0]+c[0]+d[0])*.25,(a[2]+b[2]+c[2]+d[2])*.25,finish);
+    // Project texture in world units. A forty-metre buttress doesn't
+    // stretch a palm-sized patch of texture from rim to river.
+    const useZ=abs(a[2]-b[2])>abs(a[0]-b[0]),side=abs(a[1]-d[1])>abs(a[0]-d[0])+abs(a[2]-d[2]);
+    // Short faces survive the Canvas renderer's near-plane rejection.
+    const blend=(v,w,t)=>v.map((q,i)=>q+(w[i]-q)*t);
+    const length=(v,w)=>hypot(v[0]-w[0],v[1]-w[1],v[2]-w[2]);
+    const cols=max(1,Math.ceil(max(length(a,b),length(d,c))/7)),
+      rows=max(1,Math.ceil(max(length(a,d),length(b,c))/7));
+    for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
+      const point=(k,l)=>blend(blend(a,b,k/cols),blend(d,c,k/cols),l/rows);
+      const aa=point(i,j),bb=point(i+1,j),cc=point(i+1,j+1),dd=point(i,j+1);
+      for(const v of flip?[aa,cc,bb,aa,dd,cc]:[aa,bb,cc,aa,cc,dd]){
+        out.xyz.push(...v);
+        out.uv.push(v[useZ?2:0]/s,(side?v[1]:useZ?v[0]:v[2])/s);
+      }
+    }
+  };
+  const rim=[
+    [-.49,-.50],[-.12,-.50],[.29,-.50],[.50,-.46],[.50,-.06],[.50,.34],[.44,.50],
+    [.09,.50],[-.32,.50],[-.50,.44],[-.50,.04],[-.50,-.32],
+  ];
+  for(const [i,q] of j.q.entries()){
+    if(q.loomCar || ["bridge","rafter","crown"].includes(q.villageFeature))continue;
+    const wet=villageWaterHeight(j,q.x,q.z),foot=wet===false?bed:wet-1.6;
+    if(q.y<foot+.55)continue;
+    const depth=q.y-foot,rock=q.skin==="temple" || q.villageRadius || q.villageFeature==="ashStair",
+      ring=q.villageRadius ? Array.from({length:20},(_,k)=>[sin(-k*pi*.1)*.5,cos(k*pi*.1)*.5]) : rim,
+      shoulder=q.villageFeature==="stone"?.80:1,
+      rings=[0,1,2,3].map(t=>ring.map(([u,v],k)=>{
+        const hum=sin(k*5.31+i*2.39), seam=cos(k*3.94-i*1.72);
+        const widen=t===0?.97:t===1?.96:t===2?1.08+.08*hum:1.25+.13*hum;
+        const dz=t===0?0:t===1?min(1.7,depth*.29)+seam*.25:
+          t===2?max(depth*.49,min(depth*.69,3.8))+seam*.71:depth;
+        return [q.x+u*q.w*widen*shoulder+(t>1?hum*.39*t:0),
+          q.y-.20-dz,q.z+v*q.d*widen*shoulder+(t>1?seam*.48*t:0)];
+      }));
+    for(let t=0;t<3;t++)for(let k=0;k<ring.length;k++){
+      const n=(k+1)%ring.length, a=rings[t],b=rings[t+1];
+      tile(t===0&&rock?"ravineAshlar":t===2?"ravineCut":"ravineSlate",a[k],a[n],b[n],b[k],false,5.1);
+    }
+    // Roots visibly cross the face rather than hanging beneath the platform.
+    if(!q.villageRadius && q.w>7)for(const side of [-1,1]){
+      const x=q.x+side*(q.w*.5-.08),ph=i*3.7+side,z=q.z+q.d*.24*sin(ph);
+      const h=min(depth*.69,8.0),s=side;
+      rootBranch(stat,"root",x-s*.67,q.y-.24,z+.64,x+s*.47,q.y-h*.38,z-.58,.52,.56);
+      rootBranch(stat,"mirePalm",x+s*.47,q.y-h*.38,z-.58,x+s*.95,q.y-h,z+.67,.36,.44);
+      if(rock || i%3===0)rootBranch(stat,"root",x+s*.39,q.y-h*.38,z-.57,x+s*.82,q.y-h*.71,z-2.1,.19,.25);
+    }
   }
-  for(let i=0;i<12;i++)
-    mirePalm((i-5.5)*4.3,2.2,j.court.z-25.8-(i%3)*4.5,1.55+.72*cos(i*2.6)**2,i*1.3);
+  // The dressed thresholds sit on rock bridges below the real treads.
+  // Leave the raised sluice, roof leaps and side jumps visibly open.
+  for(const {front,back,x,w,near,far} of j.walkJoins){
+    if(front.villageFeature==="bridge" || back.villageFeature==="bridge")continue;
+    const top=min(front.y,back.y)-.49, dz=near-far;
+    if(dz<.035)continue;
+    const cap=min(w*.40,4.35),foot=cap+.51;
+    for(const s of [-1,1]){
+      const a=[x+s*cap,top,near+.19],b=[x+s*cap,top,far-.19],
+        c=[x+s*foot,bed,far-.72],d=[x+s*foot,bed,near+.72];
+      tile("ravineSlate",a,b,c,d,s>0);
+    }
+  }
+  // Worn courses at the two visible faces of the switchback, roots
+  // wrapping the old foundations instead of a bare repeating vertical plane.
+  for(const [i,q] of j.ashStair.entries())for(const s of [-1,1]){
+    const x=q.x+s*(q.w*.5-.07), m=q.z+.34*sin(i*2.7+s);
+    for(let n=0;n<4;n++){
+      const y=q.y-.97-n*.88;
+      const stone=belfryPart(stat,cube,n%3===0?"wetOnyx":"ravineAshlar",
+        x+s*.11*cos(i+n),y,m+(.22+.12*n)*sin(n*2.4),.46,.80,q.d*(.89-.055*n));
+      stone.rotation.y=.035*sin(n*3);
+    }
+    const bx=x+s*.67;
+    rootBranch(stat,"root",x-s*.36,q.y-.19,m+1.16,bx,q.y-2.61,m-.38,.46,.57);
+    rootBranch(stat,"mirePalm",bx,q.y-2.61,m-.38,x+s*1.03,q.y-6.89,m+.73,.33,.41);
+    rootBranch(stat,"root",bx,q.y-2.64,m-.38,x+s*.84,q.y-4.24,m-1.6,.19,.31);
+  }
+  for(const [i,q] of j.rooftops.entries()){
+    for(const s of [-1,1]){
+      const x=q.x+s*q.w*.33,z=q.z+.34*s;
+      const dx=1.15+.3*i;
+      rootBranch(stat,"mirePalm",x,q.y-9.62,z,x+s*dx,bed+.1,z+.78,.59,.63);
+    }
+  }
+  // Bank silhouettes run the length of the ravine, not just behind each
+  // separate platform. Their inner edges track every route, including the
+  // optional roofs. The first rise is well below and outside the walk.
+  const path=j.paths[0].map(i=>j.q[i]);
+  for(let z=32;z>j.court.z-74;z-=9){
+    const nearest=path.reduce((a,b)=>abs(b.z-z)<abs(a.z-z)?b:a),ph=z*.163;
+    let left=nearest.x-nearest.w*.5,right=nearest.x+nearest.w*.5;
+    for(const q of j.q)if(abs(q.z-z)<q.d*.5+7){
+      left=min(left,q.x-q.w*.5);right=max(right,q.x+q.w*.5);
+    }
+    const wet=abs(z-j.creek.z)<j.creek.d*.5+10;
+    if(wet){left=min(left,j.creek.x-j.creek.w*.5);right=max(right,j.creek.x+j.creek.w*.5);}
+    const sides=[];
+    const avgY=nearest.y*.78;
+    for(const s of [-1,1]){
+      const edge=(s<0?left:right)+s*(1.9+.68*sin(ph+s)), rise=.9*sin(ph*1.9+s)+1.4*cos(ph*.87);
+      const a=[edge,wet?j.creek.y-.30:bed+.16,z],
+        b=[edge+s*(3.25+.64*sin(ph)),wet?j.creek.y+.37: max(bed+2,avgY-4.9+rise*.64),z],
+        c=[edge+s*(8.9+1.6*cos(ph*1.5+s)),avgY-1.95+rise,z],
+        d=[edge+s*(19+2.6*sin(ph*.59+s)),avgY+3.85+rise*1.8,z],
+        e=[edge+s*35,avgY+6.6+rise,z];
+      sides.push([a,b,c,d,e]);
+      if(profile.length%3!==1){
+        const x=(b[0]+c[0])*.5,y=(b[1]+c[1])*.5-.24;
+        const h=7.1+3.9*sin(ph+s)**2,lean=s*(.47+sin(ph)*.52);
+        rootBranch(stat,"root",x,y,z,x+lean,y+h*.54,z-.33,.98,.79);
+        rootBranch(stat,"mirePalm",x+lean,y+h*.54,z-.33,x+lean+s*.87,y+h,z-.68,.54,.43);
+        for(let t=0;t<3;t++){
+          const tx=x+lean+(t-1)*1.69, tz=z+.98*cos(ph+t);
+          const leaf=belfryPart(stat,mireFern,t===1?"oliveFrond":"mireFrond",tx,y+h-.29+sin(t*3+ph)*.91,tz,
+            5.2+t*.94,2.4+.60*sin(ph)**2,6.1);
+          leaf.rotation.set(.32*sin(t+ph),s*1.63+t*2.1+ph,.15*cos(ph+t));
+        }
+      }
+      // A low-cost distant crown line, staggered behind the near trunks.
+      const xx=c[0]*.37+d[0]*.63,yy=c[1]*.37+d[1]*.63;
+      const hz=6.9+3.9*cos(ph*2.1+s)**2,zz=z+1.4*sin(ph);
+      rootBranch(stat,"mirePalm",xx,yy-.49,zz,xx+s*.91,yy+hz,zz+.25,.82,.59);
+      for(let t=0;t<3;t++){
+        const a=belfryPart(stat,round,t===1?"ravineCanopy":"oliveFrond",xx+s*(t-.5)*1.7,yy+hz+(t-1)*1.21,zz+(t-1)*2.12,
+          6.7+1.12*cos(ph+t),4.6+.7*sin(t*3+ph),7.6+1.4*sin(ph+t));
+        a.rotation.y=ph+t*1.91;
+      }
+    }
+    if(profile.length){
+      const prev=profile.at(-1);
+      for(let s=0;s<2;s++)for(let k=0;k<4;k++){
+        const a=prev[s],b=sides[s];
+        tile(["ravineSlate","ravineCut","ravineCanopy","ravineCanopy"][k],
+          a[k],b[k],b[k+1],a[k+1],s===1,8.7);
+      }
+    }
+    profile.push(sides);
+  }
+  const sectors=new Map();
+  j.landscape={banks:profile.length,sections:chunks.size,sectors,at:Infinity};
+  for(const {index,finish,xyz,uv} of chunks.values()){
+    if(!sectors.has(index)){
+      const a=group(world);a.visible=false;
+      sectors.set(index,a);
+    }
+    const g=new T.BufferGeometry();
+    g.setAttribute("position",new T.Float32BufferAttribute(xyz,3));
+    g.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+    g.computeVertexNormals();
+    g.computeBoundingBox();
+    const center=g.boundingBox.getCenter(new T.Vector3());
+    g.translate(-center.x,-center.y,-center.z);
+    g.computeBoundingSphere();
+    g.userData.landscape=true;
+    belfryPart(sectors.get(index),g,finish,center.x,center.y,center.z);
+  }
+}
+function drawJungleLandscape(j){
+  const land=j.landscape, n=Math.floor(p.z/32);
+  if(n===land.at)return;
+  land.at=n;
+  for(const [i,piece] of land.sectors)piece.visible=abs(i-n)<=3;
 }
 
 function jungleBloom(j,q,dx,dz,bite){
@@ -14205,6 +14394,14 @@ function villageHut(j,q,x,z,yaw,which,solid=false){
   rootBranch(g,"pall",-1.92,h*.82,d*.36,2.05,h*.66,d*.38,.042,.034);
   for(let i=0;i<4;i++)belfryPart(g,gem,i%2?"tooth":"pall",-1.38+i*.92,h*.70-.15*sin(i),d*.39,.27,.25,.16);
   if(solid)keepClear(x,z,w*.76,d*.69,q.y+h+1.37);
+  else{
+    const wet=villageWaterHeight(j,x,z),bottom=wet===false?pitDepth(12)-.45:wet-1.35;
+    const base=max(1.6,q.y-bottom-.48);
+    belfryPart(g,swampSkirt,"ravineSlate",0,-.52,0,w*.85,base,d*.81);
+    for(const side of [-1,1]){
+      rootBranch(g,"root",side*w*.43,-.44,d*.20,side*w*.51,-min(base*.81,7.1),d*.39,.41,.42);
+    }
+  }
   j.huts.push(g);
 }
 function villageGate(q,x,z,scale=1){
@@ -15816,7 +16013,8 @@ function load(n, lobby = false) {
       if (o.isSprite || o.userData.wind) o.material.dispose();
       releaseActor(o);
       if (o.isInstancedMesh) o.dispose();
-      if (o.geometry !== sealDisc && o.geometry !== vesperIrisDisc && o.geometry?.type === "CircleGeometry")
+      if (o.geometry?.userData.landscape ||
+          (o.geometry !== sealDisc && o.geometry !== vesperIrisDisc && o.geometry?.type === "CircleGeometry"))
         o.geometry.dispose();
     });
     scene.remove(world);
@@ -20710,13 +20908,16 @@ function display() {
     rim.intensity=1.29+.17*high-.21*settlement+.26*temple;
     sky.material.uniforms.edge.value.set(.034+.024*temple,.076+.014*high,.055+.031*high);
     scene.fog.color.setRGB((r+5)/255,(g+4)/255,(b+2)/255);
-    scene.fog.density=.100-.024*high+.009*temple-.020*settlement+.010*wet-.009*roofAir;
+    // Keep the distant gorge lost in mist, but read the near masonry
+    // and root silhouettes before they disappear into it.
+    scene.fog.density=.092-.021*high+.014*temple-.021*settlement+.008*wet-.008*roofAir;
     carillonMist.value.set(r/255,g/255,b/255,.74);
     jungle.fog[0]=darkFogRGB[0]*.26+r*.74;
     jungle.fog[1]=darkFogRGB[1]*.26+g*.74;
     jungle.fog[2]=darkFogRGB[2]*.26+b*.74;
   }
   if(jungle){
+    drawJungleLandscape(jungle);
     villageFires(jungle);
     drawRainCourt(jungle);
     for(const e of enemies)
@@ -21285,12 +21486,13 @@ function createRenderer() {
       const depth = -e[14],
         size = matrix.getMaxScaleOnAxis(),
         patina = mat.userData.patina,
-        pigment = mat.userData.pigment && geo.userData.rgb;
+        pigment = mat.userData.pigment && geo.userData.rgb,
+        radius = geo.userData.landscape ? geo.boundingSphere.radius : size;
       if (
-        depth + size < 0.1 ||
-        depth - size > 44 ||
-        abs(e[12]) > (depth * w) / (2 * f) + size * 1.6 ||
-        abs(e[13]) > (depth * h) / (2 * f) + size * 1.6
+        depth + radius < 0.1 ||
+        depth - radius > 44 ||
+        abs(e[12]) > (depth * w) / (2 * f) + radius * 1.6 ||
+        abs(e[13]) > (depth * h) / (2 * f) + radius * 1.6
       )
         return;
       const colorCode = mat.color.getHex();
