@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v90");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v91");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -1159,6 +1159,32 @@ async function check(webgl) {
       await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       await cdp.detach();
     }
+    assert.ok(await page.evaluate(()=>{
+      load(12);
+      const j=jungle,grin=enemies.find(e=>e.folk && e.q===j.districts[0].route[2]),
+        caster=enemies.find(e=>e.threadbound && e.q===j.districts[3].route[3]);
+      const renders=(e,look)=>{
+        p.set(e.a.position.x,e.q.y,e.a.position.z+3.75);floor=e.q;
+        e.a.rotation.y=0;resetView();display();
+        const face=e.a.localToWorld(new T.Vector3(0,look,0)).project(camera);
+        return e.a.visible && Math.abs(face.x)<.72 && Math.abs(face.y)<.79;
+      };
+      let eyes=0,quills=0,hollows=0;
+      grin.folk.head.traverse(o=>{if(o.material?.userData.belfry==="grinEye")eyes+=o.count??1;});
+      caster.threadbound.face.traverse(o=>{
+        if(o.geometry===villageQuill)quills+=o.count??1;
+        if(o.material?.userData.belfry==="effigyVoid")hollows+=o.count??1;
+      });
+      grin.folk.mode="wind";grin.folk.t=.11;villageFolkPose(grin);const wind=grin.folk.jaw.rotation.x;
+      grin.folk.mode="lunge";villageFolkPose(grin);
+      const snap=grin.folk.jaw.rotation.x;
+      if(!renders(grin,1.98) || eyes!==9 || wind-snap<.34)return false;
+      if(!renders(caster,2.1) || !caster.threadbound.village || quills<14 || hollows!==2 ||
+        !threadboundCast(caster) || !caster.mark.visible)return false;
+      load(11);
+      return enemies.some(e=>e.threadbound && !e.threadbound.village) &&
+        (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }),"readable nine-eyed Grinfolk and hollow-masked Threadbound in the mobile chase camera");
     assert.ok(await page.evaluate(()=>{
       load(12);
       const q=jungle.ashStair[0],land=jungle.landscape;

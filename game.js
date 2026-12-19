@@ -9327,8 +9327,15 @@ function belfryFinish(kind) {
     vineBark:[[24,29,18],[77,86,42],[157,152,91]],
     vineLeaf:[[18,29,22],[55,76,45],[117,134,73]],
     mireHide:[[30,20,23],[74,48,42],[125,91,67]],
-    grinHide:[[24,17,20],[82,61,57],[134,101,80]],
+    grinHide:[[30,17,18],[105,66,55],[168,117,89]],
+    grinGum:[[39,16,19],[109,45,46],[162,85,76]],
+    grinEye:[[54,29,25],[144,113,93],[218,183,148]],
+    effigyOchre:[[39,29,20],[113,84,48],[169,134,81]],
+    effigyBurl:[[30,21,17],[84,59,39],[129,95,64]],
+    effigyVoid:[[11,10,9],[17,14,12],[25,19,15]],
+    driedRush:[[42,36,24],[116,100,63],[181,155,105]],
     grinMouth:[[20,10,14],[76,30,34],[140,67,61]],
+    grinThroat:[[17,8,11],[47,20,25],[81,37,43]],
     grinBone:[[61,43,35],[152,119,86],[213,184,139]],
     mireShell:[[14,24,21],[48,64,43],[127,125,78]],
     mireWing:[[29,18,24],[86,48,49],[138,76,64]],
@@ -9517,6 +9524,20 @@ function belfryFinish(kind) {
       if(rib<1.6 || (seam<3.6 && seam>2.1 && speck>.46))shine+=.23;
       if(v>48 || rib>23)shine*=.73;
       stain=.51*clamp((patch+broad*.58-.78)*2.1,0,1);
+    } else if(kind.startsWith("effigy") || kind==="driedRush"){
+      const grain=(u+3.1*sin(v*.131)+patch*5.2+64)%11.4,rush=kind==="driedRush";
+      shine=.21+.39*patch+.15*speck+.15*grit;
+      if(grain<1.6)shine*=.52;
+      if(grain>2&&grain<3.65)shine+=.17;
+      if(rush && abs(u-32)<2)shine+=.19;
+      if((!rush && v<8) || (rush && v>48))shine*=.73;
+      if(kind!=="effigyVoid"){ox=.63*max(0,broad+speck-.79);rustColor=[82,72,48];}
+    } else if(kind==="grinEye" || kind==="grinGum" || kind==="grinThroat"){
+      const curl=(u+3.1*sin(v*.195)+patch*4.8+64)%17.8;
+      shine=.28+.38*broad+.23*grit+.18*speck;
+      if(curl<1.3 && patch>.44)shine*=.63;
+      stain=.61*clamp((abs(v-31)*.013+patch*.47+speck*.29-.32)*2.1,0,1);
+      bloodColor=kind==="grinEye"?[128,59,57]:[77,28,31];
     } else if(kind==="grinHide" || kind==="grinMouth" || kind==="grinBone"){
       const dent=noise(u*.181+15,v*.262),rib=(u+v*.39+6*sin(v*.093)+patch*7)%13;
       const bone=kind==="grinBone",mouth=kind==="grinMouth";
@@ -11609,11 +11630,131 @@ function mireCanopy(decks,threshold){
   place(threshold.x+.9,threshold.y,threshold.z-1.6,2.2,"Red thread winds around the last ferryman’s post.");
   place(dell.x,dell.y,dell.z+.6,3.1,"The Stitchwood · Something has been tying the roots together.");
 }
+// Shared low-poly silhouettes authored as geometry rather than sprite stacks.
+const villageOvoid=(()=>{
+  const g=new T.SphereGeometry(.5,10,7),p=g.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i), a=Math.atan2(x,z);
+    p.setXYZ(i,x*(1+.11*sin(a*3+y*10)-.10*y),
+      y+.022*sin(a*2)*(1-2*abs(y)), z*(1+.07*sin(a*5-y*8)));
+  }
+  g.computeVertexNormals();return g;
+})();
+const villageSlit=(()=>{
+  const g=new T.BufferGeometry(),v=[],uv=[],n=12;
+  const ring=(i,inside,z)=>{
+    const a=pi*2*(i%n)/n,f=inside?.60:1;
+    v.push(.5*cos(a)*f,.5*sin(a)*f,z+.023*sin(a*3));
+    uv.push(.5+.5*cos(a)*f,.5+.5*sin(a)*f);
+  };
+  for(let i=0;i<n;i++){
+    ring(i,false,0);ring(i+1,false,0);ring(i+1,true,.12);
+    ring(i,false,0);ring(i+1,true,.12);ring(i,true,.12);
+  }
+  g.setAttribute("position",new T.Float32BufferAttribute(v,3));
+  g.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  g.computeVertexNormals();return g;
+})();
+const villageQuill=(()=>{
+  const g=new T.BufferGeometry(),outline=[
+    [0,0],[-.11,.26],[-.21,.34],[-.13,.40],[-.25,.51],[-.15,.58],
+    [-.18,.74],[-.09,.86],[.023,1],[.14,.77],[.18,.65],[.11,.59],
+    [.23,.47],[.13,.39],[.17,.31],[.045,.12],
+  ],v=[],uv=[];
+  const point=([x,y])=>{v.push(x,y,.045*sin(pi*y)-.08*y*y);uv.push(x*1.7+.5,y);};
+  for(let i=0;i<outline.length;i++){
+    const a=outline[i],b=outline[(i+1)%outline.length],rib=[0,.49];
+    point(a);point(b);point(rib);
+    point(b);point(a);point(rib);
+  }
+  g.setAttribute("position",new T.Float32BufferAttribute(v,3));
+  g.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  g.computeVertexNormals();return g;
+})();
+function jungleThreadboundModel(a){
+  const chest=group(a,0,.81,.04), ribs=group(chest), limbs=[],legs=[];
+  belfryPart(ribs,villageOvoid,"effigyBurl",0,.39,-.07,1.08,.99,.73);
+  belfryPart(ribs,needleColumn,"cooper",0,.07,0,1.16,.11,.80).rotation.y=.11;
+  for(let i=0;i<13;i++){
+    const a=i*2*pi/13,w=(i%3)*.035+1;
+    const rush=belfryPart(ribs,villageQuill,i%4?"driedRush":"pall",.51*sin(a),.12,.35*cos(a),
+      .46*w,-(.41+.13*sin(i*2.7)**2),.49);
+    rush.rotation.y=a;
+  }
+  const knot=mesh(ribs,gem,0x904537,.06,.20,.419,.092,.13,.06,false);
+  for(const s of [-1,1]){
+    rootBranch(ribs,"pall",s*.43,.49,.21,-s*.30,.22,.337,.039,.037);
+    for(let i=0;i<4;i++){
+      const reed=belfryPart(ribs,villageQuill,"driedRush",s*(.47+i*.056),.61,.046-i*.082,
+        .57,.41+.10*i,.63);
+      reed.rotation.set(.53,0,-s*(.88+.20*i));
+    }
+    const arm=group(chest,s*.46,.47,-.025),elbow=group(arm,s*.26,-.30,.16);
+    rootBranch(arm,"effigyBurl",0,0,0,s*.26,-.30,.16,.28,.26);
+    rootBranch(elbow,"effigyBurl",0,0,0,-s*.094,-.30,.21,.23,.22);
+    belfryPart(elbow,villageOvoid,"effigyBurl",-s*.088,-.31,.24,.25,.23,.29);
+    for(let i=0;i<2;i++){
+      const cord=belfryPart(elbow,needleColumn,"pall",-s*.067,-.20-i*.043,.17+i*.033,.252,.038,.227);
+      cord.rotation.x=-.48;
+    }
+    if(s<0){
+      const staff=group(elbow,-s*.076,-.29,.29);
+      staff.rotation.set(.21,.17,-.35);
+      rootBranch(staff,"cooper",.06,-.66,.08,-.06,.65,0,.15,.13);
+      rootBranch(staff,"pall",-.054,.44,0,-.061,.61,0,.176,.16);
+      belfryPart(staff,villageOvoid,"grinBone",-.08,.77,.038,.38,.38,.31);
+      belfryPart(staff,gem,"grinBone",-.08,.621,.097,.238,.20,.21);
+      for(const x of [-.156,.009])
+        belfryPart(staff,round,"effigyVoid",x,.766,.179,.116,.102,.056);
+      belfryPart(staff,gem,"effigyVoid",-.079,.673,.163,.061,.092,.067);
+    }else{
+      for(let i=0;i<3;i++)rootBranch(elbow,"effigyBurl",(i-1)*.063,-.305,.24,
+        (i-1)*.085-.052,-.427,.292+i*.028,.064);
+    }
+    arm.remove(elbow);batch(arm);arm.add(elbow);batch(elbow);limbs.push({arm,elbow,s});
+    const leg=group(a,s*.265,.72,-.09),foot=group(leg,s*.09,-.30,.09);
+    rootBranch(leg,"effigyBurl",0,0,0,s*.09,-.30,.09,.275,.28);
+    rootBranch(foot,"effigyBurl",0,0,0,-s*.035,-.345,.10,.245,.21);
+    belfryPart(foot,villageOvoid,"effigyBurl",-s*.039,-.327,.195,.38,.18,.52);
+    leg.remove(foot);batch(leg);leg.add(foot);batch(foot);legs.push({leg,foot,s});
+  }
+  // Split bark, not painted eyes: dark openings framed by carved oval rims.
+  const face=group(chest,0,.84,.21);
+  belfryPart(face,villageOvoid,"effigyBurl",0,.04,-.07,.945,1.05,.64);
+  belfryPart(face,villageOvoid,"effigyOchre",0,.006,.136,.915,.885,.36);
+  for(const s of [-1,1]){
+    const x=s*.224,y=.125+s*.023;
+    belfryPart(face,villageOvoid,"effigyVoid",x,y,.293,.276,.310,.107);
+    const socket=belfryPart(face,villageSlit,"effigyOchre",x,y,.306,.351,.375,.145);
+    socket.rotation.z=s*.189;
+    rootBranch(face,"effigyBurl",s*.356,.219,.268,s*.310,.013,.323,.063,.050);
+  }
+  rootBranch(face,"effigyOchre",0,.203,.287,-.045,-.20,.341,.153,.197);
+  for(let i=0;i<9;i++){
+    const k=i-4,x=k*.052;
+    const beard=belfryPart(face,villageQuill,i%3?"driedRush":"grinBone",x,.033,
+      .366+.025*cos(k),.342,-(.56+.18*cos(k*.78)+.084*sin(i*3)),.42);
+    beard.rotation.z=-k*.057;
+  }
+  for(let i=0;i<7;i++){
+    const k=i-3;
+    const quill=belfryPart(face,villageQuill,i%3?"driedRush":"grinBone",k*.058,.374,
+      -.025-.022*abs(k),.61,.72-.071*abs(k)+.04*sin(i),.64);
+    quill.rotation.set(-.29+.12*sin(i),0,-k*.238);
+  }
+  for(const s of [-1,1]){
+    rootBranch(face,"pall",s*.39,.317,.14,s*.031,.371,.305,.078,.099);
+    rootBranch(face,"effigyOchre",s*.399,.362,.12,s*.03,.422,.28,.067,.086);
+  }
+  belfryPart(face,villageSlit,"grinBone",.015,.399,.331,.253,.251,.105);
+  belfryPart(face,gem,"pall",.015,.400,.357,.14,.133,.079);
+  batch(face);batch(ribs);
+  return {chest,ribs,limbs,legs,face,knot};
+}
+
 // The Threadbound is an in-world reed effigy, animated by its own knots.
 // Its warning and strike use the same fixed points on the home clearing.
-function spawnThreadbound(q, dx=0, dz=0) {
-  const x=q.x+dx,z=q.z+dz,a=group(world,x,q.y,z);
-  a.name="The Threadbound";
+function threadboundEffigy(a){
   const chest=group(a,0,.81,.04), ribs=group(chest), limbs=[], legs=[];
   belfryPart(ribs,needleColumn,"grain",0,.13,-.14,.20,.71,.18).rotation.x=.20;
   belfryPart(ribs,round,"peat",0,.23,.015,.69,.66,.46);
@@ -11655,6 +11796,12 @@ function spawnThreadbound(q, dx=0, dz=0) {
   for(let i=0;i<3;i++)
     belfryPart(face,needleColumn,"pall",(i-1)*.063,-.098,.213,.027,.10,.031).rotation.z=(i-1)*.26;
   batch(face);batch(ribs);
+  return {chest,ribs,limbs,legs,face,knot};
+}
+function spawnThreadbound(q, dx=0, dz=0) {
+  const x=q.x+dx,z=q.z+dz,a=group(world,x,q.y,z),village=q.type==="jungle";
+  a.name="The Threadbound";
+  const {chest,ribs,limbs,legs,face,knot}=village?jungleThreadboundModel(a):threadboundEffigy(a);
   const mark=group(world);
   const seam=windMesh(mark,"lane",0xd27d67);
   const stakes=[];
@@ -11668,7 +11815,7 @@ function spawnThreadbound(q, dx=0, dz=0) {
   }
   mark.visible=false;
   const e={q,a,mark,hp:19,total:19,coins:75,flash:0,threadbound:{
-    x,z,chest,face,ribs,limbs,legs,knot,seam,stakes,mode:"idle",t:.38,
+    x,z,chest,face,ribs,limbs,legs,knot,seam,stakes,village,mode:"idle",t:.38,
     ax:0,az:1,len:0,spent:false,active:false,gait:0,
   }};
   enemies.push(e);
@@ -11719,7 +11866,7 @@ function threadboundStep(e,dt){
   const flex=stitch?smooth(clamp(1-h.t/.60,0,1)):burst?1:rest?-0.7:0;
   h.chest.rotation.x=.21-.49*flex+.035*sin(time*4.1);
   h.chest.position.y=.79+.08*flex+.024*sin(h.gait*2);
-  h.face.rotation.x=-.24*flex;
+  h.face.rotation.x=h.village?-.024-.15*flex:-.24*flex;
   h.face.rotation.z=.08*sin(time*2.7+h.x);
   const knotScale=1+max(0,flex)*.33;
   h.knot.scale.set(.092*knotScale,.13*knotScale,.06*knotScale);
@@ -14769,7 +14916,7 @@ function villageFolk(q,dx,dz,side=1,ward=false){
   const bone=(g,...args)=>rootBranch(g,"grinBone",...args);
   const skin=(g,...args)=>rootBranch(g,"grinHide",...args);
   const cloth=(g,...args)=>rootBranch(g,"pall",...args);
-  const gut=belfryPart(shell,round,"grinHide",-.09,.52,.025,1.66,1.00,.97);
+  const gut=belfryPart(shell,villageOvoid,"grinHide",-.09,.43,-.10,1.81,.94,1.10);
   gut.rotation.z=c*.12;
   belfryPart(shell,round,"mireHide",0,.23,-.074,1.35,.67,1.03);
   for(const s of [-1,1]){
@@ -14803,49 +14950,67 @@ function villageFolk(q,dx,dz,side=1,ward=false){
     batch(upperArm);batch(lowerArm);arms.push({shoulder,elbow,s});
   }
 
-  const head=group(trunk,c*.075,.90,.244), mask=group(head), jaw=group(head,0,-.077,.063);
-  const skull=belfryPart(mask,round,"grinHide",0,.22,-.06,1.38,.85,.77);
-  skull.rotation.z=c*.09;
-  // The cavity shows around the blades of the teeth even in firelight.
-  belfryPart(mask,round,"grinMouth",0,.015,.22,1.23,.73,.76);
-  belfryPart(mask,round,"pall",0,-.09,.543,1.09,.54,.11);
+  // Almost all of the silhouette is face. The two forward eyes borrow
+  // the lopsided glare of an old game sprite; the other eyes creep around
+  // the sides instead of hovering over the skull.
+  const head=group(trunk,c*.043,.783,.333), mask=group(head), jaw=group(head,0,-.071,.135);
+  const skull=belfryPart(mask,villageOvoid,"grinHide",0,.31,-.049,1.53,1.58,1.09);
+  skull.rotation.z=c*.12;
+  belfryPart(mask,villageOvoid,"grinMouth",0,.011,.390,1.43,.88,.62);
+  belfryPart(mask,villageOvoid,"grinThroat",0,-.056,.644,1.24,.64,.177);
+  const palate=belfryPart(mask,villageOvoid,"grinMouth",.017,-.008,.681,.62,.129,.135);
+  palate.rotation.z=c*.12;
   const eyes=[];
+  for(const [x,y,z,size,yaw,roll,lead] of [
+    [-.335,.594,.432,.418,-.30,.16,true],[.306,.504,.469,.358,.26,-.23,true],
+    [-.593,.784,.219,.246,-.77,.29,false],[.531,.850,.211,.242,.73,-.34,false],
+    [-.085,.942,.282,.290,-.10,.15,false],[.089,.289,.593,.205,.09,-.10,false],
+    [.626,.325,.302,.219,.83,-.15,false],[-.602,.300,.301,.218,-.81,.06,false],
+    [.252,.987,.024,.193,.31,.14,false],
+  ]){
+    const mount=group(mask,x,y,z);
+    mount.rotation.set(y>.9?-.75:y>.68?-.44:-.12,yaw,roll,"YXZ");
+    belfryPart(mount,villageOvoid,"grinGum",0,0,-.017,size*1.21,size*1.04,size*.52);
+    belfryPart(mount,villageOvoid,"grinEye",0,0,.048,size,size*(lead?.80:.93),size*.52);
+    const pupil=group(lead?head:mount);
+    if(lead){pupil.position.copy(mount.position);pupil.rotation.copy(mount.rotation);}
+    belfryPart(pupil,round,"oliveFrond",.017*c,-.012,size*.255+.050,size*.49,size*.47,.056);
+    mesh(pupil,round,0x211c17,.021*c,-.014,size*.255+.078,size*.20,size*.33,.026,false);
+    mesh(pupil,gem,0xffdbac,-.012+.023*c,.024,size*.255+.092,size*.106,size*.11,.015,false);
+    if(lead){
+      rootBranch(mount,"grinHide",-.49*size,.23*size,.124,.43*size,.31*size,.145,.096,.073);
+      batch(pupil);eyes.push({pupil,x,y});
+    }
+  }
   for(const s of [-1,1]){
-    const ey=.417+(s===c?.084:-.052),size=s===c?.40:.32, ex=s*.315;
-    const socket=belfryPart(mask,round,"grinMouth",ex,ey,.311,size+.14,size+.060,.277);
-    socket.rotation.z=s*.26;
-    const gaze=group(head,ex,ey,.442);
-    const white=belfryPart(mask,round,"grinBone",ex,ey,.395,size,size*.90,.21);
-    white.rotation.z=-s*.18;
-    mesh(gaze,round,0xa35d42,.018*c,0,.074,size*.46,size*.52,.056,false);
-    mesh(gaze,round,0x231317,.023*c,-.004,.095,size*.194,size*.363,.02,false);
-    mesh(gaze,gem,0xffdba5,.025*c+.026,.035,.103,.044,.055,.021,false);
-    batch(gaze);eyes.push(gaze);
-    skin(mask,s*.587,.18,.225,s*.530,-.148,.429,.229,.22);
-    cloth(mask,s*.422,.60,.181,s*.31,.542,.331,.13,.081);
+    rootBranch(mask,"grinGum",0,.225,.621,s*.32,.185,.644,.122,.16);
+    rootBranch(mask,"grinGum",s*.32,.185,.644,s*.614,.031,.529,.146,.173);
+    rootBranch(mask,"grinGum",s*.612,.031,.536,s*.567,-.209,.482,.156,.186);
+    rootBranch(mask,"grinHide",s*.638,.29,.315,s*.572,-.12,.471,.215,.228);
   }
-  belfryPart(jaw,round,"grinMouth",0,-.248,.206,1.19,.33,.67);
-  belfryPart(jaw,round,"grinHide",.035,-.299,.181,1.23,.27,.68).rotation.z=-c*.08;
-  // Snaggle incisors use wide brick bases and convex, highly irregular
-  // points. The yawed edge pair reads as tusks rather than a zipper.
-  for(let i=0;i<7;i++){
-    const x=(i-3)*.153,z=.584-.097*(abs(i-3)/3)**1.5;
-    const outer=i===0||i===6,yi=.066+sin(i*4.2)*.048;
-    const tooth=belfryPart(mask,cone,"grinBone",x,yi,z,
-      .195,outer?.44:.345+.07*sin(i*2.7),.155);
-    tooth.rotation.set(.16,0,Math.PI+c*.04+.15*sin(i*10));
-    const lower=belfryPart(jaw,cone,"grinBone",x*.96,-.123,z-.101,.169,
-      outer?.40:.246+.099*sin(i*2.1)**2,.145);
-    lower.rotation.z=c*.07-.091*sin(i*2.7);
+  belfryPart(jaw,villageOvoid,"grinMouth",0,-.215,.326,1.32,.42,.67);
+  belfryPart(jaw,villageOvoid,"grinHide",.030,-.277,.296,1.39,.33,.655).rotation.z=-c*.064;
+  for(const s of [-1,1]){
+    rootBranch(jaw,"grinGum",0,-.242,.650,s*.355,-.22,.642,.139,.16);
+    rootBranch(jaw,"grinGum",s*.355,-.22,.642,s*.601,-.071,.512,.15,.156);
   }
-  belfryPart(jaw,gem,"grinMouth",c*.115,-.208,.416,.39,.149,.38).rotation.y=c*.26;
+  for(let i=0;i<8;i++){
+    const t=i-3.5,x=t*.150+.016*sin(i*10),z=.714-.132*(abs(t)/3.5)**1.7,y=.088+.037*sin(i*4.2);
+    const tooth=belfryPart(mask,cone,"grinBone",x,y,z,
+      .177+.019*sin(i),.324+.096*cos(i*2.9)**2,.177);
+    tooth.rotation.set(.16,.18*sin(i),pi+c*.053+.18*sin(i*10));
+    const lower=belfryPart(jaw,cone,"grinBone",x*.96+.018,-.133+.027*cos(i*5),z-.112,.156,
+      .255+.144*sin(i*3.1+.4)**2,.155);
+    lower.rotation.z=c*.088-.110*sin(i*2.7);
+  }
+  belfryPart(jaw,villageOvoid,"grinMouth",c*.12,-.184,.475,.41,.154,.36).rotation.y=c*.26;
   batch(mask);batch(jaw);
   const mark=windMesh(world,"lane",0xcf8768);
   mark.visible=false;
   const hp=ward?34:16;
   const e={a,q,hp,total:hp,coins:ward?115:29,ward,flash:0,mark,folk:{
     c,frame,head,jaw,trunk,legs,arms,eyes,mode:"seek",t:.49+.14*c,
-    eyeX:c*.315,ax:0,az:1,ox:a.position.x,oz:a.position.z,len:0,u:0,hit:false,
+    ax:0,az:1,ox:a.position.x,oz:a.position.z,len:0,u:0,hit:false,
     dodgeCD:0,dodgeSpan:.205,dodgeX:0,dodgeZ:0,frenzy:0,charged:false,strikes:0,
     windSpan:.64,lungeSpan:.28}};
   a.rotation.y=Math.atan2(p.x-a.position.x,p.z-a.position.z);
@@ -14870,11 +15035,11 @@ function villageFolkPose(e){
     h.c*(wind?.19:.05),h.c*.13+.038*sin(s*.5)+duck*h.c*.28);
   h.head.rotation.z=h.c*(wind?.23:lunge?.13:.093+.11*cos(s*.37));
   h.head.rotation.x=lunge?-.12:wind?-.31*windK:rest?.21:.07*sin(s*.7);
-  h.jaw.rotation.x=(wind?.57+.44*windK:lunge?.32:rest?.54:.49)+.068*sin(s*1.25);
+  h.jaw.rotation.x=(wind?.43+.39*windK:lunge?.17:rest?.48:.40)+.063*sin(s*1.25);
   for(let i=0;i<h.eyes.length;i++){
-    const x=i===0?-1:1,eye=h.eyes[i],b=x*.315,k=h.mode==="wind"?.039:.023;
-    eye.position.x=b+k*sin(s*.91+i*2.68);
-    eye.position.y=.417+(x===(h.eyeX<0?-1:1)?.084:-.052)+.025*cos(s*1.25+i*2.91);
+    const {pupil,x,y}=h.eyes[i],glare=wind?.036:.016;
+    pupil.position.x=x+glare*sin(s*.91+i*2.68);
+    pupil.position.y=y+.013*cos(s*1.25+i*2.91);
   }
   for(const {hip,knee,s:k} of h.legs){
     const kick=sin(s+k*1.57);

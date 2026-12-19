@@ -287,3 +287,9 @@ The Hollow Canopy's surroundings now use continuous banks and terraced
 ravine rock beneath the route. Stone footings, traceable roots and a
 layered canopy replace the disconnected scenery pads. Only nearby 32 m
 sections are rendered; the scenery adds no walls, platforms or pickups.
+
+Level 12's two villager silhouettes are deliberately different: the
+low-running Grinfolk is a knot of eyes around a broad, hinged bite, and
+the local Threadbound wears a hollow carved mask, dry rushes and a skull
+staff. Both preserve their original attack tells and timing. Witchmire
+still has the older reed effigies.
