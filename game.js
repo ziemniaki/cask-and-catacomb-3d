@@ -2999,7 +2999,10 @@ function contact(m, base, point) {
       pickup(e.q, "diamond", 0, -1.8);
       say("The Broodmother dissolves • " + 450 * mult() + " gold");
     } else if (e.choir) {
-      world.remove(e.choir.sigil);e.choir.sigil.material.dispose();
+      hushRainCourt(jungle);
+      for(const cue of [e.choir.sigil,e.choir.reedWave,e.choir.waveLine]){
+        world.remove(cue);cue.material.dispose();
+      }
       goldCount+=600*mult();
       for(const x of [-4,0,4])pickup(e.q,"diamond",x,-8.6);
       hud();say("The choir falls silent · The Tavern lies beyond.");
@@ -12634,6 +12637,7 @@ function buildJungle(){
   villagePopulations(j);
   villageWildlife(j);
   villageLandmarkPass(j);
+  buildRainCourt(j);
   spawnJungleChoir(j);
   return j;
 }
@@ -13362,9 +13366,9 @@ function jungleEncounters(j){
 
 function spawnJungleChoir(j){
   const q=j.court,a=group(world,q.x,q.y,q.z-4.9),body=group(a,0,.24,0),
-    wings=[], throat=group(body,0,1.10,.81), ribs=group(body);
+    wings=[],mask=[],throat=group(body,0,1.39,1.19), ribs=group(body);
   a.name="The Hollow Choir";
-  const lift=group(body,0,2.38,0);
+  const lift=group(body,0,2.38,0), jaw=group(body,0,1.16,.63);
   const crownFrame=group(body,0,2.55,-.56);
   for(let i=0;i<5;i++){
     const s=i-2,y=2.24-.24*abs(s);
@@ -13378,17 +13382,23 @@ function spawnJungleChoir(j){
   belfryPart(ribs,round,"mireHide",0,1.28,-.38,2.51,2.61,1.44);
   belfryPart(ribs,round,"maw",0,1.22,.39,1.89,1.86,.94);
   for(const s of [-1,1]){
-    const face=belfryPart(lift,needleColumn,"choirIvory",s*.43,.08,.23,.90,2.22,1.57);
+    const shell=group(lift,s*.20,0,.03);
+    const face=belfryPart(shell,needleColumn,"choirIvory",s*.23,.08,.23,.90,2.22,1.57);
     face.rotation.z=s*.28;face.rotation.x=.15;
-    belfryPart(lift,round,"pall",s*.47,.52,1.02,.58,.41,.42);
-    belfryPart(lift,gem,"choirIvory",s*.49,.73,1.17,.71,.24,.31).rotation.z=s*.29;
-    rootBranch(lift,"pall",s*.72,.17,1.09,s*.35,-.18,1.13,.061,.047);
-    rootBranch(lift,"pall",s*.65,.22,1.12,s*.30,-.10,1.09,.056,.049);
-    belfryPart(lift,gem,"tooth",s*.51,.51,1.27,.20,.27,.15);
+    belfryPart(shell,round,"pall",s*.27,.52,1.02,.58,.41,.42);
+    belfryPart(shell,gem,"choirIvory",s*.29,.73,1.17,.71,.24,.31).rotation.z=s*.29;
+    rootBranch(shell,"pall",s*.52,.17,1.09,s*.15,-.18,1.13,.061,.047);
+    rootBranch(shell,"pall",s*.45,.22,1.12,s*.10,-.10,1.09,.056,.049);
+    belfryPart(shell,gem,"tooth",s*.31,.51,1.27,.20,.27,.15);
+    const pupil=mesh(shell,gem,0xc45c31,s*.29,.51,1.34,.091,.149,.061,false);
+    pupil.rotation.z=-s*.29;
+    batch(shell);
+    mask.push({s,shell});
     for(let i=0;i<5;i++){
       const legX=s*(.76+.08*i),h=.44+i*.39;
       rootBranch(ribs,"mirePalm",legX,h,.34,s*(1.46+i*.12),h+.32,-.86,.24+.012*i,.22);
-      rootBranch(ribs,"tooth",s*(.12+i*.104),.63-.052*i,1.05,s*(.18+i*.105),.93-.042*i,1.32,.11,.14);
+      rootBranch(jaw,"tooth",s*(.12+i*.104),-.53-.052*i,.42,
+        s*(.18+i*.105),-.23-.042*i,.69,.14,.15);
     }
     const hinge=group(body,s*.75,1.17,.17);
     for(let i=0;i<4;i++){
@@ -13402,104 +13412,230 @@ function spawnJungleChoir(j){
     rootBranch(arm,"tooth",s*1.52,2.04,-.66,s*1.82,.95,-.81,.16,.17);
     batch(arm);batch(hinge);wings.push({s,hinge,arm});
   }
-  belfryPart(lift,gem,"tooth",0,.36,1.06,.35,1.01,.57).rotation.x=.20;
+  const keel=group(lift);
+  belfryPart(keel,gem,"tooth",0,.36,1.06,.35,1.01,.57).rotation.x=.20;
+  batch(keel);
   belfryPart(throat,round,"maw",0,0,0,.85,1.06,.58);
-  mesh(throat,gem,0xf5c87d,0,.04,.325,.46,.91,.29,false);
-  mesh(throat,gem,0xca653e,0,.02,.47,.23,.58,.16,false);
-  batch(lift);batch(ribs);batch(throat);
-  const mark=windMesh(world,"lane",0xc89758),sigil=windMesh(world,"circle",0xc89758);
-  mark.visible=sigil.visible=throat.visible=false;
+  mesh(throat,gem,0xf5c87d,0,.04,.325,.53,1.02,.29,false);
+  mesh(throat,gem,0xca653e,0,.02,.47,.26,.61,.16,false);
+  belfryPart(jaw,round,"mireHide",0,-.58,.41,1.56,.31,.66);
+  batch(jaw);batch(ribs);batch(throat);
+  const mark=windMesh(world,"lane",0xc89758),sigil=windMesh(world,"circle",0xc89758),
+    reedWave=windMesh(world,"circle",0xef9d59,true);
+  const lineMaterial=new T.MeshBasicMaterial({color:0xb77348,side:T.DoubleSide});
+  lineMaterial.onBeforeCompile=radialFog;
+  const waveLine=new T.Mesh(choirWaveLine,lineMaterial);
+  waveLine.position.set(q.x,q.y+.075,q.z);world.add(waveLine);
+  mark.visible=sigil.visible=throat.visible=reedWave.visible=waveLine.visible=false;
   const e={a,q,boss:5,hp:79,total:79,flash:0,mark,choir:{
-    body,wings,throat,sigil,state:"listen",t:1.04,count:0,hit:false,kind:"lane",echo:false,
-    aim:new T.Vector3(),ax:0,az:1,len:0,rad:3.25,fromX:0,fromZ:0,hopX:0,hopZ:0}};
-  markWarden(e);enemies.push(e);j.boss=e;
+    body,wings,throat,sigil,reedWave,waveLine,mask,keel,jaw,split:0,
+    phase:1,entered:false,state:"listen",t:1.04,count:0,hit:false,kind:"lane",echo:false,
+    aim:new T.Vector3(),ax:0,az:1,len:0,rad:3.25,ringPrev:0,ringRadius:0,fromX:0,fromZ:0,hopX:0,hopZ:0}};
+  markWarden(e);e.seal.visible=false;enemies.push(e);j.boss=e;
 }
+const choirWaveLine=new T.RingGeometry(.977,1.018,48).rotateX(-pi/2);
+const choirWaveTime=.98,choirWaveStart=2.12;
 function choirCue(e,kind){
   const c=e.choir,q=e.q,b=e.a.position;
   c.kind=kind;c.state="warn";c.hit=false;
-  c.t=c.echo?.58:kind==="lane"?.83:.91;
-  c.sigil.visible=kind!=="lane";e.mark.visible=kind==="lane";
+  c.t=kind==="ring"?.94:c.echo?.65:kind==="lane"?.83:.91;
+  c.sigil.visible=kind!=="lane";e.mark.visible=kind==="lane";c.reedWave.visible=c.waveLine.visible=false;
   if(kind==="lane"){
     const d=max(.001,gap(b));c.ax=(p.x-b.x)/d;c.az=(p.z-b.z)/d;
     if(abs(c.ax)+abs(c.az)<.01){c.ax=0;c.az=1;}
-    const edgeX=c.ax>0?q.x+q.w/2-b.x:b.x-(q.x-q.w/2);
-    const edgeZ=c.az>0?q.z+q.d/2-b.z:b.z-(q.z-q.d/2);
-    if(q.villageRadius){
-      const x=b.x-q.x,z=b.z-q.z,dot=x*c.ax+z*c.az;
-      const rim=-dot+Math.sqrt(max(0,dot*dot+q.villageRadius**2-x*x-z*z));
-      c.len=clamp(rim,2.1,15);
-    }else c.len=clamp(min(15,edgeX/max(.001,abs(c.ax)),edgeZ/max(.001,abs(c.az))),3.2,15);
+    const x=b.x-q.x,z=b.z-q.z,dot=x*c.ax+z*c.az;
+    const rim=-dot+Math.sqrt(max(0,dot*dot+q.villageRadius**2-x*x-z*z));
+    c.len=clamp(rim,2.1,15);
     c.aim.copy(b);c.aim.y=q.y; e.mark.position.set(b.x,q.y+.057,b.z);
     e.mark.rotation.y=Math.atan2(c.ax,c.az); e.mark.scale.set(1.55,1,c.len);
+  }else if(kind==="ring"){
+    c.aim.set(q.x,q.y,q.z);
+    c.ringPrev=c.ringRadius=choirWaveStart;
+    c.sigil.position.set(q.x,q.y+.081,q.z);
+    c.sigil.scale.set(choirWaveStart,1,choirWaveStart);
+    c.reedWave.position.set(q.x,q.y+.095,q.z);
   }else{
     [c.aim.x,c.aim.z]=jungleInside(q,p.x,p.z,2.2);c.aim.y=q.y;
     c.sigil.position.set(c.aim.x,q.y+.063,c.aim.z);
     c.rad=c.echo?3:3.45;c.sigil.scale.set(c.rad,1,c.rad);
   }
-  strikeSound("bone",kind==="lane"?.58:.74,.32);noiseSweep(280,986,.32,.16);
+  strikeSound("bone",kind==="lane"?.58:kind==="ring"?.43:.74,.32);
+  noiseSweep(280,986,.32,.16);
 }
 function choirFootprint(c,x,z){
   const dx=x-c.aim.x,dz=z-c.aim.z;
+  if(c.kind==="ring"){
+    const radius=hypot(dx,dz);
+    return radius>=max(0,c.ringPrev-.72) && radius<=c.ringRadius+.72;
+  }
   if(c.kind!=="lane")return hypot(dx,dz)<c.rad;
   const d=dx*c.ax+dz*c.az;
   return d>-.18 && d<c.len && abs(dx*c.az-dz*c.ax)<1.50;
 }
+function choirMasks(c,dt){
+  const open=c.state==="open",wind=c.state==="warn" || c.state==="strike",
+    cracking=c.state==="break" || c.state==="wake";
+  const progress=cracking?sin(pi*clamp(1-c.t/(c.state==="break"?1.09:.94),0,1)):0;
+  const target=open?1:cracking?.15+.62*progress:wind?.13:.025;
+  c.split+=(target-c.split)*(1-Math.exp(-dt*12.5));
+  const split=c.split;
+  c.throat.visible=open;
+  c.throat.scale.setScalar(1+(calmCamera?0:.10*sin(time*8)));
+  for(const {s,shell} of c.mask){
+    shell.position.x=s*(.20+split*.58);
+    shell.rotation.z=s*(-split*.24);
+    shell.rotation.y=s*(split*.86);
+  }
+  c.keel.position.y=split*.37;c.keel.rotation.x=-split*.28;
+  c.jaw.rotation.x=.12+split*.65;
+  c.body.position.y=.24+(calmCamera?0:.075*sin(time*3.1))+(wind?.22:0)+progress*.27;
+  for(const {s,hinge,arm} of c.wings){
+    hinge.rotation.y=s*(.13+split*1.12+(calmCamera?0:.105*sin(time*3.4)));
+    hinge.rotation.z=s*(.11+split*.32);
+    arm.rotation.z=s*(.18-split*.43+(calmCamera?0:.076*sin(time*4+s)));
+  }
+}
 function choirStep(e,dt){
-  const c=e.choir,q=e.q,b=e.a.position,d=gap(b),fury=e.hp<=e.total*.5;
+  const c=e.choir,q=e.q,b=e.a.position,d=gap(b);
   if(!inside(q,p.x,p.z,.12) || p.y<q.y-.08){
     c.state="listen";c.t=.93;c.echo=false;
-    b.y=q.y; c.sigil.visible=e.mark.visible=c.throat.visible=false;
+    b.y=q.y;c.sigil.visible=e.mark.visible=c.throat.visible=c.reedWave.visible=c.waveLine.visible=false;
     return;
+  }
+  if(!c.entered && c.state==="listen"){
+    c.entered=true;c.state="wake";c.t=.94;
+    strikeSound("choir",.8,.34);knell(77.8);
   }
   c.t-=dt;
   const rot=Math.atan2(p.x-b.x,p.z-b.z)-e.a.rotation.y;
   if(c.state!=="warn" && c.state!=="strike")
     e.a.rotation.y+=clamp(Math.atan2(sin(rot),cos(rot)),-dt*4.4,dt*4.4);
-  if(c.state==="listen"){
+  if(c.state==="wake"){
+    if(c.t<=0){c.state="listen";c.t=.32;}
+  }else if(c.state==="break"){
+    const u=smooth(clamp(1-c.t/1.09,0,1));
+    b.set(c.fromX+(q.x-c.fromX)*u,q.y+.86*sin(pi*u),c.fromZ+(q.z-c.fromZ)*u);
+    if(c.t<=0){
+      b.y=q.y;c.phase=2;c.echo=false;
+      choirCue(e,"ring");
+    }
+  }else if(c.state==="listen"){
+    const fury=c.phase===2;
     if(d>6.2){
-      const step=min(1,d/7)*dt*(fury?5.4:4.65);
+      const step=min(1,d/7)*dt*(fury?5.25:4.65);
       [b.x,b.z]=jungleInside(q,b.x+(p.x-b.x)*step/d,b.z+(p.z-b.z)*step/d,3.55);
     }
-    if(c.t<=0 && d<11)choirCue(e,c.count%3===2?"bloom":"lane");
-  }else if(c.state==="warn"){
-    if(c.t<=0){
-      c.state="strike";c.t=c.kind==="lane"?.21:.27;
+    if(c.t<=0 && d<11)choirCue(e,fury?["ring","bloom","lane"][c.count%3]:
+       c.count%3===2?"bloom":"lane");
+  }else if(c.state==="warn" && c.t<=0){
+    c.state="strike";c.t=c.kind==="ring"?choirWaveTime:c.kind==="lane"?.21:.27;
+    if(c.kind==="ring"){
+      c.sigil.visible=false;c.reedWave.visible=c.waveLine.visible=true;
+    }else{
       bossWake(c.aim,c.kind==="lane"?"lane":"circle",0xcd8c52,
         c.kind==="lane"?1.55:c.rad,c.kind==="lane"?c.len:c.rad,e.mark.rotation.y);
-      noiseSweep(1130,72,.25,.35);strikeSound("iron",.55,.55);
     }
+    noiseSweep(1130,72,.25,.35);strikeSound("iron",.55,.55);
   }
   if(c.state==="strike"){
-    if(!c.hit && p.y<q.y+.92 && choirFootprint(c,p.x,p.z)){c.hit=true;hurt(2);}
+    if(c.kind==="ring"){
+      c.ringPrev=c.ringRadius;
+      c.ringRadius=choirWaveStart+(q.villageRadius-choirWaveStart+.32)*
+        clamp(1-c.t/choirWaveTime,0,1);
+      const scale=c.ringRadius/.945;
+      c.reedWave.scale.set(scale,.69,scale);
+      c.waveLine.scale.set(c.ringRadius,1,c.ringRadius);
+    }
+    if(!c.hit && p.y<q.y+(c.kind==="ring"?.72:.92) && choirFootprint(c,p.x,p.z)){
+      c.hit=true;hurt(c.kind==="ring"?1:2);
+    }
     if(c.t<=0){
-      c.sigil.visible=e.mark.visible=false;
-      if(fury && !c.echo){
+      c.sigil.visible=e.mark.visible=c.reedWave.visible=c.waveLine.visible=false;
+      if(c.phase===2 && !c.echo){
         c.echo=true;
         choirCue(e,c.kind==="lane"?"bloom":"lane");
       }else{
-        c.t=fury?2.45:2.68;c.state="open";c.echo=false;c.count++;
+        c.t=c.phase===2?2.54:2.68;c.state="open";c.echo=false;c.count++;
         knell(110);
       }
     }
   }else if(c.state==="open" && c.t<=0){
     c.fromX=b.x;c.fromZ=b.z;
-    [c.hopX,c.hopZ]=jungleInside(q,b.x+(b.x>q.x?-1:1)*3.65,b.z+(b.z<q.z?2.7:-2.7),4.4);
-    c.state="hop";c.t=.66;
+    if(c.phase===1 && e.hp<=e.total*.5){
+      c.state="break";c.t=1.09;
+      strikeSound("choir",.69,.55);knell(65.4);
+    }else{
+      [c.hopX,c.hopZ]=jungleInside(q,b.x+(b.x>q.x?-1:1)*3.65,b.z+(b.z<q.z?2.7:-2.7),4.4);
+      c.state="hop";c.t=.66;
+    }
   }else if(c.state==="hop"){
     const u=smooth(clamp(1-c.t/.66,0,1));
     b.set(c.fromX+(c.hopX-c.fromX)*u,q.y+1.97*sin(pi*u),c.fromZ+(c.hopZ-c.fromZ)*u);
-    if(c.t<=0){b.y=q.y;c.state="listen";c.t=fury?.28:.49;}
+    if(c.t<=0){b.y=q.y;c.state="listen";c.t=c.phase===2?.32:.49;}
   }
-  const open=c.state==="open";
-  c.throat.visible=open;
-  c.throat.scale.setScalar(1+.12*sin(time*8));
-  c.body.position.y=.24+.085*sin(time*3.1)+((c.state==="warn" || c.state==="strike")?.29:0);
-  for(const {s,hinge,arm} of c.wings){
-    hinge.rotation.y=s*(open?1.31:.13+.12*sin(time*3.4));
-    hinge.rotation.z=s*(open?.42:.11);
-    arm.rotation.z=s*(open?-.22:.17+.08*sin(time*4+s));
+  choirMasks(c,dt);
+}
+
+function buildRainCourt(j){
+  const q=j.court,approach=j.districts[5].route[6];
+  const rain=j.rain={lanterns:[],answered:false};
+  for(const s of [-1,1]){
+    const x=s*3.93,z=approach.z+5.25,g=group(stat,x,approach.y,z);
+    g.rotation.y=-s*.28;
+    for(let i=0;i<3;i++){
+      const n=(i-1)*.49;
+      rootBranch(g,"root",n,-.12,-.29,n*.79,3.41,-.04,.24,.22);
+      rootBranch(g,"pall",n*.79,3.38,-.04,n*.92,2.60-.23*(i%2),.20,.034);
+      const m=belfryPart(g,needleColumn,"choirIvory",n*.92,2.39-.23*(i%2),.24,.40,.71,.26);
+      m.rotation.z=n*.36;
+      belfryPart(g,gem,"maw",n*.92,2.35-.23*(i%2),.40,.17,.28,.078);
+      for(const eye of [-1,1])
+        belfryPart(g,gem,"pall",n*.92+eye*.099,2.48-.23*(i%2),.39,.102,.049,.048);
+    }
+    rootBranch(g,"wovenPalm",-.72,3.39,-.06,.72,3.39,-.06,.19);
+    belfryPart(g,cube,"wetOnyx",0,.20,-.17,1.57,.39,.70);
+  }
+  place(approach.x,approach.y,approach.z+6.6,3.3,"The Mouth of Rain · The village left its faces at the door.");
+  // A low inlay traces how sound will travel. Markers stay at the wall and
+  // never masquerade as collision or make a second threat footprint.
+  for(let i=0;i<36;i++){
+    const a=2*pi*i/36,r=9.6;
+    belfryPart(stat,cube,i%3?"wetOnyx":"templeClay",sin(a)*r,q.y+.026,q.z+cos(a)*r,
+      i%3?.64:1.09,.028,.23).rotation.y=a;
+  }
+  for(const s of [-1,1])for(const offset of [2.4,-5.6,-11.4]){
+    const x=s*Math.sqrt(16.6*16.6-offset*offset),z=q.z+offset;
+    const plinth=group(stat,x,q.y,z);
+    plinth.rotation.y=Math.atan2(-x,-offset);
+    belfryPart(plinth,cube,"wetOnyx",0,.28,0,1.20,.56,1.15);
+    const stone=belfryPart(plinth,needleColumn,"choirIvory",0,1.01,0,.64,1.34,.54);
+    stone.rotation.z=s*.14;
+    belfryPart(plinth,gem,"maw",0,1.17,.28,.41,.40,.14);
+    const ember=mesh(world,gem,0xe69457,x,q.y+1.23,z,.19,.28,.18,false);
+    ember.visible=false;
+    rain.lanterns.push({ember,offset,s});
   }
 }
+function drawRainCourt(j){
+  const r=j.rain,c=j.boss?.choir;
+  if(!r || !c)return;
+  const near=abs(p.z-j.court.z)<34;
+  for(const {ember,offset,s} of r.lanterns){
+    ember.visible=near;
+    if(!near)continue;
+    const fork=offset>0?0:offset>-8?1:2;
+    const phase=c.state==="break"? .38+.62*clamp(1-c.t+.21*(2-fork),0,1):
+      c.state==="open"?.78:c.kind==="ring" && c.state==="strike"?
+      .38+.56*clamp((c.ringRadius-8-fork)/5,0,1):c.entered?.47:.19;
+    const warm=r.answered?.34:phase;
+    ember.scale.set(.28*warm,.51*warm,.26*warm);
+    ember.rotation.y=s*.39;
+  }
+}
+function hushRainCourt(j){
+  if(j?.rain)j.rain.answered=true;
+}
+
 
 function jungleIdol(q,dx,dz,side,size=1){
   const g=group(stat,q.x+dx,q.y,q.z+dz);
@@ -15558,6 +15694,8 @@ const view = {
   eclipse:0,
   trapHall:0,
   frog:0,
+  rainReveal:0,
+  rainWave:0,
   peekX: 0,
   peekZ: 0,
   panX: 0,
@@ -15588,7 +15726,7 @@ function resetView() {
   const climb=climbFraming(floor);
   const shot=vesperFraming();
   Object.assign(view, {
-    vesper:shot.stage, crane:shot.crane, sightX:shot.x,frog:0,vine:0,
+    vesper:shot.stage, crane:shot.crane, sightX:shot.x,frog:0,vine:0,rainReveal:0,rainWave:0,
     x: p.x,
     z: p.z,
     ground: p.y,
@@ -15612,6 +15750,11 @@ function track(dt) {
   const v = view;
   const smooth = (x, y, k) => x + (y - x) * (1 - Math.exp(-k * dt));
   v.vine=smooth(v.vine,rootfall && (rootfall.ride || rootfall.fall)?1:0,5.2);
+  const choir=!calmCamera && jungle && floor===jungle.court && !jungle.rain.answered ? jungle.boss.choir : null;
+  const reveal=choir?.state==="wake" || choir?.state==="break";
+  v.rainReveal=smooth(v.rainReveal,reveal?1:0,4.7);
+  v.rainWave=smooth(v.rainWave,choir?.kind==="ring" &&
+    (choir.state==="warn" || choir.state==="strike")?1:0,5.3);
   const side = clamp(vx / 9, -1, 1),
     north = clamp(-vz / 9, -1, 1);
   v.x = clamp(smooth(v.x, p.x, 20), p.x - 0.56, p.x + 0.56);
@@ -15720,6 +15863,7 @@ function follow() {
   const village=jungle&&!calmCamera?smooth(clamp((-p.z-178)/18,0,1)):0;
   const d = 9.1 + thin * 2.08 + v.wide * 2.05 + v.wall * (4.26 + thin*.83) + v.eclipse*2.35 + v.trapHall*1.52 + v.vesper*(1.68+thin*.72) + v.crane*(3.25+thin*.86) +
     (level === 0 || level === 13 ? 2.05 + thin * 3.65 : 0) +
+    (v.rainWave*(1.12+.67*thin)) +
     (jungle && !calmCamera ? 1.65*smooth(clamp((p.y-3.5)/6,0,1)) : 0) + village*(.65+1.65*thin) +
     (rootSwamp?2.45*thin*clamp(1-abs(p.z-rootSwamp.split.z)/8,0,1)-1.4*mireMazeFog(p.z)-1.33*mireGroveWeight(p.z):0);
   const x = v.x * (1-.09*v.wall) + v.lead*(1-.46*v.wall) + v.panX + v.climbX*v.wall + v.sightX,
@@ -15743,6 +15887,10 @@ function follow() {
     gazeY+=(close.look-gazeY)*f;
     gazeZ+=(close.ahead-gazeZ)*f;
   }
+  // A subtle lift while the ring travels, and a low reveal for the
+  // awakening. This is the same controllable camera, not a cutscene.
+  eyeY+=.30*v.rainWave-.92*v.rainReveal;
+  gazeY+=.54*v.rainReveal;
   let gazeX=eyeX;
   if(rootfall && v.vine>.004){
     const k=v.vine,s=rootfall.s,f=rootFrame(s,rootFrameA),far=rootFrame(s+9.6,rootFrameB);
@@ -20164,6 +20312,7 @@ function display() {
   }
   if(jungle){
     villageFires(jungle);
+    drawRainCourt(jungle);
     for(const e of enemies)
       e.a.visible=rangeXZ(e.a.position)<(e.choir?32:25) && abs(p.y-e.a.position.y)<16;
     for(const h of jungle.breaths)
@@ -20255,9 +20404,11 @@ function display() {
               malice:e.vesper.curseKind==="slow"?"Lead Feet · Leave the ring":"Crooked Compass · Leave the ring",curtain:"Follow her",awaitReprise:"Enter the Carillon"
             }[e.vesper.state] || "Bell Thief"))
             : e.choir ? "Hollow Choir · "+(e.choir.state==="open"?"Strike the throat":
+              e.choir.state==="break"?"The masks crack":
+              e.choir.state==="wake"?"The court answers":
               e.choir.state==="warn" || e.choir.state==="strike" ?
-                (e.choir.kind==="lane"?"Leave the lane":"Jump the bloom") :
-                e.hp<=e.total*.5?"Two attacks, then strike":"Wait for the mouth to open")
+                (e.choir.kind==="lane"?"Leave the lane":e.choir.kind==="ring"?"Jump the passing wave":"Jump the bloom") :
+                e.choir.phase===2?"Two attacks, then strike":"Wait for the mouth to open")
             : e.maul ? "The Brine Maul" + (coreOpen ? " • Fish exposed" :
               e.maul.state==="rebound" ? " • Second strike" : "") :
               fights[e.boss - 1] +

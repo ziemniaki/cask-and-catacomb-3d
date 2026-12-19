@@ -255,3 +255,10 @@ knots and a diamond, a timed mechanical paddle at the Blackwater Sluice
 (jump it or take the stones), shuttered market stalls, and a funeral
 procession of braziers up the Ember Steps. The three existing district seals
 and the Choir stay in place; the new pace comes from the route, not more HP.
+
+At the Mouth of Rain the hanging masks lead into a short, controllable
+awakening. Halfway through the fight the Choir reforms at the center and
+sends an ember wave out across the court. Jump when the wave reaches you,
+then read the answering attack. The mask halves visibly peel apart on
+offense and the lit throat gives the opening. The phase change does not add
+health, more enemies, or a full-screen flash.

@@ -270,6 +270,11 @@ function duelChoir(e){
       if(prior!=="open")opens++;
       if(d<2.78){attackQueue=.17;}
       if(d<1.53){x=0;z=0;}
+    } else if(c.kind==="ring" && (c.state==="warn" || c.state==="strike")){
+      const dx=p.x-q.x,dz=p.z-q.z,r=hypot(dx,dz);
+      if(c.state==="warn" && r<4.8){x=r>.01?dx:1;z=dz;}else{x=0;z=0;}
+      if(c.state==="strike" && floor && r>c.ringPrev-.72 &&
+        r<c.ringRadius+3.1)action("jump");
     } else if((c.state==="warn" || c.state==="strike") && choirFootprint(c,p.x,p.z)){
       if(c.kind==="lane"){
         const dir=(p.x-c.aim.x)*c.az-(p.z-c.aim.z)*c.ax>=0?1:-1;
@@ -3297,14 +3302,28 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   check(w.widow.state==="recover" && w.widow.ax===axis[0] &&
     w.widow.az===axis[1] && inside(w.q,w.a.position.x,w.a.position.z) && health===11);
   wardens=0; // Isolate the duel; the campaign above checks the three real ward fights.
-  const c=jungle.boss,b=c.a.position;floor=checkpoint=goal;
+  const c=jungle.boss,b=c.a.position;
+  floor=checkpoint=goal;
+  p.set(0,goal.y,goal.z+8);immune=0;health=13;held=false;
+  const voice=c.choir;
+  choirStep(c,.01);check(voice.state==="wake" && voice.entered);
+  voice.state="open";voice.t=.01;c.hp=c.total*.5;
+  choirStep(c,.02);check(voice.state==="break" && voice.t>1);
+  for(let i=0;i<111;i++)choirStep(c,.01);
+  check(voice.phase===2 && voice.kind==="ring" && voice.sigil.visible && voice.state==="warn");
+  for(let i=0;i<130;i++){immune=0;choirStep(c,.01);}
+  check(health===12 && voice.hit && voice.reedWave.visible && voice.ringRadius>7);
+  choirCue(c,"ring");p.y=goal.y+1.36;health=13;
+  for(let i=0;i<192;i++){immune=0;choirStep(c,.01);}
+  check(health===13 && voice.echo && voice.kind==="lane" && !voice.reedWave.visible);
+  c.hp=c.total;voice.phase=1;voice.echo=false;
   p.set(b.x,b.y,b.z+1.6);immune=0;health=13;held=true;
   choirCue(c,"lane");const before=c.hp;
   advance(21);check(c.hp===before);
   c.choir.state="listen";c.choir.t=.14;
   duelChoir(c);
   check(!locked() && loot.filter(l=>l.kind==="diamond" && l.q===goal).length===3 &&
-    !loot.some(l=>l.kind==="gift") && !c.choir.sigil.parent);
+    !loot.some(l=>l.kind==="gift") && !c.choir.sigil.parent && !c.choir.reedWave.parent && !c.choir.waveLine.parent && jungle.rain.answered);
   p.set(door.position.x,goal.y,door.position.z+.3);floor=goal;
   for(let i=0;i<15 && level===12;i++)step(.01);
   check(level===13 && !jungle);

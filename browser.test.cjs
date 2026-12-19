@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v85");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v86");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -1132,6 +1132,27 @@ async function check(webgl) {
         masonry.reduce((n,bin)=>n+bin.mesh.count,0)<680 &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }),"the moving paddle and offset roof reward are both visible in portrait play");
+    for(const jump of [false,true]){
+      await page.evaluate(()=>{
+        load(12);
+        const e=jungle.boss,q=e.q;
+        e.choir.phase=2;e.choir.entered=true;e.a.position.set(q.x,q.y,q.z);
+        floor=q;health=13;immune=0;vx=vy=vz=hitStop=0;p.set(q.x,q.y,q.z+8);
+        choirCue(e,"ring");resetView();
+        for(let i=0;i<112;i++)step(.01);display();
+      });
+      if(jump)await page.tap("#jump");
+      assert.ok(await page.evaluate(jump=>{
+        for(let i=0;i<38;i++)step(.01);
+        display();
+        const c=jungle.boss.choir;
+        const edge=c.aim.clone().add(new T.Vector3(0,.14,c.ringRadius)).project(camera);
+        return (jump?health===13 && !c.hit:health===12 && c.hit) &&
+          c.waveLine.visible && c.reedWave.visible && c.state==="strike" && abs(edge.x)<.80 &&
+          abs(edge.y)<.96 && $("boss").textContent.includes("Jump the passing wave") &&
+          (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+      },jump),"the continuous Choir wave is framed, hits a grounded player, and clears with touch Jump");
+    }
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {
