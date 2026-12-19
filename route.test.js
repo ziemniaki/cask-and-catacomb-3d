@@ -2911,6 +2911,31 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   console.log("Rose-window spikes: exact ledge, warning, motion, one hit, safe route, jump/dash and unload passed");
 }
 
+// Recovery flasks are usable on solid vine without jumping or braking.
+{
+  start();load(11);
+  const r=rootfall, flasks=r.trail.filter(l=>l.kind==="heal" && l.catchRadius);
+  check(flasks.length===11 && flasks[0].s<82 && flasks.at(-1).s>1907);
+  for(const [i,l] of flasks.entries()){
+    check(!rootGaps.some(([a,b])=>l.s>a-9 && l.s<b+8));
+    check([...r.hazards,...r.blades,...r.sharks].every(h=>abs(l.s-h.s)>=8));
+    const s=l.s-4.3, f=rootFrame(s,{}), lane=i%2?1.09:-1.09;
+    const runPast=()=>{
+      p.set(f.x,f.y,f.z);
+      beginRootfall(r,s);r.speed=26;r.lane=lane;
+      p.set(f.x+f.rx*lane,f.y+f.bank*lane,f.z+f.rz*lane);
+      joyX=joyZ=0;
+      for(let j=0;j<90 && r.s<l.s+1.6;j++)step(.01);
+      check(r.ride && r.s>=l.s+1.6 && !r.hop);
+    };
+    health=13;runPast();check(!l.taken && health===13);
+    health=5;runPast();check(l.taken && health===7);
+    health=5;runPast();check(!l.a.visible && health===5);
+  }
+  joyX=joyZ=0;
+  console.log("Eleven extra Rootfall cordials: fast collection, full-health reserve and no retry farming passed");
+}
+
 // Missing the first gap drops into the dark and retries; a complete ride
 // hands off to the real, unchanged Level 11 portal route.
 {

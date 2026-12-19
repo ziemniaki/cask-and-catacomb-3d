@@ -10869,6 +10869,7 @@ function buildRootfallTrails(r){
     const f=rootFrame(s,rootFrameA),q={x:f.x+f.rx*lane,y:f.y+f.bank*lane,z:f.z+f.rz*lane};
     const l=pickup(q,kind,0,0,r.trail);
     l.s=s;l.height=height;l.a.position.y=q.y+height;l.a.visible=false;
+    return l;
   };
   // Short, hand-laid lines instead of a continuous stripe of collectibles.
   // They teach direction changes, give the eye a rest, and cross thorns
@@ -10909,6 +10910,13 @@ function buildRootfallTrails(r){
   arc(1959,20.0,0,false,[[.16,-.4],[.37,-.75,"diamond"],[.57,-1.06],[.72,-1.18]]);
   put(699,1.18,.79,"heal");
   put(1602,-1.21,.79,"heal");
+  // Recovery pockets on solid vine. Keep these out of jump arcs, blade
+  // lanes and shark crossings, with enough room to coast through at speed.
+  for(const s of [68,264,415,646,871,1020,1169,1398,1510,1756,1995]){
+    const flask=put(s,0,.84,"heal");
+    flask.catchRadius=1.38;
+    flask.a.scale.setScalar(1.25);
+  }
   r.trail.sort((a,b)=>a.s-b.s);
   r.trailFrom=r.trailTo=0;
 }
@@ -10935,7 +10943,7 @@ function rideRootfallTrails(r,from,x0,y0,z0){
     // a fast pass can't tunnel through it, nor collect from another coil.
     const x=b.x-x0,y=b.y-y0-.79,z=b.z-z0;
     const t=len?clamp((x*dx+y*dy+z*dz)/len,0,1):0;
-    if(hypot(x-dx*t,z-dz*t)>.91 || abs(y-dy*t)>.72)continue;
+    if(hypot(x-dx*t,z-dz*t)>(l.catchRadius??.91) || abs(y-dy*t)>.72)continue;
     l.taken=true;l.a.visible=false;
     awardPickup(l,b);
   }

@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v79");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v80");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -985,8 +985,11 @@ async function check(webgl) {
       health=13;launch(1597,-1.22);to(1605);
       const reserved=!heal.taken && health===13;
       health=11;launch(1597,-1.22);to(1605);display();
-      return opening && sharedRetry && firstArc && short && twice && spill &&
-        reserved && heal.taken && health===13 && !heal.a.visible;
+      const spare=r.trail.find(l=>l.s===1510);
+      const oldHeal=heal.taken && !heal.a.visible;
+      health=8;launch(1505,.96);r.speed=25;to(1514);display();
+      return spare.taken && health===10 && !spare.a.visible && opening && sharedRetry && firstArc && short && twice && spill &&
+        reserved && oldHeal;
     }),"Rootfall trails guide real jumps; double-jump diamond, spill diamond and reserve cordial collect only once");
     assert.ok(await page.evaluate(()=>{
       load(11);
