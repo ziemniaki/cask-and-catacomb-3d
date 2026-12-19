@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v69");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v70");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -869,8 +869,15 @@ async function check(webgl) {
     assert.ok(await page.evaluate(()=>{
       for(let i=0;i<12;i++)step(.01);
       const r=rootfall;
-      return r.ride && r.leaps===2 && r.hop>2.3 && r.up>6;
-    }),"second tap gives the runner a real mid-air jump while riding");
+      if(!(r.ride && r.leaps===2 && r.hop>2.3 && r.up>6))return false;
+      for(let i=0;i<10;i++)step(.01);
+      display();
+      const m=hero.model.root,phi=m.rotation.x;
+      const waist=p.clone().add(new T.Vector3(0,rootWaist,0)).project(camera);
+      return cos(phi)<-.99 && abs(m.position.y+rootWaist*cos(phi)-rootWaist)<.00001 &&
+        abs(m.position.z+rootWaist*sin(phi))<.00001 &&
+        Math.abs(waist.x)<.8 && Math.abs(waist.y)<.8;
+    }),"second touch jump somersaults around a visible, steady waist");
     assert.ok(await page.evaluate(()=>{
       const r=rootfall,s=rootLoops[0].from+rootLoops[0].len*.49;
       p.set(rootX(s),rootY(s),rootZ(s));beginRootfall(r,s);resetView();

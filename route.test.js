@@ -2927,10 +2927,35 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   check(wake.warning && !wake.active && bite.active && abs(bite.x-shark.x)<.05 && bite.y>shark.y);
   start();load(11);
   const pace=rootfall;
-  beginRootfall(pace,3);
+  beginRootfall(pace,171);
   joyZ=1;for(let i=0;i<55;i++)step(.01);
   const brake=pace.speed;joyZ=-1;for(let i=0;i<80;i++)step(.01);
   check(brake<12 && pace.speed>22);
+  load(11);
+  const study=rootfall;
+  check(study.hazards[0].s===46 && study.hazards[0].lane<0 && rootGaps[0][0]===82 &&
+    study.blades[0].s===254 && study.blades[0].offset<-.9 &&
+    rootfallLesson(1).includes("Steer") && rootfallLesson(35).includes("right") &&
+    rootfallLesson(262).includes("Tap Jump"));
+  const at=20;
+  p.set(rootX(at),rootY(at),rootZ(at));joyX=joyZ=0;beginRootfall(study,at);
+  action("jump");for(let i=0;i<24;i++)step(.01);
+  action("jump");
+  let inverted=false;
+  for(let i=0;i<47;i++){
+    const hop=study.hop, up=i===0?10.35:study.up, s=study.s;
+    step(.01);
+    const m=hero.model.root,phi=m.rotation.x;
+    // The waist stays fixed even while inverted, and the same gravity and
+    // slide tangent drive the actual avatar throughout the animation.
+    check(abs(m.position.y+rootWaist*cos(phi)-rootWaist)<.00001 &&
+      abs(m.position.z+rootWaist*sin(phi))<.00001 &&
+      abs(study.hop-max(0,hop+(up-.258)*.01))<.00001 &&
+      abs(study.s-s-study.speed*.01)<.00001 &&
+      abs(p.y-rootY(study.s)-study.hop)<.00001);
+    inverted ||= cos(phi)<-.99;
+  }
+  check(inverted && hero.model.root.rotation.x===0);
   load(11);
   const drop=rootfall;
   joyZ=-1;
@@ -2949,5 +2974,5 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
     check(drop.ride && abs(drop.s-perch.vineLaunch)<.3 && checkpoint===perch);
   }
   load(12);check(!rootfall && checkpoint.z===0);
-  console.log("The Rootfall: natural latch, braking, acceleration, spirals, double jumps, blade and shark phases, checkpoints and legacy route passed");
+  console.log("The Rootfall: tutorial order, braking, acceleration, spirals, ballistic waist-centred flips, blade and shark phases, checkpoints and legacy route passed");
 }

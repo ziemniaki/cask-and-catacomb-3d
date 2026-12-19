@@ -9183,6 +9183,8 @@ function belfryFinish(kind) {
     pall:[[23,16,19],[70,36,38],[103,57,51]],
     cooper:[[25,17,14],[69,43,30],[128,88,60]],
     root:[[24,28,21],[65,67,44],[124,114,71]],
+    vineBark:[[24,29,18],[77,86,42],[157,152,91]],
+    vineLeaf:[[18,29,22],[55,76,45],[117,134,73]],
     toad:[[19,23,20],[56,67,48],[117,113,77]],
     maw:[[28,12,16],[91,38,38],[148,79,63]],
     tooth:[[37,24,22],[118,103,75],[179,166,121]],
@@ -9237,6 +9239,20 @@ function belfryFinish(kind) {
       else if(fibre<2.8)shine+=.19;
       if(speck>.77 && v>48)shine+=.14;
       stain=.24*clamp(1.7*(patch+speck-.91),0,1);
+    } else if(kind==="vineBark" || kind==="vineLeaf"){
+      // Long fibres and raised veins, not the rectangular seams of barrel wood.
+      const leaf=kind==="vineLeaf",warp=u+sin(v*.115+u*.125)*3.2+(patch-.45)*5.5;
+      const ridge=(warp+128)%12.8;
+      shine=.20+.26*patch+.24*noise(warp*.48,v*.033)+.13*grit;
+      if(ridge<1.6)shine*=.52;
+      if(ridge>2 && ridge<4)shine+=.15;
+      if(leaf){
+        const rib=abs(u-32),sideVein=(v+rib*.81+4*sin(u*.20))%13.5;
+        if(rib<1.9 || sideVein<1.35)shine+=.26;
+        if(rib>22)shine*=.71;
+      }
+      ox=clamp((broad*.86+speck*.44-.64)*2,0,.54);
+      rustColor=leaf?[82,73,35]:[96,87,46];
     } else if(kind==="cooper" || kind==="root"){
       const warp=u+sin(v*.125+u*.16)*2.1+(patch-.45)*5.8;
       shine=.15+.32*patch+.15*grit+.29*noise(warp*.44,v*.042);
@@ -10461,7 +10477,7 @@ const rootLoops=[
 const rootBands=[[0,rootTop],[335,90],[424,88],[530,75],[705,66],[940,56],
   [1094,48],[1213,33],[1400,21],[1500,6.1],[1810,3.8],[1890,3.36],[2100,0]];
 const rootLip=rootRun+3.86-rootLoops.reduce((n,k)=>n+k.len-k.advance,0);
-const rootGaps=[[65,70.6],[151,157.5],[215,222],[286,293.8],[377,386],
+const rootGaps=[[82,87.3],[151,157.5],[215,222],[286,299.4],[377,386],
   [568,590.2],[674,685],[768,778],[926,949.3],[1047,1056],[1246,1262],
   [1342,1364.4],[1460,1471],[1583,1592],[1704,1715],[1791,1801],
   [1884,1907.1],[1962,1974],[2050,2072.6]];
@@ -10507,7 +10523,7 @@ function rootFrame(s,f){
 const rootGap=s=>rootGaps.find(([a,b])=>s>a && s<b);
 function rootBark(lo,hi){
   const cached=rootBarkCache.get(lo);
-  if(cached)return belfryPart(stat,cached,"root",0,0,0);
+  if(cached)return belfryPart(stat,cached,"vineBark",0,0,0);
   const xyz=[],uv=[],indices=[];
   const sides=[[-2.84,-.23],[-2.36,-.086],[-1.40,-.022],[0,0],[1.40,-.022],[2.36,-.086],[2.84,-.23],
     [2.22,-.72],[.80,-1.15],[-.82,-1.09],[-2.19,-.74],[-2.84,-.23]];
@@ -10516,8 +10532,9 @@ function rootBark(lo,hi){
     const s=lo+(hi-lo)*j/n,f=rootFrame(s,rootFrameA);
     for(let i=0;i<sides.length;i++){
       const [x,y]=sides[i], edge=abs(x)/2.84;
-      const lane=x*(1+.022*sin(s*.63));
-      xyz.push(f.x+lane*f.rx,f.y+y+lane*f.bank+.038*edge*sin(s*1.77+i),f.z+lane*f.rz);
+      const lane=x*(1+.031*sin(s*.43)+.019*sin(s*.89+edge));
+      const fibre=.075*edge*sin(s*1.14+i*1.17);
+      xyz.push(f.x+lane*f.rx,f.y+y+lane*f.bank+fibre,f.z+lane*f.rz);
       uv.push(i*.24,s*.31);
       if(j && i){
         const k=xyz.length/3-1,k0=k-sides.length;
@@ -10530,7 +10547,7 @@ function rootBark(lo,hi){
   geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
   geo.setIndex(indices);geo.computeVertexNormals();
   rootBarkCache.set(lo,geo);
-  const a=belfryPart(stat,geo,"root",0,0,0);
+  const a=belfryPart(stat,geo,"vineBark",0,0,0);
   a.name="The Rootfall · woven living bark";
   return a;
 }
@@ -10541,6 +10558,43 @@ function rootBranch(g,finish,ax,ay,az,bx,by,bz,w,d=w){
   a.quaternion.setFromUnitVectors(rootUp,rootVector.normalize());
   return a;
 }
+// A folded lanceolate leaf, shared by every vine sprig. Textures and
+// silhouettes do the work; nothing here animates or needs a new download.
+const rootLeaf=new T.BufferGeometry();
+rootLeaf.setAttribute("position",new T.Float32BufferAttribute([
+  0,0,0, -.38,.08,-.28, -.27,.03,-.74, 0,-.17,-1, .32,.07,-.65, .42,.03,-.27,
+  0,.19,-.36, 0,.12,-.70
+],3));
+rootLeaf.setAttribute("uv",new T.Float32BufferAttribute([.5,0, 0,.28, .07,.74, .5,1, .92,.65, 1,.27, .5,.36, .5,.7],2));
+const rootLeafTop=[0,5,6,0,6,1,1,6,2,2,6,7,2,7,3,3,7,4,4,7,6,4,6,5];
+rootLeaf.setIndex([...rootLeafTop,...rootLeafTop.slice().reverse()]);
+// Shared normals preserve the leaf's ridge even though we draw both sides.
+rootLeaf.setAttribute("normal",new T.Float32BufferAttribute([0,1,0, -.4,.9,0, -.36,.9,0, 0,.89,-.27,
+  .42,.9,0, .35,.9,0, 0,1,0, 0,1,0],3));
+function rootPlace(s,lane=0,raise=0){
+  const f=rootFrame(s,rootFrameA),a=group(stat,f.x+f.rx*lane,f.y+f.bank*lane+raise,f.z+f.rz*lane);
+  a.rotation.order="YXZ";a.rotation.set(0,Math.atan2(-f.tx,-f.tz),f.bank);
+  return a;
+}
+function rootSprig(s,side,sz=1){
+  const a=rootPlace(s,side*2.67,-.23);
+  rootBranch(a,"vineBark",0,-.87,.88,side*.67,.11,-.42,.19,.23);
+  rootBranch(a,"vineBark",side*.67,.11,-.42,side*.62,.54,-1.23,.11,.14);
+  for(let k=0;k<4;k++){
+    const leaf=belfryPart(a,rootLeaf,"vineLeaf",side*(.29+k*.14),-.41+k*.22,.46-k*.47,
+      sz*(.91-k*.077),sz,sz*(1.55-k*.205));
+    leaf.rotation.set(-.42+.2*k,side*(k%2?-.88:.99),side*(.24+.17*k));
+  }
+}
+function rootChevrons(s,lanes,w=.54,color=0xc9a76d){
+  for(const lane of lanes){
+    const a=rootPlace(s,lane,.106);
+    for(const side of [-1,1]){
+      const stroke=box(a,color,side*w*.38,0,0,.116,.04,w*1.16,false);
+      stroke.rotation.y=side*.75;
+    }
+  }
+}
 function rootThorns(r,s,lane,kind){
   const f=rootFrame(s,{}),{x,y,z}=f,swinging=kind==="sweep";
   const l=swinging?0:lane, yaw=Math.atan2(-f.tx,-f.tz);
@@ -10548,7 +10602,9 @@ function rootThorns(r,s,lane,kind){
   a.rotation.order="YXZ";a.rotation.y=yaw;
   if(swinging){
     const mount=group(stat,x,y,z);mount.rotation.y=yaw;
-    rootBranch(mount,"root",-5.3,3.8,.46,4.9,4.1,-.60,.55,.69);
+    rootBranch(mount,"vineBark",-5.3,3.8,.46,4.9,4.1,-.60,.55,.69);
+    belfryPart(mount,rootLeaf,"vineLeaf",-1.38,3.94,.09,1.3,1.2,1.9).rotation.y=-.83;
+    belfryPart(mount,rootLeaf,"vineLeaf",2.84,4.01,-.38,1.1,1.1,1.5).rotation.y=.93;
     belfryPart(mount,hoop,"verde",0,3.81,0,.61,.66,.68);
     rootBranch(a,"root",0,1.19,0,0,4.0,0,.185,.21);
     for(let i=-1;i<=1;i++){
@@ -10559,13 +10615,19 @@ function rootThorns(r,s,lane,kind){
     mesh(a,gem,0xd18e59,0,1.34,.32,.125,.25,.07,false);
     batch(a);
   } else{
-    // Bunches lean into the run. The pale cuts show the part a hop clears.
+    // Ivory thorn tips over red-brown briar make the hit lane distinct.
     rootBranch(a,"root",-.96,-.09,.11,.93,.03,-.12,.42,.49);
+    if(s<165)rootChevrons(s-8.8,[-Math.sign(lane)*1.37],.62,0xb7bd84);
     for(let i=-2;i<=2;i++){
       const edge=abs(i),h=.89-.082*edge,jag=sin(i*4.8+s);
-      const tooth=belfryPart(a,cone,"fang",i*.36,.42+(2-edge)*.04,.078*jag,.28,h,.32);
+      const tooth=belfryPart(a,cone,"cooper",i*.36,.42+(2-edge)*.04,.078*jag,.32,h,.34);
       tooth.rotation.set(.34+.095*jag,0,-.17*i);
-      belfryPart(a,cone,"oldCut",i*.36+.028,.59+(2-edge)*.052,.04,.12,.43,.14).rotation.x=.34;
+      const tip=belfryPart(a,cone,"tooth",i*.36+.035,.64+(2-edge)*.052,.13,.17,.48,.18);
+      if(s<165 && edge<2){
+        const cut=mesh(a,cone,0x927c59,i*.36+.04,.82+(2-edge)*.052,.16,.083,.19,.09,false);
+        cut.rotation.copy(tooth.rotation);
+      }
+      tip.rotation.copy(tooth.rotation);
     }
   }
   r.hazards.push({s,x,z,y,lane,kind,a,f,hit:false});
@@ -10608,6 +10670,17 @@ function rootBladePose(h,t,f){
   f.alert=abs(angle)<.84 && sin(phi)*cos(phi)<0;f.pass=Math.floor((phi+pi*.5)/pi);
   return f;
 }
+function rootfallLesson(s){
+  if(s<23)return "Steer left or right";
+  if(s>=28 && s<47)return "Thorns ahead · Keep right";
+  if(s>=56 && s<82)return "Amber marks · Jump the break";
+  if(s>=89 && s<114)return "Thorns ahead · Keep left";
+  if(s>=118 && s<135)return "Swinging thorns · Steer";
+  if(s>=166 && s<187)return "Forward speeds up · Back brakes";
+  if(s>=223 && s<256)return "Blade ahead · Brake to time it";
+  if(s>=259 && s<286)return "Wide break · Tap Jump again in the air";
+  return "";
+}
 const rootBladeFrame={};
 function buildRootfall(end){
   const start=platform(0,rootTop,rootLip+4.4,11.4,8.8,"stone",pallidStone);
@@ -10627,7 +10700,7 @@ function buildRootfall(end){
     return q;
   });
   const r=rootfall={start,rest:perches[0],perches,end,ride:false,fall:0,s:0,lane:0,drift:0,hop:0,up:0,
-    speed:14,leaps:0,tuck:0,next:0,rewarded:new Set(),hazards:[],blades:[],sharks:[]};
+    speed:14,leaps:0,flipTime:0,next:0,rewarded:new Set(),hazards:[],blades:[],sharks:[]};
   const stops=[start,...perches,end];
   for(let i=0;i<stops.length-1;i++)stops[i].links=[stops[i+1]];
   for(let s=0;s<rootRun;){
@@ -10640,48 +10713,61 @@ function buildRootfall(end){
       const n=Math.ceil((hi-s)/2.75);
       for(let j=0;j<n;j++){
         const a=s+(hi-s)*j/n,b=s+(hi-s)*(j+1)/n;
-        const edge=k=>side*(2.45+.18*sin(k*.65+side));
-        const sag=k=>rootY(k)-.27+.105*sin(k*.92+side);
+        const edge=k=>side*(2.67+.26*sin(k*.52+side)+.105*sin(k*.113));
+        const sag=k=>rootY(k)-.34+.20*sin(k*.52+side)+.13*sin(k*.92+side);
         const fa=rootFrame(a,rootFrameA),fb=rootFrame(b,rootFrameB),ea=edge(a),eb=edge(b);
-        rootBranch(stat,"grain",fa.x+ea*fa.rx,sag(a)+ea*fa.bank,fa.z+ea*fa.rz,
-          fb.x+eb*fb.rx,sag(b)+eb*fb.bank,fb.z+eb*fb.rz,.31,.41);
+        rootBranch(stat,"vineBark",fa.x+ea*fa.rx,sag(a)+ea*fa.bank,fa.z+ea*fa.rz,
+          fb.x+eb*fb.rx,sag(b)+eb*fb.bank,fb.z+eb*fb.rz,.34,.47);
       }
     }
     s=hi;
   }
-  const door=group(stat,0,rootTop,rootLip+1.4);
-  arch(door,0,0,0,3.55,5.25);
+  // Overgrown stone threshold behind the spawn, so the first look is across
+  // a clear launch lip. The same trail chevrons later mark every jump.
+  const gate=group(stat,0,rootTop,rootLip+7.82);
+  arch(gate,0,0,0,4.7,4.25);
+  const lip=group(stat,0,rootTop,rootLip+.63);
   for(const side of [-1,1]){
-    rootBranch(door,"root",side*5.0,-.46,2.4,side*3.48,4.8,-1.0,1.37,1.76);
-    rootBranch(door,"root",side*3.51,4.8,-1.0,side*.80,5.25,-2.62,.92,1.16);
-    lamp(door,side*3.91,.54);
+    rootBranch(lip,"vineBark",side*5.25,-.53,4.12,side*3.25,.25,-.93,1.14,.91);
+    rootBranch(lip,"vineBark",side*3.25,.25,-.93,side*2.73,-.18,-4.7,.67,.65);
+    rootSprig(5.5,side,1.24);
+    belfryPart(lip,needleColumn,"granite",side*4.08,.57,.35,.76,1.67,.76);
+    const wick=group(lip,side*4.08,1.38,.35);
+    lamp(wick,0,0);
+    lightPool(side*3.42,rootTop+2.55,rootLip+.92,0xffcd86,10,9.3,false);
     for(let k=0;k<4;k++)
-      belfryPart(door,cube,"forge",side*2.99,.018,1.38+k*.78,.14,.053,.51);
-
+      belfryPart(lip,cube,"verde",side*2.13,.027,k*.84,.15,.058,.52);
   }
-  // Old arches swallowed by roots give the descent changing silhouettes.
-  // Fixed three-way palette, shared meshes, and no new lights in the canyon.
-  for(let s=14,i=0;s<rootRun-9;s+=16.3,i++){
+  for(const s of [-1.6,3.5,7.2,11])rootChevrons(s,[-.85,.85],.54,0xb7bd84);
+  for(const s of [33.5,40.5])rootChevrons(s,[1.33],.60,0xb7bd84);
+  for(const s of [69,104,121,247]){
+    const f=rootFrame(s,rootFrameA);
+    lightPool(f.x,f.y+3.1,f.z,0xccbe80,7.9,13,false);
+  }
+  // Lianas peel away from the living route and taper into the drop. Keep
+  // these off the silhouette of the runway rather than fencing it in.
+  for(let s=19,i=0;s<rootRun-9;s+=16.3,i++){
     const x=rootX(s),y=rootY(s),z=rootZ(s), side=i%2?1:-1;
-    const w=4.5+.93*sin(i*7);
-    rootBranch(stat,"root",x+side*(w+3.6),y-13.5,z-3.7,x+side*w,y+2.7+.8*sin(i),z+.14,2.15,1.71);
-    rootBranch(stat,"root",x+side*w,y+2.7,z+.14,x+side*(w+4.8),y+5.9,z-2.4,1.23,1.16);
-    rootBranch(stat,"grain",x+side*(w+.55),y-5.8,z+.61,x+side*2.73,y-.33,z-.75,.66,.69);
-    const toe=2.76+sin(i*4.1)*.18;
-    const vine=group(stat,x-side*toe,y-.16,z-.79);
-    rootBranch(vine,"root",0,-.61,1.10,-side*.44,.65,-.48,.20,.25);
-    for(let k=0;k<4;k++){
-      const leaf=belfryPart(vine,gem,k%2?"root":"grain",-side*(.35+.19*k),.28+k*.17,-k*.32,
-        .52+k*.11,.115,.85-.09*k);
-      leaf.rotation.set(-.34+k*.09,side*(.88+.20*k),.39*side);
+    const spread=4.8+.84*sin(i*7), sway=sin(i*4.8);
+    if(!rootGap(s+1.8) && !rootGap(s-1.6)){
+      const a=rootPlace(s,side*2.35,-.32);
+      const points=[[0,-.2,1.1],[side*1.1,-.28,-.05],[side*2.35,-.67,-1.34],
+        [side*(spread-1.31),-2.02,-.58+sway],[side*(spread-.77),-4.1,1.33+sway],
+        [side*(spread-1.39),-6.82,2.1]];
+      for(let j=1;j<points.length;j++)
+        rootBranch(a,"vineBark",...points[j-1],...points[j],.84-j*.13,.68-j*.095);
+      const vine=belfryPart(a,rootLeaf,"vineLeaf",side*1.0,-.30,-.04,1.72,1.1,2.08);
+      vine.rotation.set(-.42,-side*.97,side*.19);
+      belfryPart(a,rootLeaf,"vineLeaf",side*2.39,-.74,-1.25,1.27,1.0,1.7)
+        .rotation.set(-.47,-side*1.22,-side*.22);
+      rootSprig(s,-side,s<165?1.31:.93+.19*sway);
+      if(i%3===0){
+        rootBranch(a,"root",side*2.35,-.67,-1.34,side*2.73,-1.92,-1.31,.105,.12);
+        belfryPart(a,gem,"pall",side*2.73,-1.93,-1.31,.41,.62,.44);
+        mesh(a,gem,0xbd8b52,side*2.73,-1.95,-.99,.16,.29,.12,false);
+      }
     }
-    if(i%3===0){
-      const lantern=group(stat,x-side*(w-1.10),y-.72,z+.64);
-      rootBranch(lantern,"root",0,-1.28,0,.03,1.38,0,.12,.17);
-      belfryPart(lantern,gem,"pall",0,-.38,0,.41,.62,.44);
-      mesh(lantern,gem,0xbd8b52,0,-.39,.19,.16,.29,.12,false);
-    }
-    if(i%4===1){
+    if(s>165 && i%5===1){
       const vault=arch(stat,x,y-1.42,z+5.9,6.35,7.8);
       vault.rotation.z=side*.095;
     }
@@ -10713,37 +10799,31 @@ function buildRootfall(end){
     }
   }
   for(const [a,b] of rootGaps){
-    for(const side of [-1,1]){
-      const x=rootX(a),z=rootZ(a),y=rootY(a);
+    // Raw, fibrous ends at both lips. Floor arrows are aligned to the
+    // tangent/bank, including at the later twists.
+    for(const [s,sign] of [[a,1],[b,-1]])for(const side of [-1,1]){
+      const lip=rootPlace(s,0,-.19);
       for(let k=0;k<4;k++){
-        const d=1.55+k*.43;
-        const tip=belfryPart(stat,cone,"cooper",x+side*d,y-.36+.11*sin(k*2),z-.19,.28,
-          .64+.39*sin(k*2.3+1),.31);
-        tip.rotation.x=-pi*.48;
+        const d=1.12+k*.43;
+        rootBranch(lip,"vineBark",side*d,-.08+.08*sin(k*2),sign*.66,
+          side*(d+.19),-.50-.20*cos(k*2.7),-sign*(.62+.31*sin(k*1.7)),.16+.04*k,.21);
       }
     }
-    lightPool(rootX(a-2.7),rootY(a-2.7)+1.85,rootZ(a-2.7),0xc4a06b,7.2,10.6,false);
-    for(let k=0;k<3;k++){
-      const s=a-6.1+k*1.90,x=rootX(s),y=rootY(s),z=rootZ(s);
-      // Three amber pairs point at a real break in the vine, not a hop decal.
-      for(const side of [-1,1]){
-        const v=box(stat,0xc39756,x+side*1.68,y+.051,z,.55,.045,.112,false);
-        v.rotation.y=side*.54;
-      }
-    }
+    lightPool(rootX(a-2.7),rootY(a-2.7)+2.25,rootZ(a-2.7),0xffbf79,a<310?9.8:7.2,a<310?13.5:10.6,false);
+    for(const d of [10.8,7.45,3.8])rootChevrons(a-d,[-1.27,1.27],.78);
   }
-  for(const [s,x] of [[22,-1.62],[37,1.57],[52,.12],[88,-1.46],[109,1.68],
-    [137,1.54],[181,-1.67],[198,.12],[207,1.58],[232,1.48],[254,-1.65],[278,1.52],[306,-1.48],[320,.06],
+  for(const [s,x] of [[46,-1.64],[113,1.67],[181,-1.67],[199,1.62],[232,1.48],
+    [273,1.52],[314,-1.48],[329,.06],
     [353,1.47],[405,-1.37],[455,.0],[482,1.65],[515,-1.62],[553,1.45],[610,-1.52],[658,1.54],[695,-1.51],
     [743,-1.65],[789,1.42],[829,0],[852,-1.44],[897,1.59],[969,-1.61],[1004,0],[1033,1.57],
     [1080,-1.64],[1119,.1],[1158,1.57],[1184,-1.6],[1201,1.48],[1224,0],[1290,-1.6],
     [1322,1.45],[1382,-1.55],[1438,1.53],[1492,-1.55],[1558,-1.63],[1640,1.56],[1780,.2],
     [1831,-1.45],[1860,.1],[1922,1.49],[1944,-1.38],[2009,1.40],[2040,-1.61],[2083,.1]])
     rootThorns(r,s,x,"thorns");
-  for(const s of [98,191,243,268,328,360,470,545,623,727,805,880,982,1074,1136,1206,1276,1414,1478,1845,1934,1983,2032])
+  for(const s of [135,196,240,345,360,470,545,623,727,805,880,982,1074,1136,1206,1276,1414,1478,1845,1934,1983,2032])
     rootThorns(r,s,0,"sweep");
   r.hazards.sort((a,b)=>a.s-b.s);
-  for(const [s,side] of [[390,-.25],[635,.39],[812,-.4],[835,.4],[908,0],[999,-.36],[1038,.44],
+  for(const [s,side] of [[254,-1.06],[390,-.25],[635,.39],[812,-.4],[835,.4],[908,0],[999,-.36],[1038,.44],
     [1283,.0],[1304,-.54],[1314,.31],[1448,.40],[1820,-.38],[1869,.1],[1950,.45],[1979,-.35],[2018,0],[2089,.29]])
     rootBlade(r,s,side);
   buildRootfallFlood(r);
@@ -10757,7 +10837,9 @@ function buildRootfall(end){
 }
 function beginRootfall(r,s){
   r.ride=true;r.s=s;r.lane=clamp(p.x-rootX(s),-2.52,2.52);
-  r.drift=r.hop=r.up=r.leaps=r.tuck=0;r.speed=13.8;
+  r.drift=r.hop=r.up=r.leaps=r.flipTime=0;r.speed=s===0?11.8:13.8;
+  rootResetFlip();
+  hero.a.position.set(0,0,0);
   const next=r.perches.findIndex(q=>q.vineLaunch>s+.02);
   r.next=next<0?r.perches.length:next;
   for(const h of r.hazards)if(h.s>=s)h.hit=false;
@@ -10866,6 +10948,16 @@ function rootFloodStep(r,dt) {
   }
 }
 
+const rootFlipDuration=.43,rootWaist=.93;
+function rootRollPose(progress){
+  // Rotate the rig and its sockets around a fixed waist, never around p or
+  // the chase camera. A slightly eased single forward turn leaves no orbit.
+  const t=clamp(progress,0,1),theta=2*pi*(t-sin(2*pi*t)*.095);
+  const model=hero.model.root;
+  model.rotation.x=theta;
+  model.position.set(0,rootWaist*(1-cos(theta)),-rootWaist*sin(theta));
+}
+function rootResetFlip(){rootRollPose(0);}
 function rootfallMotion(r,dt){
   for(const h of r.hazards){
     if(h.kind!=="sweep")continue;
@@ -10913,10 +11005,11 @@ function rootfallMotion(r,dt){
   const {x,z}=movementIntent(), from=r.s;
   const lean=clamp(-z,-1,1), pedal=abs(lean)>.09?lean:0;
   // Forward tucks in, back drags boots. Gravity never fully releases.
-  const cruising=17.2+1.6*sin(pi*r.s/rootRun);
+  const tutorial=1-clamp(r.s/rootMid,0,1);
+  const cruising=17.2+1.6*sin(pi*r.s/rootRun)-4.5*tutorial*tutorial;
   const target=cruising+(pedal>0?8.7*pedal:7.8*pedal);
   r.speed+=(target-r.speed)*min(1,dt*(pedal<0?3.5:2.05));
-  r.tuck=max(0,r.tuck-dt);
+  r.flipTime=max(0,r.flipTime-dt);
   r.drift+=(clamp(x,-1,1)*7.4-r.drift)*min(1,dt*(r.hop>.02?7.2:11));
   r.lane=clamp(r.lane+r.drift*dt,-2.54,2.54);
   if(abs(r.lane)>=2.54 && Math.sign(r.lane)===Math.sign(r.drift))r.drift=0;
@@ -10925,7 +11018,7 @@ function rootfallMotion(r,dt){
       buffer=0;r.hop=.012;r.up=10.65;r.leaps=1;
       tone(214,79,.16,"triangle",.13);
     } else if(r.hop>.09 && r.leaps===1){
-      buffer=0;r.up=10.35;r.leaps=2;r.tuck=.32;
+      buffer=0;r.up=10.35;r.leaps=2;r.flipTime=rootFlipDuration;
       tone(309,110,.18,"triangle",.16);
     }
   }
@@ -10939,7 +11032,7 @@ function rootfallMotion(r,dt){
   const f=rootFrame(r.s,rootFrameA);
   p.set(f.x+r.lane*f.rx,f.y+r.hop+r.lane*f.bank,f.z+r.lane*f.rz);
   vx=(p.x-x0)/dt;vz=(p.z-z0)/dt;vy=(p.y-y0)/dt;
-  if(was>.01 && !r.hop && !rootGap(r.s)){r.leaps=0;strikeSound("body",.58,.12);}
+  if(was>.01 && !r.hop && !rootGap(r.s)){r.leaps=r.flipTime=0;strikeSound("body",.58,.12);}
   for(const h of r.hazards){
     if(h.hit || abs(h.s-r.s)>(h.kind==="sweep"?.99:.67) || immune>0)continue;
     const lane=h.kind==="sweep"?rootHazardLane(h,time):h.lane;
@@ -10971,18 +11064,19 @@ function rootfallMotion(r,dt){
     say("Checkpoint · "+perch.vineName);
   }
   if(rootGap(r.s) && r.hop<=.009){
-    r.ride=false;r.fall=1.08;vy=-3.2;noiseSweep(830,74,.86,.27);
+    r.ride=false;r.fall=1.08;r.flipTime=0;vy=-3.2;noiseSweep(830,74,.86,.27);
   } else if(r.s>=rootRun){
     r.ride=false;floor=checkpoint=r.end;
     p.set(clamp(p.x,-2.54,2.54),r.end.y,rootZ(rootRun)-.15);
     vy=jumps=buffer=0;grace=.13;boost=.86;vz=-8.0;
-    hero.a.rotation.set(0,pi,0);say("Checkpoint · The Lower Vault");
+    rootResetFlip();hero.a.rotation.set(0,pi,0);say("Checkpoint · The Lower Vault");
     return true;
   }
   hero.a.rotation.set(-.19-.11*clamp(r.up/10,-1,1),
-    Math.atan2(f.tx+f.rx*r.drift*.032,f.tz+f.rz*r.drift*.032),clamp(f.bank*.46-r.drift*.069,-.55,.55));
-  if(r.tuck>0 && !calmCamera)hero.a.rotation.x-=2*pi*(1-r.tuck/.32);
-  hero.model.sample("jump",r.hop>.02?.36+.25*clamp((10-r.up)/20,0,1):.16+.037*sin(r.s*.92),min(1,dt*28));
+    Math.atan2(f.tx+f.rx*r.drift*.032,f.tz+f.rz*r.drift*.032),clamp(f.bank*.46-r.drift*.069,-.55,.55),"YXZ");
+  const flip=!calmCamera && r.flipTime>0 && r.hop>.02;
+  rootRollPose(flip?1-r.flipTime/rootFlipDuration:0);
+  hero.model.sample("jump",flip?.44:r.hop>.02?.36+.25*clamp((10-r.up)/20,0,1):.16+.037*sin(r.s*.92),min(1,dt*28));
   hero.model.socket(hero.hand,0);hero.model.socket(hero.body,2);
   track(dt);
   return true;
@@ -11984,6 +12078,7 @@ function load(n, lobby = false) {
   needleMouth = null;
   needleMotion.length = harborTeeth.length = saltWallTraps.length = 0;
   wharfBattle = null;
+  if(rootfall)rootResetFlip();
   reliquaryWing = belfryHall = rootfall = null;
   belfrySlabs.length=0;
   harborMist.value = sky.material.uniforms.harborMist.value = n === 9 ? 1 : 0;
@@ -12480,10 +12575,12 @@ function follow() {
   let gazeX=eyeX;
   if(rootfall && v.vine>.004){
     const k=v.vine,s=rootfall.s,f=rootFrame(s,rootFrameA),far=rootFrame(s+9.6,rootFrameB);
-    const back=7.65+thin*.97, lead=rootfall.lane*.78;
+    const intro=1-clamp(s/165,0,1);
+    const back=7.65+thin*.97+intro*1.5, lead=rootfall.lane*.67;
     const ex=f.x+f.rx*lead-f.tx*back,ez=f.z+f.rz*lead-f.tz*back;
     eyeX+=(ex-eyeX)*k;
-    eyeY+=(p.y+5.8+thin*.86-eyeY)*k;
+    const rideY=rootfall.fall?p.y:f.y+rootfall.lane*f.bank+rootfall.hop*.20;
+    eyeY+=(rideY+5.8+thin*.86+intro*.45-eyeY)*k;
     eyeZ+=(ez-eyeZ)*k;
     const lx=f.x+f.tx*8.9,lz=f.z+f.tz*8.9;
     gazeX=eyeX+(lx+(far.x-lx)*.43+f.rx*lead*.69-eyeX)*k;
@@ -12498,7 +12595,7 @@ function follow() {
 
 }
 function respawn() {
-  if(rootfall){rootfall.ride=false;rootfall.fall=rootfall.hop=rootfall.up=0;}
+  if(rootfall){rootfall.ride=false;rootfall.fall=rootfall.hop=rootfall.up=rootfall.flipTime=0;rootResetFlip();}
   clearFrog();clearVesperCurse();resetVesperStalk();
   for(const slab of belfrySlabs)resetBelfrySlab(slab);
   sinking = 0;
@@ -16811,7 +16908,8 @@ function display() {
   if (level === 9) seaGateView();
   if(rootfall && p.z>4.1){
     const reach=clamp((p.z-4.1)/16,0,1);
-    scene.fog.density=.098-.039*reach+.144*fallFade;
+    const intro=1-clamp(rootfall.s/165,0,1);
+    scene.fog.density=.098-(.039+.017*intro)*reach+.144*fallFade;
     scene.fog.color.setHex(0x263531).lerp(voidBlack,fallFade);
     const amount=.51*reach*(1-fallFade);
     carillonMist.value.set(rootMistRGB[0]/255,rootMistRGB[1]/255,rootMistRGB[2]/255,amount);
@@ -17021,14 +17119,14 @@ function display() {
     }
     let vineHint="";
     if(rootfall?.ride){
-      const r=rootfall,look=max(14,r.speed*.85);
+      const r=rootfall,look=max(19,r.speed*1.12);
+      const lesson=rootfallLesson(r.s);
       const split=rootGaps.find(([a])=>a-r.s>0 && a-r.s<look);
       const blade=r.blades.find(h=>h.s-r.s>0 && h.s-r.s<look+4);
       const shelf=r.sharks.find(h=>h.s-r.s>0 && h.s-r.s<look+3 && h.frame.warning);
       vineHint=split?(split[1]-split[0]>9.5?"Wide split · Double jump":"Broken vine · Jump"):
         blade?"Blades · Brake or speed up":shelf?"Shark wake · Steer or jump":
-        r.s<27?"Steer · Forward faster · Back brakes":
-        r.hazards.some(h=>h.kind==="sweep" && h.s-r.s>0 && h.s-r.s<look)?"Swinging thorns · Steer":"";
+        lesson || (r.hazards.some(h=>h.kind==="sweep" && h.s-r.s>0 && h.s-r.s<look)?"Swinging thorns · Steer":"");
     } else if(floor?.vineLaunch!=null)vineHint=floor.vineLaunch?floor.vineName+" · Back onto the vine":"Rootfall · Step onto the vine";
     if(vineHint)hint=vineHint;
     else if(rootfall?.ride || rootfall?.fall)hint="";
