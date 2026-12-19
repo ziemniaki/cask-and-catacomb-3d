@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v74");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v75");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -988,6 +988,25 @@ async function check(webgl) {
       return opening && sharedRetry && firstArc && short && twice && spill &&
         reserved && heal.taken && health===13 && !heal.a.visible;
     }),"Rootfall trails guide real jumps; double-jump diamond, spill diamond and reserve cordial collect only once");
+    assert.ok(await page.evaluate(()=>{
+      load(11);
+      const r=rootfall,s=rootRun-2.7;
+      p.set(rootX(s),rootY(s),rootZ(s));beginRootfall(r,s);resetView();
+      for(let i=0;i<36;i++)step(.01);
+      if(r.ride || floor!==rootSwamp.landing || checkpoint!==floor)return false;
+      const all=rootSwamp.q,split=rootSwamp.split;
+      p.set(split.x,split.y,split.z);floor=split;resetView();
+      for(let i=0;i<75;i++)track(.01);
+      display();
+      const nearTree=masonry.some(bin=>bin.mesh.material.userData.belfry==="root" &&
+        bin.parts.some(({bounds})=>bounds.center.y>2 && Math.abs(bounds.center.z-split.z)<12));
+      const ledges=[all[2],all[7]].map(q=>
+        new T.Vector3(q.x-Math.sign(q.x)*(q.w*.5-.25),q.y+.12,q.z).project(camera));
+      return ledges.every(v=>Math.abs(v.x)<.99 && Math.abs(v.y)<.79) &&
+        nearTree && view.wide>.65 && scene.fog.density<.07 && !blocks.length &&
+        goal===rootSwamp.goal && pitY===swampWaterY &&
+        (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }),"the vine hands off to the wall-free Witchmire; both routes are visible at the portrait fork");
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {

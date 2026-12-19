@@ -1130,13 +1130,13 @@ for (const [n, k] of [
 ]) {
   load(n);
   health = 12;
-  const bank = platforms.find((q) => q.bank && q.x === 0);
+  const bank = n===11 ? rootSwamp.split : platforms.find((q) => q.bank && q.x === 0);
   check(bank.save && pitKind === k);
   floor = bank;
   p.set(0, bank.y, bank.z);
   step(0.01);
   check(checkpoint === bank);
-  const pos = bank.z - tile;
+  const pos = bank.z - (n===11 ? bank.d*.5 + 2.4 : tile);
   check(!landings.some((q) => inside(q, 0, pos, 0.08)));
   floor = null;
   p.z = pos;
@@ -1145,7 +1145,7 @@ for (const [n, k] of [
   check(sinking > 0 && health === 12 && !shadow.visible);
   advance(n === 7 ? 165 : 55, () => !sinking);
   check(!sinking && floor === bank && health === 10);
-  check(enemies.some((e) => e.kind === "s" && e.q.crossing));
+  check(n===11 ? harborTeeth.length===4 : enemies.some((e) => e.kind === "s" && e.q.crossing));
 }
 load(0);
 let cellarHP = health;
@@ -1247,7 +1247,7 @@ for (let n = 1; n <= 12; n++) {
   display();
   check(lantern && beltLight.visible && torch.distance > unlit[0] &&
     torch.distance <= 10 && torch.intensity > unlit[1] &&
-    scene.fog.density === unlit[2] && scene.fog.density >= 0.085);
+    scene.fog.density === unlit[2] && scene.fog.density >= (n===11 ? .065 : .085));
   if (annexes[n]) {
     const rooms = platforms.filter((q) => q.annex);
     check(
@@ -1383,7 +1383,7 @@ menu("pause");
 $("retry").onclick();
 check(!glaive && !pole.visible);
 console.log("Glaive pickup, long thrust, sweep, spin and restart passed");
-for (let n of Object.keys(runs)) {
+for (let n of Object.keys(runs).filter(n=>+n!==11)) {
   load(+n);
   const road = platforms.filter((q) => q.runway);
   check(
@@ -1405,7 +1405,7 @@ for (let n of Object.keys(runs)) {
   advance(55);
   check(health === 10 && floor === bank);
 }
-console.log("Six archer runs, drops and checkpoint returns passed");
+console.log("Five archer runs, drops and checkpoint returns passed");
 // Confirm a single visible cap across each Vault pier. Compare the rendered
 // instance transforms, including the scale applied to the pier parent.
 load(2);
@@ -1441,7 +1441,7 @@ check(
     $("wardTitle").textContent.includes("Grave Warden"),
 );
 console.log("Open approaches and warden tracking OK");
-for (const n of [7, 11]) {
+for (const n of [7]) {
   load(n);
   const giant = enemies.find((e) => e.porter);
   check(giant && plates.length >= 3);
@@ -3034,4 +3034,44 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   }
   load(12);check(!rootfall && checkpoint.z===0);
   console.log("The Rootfall: carving poses, predictable hinged spikes, ballistic waist-centred flips, shark phases, checkpoints and legacy route passed");
+}
+
+// Both banks and the mid-basin switchback must be playable, not just
+// connected in the navigation graph. Ordinary jumps are enough.
+{
+  const west=[1,2,3,4,5,6,13,18,19,20,21,27];
+  const east=[1,7,8,9,10,11,12,13,22,23,24,25,26,27];
+  const switchback=[1,2,3,14,15,16,17,9,10,11,12,13,22,23,24,25,26,27];
+  for(const path of [west,east,switchback]){
+    start();load(11);checkpoint=rootSwamp.landing;respawn();health=13;
+    const mire=rootSwamp;
+    check(rootfall.end===mire.landing && mire.split.save && mire.ring.save &&
+      !blocks.length && pitKind===1 && pitY===swampWaterY &&
+      goal===mire.goal && mire.q.length===28 && goal.y>4);
+    for(const i of path){
+      const dst=mire.q[i],from=floor;
+      check(from.links.includes(dst));
+      go(dst,11,true);
+      if(floor!==dst)console.log("Mire jump miss",from.swamp,dst.swamp,p.toArray(),floor?.swamp);
+      check(floor===dst && mode==="play");
+    }
+    go(door.position,11,true);
+    check(level===12 && !rootSwamp && !rootfall && !harborTeeth.length);
+  }
+  load(11);
+  const h=harborTeeth[0];
+  health=12;immune=dash=0;time=.78-h.offset;
+  p.set(h.x,0,h.z);
+  harborSharks();
+  check(h.wake.visible && !h.a.visible && abs(h.wake.position.y-swampWaterY-.037)<.001);
+  time=1.54-h.offset;
+  const f=harborSharkFrame(h,time);
+  p.set(f.x+h.dx,f.y-.64,f.z+h.dz);
+  harborSharks();
+  check(h.a.visible && health===10);
+  checkpoint=rootSwamp.split;
+  p.set(34,pitY-.02,-23);
+  hitPool();advance(55);
+  check(floor===checkpoint && health===8);
+  console.log("Witchmire: both banks, cross-basin route, Wicker Gate, shark warning and poison recovery passed");
 }
