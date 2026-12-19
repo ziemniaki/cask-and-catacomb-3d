@@ -293,3 +293,9 @@ low-running Grinfolk is a knot of eyes around a broad, hinged bite, and
 the local Threadbound wears a hollow carved mask, dry rushes and a skull
 staff. Both preserve their original attack tells and timing. Witchmire
 still has the older reed effigies.
+
+In Ash Rope Hamlet and the Thread Houses, the mage and biter hunt together.
+A Threadbound charges a visible ice needle, then commits to a line. The
+shot chills movement without doing damage; jump or dash to break the ice.
+The Grinfolk closes in on the casting beat. The older Witchmire effigies
+keep their stake attack.

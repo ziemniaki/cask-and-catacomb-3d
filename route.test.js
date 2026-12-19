@@ -3543,6 +3543,49 @@ console.log('Canopy and Choir score voices/cadences',roots,crown,battle,fury);
   console.log("Grinfolk: oversized jaws, limited ordinary-cut dodge, heavy punish, three independent frenzy tells and leap counterplay passed");
 }
 
+// Two real village encounters share an opening. The cast can miss on its
+// own, and catching it doesn't force damage from the biter.
+{
+  start();load(12);
+  const j=jungle,q=j.districts[0].route[2],chill=j.chill,
+    mage=enemies.find(e=>e.q===q && e.threadbound),h=mage.threadbound,f=h.frost,
+    biter=h.partner,b=mage.a.position;
+  check(f && h.staffTip && biter?.folk.partner===mage &&
+    enemies.filter(e=>e.threadbound?.partner).length===2);
+  const home=b.clone();
+  const setup=()=>{
+    b.copy(home);p.set(b.x,q.y,b.z+5.25);
+    floor=checkpoint=q;vx=vy=vz=dash=dc=jumps=buffer=0;
+    health=13;immune=0;hitStop=0;held=false;h.mode="idle";h.t=0;
+    clearJungleChill();chill.lockout=0;
+    f.cool=0;cancelThreadFrost(mage,true);
+    biter.folk.mode="seek";biter.folk.pounceBeat=0;
+    check(threadFrostCue(mage) && h.mode==="frost" && f.glint.visible && !f.bolt.visible);
+  };
+  const nudge=(n)=>{for(let k=0;k<n;k++){time+=.01;threadboundStep(mage,.01);frostFloorStep(j,.01);}};
+  setup();
+  nudge(34);const lock=f.aim.clone();
+  p.x+=1.75;nudge(32);
+  check(f.aim.equals(lock) && biter.folk.pounceBeat>1 && f.life>0 && !f.glint.visible);
+  nudge(66);check(health===13 && chill.time===0 && !f.bolt.visible);
+  setup();nudge(96);
+  check(chill.time>.54 && health===13 && chill.crust.visible && !frostFeet());
+  action("jump");step(.01);check(chill.time===0 && vy>0 && !chill.crust.visible);
+  setup();nudge(96);check(chill.time>0);
+  action("dash");check(chill.time===0 && dash>0 && !chill.crust.visible);
+  setup();nudge(24);threadboundRecover(mage,.77);
+  nudge(61);check(!f.glint.visible && f.life===0 && chill.time===0);
+  setup();nudge(65);
+  check(f.life>0);
+  const pin=f.bolt.position.clone().addScaledVector(f.v,.06);
+  const wall={x:pin.x,z:pin.z,w:1.04,d:1.04,bottom:q.y,top:q.y+3.45};
+  fixtures.push(wall);nudge(18);fixtures.pop();
+  check(!f.bolt.visible && chill.time===0);
+  setup();nudge(96);check(chill.time>0);respawn();
+  check(chill.time===0 && chill.lockout===0 && !f.bolt.visible);
+  console.log("Frost duo: two placements, committed aim, sidestep, pounce handoff, zero damage, jump and dash breaks, interrupt, solid cover and respawn passed");
+}
+
 // The first visible jaw is on the compulsory hamlet road. Run the exact
 // same two jumps and approach with and without reacting to the lane.
 {

@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v91");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v92");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -1180,11 +1180,33 @@ async function check(webgl) {
       const snap=grin.folk.jaw.rotation.x;
       if(!renders(grin,1.98) || eyes!==9 || wind-snap<.34)return false;
       if(!renders(caster,2.1) || !caster.threadbound.village || quills<14 || hollows!==2 ||
-        !threadboundCast(caster) || !caster.mark.visible)return false;
+        !threadFrostCue(caster) || !caster.threadbound.frost.glint.visible)return false;
       load(11);
       return enemies.some(e=>e.threadbound && !e.threadbound.village) &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }),"readable nine-eyed Grinfolk and hollow-masked Threadbound in the mobile chase camera");
+    assert.ok(await page.evaluate(()=>{
+      load(12);
+      const q=jungle.districts[0].route[2],e=enemies.find(v=>v.q===q && v.threadbound),
+        h=e.threadbound,f=h.frost,b=e.a.position;
+      p.set(b.x,q.y,b.z+5.25);floor=checkpoint=q;health=13;immune=0;
+      vx=vy=vz=dash=dc=jumps=buffer=0;
+      resetView();
+      if(!threadFrostCue(e))return false;
+      for(let i=0;i<30;i++){time+=.01;threadboundStep(e,.01);frostFloorStep(jungle,.01);}
+      display();
+      const glint=f.glint.position.clone().project(camera);
+      if(!f.glint.visible || f.bolt.visible || Math.abs(glint.x)>.95 || Math.abs(glint.y)>.98)return false;
+      for(let i=0;i<65;i++){time+=.01;threadboundStep(e,.01);frostFloorStep(jungle,.01);}
+      display();
+      return jungle.chill.time>.54 && jungle.chill.crust.visible && h.partner.folk.pounceBeat>0 && health===13;
+    }),"the frost tell is in the portrait camera and the biter follows a visible, non-damaging curse");
+    await page.tap("#jump");
+    assert.ok(await page.evaluate(()=>{
+      step(.01);display();
+      return vy>0 && jungle.chill.time===0 && !jungle.chill.crust.visible &&
+        (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }),"touch Jump breaks the Level 12 freezing curse");
     assert.ok(await page.evaluate(()=>{
       load(12);
       const q=jungle.ashStair[0],land=jungle.landscape;
