@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v87");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v88");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -1180,6 +1180,26 @@ async function check(webgl) {
       joyZ=0;display();
       return floor===h.high && health===13 && mode==="play";
     }),"touch Jump delivers the player from the hoist to the drying roofs");
+    for(const jump of [false,true]){
+      await page.evaluate(()=>{
+        load(12);health=13;immune=dash=hitStop=0;vx=vy=vz=0;joyX=joyZ=0;
+        const e=jungle.boss,q=e.q;
+        floor=q;p.set(q.x,q.y,q.z+5.25);
+        e.choir.phase=2;e.choir.entered=true;
+        choirCue(e,"steps");resetView();
+        for(let i=0;i<108;i++)step(.01);display();
+      });
+      if(jump)await page.tap("#jump");
+      assert.ok(await page.evaluate(jump=>{
+        for(let i=0;i<33;i++)step(.01);
+        display();
+        const c=jungle.boss.choir,s=c.steps,m=s.marks[2],pos=m.a.position.clone().project(camera);
+        return (jump?health===13 && !s.hit:health===11 && s.hit) &&
+          s.index===2 && m.a.visible && m.throat.visible && abs(pos.x)<.84 && abs(pos.y)<.91 &&
+          $("boss").textContent.includes("Leave your old steps") &&
+          (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+      },jump),"readable copied steps replay in reverse and can be evaded with touch Jump");
+    }
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {

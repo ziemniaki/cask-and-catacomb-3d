@@ -269,3 +269,12 @@ workyard introduces a Threadbound, while a counterweight platform takes
 players up the Loom Walk to a higher, more exposed route over the drying
 roofs. Both ways rejoin before the district seal. Ember Steps now turns
 up a narrow stone switchback rather than joining two flat approaches.
+
+On the way to the Mouth of Rain two stone porches demonstrate the Choir's
+call and response. The first takes three samples of the player's footsteps
+and plays them back harmlessly in reverse. The second uses the same timing
+and pale paw marks, but each returning footprint rises into a brief bite.
+After the Choir's ember wave, it records a new trail with the same rules.
+The positions stop tracking once marked: leave the trail, jump a beat,
+or dash through it using the ordinary controls. No extra gate or mandatory
+wait was added, and each sequence hits at most once.

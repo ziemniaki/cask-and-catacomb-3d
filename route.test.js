@@ -270,6 +270,13 @@ function duelChoir(e){
       if(prior!=="open")opens++;
       if(d<2.78){attackQueue=.17;}
       if(d<1.53){x=0;z=0;}
+    } else if(c.kind==="steps" && (c.state==="warn" || c.state==="strike")){
+      const dx=p.x-q.x,dz=p.z-q.z;
+      const tx=abs(dx)+abs(dz)<.1?1:dz,tz=-dx;
+      const n=max(1,hypot(tx,tz));
+      const makesRoom=inside(q,p.x+tx/n*3,p.z+tz/n*3,-1.25);
+      x=makesRoom?tx:-dx-tx;z=makesRoom?tz:-dz-tz;
+      if(floor && c.state==="strike" && c.steps.marks.some(m=>m.set && hypot(m.x-p.x,m.z-p.z)<1.50))action("jump");
     } else if(c.kind==="ring" && (c.state==="warn" || c.state==="strike")){
       const dx=p.x-q.x,dz=p.z-q.z,r=hypot(dx,dz);
       if(c.state==="warn" && r<4.8){x=r>.01?dx:1;z=dz;}else{x=0;z=0;}
@@ -3315,7 +3322,7 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   check(health===12 && voice.hit && voice.reedWave.visible && voice.ringRadius>7);
   choirCue(c,"ring");p.y=goal.y+1.36;health=13;
   for(let i=0;i<192;i++){immune=0;choirStep(c,.01);}
-  check(health===13 && voice.echo && voice.kind==="lane" && !voice.reedWave.visible);
+  check(health===13 && voice.echo && voice.kind==="steps" && voice.steps.state==="record" && !voice.reedWave.visible);
   c.hp=c.total;voice.phase=1;voice.echo=false;
   p.set(b.x,b.y,b.z+1.6);immune=0;health=13;held=true;
   choirCue(c,"lane");const before=c.hp;
@@ -3343,7 +3350,7 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   for(const g of j.sealGates)openVillageSeal(g);
   for(const q of route.slice(1)){
     // Isolate map traversal here. The full campaign above fights all three seals.
-    health=13;immune=9999;go(q,12,true);
+    health=13;immune=9999;go(q,12);
     if(floor!==q)console.log("Village continuity",q.jungle,floor?.jungle,p.toArray());
     check(floor===q && mode==="play");
   }
@@ -3351,7 +3358,7 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   for(const zone of j.districts.filter(d=>d.side.length)){
     const q=zone.route[2];p.set(q.x,q.y,q.z);floor=checkpoint=q;vx=vz=0;
     for(const a of [...zone.side,zone.route[4]]){
-      health=13;immune=9999;go(a,12,true);check(floor===a);
+      health=13;immune=9999;go(a,12);check(floor===a);
     }
   }
   // The crossing has real support; both optional terrain routes rejoin by
@@ -3362,7 +3369,7 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
     const [start,...rest]=path.map(i=>j.q[i]);
     p.set(start.x,start.y,start.z); floor=checkpoint=start;vx=vz=0;
     for(const a of rest){
-      health=13;immune=9999;go(a,12,true);
+      health=13;immune=9999;go(a,12);
       if(floor!==a)console.log("New forest route",a.jungle,p.toArray(),floor?.jungle);
       check(floor===a && mode==="play");
     }
@@ -3379,14 +3386,14 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   p.set(approach.x,approach.y,approach.z);floor=checkpoint=approach;
   hitStop=0;vx=vy=vz=0;health=13;immune=9999;
   for(const a of [dock,car]){
-    go(a,12,true);
+    go(a,12);
     if(floor!==a)console.log("Loom approach",a.jungle,p.toArray(),floor?.jungle);
     check(floor===a);
   }
   advance(245,()=>loom.state==="crest");
   check(floor===car && abs(p.y-loom.upper)<.06 && loom.crest.visible);
   for(const a of [high,ridge,drop,lookout,rejoin]){
-    go(a,12,true);
+    go(a,12);
     if(floor!==a)console.log("Loom rooftop",a.jungle,p.toArray(),floor?.jungle);
     check(floor===a && mode==="play");
   }
@@ -3407,6 +3414,26 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   check(health===13 && !w.tagged && w.state==="rest" && !w.mark.visible);
   p.z+=34;sluiceStep(j,.01);
   check(w.state==="idle" && !w.beam.visible && !w.shaft.visible);
+  const [harmless,harmful]=j.echoPorches;
+  check(!harmless.e.damage && harmful.e.damage===1 &&
+    j.court.z<harmful.e.q.z && harmful.e.q.z<harmless.e.q.z);
+  for(const [scene,avoid] of [[harmless,false],[harmful,false],[harmful,true]]){
+    const e=scene.e,pad=e.q;
+    parkChoirEcho(e);scene.used=false;
+    p.set(pad.x,pad.y,scene.z);floor=pad;health=13;immune=dash=0;
+    for(let i=0;i<118;i++){
+      p.x=pad.x+min(2,i*.02);immune=0;choirApproachStep(j,.01);
+    }
+    const saved=e.marks.map(m=>[m.x,m.z]);
+    check(saved[0][0]<saved[2][0] && scene.used && e.captured===3);
+    p.set(saved[2][0],pad.y+(avoid?1.12:0),saved[2][1]);
+    for(let i=0;i<12;i++){immune=0;choirApproachStep(j,.01);}
+    check(e.index===2 && e.marks[2].throat.visible && e.marks.every((m,i)=>m.x===saved[i][0] && m.z===saved[i][1]));
+    for(let i=0;i<74;i++){immune=0;choirApproachStep(j,.01);}
+    check(e.state==="idle" && health===13-(avoid?0:e.damage) &&
+      e.marks.every(m=>!m.a.visible));
+  }
+  console.log("The Choir's remembered steps lock at three positions, reverse in order, and can be jumped.");
   const h=j.dartTotems[0];
   const arm=()=>{p.set(h.x+h.ax*3,h.q.y,h.z+h.az*3);floor=h.q;health=13;immune=dash=0;};
   arm();h.state="idle";villageDartStep(j,.01);

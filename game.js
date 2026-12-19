@@ -3000,6 +3000,7 @@ function contact(m, base, point) {
       say("The Broodmother dissolves • " + 450 * mult() + " gold");
     } else if (e.choir) {
       hushRainCourt(jungle);
+      parkChoirEcho(e.choir.steps);
       for(const cue of [e.choir.sigil,e.choir.reedWave,e.choir.waveLine]){
         world.remove(cue);cue.material.dispose();
       }
@@ -12642,6 +12643,7 @@ function buildJungle(){
   villageWildlife(j);
   villageLandmarkPass(j);
   buildRainCourt(j);
+  buildChoirApproach(j);
   spawnJungleChoir(j);
   return j;
 }
@@ -12862,7 +12864,7 @@ function villageTerrain(j){
 }
 function buildLoomRoute(j){
   const district=j.districts[3],road=district.route[2],join=district.route[4],
-    z=road.z-4.9,low=road.y+.07,upper=13.80;
+    z=road.z-4.9,low=road.y,upper=13.80;
   const dock=villageFeature(4.05,low,z+.36,4.1,5.2,"Loom Walk · Loading Balcony","ashStair",district);
   const x=9.02, zz=z-1.42, a=group(world,x,low,zz);
   const car={a,x,y:low,z:zz,w:5.09,d:4.71,base:x,type:"jungle",jungle:"Loom Walk · Counterweight",
@@ -13585,7 +13587,7 @@ function spawnJungleChoir(j){
   waveLine.position.set(q.x,q.y+.075,q.z);world.add(waveLine);
   mark.visible=sigil.visible=throat.visible=reedWave.visible=waveLine.visible=false;
   const e={a,q,boss:5,hp:79,total:79,flash:0,mark,choir:{
-    body,wings,throat,sigil,reedWave,waveLine,mask,keel,jaw,split:0,
+    body,wings,throat,sigil,reedWave,waveLine,mask,keel,jaw,split:0,steps:makeChoirEcho(q,2),
     phase:1,entered:false,state:"listen",t:1.04,count:0,hit:false,kind:"lane",echo:false,
     aim:new T.Vector3(),ax:0,az:1,len:0,rad:3.25,ringPrev:0,ringRadius:0,fromX:0,fromZ:0,hopX:0,hopZ:0}};
   markWarden(e);e.seal.visible=false;enemies.push(e);j.boss=e;
@@ -13595,9 +13597,11 @@ const choirWaveTime=.98,choirWaveStart=2.12;
 function choirCue(e,kind){
   const c=e.choir,q=e.q,b=e.a.position;
   c.kind=kind;c.state="warn";c.hit=false;
-  c.t=kind==="ring"?.94:c.echo?.65:kind==="lane"?.83:.91;
-  c.sigil.visible=kind!=="lane";e.mark.visible=kind==="lane";c.reedWave.visible=c.waveLine.visible=false;
-  if(kind==="lane"){
+  c.t=kind==="steps"?choirRecordTime+.34:kind==="ring"?.94:c.echo?.65:kind==="lane"?.83:.91;
+  c.sigil.visible=kind!=="lane" && kind!=="steps";e.mark.visible=kind==="lane";c.reedWave.visible=c.waveLine.visible=false;
+  if(kind==="steps"){
+    startChoirEcho(c.steps);
+  }else if(kind==="lane"){
     const d=max(.001,gap(b));c.ax=(p.x-b.x)/d;c.az=(p.z-b.z)/d;
     if(abs(c.ax)+abs(c.az)<.01){c.ax=0;c.az=1;}
     const x=b.x-q.x,z=b.z-q.z,dot=x*c.ax+z*c.az;
@@ -13625,6 +13629,7 @@ function choirFootprint(c,x,z){
     const radius=hypot(dx,dz);
     return radius>=max(0,c.ringPrev-.72) && radius<=c.ringRadius+.72;
   }
+  if(c.kind==="steps")return stepEchoFoot(c.steps,x,z);
   if(c.kind!=="lane")return hypot(dx,dz)<c.rad;
   const d=dx*c.ax+dz*c.az;
   return d>-.18 && d<c.len && abs(dx*c.az-dz*c.ax)<1.50;
@@ -13657,6 +13662,7 @@ function choirStep(e,dt){
   if(!inside(q,p.x,p.z,.12) || p.y<q.y-.08){
     c.state="listen";c.t=.93;c.echo=false;
     b.y=q.y;c.sigil.visible=e.mark.visible=c.throat.visible=c.reedWave.visible=c.waveLine.visible=false;
+    if(c.steps.state!=="idle")parkChoirEcho(c.steps);
     return;
   }
   if(!c.entered && c.state==="listen"){
@@ -13682,11 +13688,13 @@ function choirStep(e,dt){
       const step=min(1,d/7)*dt*(fury?5.25:4.65);
       [b.x,b.z]=jungleInside(q,b.x+(p.x-b.x)*step/d,b.z+(p.z-b.z)*step/d,3.55);
     }
-    if(c.t<=0 && d<11)choirCue(e,fury?["ring","bloom","lane"][c.count%3]:
+    if(c.t<=0 && d<11)choirCue(e,fury?["ring","steps","bloom"][c.count%3]:
        c.count%3===2?"bloom":"lane");
   }else if(c.state==="warn" && c.t<=0){
-    c.state="strike";c.t=c.kind==="ring"?choirWaveTime:c.kind==="lane"?.21:.27;
-    if(c.kind==="ring"){
+    c.state="strike";c.t=c.kind==="steps"?choirPlaybackTime:c.kind==="ring"?choirWaveTime:c.kind==="lane"?.21:.27;
+    if(c.kind==="steps"){
+      playChoirEcho(c.steps);
+    }else if(c.kind==="ring"){
       c.sigil.visible=false;c.reedWave.visible=c.waveLine.visible=true;
     }else{
       bossWake(c.aim,c.kind==="lane"?"lane":"circle",0xcd8c52,
@@ -13694,6 +13702,7 @@ function choirStep(e,dt){
     }
     noiseSweep(1130,72,.25,.35);strikeSound("iron",.55,.55);
   }
+  if(c.kind==="steps" && (c.state==="warn" || c.state==="strike"))tickChoirEcho(c.steps,dt);
   if(c.state==="strike"){
     if(c.kind==="ring"){
       c.ringPrev=c.ringRadius;
@@ -13703,14 +13712,14 @@ function choirStep(e,dt){
       c.reedWave.scale.set(scale,.69,scale);
       c.waveLine.scale.set(c.ringRadius,1,c.ringRadius);
     }
-    if(!c.hit && p.y<q.y+(c.kind==="ring"?.72:.92) && choirFootprint(c,p.x,p.z)){
+    if(c.kind!=="steps" && !c.hit && p.y<q.y+(c.kind==="ring"?.72:.92) && choirFootprint(c,p.x,p.z)){
       c.hit=true;hurt(c.kind==="ring"?1:2);
     }
     if(c.t<=0){
       c.sigil.visible=e.mark.visible=c.reedWave.visible=c.waveLine.visible=false;
       if(c.phase===2 && !c.echo){
         c.echo=true;
-        choirCue(e,c.kind==="lane"?"bloom":"lane");
+        choirCue(e,c.kind==="ring"?"steps":"lane");
       }else{
         c.t=c.phase===2?2.54:2.68;c.state="open";c.echo=false;c.count++;
         knell(110);
@@ -13731,6 +13740,162 @@ function choirStep(e,dt){
     if(c.t<=0){b.y=q.y;c.state="listen";c.t=c.phase===2?.32:.49;}
   }
   choirMasks(c,dt);
+}
+
+const choirRecordTime=.84, choirBeats=[.04,.38,.72], choirBeatSpace=.255, choirPlaybackTime=.84;
+const choirBellNotes=[92.5,138.6,110.0];
+const choirPaw=(()=>{
+  // Flat stencil: three distinct toes and a split heel, sized for portrait.
+  const g=new T.BufferGeometry(),v=[];
+  const shape=(cx,cz,rx,rz,n)=>{
+    for(let i=0;i<n;i++){
+      const a=i*2*pi/n,b=(i+1)*2*pi/n;
+      v.push(cx,.018,cz,cx+cos(b)*rx,.018,cz+sin(b)*rz,cx+cos(a)*rx,.018,cz+sin(a)*rz);
+    }
+  };
+  shape(0,-.055,.128,.116,7);
+  for(let i=-1;i<=1;i++)shape(i*.094,.118+(.036*(1-abs(i))),.047,.063,5);
+  g.setAttribute("position",new T.Float32BufferAttribute(v,3));
+  g.computeVertexNormals();
+  return g;
+})();
+function makeChoirEcho(q,damage){
+  const marks=[];
+  for(let i=0;i<choirBeats.length;i++){
+    const a=group(world,q.x,q.y+.075,q.z), trace=group(a), throat=group(a);
+    const safe=damage===0;
+    for(const s of [-1,1]){
+      const paw=mesh(trace,choirPaw,safe?0xa9a474:0xd9ac74,s*.21,.014,s*.21,1.35,1,1.62,false);
+      paw.rotation.y=s*.15;
+    }
+    const hoopMat=new T.MeshBasicMaterial({color:safe?0x828467:0xb38b5d,side:T.DoubleSide});
+    hoopMat.onBeforeCompile=radialFog;
+    const edge=new T.Mesh(choirWaveLine,hoopMat);edge.scale.set(1.09,1,1.09);trace.add(edge);
+    for(let k=0;k<2;k++){
+      const blade=belfryPart(throat,gem,safe?"choirIvory":"maw",k?.36:-.37,.28,0,
+        .50,1.09,.75);
+      blade.rotation.z=k?-.44:.44;
+      const core=mesh(throat,gem,safe?0xc0ad76:0xef9d59,k?.21:-.23,.31,.17,.16,.68,.26,false);
+      core.rotation.z=k?-.37:.37;
+    }
+    batch(trace);batch(throat);
+    a.visible=throat.visible=false;
+    marks.push({a,trace,throat,x:0,z:0,set:false});
+  }
+  return {q,damage,marks,t:0,index:-1,captured:0,hit:false,state:"idle"};
+}
+function parkChoirEcho(e){
+  e.t=0;e.index=-1;e.state="idle";e.captured=0;
+  for(const m of e.marks){m.a.visible=m.throat.visible=m.set=false;}
+}
+function startChoirEcho(e){
+  parkChoirEcho(e);
+  e.state="record";e.hit=false;
+}
+function playChoirEcho(e){
+  e.state="playback";e.t=0;e.index=-1;
+}
+function stepEchoFoot(e,x,z){
+  const m=e.marks[e.index];
+  return e.state==="playback" && !!m?.set && hypot(x-m.x,z-m.z)<1.02;
+}
+function tickChoirEcho(e,dt){
+  if(e.state==="idle")return;
+  e.t+=dt;
+  const {q,marks}=e;
+  if(e.state==="record"){
+    while(e.captured<choirBeats.length && e.t>=choirBeats[e.captured]){
+      const m=marks[e.captured],i=e.captured++;
+      [m.x,m.z]=jungleInside(q,p.x,p.z,1.12);
+      m.a.position.set(m.x,q.y+.082,m.z);
+      m.a.rotation.y=Math.atan2(lastX,lastZ);
+      for(let k=0;k<i;k++)if(hypot(marks[k].x-m.x,marks[k].z-m.z)<.64)marks[k].a.visible=false;
+      m.set=m.a.visible=true;
+      knell(choirBellNotes[i],.77,.57);
+    }
+    return;
+  }
+  const i=marks.length-1-Math.floor(e.t/choirBeatSpace);
+  if(i!==e.index){
+    if(e.index>=0){
+      const previous=marks[e.index];
+      previous.a.visible=previous.throat.visible=false;
+    }
+    e.index=i;
+    if(i>=0 && marks[i].set){
+      marks[i].a.visible=marks[i].throat.visible=true;
+      knell(choirBellNotes[i],.48,.29);
+      strikeSound("choir",e.damage?.73+i*.09:1.04+i*.07,e.damage?.27:.15);
+    }
+  }
+  const m=marks[i],phase=e.t%choirBeatSpace;
+  if(m?.set){
+    m.throat.scale.y=.39+.66*sin(pi*clamp(phase/choirBeatSpace,0,1));
+    if(e.damage && !e.hit && phase>=.066 && phase<=.194 && p.y>=q.y-.08 && p.y<q.y+.81 &&
+      stepEchoFoot(e,p.x,p.z)){
+      e.hit=true;hurt(e.damage);
+    }
+  }
+  if(e.t>=choirPlaybackTime)parkChoirEcho(e);
+}
+function buildChoirApproach(j){
+  const d=j.districts[5],q=d.route;
+  j.echoPorches=[];
+  for(const [k,damage] of [[1,0],[3,1]]){
+    const deck=q[k],z=deck.z+deck.d*.18,e=makeChoirEcho(deck,damage), faces=[];
+    const posts=[-1,1];
+    for(const side of posts){
+      const x=deck.x+side*(4.15+(k===3?.42:0)),g=group(stat,x,deck.y,z-.72);
+      g.rotation.y=-side*.37;
+      belfryPart(g,cube,"wetOnyx",0,.26,0,1.60,.51,1.59);
+      const backbone=belfryPart(g,needleColumn,"templeClay",0,1.50,-.11,1.16,2.25,.84);
+      backbone.rotation.z=side*.09;
+      belfryPart(g,needleColumn,"choirIvory",0,2.47,.24,.92,1.10,.58).rotation.y=side*.19;
+      belfryPart(g,gem,"maw",0,2.35,.61,.58,.40,.12);
+      rootBranch(g,"mirePalm",0,.17,-.37,side*.77,3.55,-.49,.33);
+      for(let n=0;n<3;n++){
+        const mx=side*(.21+n*.27),y=3.12-.32*n;
+        rootBranch(g,"pall",mx,y+.53,-.01,mx,y+.07,.04,.034);
+        belfryPart(g,gem,n%2?"pall":"choirIvory",mx,y,.14,.23,.39,.19).rotation.z=side*.16;
+      }
+      belfryPart(g,rootLeaf,"litterLeaf",side*.40,.20,.53,1.3,1,1.16).rotation.y=side*1.35;
+      const eye=mesh(world,gem,damage?0xd58148:0xb1a068,x-side*.21,deck.y+2.35,z-.13,.12,.19,.15,false);
+      eye.visible=false;
+      faces.push(eye);
+    }
+    for(let i=0;i<7;i++){
+      const dx=(i-3)*1.13;
+      const key=belfryPart(stat,cube,i%2?"wetOnyx":"templeClay",deck.x+dx,deck.y+.015,z+.63,
+        .88,.051,.23);
+      key.rotation.y=.17*sin(i*2.39+k);
+    }
+    j.echoPorches.push({e,faces,z,used:false});
+  }
+}
+function choirApproachStep(j,dt){
+  for(const porch of j.echoPorches){
+    const {e,faces,z}=porch,q=e.q;
+    const near=abs(p.z-z)<q.d*.51+2 && abs(p.x-q.x)<q.w*.5+.35 &&
+      abs(p.y-q.y)<3;
+    if(!near){
+      if(e.state!=="idle")parkChoirEcho(e);
+      for(const a of faces)a.visible=false;
+      continue;
+    }
+    if(!porch.used && abs(p.z-z)<3.15 && abs(p.y-q.y)<1.6 && floor===q){
+      porch.used=true;startChoirEcho(e);
+    }
+    if(e.state==="record" && e.t>=choirRecordTime+.34)playChoirEcho(e);
+    tickChoirEcho(e,dt);
+    for(const [i,a] of faces.entries()){
+      a.visible=e.state!=="idle";
+      if(a.visible){
+        const open=e.state==="record"?e.captured/3:(e.index+1)/3;
+        a.scale.set(.12+.12*open,.17+.18*open,.14);
+        a.rotation.z=(i===0?1:-1)*.23;
+      }
+    }
+  }
 }
 
 function buildRainCourt(j){
@@ -17449,9 +17614,9 @@ function toll(q) {
   motion.push((t) => (bell.rotation.z = 0.16 * sin(t * 1.94 + q.x)));
 }
 // The same three notes follow the last customers from the bar to the bell.
-function knell(base) {
+function knell(base,gain=1,length=1) {
   for (let f of [1, 2.01, 2.75, 4.1])
-    tone(base * f, base * f * 0.995, 2.45 / f, "sine", 0.121 / f);
+    tone(base * f, base * f * 0.995, 2.45 * length / f, "sine", 0.121 * gain / f);
 }
 function chapelWall(a) {
   // Paint the window on the wall so that it lowers with the stonework.
@@ -19915,7 +20080,7 @@ function step(dt) {
   if (level === 3) { belfryStep(); vesperStalkStep(dt); }
   if (level === 9) { harborSharks(); wharfStep(); saltWallStep(); }
   if (rootSwamp) harborSharks();
-  if (jungle) {jungleHazards(dt);villageDartStep(jungle,dt);sluiceStep(jungle,dt);villageSeals(jungle);}
+  if (jungle) {jungleHazards(dt);villageDartStep(jungle,dt);sluiceStep(jungle,dt);villageSeals(jungle);choirApproachStep(jungle,dt);}
   if (level === 10) reliquaryStep();
   if (mode !== "play") return;
   if (
@@ -20574,7 +20739,8 @@ function display() {
               e.choir.state==="break"?"The masks crack":
               e.choir.state==="wake"?"The court answers":
               e.choir.state==="warn" || e.choir.state==="strike" ?
-                (e.choir.kind==="lane"?"Leave the lane":e.choir.kind==="ring"?"Jump the passing wave":"Jump the bloom") :
+                (e.choir.kind==="lane"?"Leave the lane":e.choir.kind==="ring"?"Jump the passing wave":
+                  e.choir.kind==="steps"?e.choir.state==="warn"?"It remembers your steps":"Leave your old steps":"Jump the bloom") :
                 e.choir.phase===2?"Two attacks, then strike":"Wait for the mouth to open")
             : e.maul ? "The Brine Maul" + (coreOpen ? " • Fish exposed" :
               e.maul.state==="rebound" ? " • Second strike" : "") :
