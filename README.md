@@ -232,3 +232,12 @@ checkpoints, (3) worn clay and vegetation, (4) fog and phone framing,
 (9) complete routes and fight tests, and (10) landmark differentiation
 and culling. Both renderers use the same physics, attack footprints and
 camera. The art and score use the game's existing texture and sample pipelines.
+
+The canopy is now the approach to a six-district settlement: Ash Rope Hamlet,
+the Shutter Market, Blackwater Weirs, the Thread Houses, the Roof of Teeth, and
+Ember Steps. The main route to the fire court spans roughly 1.2 km in game
+units. Three side loops offer caches; three Grinfolk wardens each seal a district exit.
+Listen for the totem rattle and watch the marked line before its dart volley.
+The Grinfolk and their rituals are fictional. The final sanctuary's split
+gate and tiered roof silhouettes take architectural inspiration from
+[Bali’s temple architecture](https://www.indonesia.travel/us/en/travel-ideas/pilgrimage/pura-besakih).

@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v82");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v83");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -1077,7 +1077,10 @@ async function check(webgl) {
       e.choir.state="open"; e.choir.t=2.1; choirStep(e,.01);display();
       const throat=e.choir.throat.visible && $("boss").textContent.includes("Strike the throat");
       return low>high+.012 && abs(player.x)<.74 && abs(player.y)<.8 && cap>30 && cap<680 &&
-        tiled && warns && throat && locked() && !fixtures.length &&
+        tiled && warns && throat && locked() && goal.villageRadius>17 &&
+        !inside(goal,goal.x+16,goal.z+16,0) && j.districts.length===6 &&
+        j.dartTotems.length>=18 && j.braziers.filter(f=>f.a.visible).length>=8 &&
+        masonry.every(b=>b.sectors instanceof Map) &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }),"Hollow Canopy portrait framing, culled bark, charged lane and throat cue work on both renderers");
     assert.deepEqual(errors, []);

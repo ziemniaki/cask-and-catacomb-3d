@@ -209,27 +209,53 @@ function go(dst, n, campaign = false) {
   const longRun = from?.vaultRun && dst.vaultRun &&
     abs(dst.z - from.z) > (from.d + dst.d) / 2 + 1;
   const lip = longRun ? from.z + direction * (from.d / 2 - 0.72) : 0;
+  const villageRun=from && (from.village || dst.village || dst.villageRadius || from.villageApproach || dst.villageApproach);
   let jumped = false;
-  for (let i = 0; i < (longRun ? 450 : n===3 && campaign ? 650 : 330) && mode === "play" && level === n; i++) {
+  for (let i = 0; i < (longRun || villageRun ? 575 : n===3 && campaign ? 650 : 330) && mode === "play" && level === n; i++) {
     let xx = dst.x - p.x,
       zz = dst.z - p.z,
       dist = hypot(xx, zz);
     if (dist < 0.54 && floor) break;
     joyX = xx / max(1.75, dist);
     joyZ = zz / max(1.75, dist);
-    if (longRun && floor === from && !jumped && direction * (p.z - lip) >= 0) {
+    if(villageRun && floor===from && from!==dst && !jumped){
+      const ux=xx/max(.001,dist),uz=zz/max(.001,dist);
+      const lipX=abs(ux)<.0001?Infinity:((ux>0?from.x+from.w*.5:from.x-from.w*.5)-p.x)/ux;
+      const lipZ=abs(uz)<.0001?Infinity:((uz>0?from.z+from.d*.5:from.z-from.d*.5)-p.z)/uz;
+      if(min(lipX,lipZ)<1.07){action("jump");jumped=true;}
+    } else if (longRun && floor === from && !jumped && direction * (p.z - lip) >= 0) {
       action("jump");
       jumped = true;
-    } else if (!longRun && leap && floor && i === 5) action("jump");
-    if ((leap || longRun) && !floor && vy < 0.1 && jumps === 1 && dist > 2.25)
+    } else if (!villageRun && !longRun && leap && floor && i === 5) action("jump");
+    if ((leap || longRun || villageRun) && !floor && vy < 0.1 && jumps === 1 && dist > 2.25)
       action("jump");
     if (campaign) {
       evadeCharge();
       if(n===3)evadeBelfry();
+      if(n===12 && floor && jungle.dartTotems.some(t=>t.q===floor &&
+        (t.state==="tell" && t.age>.39 || t.state==="fire") &&
+        abs((p.x-t.x)*t.az-(p.z-t.z)*t.ax)<1.27))action("jump");
     }
     step(0.01);
   }
   joyX = joyZ = 0;
+}
+function duelGrinfolk(e){
+  held=false;
+  for(let i=0;i<2200 && mode==="play" && enemies.includes(e);i++){
+    const b=e.a.position,h=e.folk;
+    let x=b.x-p.x,z=b.z-p.z,dist=hypot(x,z);
+    if((h.mode==="wind" || h.mode==="lunge") && h.t<.37){
+      const side=(p.x-h.ox)*h.az-(p.z-h.oz)*h.ax<0?-1:1;
+      x=h.az*side;z=-h.ax*side;
+      if(floor && h.t<.2)action("jump");
+    }else{
+      if(dist<2.48 && h.mode!=="lunge" && floor)heavyQueue=.23;
+      if(dist<1.38){x=0;z=0;}
+    }
+    const l=max(1,hypot(x,z));joyX=x/l;joyZ=z/l;step(.01);
+  }
+  joyX=joyZ=0;held=true;check(mode==="play" && !enemies.includes(e));
 }
 function duelChoir(e){
   const c=e.choir,q=e.q,b=e.a.position;
@@ -493,12 +519,13 @@ for (let n = 0; n < 14; n++) {
       // campaign pilot walk back down if it is already on the next step.
       if(n===9 && floor?.wallShelf) i=max(i,route.indexOf(floor));
     }
-    if (level === n && mode === "play" && enemy?.boss !== 2 && !enemy?.vesper) go(target, n, true);
+    if (level === n && mode === "play" && enemy?.boss !== 2 && !enemy?.vesper && !enemy?.folk) go(target, n, true);
     if (level === n && enemy && enemies.includes(enemy)) {
       if(enemy.vesper)duelVesper(enemy);
       else if (enemy.boss === 2) duelAsh(enemy);
       else if (enemy.maul) duelMaul(enemy);
       else if (enemy.choir) duelChoir(enemy);
+      else if (enemy.folk) duelGrinfolk(enemy);
       else if (enemy.boss === 4) {
         for (let t = 0; t < 4500 && level === n && mode === "play" && enemies.includes(enemy); t++) {
           if (enemy.state === "open") {
@@ -520,6 +547,8 @@ for (let n = 0; n < 14; n++) {
         joyX = joyZ = 0;
       } else advance(80, () => !enemies.includes(enemy), true);
     }
+    if(level===12 && enemy?.folk?.mode && enemy.ward && !enemies.includes(enemy))
+      advance(95,()=>jungle.sealGates.find(g=>g.guard===enemy)?.open);
     if (level === n && hitStop > 0) advance(Math.ceil(hitStop * 100) + 2);
   }
   console.log(n, health, mode, relics, p.toArray());
@@ -3237,8 +3266,8 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   start();load(12);
   const j=jungle,q=j.q,e=j.boss;
   check(pathTo(p,door.position).length>=15 && q.every(b=>pathTo(p,b)) &&
-    pitY===-11.2 && pitKind===1 && q.filter(b=>b.save).length===5 && e.choir && locked());
-  for(const path of [j.paths[0],[0,1,2,6,7,8,9,10,11,12,13,19,13,14,15,16,17,18]]){
+    pitY===-11.2 && pitKind===1 && q.filter(b=>b.save).length>=19 && e.choir && locked());
+  for(const path of [j.paths[0].slice(0,16),[0,1,2,6,7,8,9,10,11,12,13,19,13,14,15,16,17,18]]){
     load(12);health=13;held=true;
     for(const i of path.slice(1)){
       const dest=jungle.q[i];go(dest,12);
@@ -3263,6 +3292,7 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   for(let i=0;i<96;i++)jungleWidowStep(w,.01);
   check(w.widow.state==="recover" && w.widow.ax===axis[0] &&
     w.widow.az===axis[1] && inside(w.q,w.a.position.x,w.a.position.z) && health===11);
+  wardens=0; // Isolate the duel; the campaign above checks the three real ward fights.
   const c=jungle.boss,b=c.a.position;floor=checkpoint=goal;
   p.set(b.x,b.y,b.z+1.6);immune=0;health=13;held=true;
   choirCue(c,"lane");const before=c.hp;
@@ -3276,6 +3306,51 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   check(level===13 && !jungle);
   console.log("The Hollow Canopy: both branches, cache, checkpoints, blooms, committed widow lunge, Choir and finale portal passed");
 }
+{
+  start();load(12);
+  const j=jungle, t=time, route=j.paths[0].map(i=>j.q[i]);
+  check(j.districts.length===6 && route.length>=58 && goal.villageRadius===18.4 &&
+    door.position.z<-1150 && j.dartTotems.length>=18 && j.sentries.length===3 &&
+    j.huts.length>=35 && enemies.filter(v=>v.folk).length>=28 &&
+    !inside(goal,goal.x+16,goal.z+16,0) && inside(goal,0,goal.z+17.9,0));
+  check(j.sealGates.every(g=>fixtures.includes(g.blocker) && !g.open));
+  // Isolate map traversal here; low-level gate state is exercised below.
+  for(const g of j.sealGates)openVillageSeal(g);
+  for(const q of route.slice(1)){
+    // Isolate map traversal here. The full campaign above fights all three seals.
+    health=13;immune=9999;go(q,12,true);
+    if(floor!==q)console.log("Village continuity",q.jungle,floor?.jungle,p.toArray());
+    check(floor===q && mode==="play");
+  }
+  check(time-t>=114 && time-t<170 && checkpoint===goal && locked());
+  for(const zone of j.districts.filter(d=>d.side.length)){
+    const q=zone.route[2];p.set(q.x,q.y,q.z);floor=checkpoint=q;vx=vz=0;
+    for(const a of [...zone.side,zone.route[4]]){
+      health=13;immune=9999;go(a,12,true);check(floor===a);
+    }
+  }
+  const h=j.dartTotems[0];
+  const arm=()=>{p.set(h.x+h.ax*3,h.q.y,h.z+h.az*3);floor=h.q;health=13;immune=dash=0;};
+  arm();h.state="idle";villageDartStep(j,.01);
+  check(h.state==="tell" && h.mark.visible && health===13);
+  for(let i=0;i<190;i++){immune=0;villageDartStep(j,.01);}
+  check(health===12 && h.tagged);
+  arm();h.state="idle";villageDartStep(j,.01);p.y+=1.2;
+  for(let i=0;i<190;i++){immune=0;villageDartStep(j,.01);}
+  check(health===13);
+  p.z+=40;villageDartStep(j,.01);
+  check(h.state==="idle" && !h.mark.visible && !h.darts.some(v=>v.visible));
+  load(12);
+  const gate=jungle.sealGates[0];
+  p.set(gate.q.x,gate.q.y,gate.z+1.5);
+  check(solidAt(p.x,gate.z) && !gate.open);
+  enemies.splice(enemies.indexOf(gate.guard),1);
+  villageSeals(jungle);time+=.71;villageSeals(jungle);
+  check(gate.open && !solidAt(p.x,gate.z) && !gate.gate.visible);
+  load(13);check(!jungle && !enemies.some(e=>e.folk));
+  console.log("Village: 1.2 km main route, three loops, six districts, circular court and fair dart volleys passed");
+}
+
 {
 const play=(duel,canopy,hp)=>{
  const s={index:0,at:0,duel,canopy},hits=[],ends=[];

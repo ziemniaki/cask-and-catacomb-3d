@@ -523,7 +523,17 @@ function packScenery() {
     mesh.matrixAutoUpdate = false;
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     stat.add(mesh);
-    masonry.push({ mesh, parts, slots: [], heights: [] });
+    let sectors=null, radius=0;
+    if(jungle){
+      sectors=new Map();
+      for(const part of parts){
+        const i=Math.floor(part.bounds.center.z/32);
+        if(!sectors.has(i))sectors.set(i,[]);
+        sectors.get(i).push(part);
+        radius=max(radius,part.bounds.radius);
+      }
+    }
+    masonry.push({ mesh, parts, sectors, radius, slots: [], heights: [] });
   }
 }
 function rangeXZ(v) {
@@ -534,10 +544,10 @@ function drawScenery(sight) {
   field.setFromProjectionMatrix(
     clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
   );
-  for (const { mesh, parts, slots, heights } of masonry) {
+  for (const { mesh, parts, sectors, radius, slots, heights } of masonry) {
     let n = 0,
       dirty = false;
-    for (const part of parts) {
+    const collect = (parts) => { for (const part of parts) {
       const { matrix, bounds, pier } = part;
       if (
         rangeXZ(bounds.center) > sight + bounds.radius ||
@@ -556,7 +566,11 @@ function drawScenery(sight) {
         dirty = true;
       }
       n++;
-    }
+    }};
+    if(sectors){
+      const lo=Math.floor((p.z-sight-radius)/32), hi=Math.floor((p.z+sight+radius)/32);
+      for(let i=lo;i<=hi;i++)if(sectors.has(i))collect(sectors.get(i));
+    }else collect(parts);
     mesh.count = n;
     mesh.visible = n !== 0;
     if (dirty) mesh.instanceMatrix.needsUpdate = true;
@@ -2746,7 +2760,7 @@ function contact(m, base, point) {
       if (m.reflected && m.reflected !== e) continue;
       // Upright capsule with reach forgiveness at the hilt for tightly packed foes.
       let center = contactCenter.copy(b);
-      center.y += e.widow?.61 : e.mimic ? .78 : e.tide ? (e.tide.small?.54:e.tide.role==="veil"?.79:1.23) : e.porter
+      center.y += e.folk?1.48:e.widow?.61 : e.mimic ? .78 : e.tide ? (e.tide.small?.54:e.tide.role==="veil"?.79:1.23) : e.porter
         ? 1.72
         : e.slime
           ? (e.kind === "mini" ? 0.34 : 0.61) + e.core.position.y * e.a.scale.y
@@ -2762,7 +2776,7 @@ function contact(m, base, point) {
         max(
           0,
           abs(center.y - nearest.y) -
-            (e.mimic ? .54 : e.slime
+            (e.folk ? .93 : e.mimic ? .54 : e.slime
               ? 0.22
               : e.porter
                 ? 1.39
@@ -2786,7 +2800,7 @@ function contact(m, base, point) {
                 ? 0.51
                 : e.slime
                   ? 0.89
-                  : e.widow ? 1.15 : e.mimic ? .96 : e.tide ? (e.tide.small?.59:e.tide.role==="veil"?.83:.93) : 0.72) + (hammer ? 0.39 : burst ? 0.21 : 0);
+                  : e.folk ? .92 : e.widow ? 1.15 : e.mimic ? .96 : e.tide ? (e.tide.small?.59:e.tide.role==="veil"?.83:.93) : 0.72) + (hammer ? 0.39 : burst ? 0.21 : 0);
       if (
         !m.reflected &&
         !m.radial &&
@@ -2941,6 +2955,7 @@ function contact(m, base, point) {
       }
     }
     const kill = e.hp <= 0;
+    if(e.folk && !kill && (heavy || burst || m.counter || hammer) && e.folk.mode!=="recover")villageFolkRecover(e);
     if(e.widow && !kill && (heavy || burst || m.counter || hammer))widowRecover(e);
     if(e.threadbound && !kill && (heavy || burst || m.counter || hammer))threadboundRecover(e,.77);
     if(e.mire && !kill && (heavy || burst || m.counter || hammer))mireHunterRest(e,.79);
@@ -2996,7 +3011,8 @@ function contact(m, base, point) {
     } else {
       if (e.ward) {
         wardens--;
-        say(wardens ? "Ward broken • One remains" : "The iron ward breaks");
+        say(e.folk ? wardens?"Choir seal broken · "+wardens+" left":"The village seals are broken" :
+          wardens ? "Ward broken • One remains" : "The iron ward breaks");
       }
       if (e.kind === "p") {
         bile(b);
@@ -6324,7 +6340,7 @@ function depths() {
   const k = pitKind = level === 12 ? 1 : d < 0 ? 4 : d, cellar = k === 4;
   pitY = pitDepth(level);
   if (level === 7) return; // A failure altitude, not a physical floor.
-  const y = pitY, pool = group(world);
+  const y = pitY, pool = group(jungle?stat:world);
   pool.name = cellar ? "Wine cellar floor" : "Lethal floor";
   const mat = surfaceMaterial(jungle ? vaultFlood : level === 2 ? vaultFlood : (pits[k] ?? boards));
   // One batched mesh, no extra lamps or transparency passes.
@@ -6338,6 +6354,7 @@ function depths() {
       a.rotation.y = ((x + j) % 2) * pi;
       pool.add(a);
     }
+  if(jungle)return; // Static water uses the same spatial pack as the village.
   batch(pool);
   if (cellar) {
     for (let side of [-1, 1])
@@ -9313,6 +9330,7 @@ function belfryFinish(kind) {
     forestDuft:[[25,24,20],[64,59,39],[105,93,67]],
     litterLeaf:[[36,24,20],[88,62,38],[154,115,60]],
     wetOnyx:[[19,23,23],[52,60,55],[85,94,83]],
+    palmThatch:[[18,15,16],[49,41,34],[100,77,53]],
     jungleLoam:[[29,24,17],[77,60,35],[114,101,64]],
     peat:[[27,29,25],[69,69,53],[110,105,78]],
     toad:[[19,23,20],[56,67,48],[117,113,77]],
@@ -9355,6 +9373,13 @@ function belfryFinish(kind) {
         ox*=1-.62*wear;
         stain*=1-.81*wear;
       }
+    } else if(kind==="palmThatch"){
+      const fibre=(u+2.7*sin(v*.09+u*.36)+patch*2.4)%8.2;
+      shine=.17+.37*patch+.14*grit+.18*speck;
+      if(fibre<1.6)shine*=.52;
+      if(fibre>3 && fibre<4.2)shine+=.24;
+      if(v<7)shine*=.72;
+      stain=.24*clamp((broad*.8+patch*.65-.72)*2,0,1);
     } else if(kind==="wetOnyx"){
       const bevel=min(u,v,64-u,64-v),streak=(u+v*.45+patch*4)%19;
       shine=.12+.34*patch+.24*speck+.15*grit+(bevel<4?.19:0);
@@ -9472,7 +9497,7 @@ function belfryFinish(kind) {
   map.minFilter=T.LinearMipmapLinearFilter;
   map.generateMipmaps=map.needsUpdate=true;
   const mat=new T.MeshLambertMaterial({map,flatShading:true});
-  if(kind==="mireFrond" || kind==="oliveFrond")mat.side=T.DoubleSide;
+  if(kind==="mireFrond" || kind==="oliveFrond" || kind==="palmThatch")mat.side=T.DoubleSide;
   mat.userData.pixels=px;
   mat.userData.patina=true;
   mat.userData.belfry=kind;
@@ -12550,7 +12575,7 @@ function buildJungle(){
     [5.1,11.20,-136.9,12.8,11.6,"The Crooked Crown","bark"],
     [0,12.40,-149.5,19,12,"Widow's Porch","temple"],
     [-2.7,12.40,-169.5,10.5,26.4,"The Processional","temple"],
-    [0,12.40,-195,29,30,"The Mouth of Rain","temple"],
+    [0,12.40,-195,23,22,"The Ash Rope Landing","temple"],
     [8.8,8.56,-104.5,9,10.1,"The Hanging Cache","bark"],
   ].map(a=>jungleShelf(...a));
   const link=(a,b)=>{q[a].links.push(q[b]);q[b].links.push(q[a]);};
@@ -12558,7 +12583,8 @@ function buildJungle(){
     [2,6,7,8,9],[13,19]];
   for(const path of paths)for(let i=1;i<path.length;i++)link(path[i-1],path[i]);
   for(const i of [2,9,13,16,18])q[i].save=true;
-  const j=jungle={q,start:q[0],court:q[18],paths,breaths:[],fog:[9,6,10]};
+  const j=jungle={q,start:q[0],paths,breaths:[],fog:[9,6,10]};
+  buildVillageRoute(j);
   dressJungleTrail(j);
   jungleScenery(j);
   jungleLandmarks(j);
@@ -12566,8 +12592,76 @@ function buildJungle(){
   jungleAirLandmarks(j);
   jungleBlooms(j);
   jungleEncounters(j);
+  villageSetting(j);
+  villagePopulations(j);
   spawnJungleChoir(j);
   return j;
+}
+
+const villageDistricts=[
+  ["Ash Rope Hamlet","bark",[
+    [-4,11.50,13,22,.55],[-10,10.45,17,23,1.05],[-8,9.21,12,17,2.4],
+    [-2,8.48,19,23,.7],[5,7.24,14,22,1.6],[10,6.12,19,24,.4],[5,5.02,22,22,1.35]]],
+  ["The Shutter Market","temple",[
+    [1,4.4,25,24,.4],[-7,4.4,18,21,.14],[-14,3.8,18,25,.5],
+    [-9,3.8,27,24,.2],[-1,4.45,23,20,.75],[8,5.35,20,20,.18],[2,5.35,29,25,.12]]],
+  ["Blackwater Weirs","bark",[
+    [0,4.40,13,22,1.22],[-7,3.46,12,17,2.1],[-12,2.60,14,21,2.72],
+    [-7,1.85,17,19,2.42],[0,2.62,14,22,2.8],[5,3.48,15,20,2.37],[1,4.52,25,23,1.45]]],
+  ["The Thread Houses","loam",[
+    [-5,5.18,20,22,.32],[-12,5.78,19,24,.49],[-7,6.65,20,20,.12],
+    [1,6.95,29,24,.1],[10,7.53,22,27,.27],[15,8.41,19,19,.32],[7,9.07,29,22,.64]]],
+  ["The Roof of Teeth","bark",[
+    [3,10.19,16,19,1.24],[-4,11.49,12,18,2.23],[-9,12.79,13,17,2.33],
+    [-3,13.8,16,19,2.44],[3,15.10,13,19,2.65],[8,16.33,18,19,2.25],[2,17.42,25,23,.94]]],
+  ["Ember Steps","temple",[
+    [0,17.42,19,23,.14],[-6,18.25,18,20,.67],[-10,19.35,21,24,1.06],
+    [-5,20.31,23,20,.30],[4,21.21,20,19,.37],[8,22.17,21,21,.35],[0,22.17,27,23,.18]]],
+];
+const villageRound=(()=>{
+  const g=new T.CylinderGeometry(.5,.5,1,48),uv=g.attributes.uv;
+  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*8,uv.getY(i)*8);
+  return g;
+})();
+function villageLink(a,b){a.links.push(b);b.links.push(a);}
+function buildVillageRoute(j){
+  const q=j.q,main=j.paths[0];j.districts=[];j.dartTotems=[];j.braziers=[];j.huts=[];j.sentries=[];j.sealGates=[];
+  q[17].villageApproach=q[18].villageApproach=true;
+  let last=q[18];
+  for(const [name,skin,rows] of villageDistricts){
+    const district={name,skin,route:[],side:[]};j.districts.push(district);
+    for(const [k,[x,y,w,d,gap]] of rows.entries()){
+      const z=last.z-last.d*.5-gap-d*.5;
+      const finish=k===0 || k===6 ? skin==="bark"?"loam":"temple" : skin;
+      const a=jungleShelf(x,y,z,w,d,k===0?name:name+" "+(k+1),finish);
+      a.village=district;a.villageIndex=k;
+      if(k===0 || k===4 || k===6)a.save=true;
+      district.route.push(a);villageLink(last,a);last=a;
+      main.push(q.push(a)-1);
+    }
+    const route=district.route,i=j.districts.length-1;
+    // Loops hug a district instead of jumping to a later district. Both
+    // entrances have own footing; cache ledges cannot bypass a chapter.
+    if([1,2,3].includes(i)){
+      const path=[q.indexOf(route[1])],side=i===2?1:-1;
+      for(let k=2;k<5;k++){
+        const home=route[k],a=jungleShelf(home.x+side*(home.w*.49+5.25),home.y+.34,home.z+.51,
+          11.6,home.d-.4,name+" · "+["","", "Back Lane","Lantern Yard","Storehouse"][k],k===3?"temple":"loam");
+        a.village=district;
+        villageLink(k===2?route[2]:district.side.at(-1),a);
+        district.side.push(a);path.push(q.push(a)-1);
+        if(k===4)villageLink(a,route[4]);
+      }
+      path[0]=q.indexOf(route[2]);path.push(q.indexOf(route[4]));j.paths.push(path);
+    }
+  }
+  const radius=18.4,z=last.z-last.d*.5-1.42-radius,y=last.y;
+  const a=group(stat,0,y,z),court={a,x:0,y,z,w:radius*2,d:radius*2,base:0,bottom:y-2.9,
+    villageRadius:radius,type:"jungle",skin:"temple",jungle:"The Mouth of Rain",links:[],save:true};
+  belfryPart(a,villageRound,"wetOnyx",0,-1.34,0,court.w,2.68,court.d);
+  belfryPart(a,villageRound,"templeClay",0,-.076,0,court.w,.152,court.d);
+  platforms.push(court);main.push(q.push(court)-1);
+  villageLink(last,court);j.court=court;
 }
 
 function jungleBeacon(q,x,z,kind="amber"){
@@ -12647,8 +12741,8 @@ function jungleButtress(q,side,i){
 }
 function jungleScenery(j){
   const q=j.q;
-  for(const [i,z] of [[0,2.9],[18,-11.2]])jungleArch(q[i],z,i);
-  for(let i=0;i<q.length;i++){
+  for(const [i,z] of [[0,2.9]])jungleArch(q[i],z,i);
+  for(let i=0;i<20;i++){
     const a=q[i];
     for(const s of [-1,1]){
       if(i!==19 && (i<=2 || (i+s)%3!==0) && !(i>=10 && i<=15 && s>0 && i%2===1))jungleButtress(a,s,i);
@@ -12677,7 +12771,7 @@ function jungleScenery(j){
     if(i%2===0)swampTree(x+s*7,-7,z-5,1.82+.42*cos(i),phase,false);
   }
   for(let i=0;i<12;i++)
-    mirePalm((i-5.5)*4.3,2.2,q[18].z-22.8-(i%3)*4.5,1.55+.72*cos(i*2.6)**2,i*1.3);
+    mirePalm((i-5.5)*4.3,2.2,j.court.z-25.8-(i%3)*4.5,1.55+.72*cos(i*2.6)**2,i*1.3);
 }
 
 function jungleBloom(j,q,dx,dz,bite){
@@ -12788,6 +12882,10 @@ function jungleWidow(q,dx,dz,side){
   e.mark=mark;enemies.push(e);return e;
 }
 function jungleInside(q,x,z,pad=1.3){
+  if(q.villageRadius){
+    const d=hypot(x-q.x,z-q.z),f=min(1,(q.villageRadius-pad)/max(.001,d));
+    return [q.x+(x-q.x)*f,q.z+(z-q.z)*f];
+  }
   return [clamp(x,q.x-q.w*.5+pad,q.x+q.w*.5-pad),
     clamp(z,q.z-q.d*.5+pad,q.z+q.d*.5-pad)];
 }
@@ -12912,7 +13010,11 @@ function choirCue(e,kind){
     if(abs(c.ax)+abs(c.az)<.01){c.ax=0;c.az=1;}
     const edgeX=c.ax>0?q.x+q.w/2-b.x:b.x-(q.x-q.w/2);
     const edgeZ=c.az>0?q.z+q.d/2-b.z:b.z-(q.z-q.d/2);
-    c.len=clamp(min(15,edgeX/max(.001,abs(c.ax)),edgeZ/max(.001,abs(c.az))),3.2,15);
+    if(q.villageRadius){
+      const x=b.x-q.x,z=b.z-q.z,dot=x*c.ax+z*c.az;
+      const rim=-dot+Math.sqrt(max(0,dot*dot+q.villageRadius**2-x*x-z*z));
+      c.len=clamp(rim,2.1,15);
+    }else c.len=clamp(min(15,edgeX/max(.001,abs(c.ax)),edgeZ/max(.001,abs(c.az))),3.2,15);
     c.aim.copy(b);c.aim.y=q.y; e.mark.position.set(b.x,q.y+.057,b.z);
     e.mark.rotation.y=Math.atan2(c.ax,c.az); e.mark.scale.set(1.55,1,c.len);
   }else{
@@ -13002,7 +13104,7 @@ function jungleIdol(q,dx,dz,side,size=1){
   belfryPart(h,gem,"tooth",0,.31,.40,.25,.49,.24).rotation.x=.19;
 }
 function jungleLandmarks(j){
-  const q=j.q,heart=q[9],porch=q[16],court=q[18];
+  const q=j.q,heart=q[9],porch=q[16],court=j.court;
   jungleIdol(q[2],-6.92,-3.9,-1,1.26);
   jungleIdol(q[2],6.92,-3.9,1,1.03);
   jungleIdol(q[4],-3.61,-2.16,-1,.87);
@@ -13033,7 +13135,7 @@ function jungleLandmarks(j){
       belfryPart(ribs,gem,"tooth",-s*3.04,5.22+.16*i,dz-1.25,.31,.63,.24).rotation.z=s*.29;
     }
   }
-  for(const x of [-7.8,7.8])jungleBeacon(court,x,-4.4);
+  if(!court.villageRadius)for(const x of [-7.8,7.8])jungleBeacon(court,x,-4.4);
 }
 
 function jungleRouteKnot(g,x,y,z,yaw,size=1){
@@ -13079,7 +13181,7 @@ function jungleOssuary(j){
   jungleSilk(stat,q[16].x+7.86,q[16].y+.1,q[16].z-2.66,1.52,-.72);
 }
 function jungleAirLandmarks(j){
-  const q=j.q,f=q[2],court=q[18];
+  const q=j.q,f=q[2],court=j.court;
   for(let i=0;i<4;i++)jungleRouteKnot(stat,f.x+3.1+i*.7,f.y,f.z+2.88-i*1.25,-.68,1.27);
   for(const id of [6,7,8,10,12,13,14,15]){
     const a=q[id];
@@ -13120,6 +13222,530 @@ function jungleAirLandmarks(j){
     }
     rootBranch(base,"mirePalm",side*1.6,-1.2,2.31,0,1.29,1.13,.53,.76);
   }
+}
+
+const villageRoof=(()=>{
+  // Buckled palm-fibre roofs: eaves kick up, ridges narrow, four end gables
+  // are folded into one low-res mesh. Shared across the whole settlement.
+  const xyz=[],uv=[];
+  const ring=(x,z,y,k)=>[[-x,y+k,-z],[-x,y+k,z],[x,y+k,z],[x,y+k,-z]];
+  const lines=[ring(.50,.5,0,.062),ring(.41,.44,.03,0),ring(.27,.34,.29,0),ring(.039,.19,.53,0)];
+  for(let k=0;k<lines.length-1;k++)for(let i=0;i<4;i++){
+    const j=(i+1)%4;
+    for(const [v,u,t] of [[lines[k][i],0,k],[lines[k][j],2,k],[lines[k+1][j],2,k+1],
+      [lines[k][i],0,k],[lines[k+1][j],2,k+1],[lines[k+1][i],0,k+1]]){
+      xyz.push(...v);uv.push(u,t*.6);
+    }
+  }
+  for(const [v,u,t] of [[lines[3][0],0,0],[lines[3][1],0,1],[lines[3][2],1,1],
+    [lines[3][0],0,0],[lines[3][2],1,1],[lines[3][3],1,0]]){
+    xyz.push(...v);uv.push(u,t);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute("position",new T.Float32BufferAttribute(xyz,3));
+  geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  geo.computeVertexNormals();return geo;
+})();
+function villageHut(j,q,x,z,yaw,which,solid=false){
+  const g=group(stat,x,q.y-.19,z);g.rotation.y=yaw;
+  const tall=which%3===0, w=tall?5.85:5.05, d=tall?5.12:4.15, h=tall?2.74:2.36;
+  belfryPart(g,cube,"wetOnyx",0,-.27,0,w,.64,d);
+  for(const s of [-1,1])for(const k of [-1,1])
+    rootBranch(g,"mirePalm",s*(w*.42+.33),-1.10,k*d*.42,s*w*.39,h+.30,k*d*.37,.32,.38);
+  belfryPart(g,cube,"mireHide",0,h*.48,-d*.40,w*.78,h,d*.13);
+  for(const s of [-1,1]){
+    belfryPart(g,cube,which%2?"grain":"root",s*w*.376,h*.42,0,.11,h*.84,d*.69);
+    belfryPart(g,cube,"pall",s*w*.21,h*.69,d*.34,w*.18,h*.49,.14).rotation.z=s*.072;
+  }
+  belfryPart(g,villageRoof,which%5===1?"templeClay":"palmThatch",0,h,0,w*1.24,2.52,d*1.38);
+  if(tall)belfryPart(g,villageRoof,"palmThatch",0,h+1.16,-.08,w*.94,1.76,d*.93);
+  rootBranch(g,"pall",-1.92,h*.82,d*.36,2.05,h*.66,d*.38,.042,.034);
+  for(let i=0;i<4;i++)belfryPart(g,gem,i%2?"tooth":"pall",-1.38+i*.92,h*.70-.15*sin(i),d*.39,.27,.25,.16);
+  if(solid)keepClear(x,z,w*.76,d*.69,q.y+h+1.37);
+  j.huts.push(g);
+}
+function villageGate(q,x,z,scale=1){
+  const a=group(stat,x,q.y,z);a.scale.setScalar(scale);
+  // Split silhouette, receding stone courses, and an unobstructed central opening.
+  for(const s of [-1,1]){
+    const b=group(a,s*3.47,0,0);
+    for(let i=0;i<8;i++){
+      const size=[2.92,2.62,2.22,2.36,1.81,1.71,1.40,1.11][i];
+      const slab=belfryPart(b,cube,i%3?"templeClay":"wetOnyx",s*i*.096,.28+i*.63,-i*.046,
+        size,.53+(i%3)*.10,1.79-i*.069);
+      slab.rotation.y=s*.022*(i%3);
+      if(i>1 && i<6)
+        belfryPart(b,needleColumn,"templeClay",-s*(size*.46),.38+i*.63,.64,.18,.49,.30);
+    }
+    const crest=belfryPart(b,gem,"wetOnyx",s*.85,5.15,-.34,.73,1.15,.61);
+    crest.rotation.z=-s*.18;
+    rootBranch(b,"root",s*1.6,-.38,.95,s*.79,1.35,.76,.49,.52);
+    for(let i=0;i<3;i++)belfryPart(b,gem,"tooth",-s*.14,.96+i*.37,.98-i*.02,.27,.28,.11).rotation.z=s*.44;
+  }
+}
+function villageTower(q,x,z,floors,scale){
+  const g=group(stat,x,q.y-.3,z);g.scale.setScalar(scale);
+  for(let k=0;k<3;k++)belfryPart(g,cube,k%2?"templeClay":"wetOnyx",0,.25+.48*k,0,6.45-k*.65,.47,6.45-k*.65);
+  belfryPart(g,cube,"templeClay",0,2.30,0,3.8,2.81,3.8);
+  belfryPart(g,cube,"pall",0,2.60,1.95,1.44,2.18,.13);
+  for(const s of [-1,1])rootBranch(g,"mirePalm",s*1.96,1.27,1.99,s*1.78,4.48,1.76,.29,.34);
+  for(let k=0;k<floors;k++){
+    const lap=1-k/(floors+2.25),size=7.15*lap, y=3.67+k*1.34;
+    belfryPart(g,villageRoof,"palmThatch",0,y,0,size,2.22*lap,size);
+    belfryPart(g,cube,"wetOnyx",0,y+.61,0,size*.35,.96,size*.35);
+  }
+  const peak=3.77+(floors-1)*1.34+.49;
+  belfryPart(g,gem,"tooth",0,peak+.59,0,.31,1.24,.31);
+}
+function villageBrazier(j,q,x,z,large=false){
+  const h=large?1.13:.77,a=group(stat,x,q.y,z);
+  belfryPart(a,needleColumn,"templeClay",0,h*.48,0,.46,h,.51);
+  belfryPart(a,round,"wetOnyx",0,h+.075,0,large?1.35:.99,.34,large?1.35:.99);
+  belfryPart(a,round,"pall",0,h+.198,0,.91,.12,.91);
+  for(let i=0;i<3;i++)rootBranch(a,"root",-.41+.25*i,h+.23,-.27,.20+.12*i,h+.20,.23,.102,.113);
+  const aFire=group(world,x,q.y+h+.23,z),size=large?1.21:.81;
+  for(let i=0;i<4;i++){
+    const f=mesh(aFire,gem,[0xbd4d2c,0xd66d37,0xf0af60,0xe68b48][i],(i-1.5)*.136,.20+i*.076,
+      .16*sin(i*2.7),.26+size*.22,size*(.78+.18*sin(i)),.31,false);
+    f.rotation.z=.24*cos(i*4);
+    f.rotation.y=i*1.67;
+  }
+  batch(aFire);aFire.visible=false;
+  j.braziers.push({a:aFire,phase:x*1.33-z*.21,size});
+  lightPool(x,q.y+h+.92,z,large?0xffa45f:0xd98657,large?17:8.2,large?14:7.7,false);
+}
+function villageFires(j){
+  for(const {a,phase,size} of j.braziers){
+    const visible=rangeXZ(a.position)<28 && abs(a.position.y-p.y)<17;
+    a.visible=visible;
+    if(visible && !calmCamera){
+      const t=time*12+phase;
+      a.scale.set(1+.075*sin(t),1+.15*sin(t)+.064*cos(t*1.71),1-.072*sin(t));
+      a.rotation.z=.066*sin(t*1.43)*size;
+    }
+  }
+}
+function villageDressDistrict(j,i,k,q,s){
+  if(k%2===0 && i===1){
+    const g=group(stat,q.x+s*(q.w*.5-2.8),q.y,q.z+2.6);
+    rootBranch(g,"root",-1.27,-.28,0,-1.23,2.26,.05,.22,.21);
+    rootBranch(g,"root",1.3,-.25,0,1.34,2.26,-.13,.21,.23);
+    rootBranch(g,"pall",-1.24,2.24,0,1.36,2.23,-.12,.13,.14);
+    for(let n=0;n<5;n++){
+      const board=belfryPart(g,cube,n%2?"grain":"pall",-1+.49*n,1.76+.08*sin(n*3),.06,.43,.84,.13);
+      board.rotation.z=.20*sin(n*6);
+      if(n%2)belfryPart(g,gem,"tooth",-1+.49*n,1.26,.13,.15,.23,.09);
+    }
+    belfryPart(g,cube,"cooper",0,.45,.28,2.72,.74,.98);
+    for(let n=0;n<4;n++)
+      belfryPart(g,round,n===1?"pall":"templeClay",-.85+n*.55,.95,.25,.33,.41+.14*sin(n*5),.31);
+  }else if(i===2 && k%2===1){
+    const g=group(stat,q.x+s*(q.w*.5+2.25),q.y-.72,q.z-4.9);
+    const center=group(g,0,-2.14,0);
+    center.rotation.y=s*pi*.5;
+    for(let n=0;n<10;n++){
+      const a=n*pi/5,r=2.3;
+      rootBranch(center,"mirePalm",0,0,0,r*sin(a),r*cos(a),0,.19,.28);
+      belfryPart(center,cube,"cooper",r*sin(a),r*cos(a),0,.49,.21,.92).rotation.z=-a;
+    }
+    rootBranch(g,"root",0,-6.8,-1,0,1.53,-1,.58,.63);
+    rootBranch(g,"root",0,-6.8,1,0,1.47,1,.61,.62);
+    rootBranch(g,"wetOnyx",0,-2.14,-1.15,0,-2.14,1.15,.42,.45);
+  }else if(i===3 && k%2===0){
+    const x=q.x+s*(q.w*.40),z=q.z+.61;
+    mireEffigyPost(x,q.y,z,s*.82,1.40);
+    jungleSilk(stat,x-s*.73,q.y+.12,z+2.25,1.17,s*.83);
+    for(let n=0;n<4;n++)witchStitch(stat,x-s*(1.9+.43*n),q.y,z-.34*n,1.18);
+  }
+}
+function villageSetting(j){
+  for(let i=0;i<j.districts.length;i++){
+    const d=j.districts[i],q=d.route;
+    villageGate(q[0],q[0].x,q[0].z-q[0].d*.31,i>=4?1.25:1.04);
+    place(q[0].x,q[0].y,q[0].z+2.5,4.1,d.name+" · "+[
+      "No one answers from the lanterns.","The shutters shut from the outside.",
+      "Watch the mouths on either bank.","The red thread runs from house to house.",
+      "Take the broken roofs to the fire.","There are two stones, and nothing between."][i]);
+    for(let k=0;k<q.length;k++){
+      const a=q[k];
+      const s=(i+k)%2?-1:1;
+      const edge=a.x+s*(a.w*.5+3.1),lot=a.z+sin(k*3.15+i)*a.d*.28;
+      if(i!==2 && i!==4){
+        const laneSide=k%3!==1 && a.w>=18;
+        const x=laneSide?a.x+s*(a.w*.21+2.17):edge;
+        villageHut(j,a,x,laneSide?a.z-a.d*.255:lot,-s*.44+(i%3)*.17,i*8+k,laneSide);
+        if(k%2===1)villageHut(j,a,a.x-s*(a.w*.5+3.83),a.z-3.1,s*.61,i+k);
+      }else{
+        jungleButtress(a,s,i*8+k);
+        if(i===4)villageHut(j,a,edge+s*.9,lot,-s*.70,2+k);
+        else mirePalm(edge+s*1.7,-8,a.z-3.5,1.68+.25*cos(k),k*2.7);
+      }
+      if(i<=4)mirePalm(a.x-s*(a.w*.5+6.6),a.y-6.8,a.z+4.5,1.62+.48*sin(k+i)**2,k*1.79+i);
+      if(k%2===0 || i>=4)villageBrazier(j,a,a.x+s*(a.w*.5-1.22),a.z+a.d*.21,i===5);
+      if(k===1 || k===4 || (k===6 && i%3!==0))pickup(a,"heal",a.w*.21*s,1.1).reserveAtFull=true;
+      if(k===3 && i!==2)crate(a,a.w*.36*s,-1.7,true);
+      if(k===5)mireEffigyPost(a.x+s*(a.w*.42),a.y,a.z-2.0,-s*.31,1.30);
+      villageDressDistrict(j,i,k,a,s);
+      if(i===2 || i===4)for(let t=0;t<3;t++)
+        jungleRouteKnot(stat,a.x+s*.9,a.y,a.z-a.d*.31+t*.75,0,1.02);
+      if(k===3 && (i===1 || i===3))villageGate(a,a.x,a.z-5.8,1.04);
+      if(k===6){
+        villageTower(a,a.x-s*(a.w*.5+3.1),a.z-5.1,i>=4?5:3,i>=4?.9:.75);
+        jungleIdol(a,s*(a.w*.37),-a.d*.27,s,1.04);
+      }
+    }
+    for(const [k,a] of d.side.entries()){
+      villageHut(j,a,a.x+(q[3].x<a.x?1:-1)*8.4,a.z,.86,5+i+k);
+      if(k===1){ chest(a,1.8,-1.45);pickup(a,"diamond",0,3.9); }
+      if(k===2)pickup(a,"heal",1.25,1.61).reserveAtFull=true;
+    }
+  }
+  const q=j.court;
+  // Fires are scenery at the perimeter; the middle stays clear for dodge cues.
+  for(let i=0;i<14;i++){
+    const a=pi*.14+i*pi*2/14,radius=q.villageRadius-2.43;
+    if(abs(sin(a))<.17)continue;
+    villageBrazier(j,q,q.x+sin(a)*radius,q.z+cos(a)*radius,true);
+  }
+  villageGate(q,0,q.z+q.villageRadius-1.4,1.24);
+  villageGate(q,0,q.z-q.villageRadius+4.7,1.19);
+  for(const s of [-1,1]){
+    villageTower(q,s*(q.villageRadius-5.35),q.z-12.5,s<0?5:7,1.17);
+    villageTower(q,s*(q.villageRadius+5.25),q.z-18.9,s<0?3:5,.97);
+    villageHut(j,q,s*(q.villageRadius+2.5),q.z+3.65,s*.47,2);
+    villageBrazier(j,q,s*5.45,q.z+10.55,true);
+    villageBrazier(j,q,s*8.15,q.z-4.1,true);
+    villageBrazier(j,q,s*4.05,q.z-10.4,true);
+    pickup(q,"heal",s*10.15,7.17).reserveAtFull=true;
+  }
+}
+
+// Ritual ward totems. Art is parked in the scenery pack; only the amber
+// trace, teeth light and three reused dart meshes are live during a volley.
+function makeVillageSeal(j,q,guard){
+  const z=q.z-q.d*.5+1.75,gate=group(world,q.x,q.y,z);
+  const blocker=wharfBarrier(q.x,z,q.w+2.25,.78,q.y+5.65);
+  // A braced lattice visibly shuts the road, not just the final portal.
+  for(let i=0;i<Math.ceil((q.w+1)/.84);i++){
+    const x=(i+.5-Math.ceil((q.w+1)/.84)*.5)*.84;
+    rootBranch(gate,i%3?"mirePalm":"pall",x-.06,.02,.08,x+.17,5.1+.23*sin(i*3),-.12,.33,.31);
+    if(i%5===0)belfryPart(gate,gem,"tooth",x,3.83,.21,.23,.47,.29).rotation.z=.15*cos(i);
+  }
+  for(const a of [1.32,3.80])rootBranch(gate,"root",-q.w*.5-.50,a,-.04,q.w*.5+.50,a+.11,-.04,.40,.45);
+  batch(gate);
+  j.sealGates.push({q,z,gate,guard,blocker,t:null,open:false});
+}
+function openVillageSeal(g) {
+  g.open=true;
+  g.gate.visible=false;
+  for(const list of [fixtures,landings]){
+    const i=list.indexOf(g.blocker);if(i>=0)list.splice(i,1);
+  }
+}
+function villageSeals(j){
+  for(const g of j.sealGates){
+    if(g.open)continue;
+    g.gate.visible=abs(p.z-g.z)<51;
+    if(g.t===null){
+      if(enemies.includes(g.guard))continue;
+      g.t=time;strikeSound("iron",.48,.46);
+    }
+    const u=smooth(clamp((time-g.t)/.67,0,1));
+    g.gate.position.y=g.q.y+6.05*u;
+    if(u>=1)openVillageSeal(g);
+  }
+}
+function villagePopulations(j){
+  for(const [d,zone] of j.districts.entries()){
+    const street=zone.route;
+    // The local population belongs to the cursed settlement, not its roof
+    // style. Fronts stay clear at the approach to a jump or checkpoint.
+    for(const k of d===0?[2,3,5]:d===4?[1,3,5]:[1,2,4,5]){
+      const q=street[k],s=(d+k)%2?-1:1;
+      villageFolk(q,s*(q.w*.24),-.69,s);
+      if(k===2 && d!==2 || d===3 && k===4)
+        villageFolk(q,-s*(q.w*.26),-q.d*.22,-s);
+    }
+    if([1,3,5].includes(d)){
+      const q=street[6],e=villageFolk(q,d===3?-2.8:2.6,-2.62,d===3?-1:1,true);
+      e.a.name=["Market Mouth","Thread Mouth","Ember Mouth"][(d-1)/2];
+      j.sentries.push(e);
+      makeVillageSeal(j,q,e);
+    }
+    for(const k of d===0?[4]:d===2?[1,2,3,4,5]:d===4?[1,3,4,5]:[2,4,5]){
+      const q=street[k],side=(d+k)%2?-1:1;
+      villageDartTotem(j,q,side*(q.w*.5-.76),q.d*.24,side,d===0?0:(d+k)%2);
+      if(d===2 && k%2===0 || d===5 && k===4)
+        villageDartTotem(j,q,-side*(q.w*.5-.76),.05,-side,1);
+    }
+    for(const [k,q] of zone.side.entries()){
+      if(k===0)villageDartTotem(j,q,q.w*.5-.8,-1.7,1,0);
+      if(k===2)villageFolk(q,-2.46,2.1,1);
+    }
+  }
+}
+function villageDartTotem(j,q,dx,dz,side,variant=0){
+  const axial=variant>=2,paired=variant%2===1,sgn=side<0?-1:1;
+  const x=q.x+dx,z=q.z+dz,ax=axial?0:-sgn,az=axial?-sgn:0;
+  const edge=axial?q.z-q.d*.5*sgn:q.x-q.w*.5*sgn;
+  const origin=axial?z:x;
+  const span=max(.4,(edge-origin)*-sgn-.12);
+  const a=group(stat,x,q.y,z);
+  const facing=axial?(az>0?0:pi):(ax>0?pi*.5:-pi*.5);
+  a.rotation.y=facing;
+  for(let i=0;i<3;i++){
+    const b=belfryPart(a,needleColumn,i===1?"pall":"wetOnyx",
+      -i*.035,.26+i*.47,.03*i,1.08-i*.18,.63,1.02-i*.14);
+    b.rotation.y=.27+i*.42;
+  }
+  const face=belfryPart(a,needleColumn,"templeClay",0,1.34,.04,.69,.83,.68);
+  face.rotation.z=sgn*.105;
+  belfryPart(a,cube,"maw",0,1.11,.407,.47,.23,.09);
+  for(const s of [-1,1]){
+    belfryPart(a,gem,"pall",s*.163,1.48,.384,.145,.16,.085).rotation.z=-s*.32;
+    belfryPart(a,gem,"tooth",s*.156,1.13,.442,.106,.23,.13).rotation.z=-s*.18;
+    rootBranch(a,"root",s*.40,-.11,-.39,s*.33,.79,-.08,.208,.18);
+    rootBranch(a,"pall",s*.46,.46,-.07,s*.30,1.19,.25,.076,.067);
+  }
+  belfryPart(a,gem,"wetOnyx",-.035,1.92,.025,.44,.61,.41).rotation.z=-sgn*.318;
+  const mark=windMesh(world,"lane",0xc38b58);
+  mark.position.set(x,q.y+.057,z);
+  mark.rotation.y=facing;
+  mark.scale.set(.53,1,span);
+  mark.visible=false;
+  const mouth=mesh(world,gem,0xffbb78,x+ax*.438,q.y+1.12,z+az*.438,.16,.22,.16,false);
+  mouth.visible=false;
+  const darts=[];
+  for(let i=0;i<3;i++){
+    const a=group(world,x,q.y+1.02,z);
+    a.rotation.y=facing;
+    mesh(a,gem,0xcac1a3,0,0,.24,.093,.092,.68,false);
+    box(a,0x956044,0,0,-.17,.055,.065,.66,false);
+    mesh(a,gem,0xe29b55,0,0,-.52,.11,.08,.40,false);
+    a.visible=false;darts.push(a);
+  }
+  const t={q,x,z,ax,az,span,a,mark,mouth,darts,paired,state:"idle",age:0,tagged:false};
+  (j.dartTotems??=[]).push(t);
+  return t;
+}
+function villageDartStep(j,dt){
+  for(const t of j.dartTotems??[]){
+    const q=t.q, relX=p.x-t.x,relZ=p.z-t.z;
+    const cross=abs(relX*t.az-relZ*t.ax), along=relX*t.ax+relZ*t.az;
+    const height=p.y-q.y;
+    const near=cross<9 && along>-2 && along<t.span+2 && abs(height)<4.4;
+    if(!near && t.state!=="idle"){
+      t.state="idle";t.age=0;
+      t.mark.visible=t.mouth.visible=false;
+      for(const dart of t.darts)dart.visible=false;
+    }
+    if(t.state==="idle"){
+      // Arm on approach, not at a random global time. Solid neighbouring
+      // terraces and overhead ledges do not accidentally trigger it.
+      if(cross>5.85 || along<.15 || along>t.span+.17 || abs(height)>1.24 ||
+        !inside(q,p.x,p.z,.24))continue;
+      t.state="tell";t.age=0;t.tagged=false;
+      t.mark.visible=t.mouth.visible=true;
+      strikeSound("bone",1.24,.26);
+      noiseSweep(310,970,.36,.13);
+    }
+    const tell=t.paired?.64:.80;
+    const speed=t.paired?17.4:14.5;
+    const spacing=t.paired?.19:.14;
+    const old=t.age;
+    t.age+=dt;
+    if(t.state==="tell"){
+      const pulse=1+.39*sin(t.age*30);
+      t.mouth.scale.set(.16*pulse,.22*pulse,.16*pulse);
+      if(t.age<tell)continue;
+      t.state="fire";
+      strikeSound("iron",1.48,.26);
+    }
+    if(t.state==="fire"){
+      t.mark.visible=t.age<tell+.22;
+      t.mouth.visible=t.age<tell+.18;
+      for(let i=0;i<t.darts.length;i++){
+        const dart=t.darts[i],begin=tell+i*spacing;
+        const u=(t.age-begin)*speed,prior=(old-begin)*speed;
+        dart.visible=u>=0 && u<=t.span;
+        if(dart.visible)dart.position.set(t.x+t.ax*u,q.y+1.02,t.z+t.az*u);
+        // Sweep every projectile, including the final segment at the edge,
+        // and count at most one contact for this telegraphed salvo.
+        if(!t.tagged && u>=0 && prior<=t.span && cross<.47 &&
+          along>=max(0,prior)-.43 && along<=min(u,t.span)+.48 &&
+          height>=-.18 && height<.81 && inside(q,p.x,p.z,.18)){
+          t.tagged=true;
+          hurt(t.paired?2:1);
+        }
+      }
+      if(t.age>=tell+2*spacing+t.span/speed+.1){
+        t.state="rest";t.age=0;t.mark.visible=t.mouth.visible=false;
+        for(const a of t.darts)a.visible=false;
+      }
+    }else if(t.state==="rest" && (cross>6.25 || t.age>2.65)){
+      t.state="idle";t.age=0;
+    }
+  }
+}
+
+// The Grinfolk are fictional inhabitants pulled apart by the Choir's voice.
+// Separate teeth and hinged jaws read at a distance; all animated pieces are
+// batched by material. No actor-specific assets or frame-time allocations.
+function villageFolk(q,dx,dz,side=1,ward=false){
+  const a=group(world,q.x+dx,q.y,q.z+dz), frame=group(a,0,0,0);
+  const c=side<0?-1:1, k=ward?1.13:1;
+  frame.scale.setScalar(k);
+  a.name=ward?"First Mouth":"Grinfolk";
+  const trunk=group(frame,0,1.30,0), shell=group(trunk);
+  const bone=(g,...args)=>rootBranch(g,"tooth",...args);
+  const skin=(g,...args)=>rootBranch(g,"mireHide",...args);
+  const cloth=(g,...args)=>rootBranch(g,"pall",...args);
+  let ribs=belfryPart(shell,round,"mireHide",.07,.72,-.03,.82,1.21,.49);
+  ribs.rotation.z=-c*.24;
+  belfryPart(shell,gem,"pall",-.04,.32,.01,.58,.82,.59).rotation.z=c*.32;
+  skin(shell,-.25,.78,-.11,c*.32,1.26,-.04,.35,.31);
+  for(let i=0;i<4;i++){
+    const y=.42+i*.18;
+    bone(shell,-.35+.055*i,y,.03,.20+.031*i,y+.12,.29,.085,.068);
+    cloth(shell,-.27,y-.12,.20,.21,y+.085,.26,.058,.054);
+  }
+  const knot=belfryPart(shell,gem,"choirIvory",c*.22,.91,.29,.21,.38,.16);
+  knot.rotation.z=c*.63;
+  batch(shell);
+
+  const legs=[],arms=[];
+  for(const s of [-1,1]){
+    const hip=group(frame,s*.225,1.38,0), upper=group(hip);
+    const knee=group(hip,s*.092,-.64,.055), shin=group(knee);
+    skin(upper,0,0,.03,s*.10,-.66,.055,.23+s*.035,.282);
+    bone(upper,s*.05,-.34,.09,s*.10,-.62,.12,.10,.079);
+    skin(shin,0,0,0,-s*.079,-.55,-.075,.18,.19);
+    belfryPart(shin,gem,"mireHide",-s*.08,-.59,.094,.28,.18,.53).rotation.y=s*.18;
+    batch(upper);batch(shin);legs.push({hip,knee,s});
+    const shoulder=group(trunk,s*.39,.98+(s===c?.05:-.16),-.031);
+    const elbow=group(shoulder,s*.20,-.61,.045), upperArm=group(shoulder),lowerArm=group(elbow);
+    skin(upperArm,0,0,0,s*.19,-.61,.051,.23,.22);
+    cloth(upperArm,s*.038,-.16,.037,s*.13,-.41,.054,.25,.24);
+    skin(lowerArm,0,0,0,-s*.067,-.67,.17,.16,.19);
+    bone(lowerArm,-s*.055,-.33,.12,-s*.095,-.58,.161,.11,.081);
+    for(let i=0;i<3;i++)bone(lowerArm,(i-1)*.067,-.58,.15,(i-1)*.088-.045*s,
+      -.84+i*.035,.23,.070,.057);
+    batch(upperArm);batch(lowerArm);arms.push({shoulder,elbow,s});
+  }
+
+  const head=group(trunk,c*.18,1.29,.061), mask=group(head), jaw=group(head,0,-.055,.107);
+  belfryPart(mask,round,"mireHide",0,.25,-.056,.735,.875,.62).rotation.z=c*.16;
+  belfryPart(mask,round,"maw",0,-.037,.19,.696,.43,.475);
+  const brow=belfryPart(mask,gem,"choirIvory",-.065,.365,.261,.75,.44,.28);
+  brow.rotation.z=c*.21;
+  for(const s of [-1,1]){
+    const socket=belfryPart(mask,round,"pall",s*.188,.287,.325,.203,.157,.13);
+    socket.rotation.z=s*.31;
+    mesh(mask,gem,0xeeab64,s*.183,.297,.392,.079,.065,.037,false);
+    skin(mask,s*.301,.069,.285,s*.260,-.14,.36,.176,.178);
+    const browSpike=belfryPart(mask,gem,"tooth",s*.29,.585,-.02,
+      .142,s===c?.64:.43,.165);
+    browSpike.rotation.z=-s*.358;
+  }
+  belfryPart(jaw,round,"maw",0,-.176,.059,.60,.21,.53);
+  belfryPart(jaw,gem,"mireHide",.035,-.217,.107,.52,.212,.48).rotation.z=-c*.13;
+  // Irregular long incisors and tusks, each indexed as a bony wedge
+  // instead of relying on painted texture lines.
+  for(let i=0;i<6;i++){
+    const x=(i-2.5)*.117, z=.411-.10*(abs(i-2.5)/2.5)**1.5;
+    const tooth=belfryPart(mask,cone,"choirIvory",x,.015-.039*cos(i*4.2),z,
+      .147,.312+(i===0||i===5?.13:.052*cos(i*2.7)),.125);
+    tooth.rotation.set(.15,0,Math.PI+c*.04+.08*sin(i*10));
+    const lower=belfryPart(jaw,cone,"tooth",x*.96,-.065,z-.091,.134,
+      .224+.085*sin(i*2.1)**2,.123);
+    lower.rotation.z=c*.07-.091*sin(i*2.7);
+  }
+  batch(mask);batch(jaw);
+  const mark=windMesh(world,"lane",0xcf8768);
+  mark.visible=false;
+  const hp=ward?34:16;
+  const e={a,q,hp,total:hp,coins:ward?115:29,ward,flash:0,mark,folk:{
+    c,frame,head,jaw,trunk,legs,arms,mode:"seek",t:.49+.14*c,
+    ax:0,az:1,ox:a.position.x,oz:a.position.z,len:0,u:0,hit:false}};
+  if(ward){wardens++;markWarden(e);e.seal.userData.baseHeight=4.05;}
+  enemies.push(e);
+  return e;
+}
+function villageFolkRecover(e,t=.88){
+  const h=e.folk;
+  h.mode="recover";h.t=t;h.hit=true;
+  e.mark.visible=false;e.a.position.y=e.q.y;
+}
+function villageFolkPose(e){
+  const h=e.folk, s=time*(h.mode==="lunge"?22:13)+h.c*.85;
+  const walk=h.mode==="seek",wind=h.mode==="wind",lunge=h.mode==="lunge",rest=h.mode==="recover";
+  const windK=wind?clamp(1-h.t/.66,0,1):0;
+  h.trunk.rotation.set(wind?-.39*windK:lunge?.47:rest?.42:.09*sin(s),
+    h.c*(wind?.27:.08),h.c*.19+.051*sin(s*.5));
+  h.head.rotation.z=h.c*(wind?.39:lunge?.20:.13+.11*cos(s*.37));
+  h.head.rotation.x=lunge?-.25:wind?-.31*windK:rest?.29:.09*sin(s*.7);
+  h.jaw.rotation.x=(wind?.18+.72*windK:lunge?.36:rest?.30:.20)+.055*sin(s*1.25);
+  for(const {hip,knee,s:k} of h.legs){
+    const kick=sin(s+k*1.57);
+    hip.rotation.x=(walk?.46*kick:lunge?.77*k:wind?-.22:rest?.1:0);
+    hip.rotation.z=k*(.095+windK*.06);
+    knee.rotation.x=(walk?.42*max(0,kick):lunge?.28-.20*k:wind?.34:rest?.23:0);
+  }
+  for(const {shoulder,elbow,s:k} of h.arms){
+    shoulder.rotation.x=walk?-.32*sin(s+k*1.57):wind?-.67*windK:lunge?-1.26:rest?-.28:0;
+    shoulder.rotation.z=k*(walk?.21:.35+windK*.32);
+    elbow.rotation.x=walk?-.20:wind?-.42*windK:lunge?-.22:rest?-.40:0;
+  }
+}
+function villageFolkStep(e,dt){
+  const h=e.folk,a=e.a,b=a.position,q=e.q;
+  if(!inside(q,p.x,p.z,.12) || abs(p.y-q.y)>2.38){
+    if(h.mode==="wind" || h.mode==="lunge")villageFolkRecover(e,.57);
+    return;
+  }
+  const d=gap(b), n=max(.001,d);
+  const dx=(p.x-b.x)/n,dz=(p.z-b.z)/n;
+  const moveX=q.w*.5-min(1.05,q.w*.18),moveZ=q.d*.5-min(1.05,q.d*.18);
+  h.t-=dt;
+  if(h.mode==="wind"){
+    if(h.t<=0){
+      h.mode="lunge";h.t=.32;h.u=0;h.hit=false;
+      strikeSound("bone",e.ward?.57:.83,.36);
+    }
+  }else if(h.mode==="lunge"){
+    const u=clamp(1-h.t/.32,0,1);
+    h.u=1-(1-u)*(1-u);
+    b.set(h.ox+h.ax*h.len*h.u,q.y+.32*sin(u*Math.PI),h.oz+h.az*h.len*h.u);
+    const touchDist=gap(b),foot=p.y-q.y;
+    if(!h.hit && foot>=-.16 && foot<.96 && touchDist<1.17){
+      h.hit=true;hurt(e.ward?3:2);
+    }
+    if(h.t<=0)villageFolkRecover(e,e.ward?1.18:.91);
+  }else if(h.mode==="recover"){
+    if(h.t<=0){h.mode="seek";h.t=e.ward?.16:.26;h.c*=-1;}
+  }else{
+    a.rotation.y=Math.atan2(dx,dz);
+    const speed=e.ward?5.0:5.7;
+    // Lateral intent wakes the silhouette but is eased out close to the cat.
+    if(d>1.91){
+      const orbit=min(1,(d-1.91)*.48)*.62*h.c;
+      b.x=clamp(b.x+(dx+dz*orbit)*speed*dt,q.x-moveX,q.x+moveX);
+      b.z=clamp(b.z+(dz-dx*orbit)*speed*dt,q.z-moveZ,q.z+moveZ);
+    }
+    if(h.t<=0 && d<4.8 && d>.02 && abs(p.y-q.y)<1.02 &&
+      !enemies.some(k=>k!==e && k.q===q && (k.folk?.mode==="wind" || k.folk?.mode==="lunge"))){
+      h.ax=dx;h.az=dz;h.ox=b.x;h.oz=b.z;
+      const ex=dx>0?q.x+moveX-b.x:b.x-(q.x-moveX);
+      const ez=dz>0?q.z+moveZ-b.z:b.z-(q.z-moveZ);
+      h.len=max(0,min(4.50,ex/max(.0001,abs(dx)),ez/max(.0001,abs(dz))));
+      h.mode="wind";h.t=e.ward?.66:.59;
+      e.mark.position.set(b.x,q.y+.073,b.z);
+      e.mark.rotation.y=a.rotation.y;
+      e.mark.scale.set(1.19,1,max(1.16,h.len+.88));e.mark.visible=true;
+      strikeSound("bone",e.ward?.71:1.04,.24);
+    }
+  }
+  villageFolkPose(e);
 }
 
 function buildDepth(n, duel) {
@@ -13287,7 +13913,9 @@ function moveAlong(axis, delta) {
   let end = from + delta;
   solids((w, r) => {
     if (abs(p[side] - w[side]) >= (x ? w.d : w.w) / 2 + r) return;
-    const extent = (x ? w.w : w.d) / 2 + r;
+    const extent = w.villageRadius
+      ? Math.sqrt(max(0,(w.villageRadius+r)**2-(p[side]-w[side])**2))
+      : (x ? w.w : w.d) / 2 + r;
     const edge = w[axis] - Math.sign(delta) * extent;
     if (delta > 0 && from <= edge + 0.00001 && end >= edge) end = edge - 0.0001;
     if (delta < 0 && from >= edge - 0.00001 && end <= edge) end = edge + 0.0001;
@@ -13384,7 +14012,7 @@ function showWarden() {
   e.seal.position.y = e.seal.userData.baseHeight + sin(time * 3.6) * 0.105;
   e.seal.rotation.y = -e.a.rotation.y;
   const name =
-    e.boss === 4
+    e.folk ? e.a.name : e.boss === 4
       ? e.phase === 2
         ? e.frenzy
           ? "Broodmother • Frenzy"
@@ -13458,6 +14086,7 @@ function objective() {
   if (e)
     return [
       e.a.position,
+      e.folk ? "Village seals · "+wardens :
       e.beast === "bull"
         ? "Break the Minotaur’s ward"
         : "Slay the crowned warden · " + wardens,
@@ -14590,9 +15219,10 @@ function frogFraming(v,thin) {
 function follow() {
   const v = view,
     thin = clamp((0.9 - camera.aspect) / 0.46, 0, 1);
+  const village=jungle&&!calmCamera?smooth(clamp((-p.z-178)/18,0,1)):0;
   const d = 9.1 + thin * 2.08 + v.wide * 2.05 + v.wall * (4.26 + thin*.83) + v.eclipse*2.35 + v.trapHall*1.52 + v.vesper*(1.68+thin*.72) + v.crane*(3.25+thin*.86) +
     (level === 0 || level === 13 ? 2.05 + thin * 3.65 : 0) +
-    (jungle && !calmCamera ? 1.65*smooth(clamp((p.y-3.5)/6,0,1)) : 0) +
+    (jungle && !calmCamera ? 1.65*smooth(clamp((p.y-3.5)/6,0,1)) : 0) + village*(.65+1.65*thin) +
     (rootSwamp?2.45*thin*clamp(1-abs(p.z-rootSwamp.split.z)/8,0,1)-1.4*mireMazeFog(p.z)-1.33*mireGroveWeight(p.z):0);
   const x = v.x * (1-.09*v.wall) + v.lead*(1-.46*v.wall) + v.panX + v.climbX*v.wall + v.sightX,
     z = v.z - v.ahead*(1-.69*v.wall) + v.panZ;
@@ -14604,8 +15234,8 @@ function follow() {
     eyeY=camY+d*(0.72+v.crane*.16-v.wall*.185-v.eclipse*.102-v.trapHall*.064+sink*.21+
       (needleMouth && p.z<needleMouth.z?.095:0)),
     eyeZ=z+d*(0.68-v.crane*.20+v.wall*.14+v.eclipse*.075+v.trapHall*.035-sink*.43);
-  let gazeY=camY+.76+v.high+v.wall*(2.15+v.climbY)+v.eclipse*2.88+v.trapHall*.55-sink;
-  let gazeZ=z-(1.97+.53*thin+v.vesper*.76+v.crane*.54)*(1-sink);
+  let gazeY=camY+.76+v.high+v.wall*(2.15+v.climbY)+v.eclipse*2.88+v.trapHall*.55-sink+village*.88;
+  let gazeZ=z-(1.97+.53*thin+v.vesper*.76+v.crane*.54+village*1.41)*(1-sink);
   const f=v.frog;
   if(f>0){
     const close=frogFraming(v,thin);
@@ -16808,6 +17438,7 @@ const monsterProfiles = {
   razor:   [651, 1940, 3410, 0.48, 34, 0.19, 0.76],
   stag:    [248, 1060, 2840, 0.58, 39, 0.27, 0.88],
   widow:   [286,  885, 2730, 0.73, 42, 0.24, 0.78],
+  grinfolk:[111,  696, 1910, 0.63, 23, 0.29, 0.96],
   choir:   [ 63,  472, 1363, 0.52,  8, 0.37, 1.22],
   thread:  [134,  668, 2420, 0.71, 18, 0.27, 0.97],
   slime:   [157,  470, 1330, 0.53, 14, 0.26, 0.76],
@@ -16825,6 +17456,7 @@ const monsterProfiles = {
 };
 const monsterBank = new Map(), monsterChannels = new Set();
 function monsterVoice(e) {
+  if(e.folk)return "grinfolk";
   if(e.choir)return "choir";
   if(e.widow)return "widow";
   if(e.threadbound)return "thread";
@@ -17782,6 +18414,7 @@ function hurt(d) {
 }
 function inside(q, x, z, r = 0.14) {
   const dx = x - q.x, dz = z - q.z;
+  if(q.villageRadius)return dx*dx+dz*dz<(q.villageRadius+r)**2;
   if (q.spireMotion?.spin) {
     const c = cos(q.yaw), s = sin(q.yaw);
     return abs(dx * c - dz * s) < q.w / 2 + r && abs(dx * s + dz * c) < q.d / 2 + r;
@@ -18190,6 +18823,7 @@ function ashStep(e, dt) {
   strikeSound("iron", e.sweep ? 0.55 : 0.69, 0.19);
 }
 function duelStep(e, dt) {
+  if(e.folk)return villageFolkStep(e,dt);
   if(e.choir)return choirStep(e,dt);
   if(e.widow)return jungleWidowStep(e,dt);
   if(e.threadbound)return threadboundStep(e,dt);
@@ -18467,7 +19101,7 @@ function step(dt) {
   if (level === 3) { belfryStep(); vesperStalkStep(dt); }
   if (level === 9) { harborSharks(); wharfStep(); saltWallStep(); }
   if (rootSwamp) harborSharks();
-  if (jungle) jungleHazards(dt);
+  if (jungle) {jungleHazards(dt);villageDartStep(jungle,dt);villageSeals(jungle);}
   if (level === 10) reliquaryStep();
   if (mode !== "play") return;
   if (
@@ -18521,6 +19155,8 @@ function step(dt) {
   if (mode !== "play") return;
   for (let l of loot.slice()) {
     const b = l.a.position;
+    if(jungle && abs(l.q.z-p.z)>34){l.a.visible=false;continue;}
+    if(jungle)l.a.visible=true;
     b.x = l.q.x + l.dx;
     if (l.q.spireMotion) b.z = l.q.z + l.dz;
     b.y = l.q.y + (l.lift || 0) + 0.92 + 0.14 * sin(time * 4 + b.z);
@@ -19007,20 +19643,24 @@ function display() {
     carillonMist.value.w=amount;
   }
   if(jungle){
-    const high=smooth(clamp((p.y-4.1)/6.7,0,1)), temple=smooth(clamp((-p.z-147)/33,0,1));
-    const r=33-5*high+21*temple,g=49+4*high-13*temple,b=36+17*high-10*temple;
+    const high=smooth(clamp((p.y-4.1)/7.2,0,1)),
+      settlement=smooth(clamp((-p.z-176)/57,0,1)),
+      temple=smooth(clamp((jungle.court.z+166-p.z)/138,0,1));
+    const wet=settlement*smooth(clamp((6.2-p.y)/4.3,0,1));
+    const r=33-5*high-3*wet+27*temple,g=49+4*high+3*wet-15*temple,b=36+17*high+8*wet-8*temple;
     sun.color.setRGB(.86-.14*high+.16*temple,.74+.09*high-.12*temple,.59+.22*high-.17*temple);
     sun.intensity=1.34+.20*high+.10*temple;
     rim.intensity=1.35+.24*high;
     sky.material.uniforms.edge.value.set(.034+.024*temple,.076+.014*high,.055+.031*high);
     scene.fog.color.setHex(0x26352a);
-    scene.fog.density=.107-.026*high+.009*temple;
+    scene.fog.density=.107-.026*high+.009*temple-.013*settlement;
     carillonMist.value.set(r/255,g/255,b/255,.74);
     jungle.fog[0]=darkFogRGB[0]*.26+r*.74;
     jungle.fog[1]=darkFogRGB[1]*.26+g*.74;
     jungle.fog[2]=darkFogRGB[2]*.26+b*.74;
   }
   if(jungle){
+    villageFires(jungle);
     for(const e of enemies)
       e.a.visible=rangeXZ(e.a.position)<(e.choir?32:25) && abs(p.y-e.a.position.y)<16;
     for(const h of jungle.breaths)
@@ -19294,7 +19934,7 @@ function display() {
     q.a.visible = p.y > q.y - 2.28 || q.z < p.z - 5.3;
   }
   // Keep the simulation running beyond the fog, skip rendering distant actors.
-  const sight = mazeMist>.6 ? 21 : rootfall && p.z>5 ? 43 : reliquaryWing && p.z<reliquaryWing.edge-30 ? 42 : needleMouth ? 36 : level === 0 || level === 13 ? 36 : 32;
+  const sight = jungle && p.z < -180 ? 38 : mazeMist>.6 ? 21 : rootfall && p.z>5 ? 43 : reliquaryWing && p.z<reliquaryWing.edge-30 ? 42 : needleMouth ? 36 : level === 0 || level === 13 ? 36 : 32;
   for (const q of needleMotion) {
     q.a.visible = rangeXZ(q) < sight;
     if(q.hoistCable)q.hoistCable.visible=q.a.visible;
