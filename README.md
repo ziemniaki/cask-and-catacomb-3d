@@ -24,7 +24,7 @@ At an unlocked portal, use **Heavy** to start the level. Some portals also offer
 
 ## The escape: Rootfall (Level 11)
 
-Walk onto the giant vine to start sliding. Let it carry you downhill, steer with A/D, Left/Right, or the touch stick, and use W/Up to tuck in for speed or S/Down to brake. Tap Jump again in the air for a forward somersault. The opening teaches one hazard at a time: steer past the first briars, jump at the amber markers, then learn to brake for the first blade before the long double-jump breaks. Watch the pale wakes in the flooded stretch. At a neutral pace the ride runs about two minutes, with checkpoints along the way. A fall costs 2 HP. The original Royal Portal route continues at the bottom.
+Walk onto the giant vine to start sliding. Let it carry you downhill, steer with A/D, Left/Right, or the touch stick, and use W/Up to tuck in for speed or S/Down to brake. Tap Jump again in the air for a forward somersault. The opening teaches one hazard at a time: steer past the first briars, jump at the amber markers, then learn to brake for the first blade before the long double-jump breaks. Watch the pale wakes in the flooded stretch. The red footprint tracks the swinging spike cage, and brass brackets predict the lane it will cross when you reach it at your current speed. At a neutral pace the ride runs about two minutes, with checkpoints along the way. A fall costs 2 HP. The original Royal Portal route continues at the bottom.
 
 ## A room for the living
 

@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v70");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v71");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -892,6 +892,22 @@ async function check(webgl) {
       const flood=h.a.visible && h.wake.visible && h.frame.active && h.a.position.y>water+2;
       return turn && flood && (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }),"the spiral camera turns with the runner, and flooded sharks visibly break the surface");
+    assert.ok(await page.evaluate(()=>{
+      load(11);
+      const r=rootfall,h=r.hazards.find(h=>h.kind==="sweep"),s=h.s-17;
+      p.set(rootX(s),rootY(s),rootZ(s));beginRootfall(r,s);resetView();
+      time=(1.34-h.s*.39+pi*26)/2.3-.39;
+      joyX=.52;joyZ=0;for(let i=0;i<39;i++)step(.01);joyX=0;display();
+      const f=h.swing;
+      f.floorBar.updateMatrixWorld(true);
+      const screen=f.lead.getWorldPosition(new T.Vector3()).project(camera);
+      // The forecast sits on the visible vine, not way ahead in the fog or offscreen.
+      return h.a.visible && f.floorBar.visible && f.lead.visible &&
+        abs(screen.x)<.75 && abs(screen.y)<.8 && abs(f.now.position.x-f.lead.position.x)>.55 &&
+        abs(rootSwingLength*sin(f.arm.rotation.z)-f.now.position.x)<.01 &&
+        r.carve>.28 && abs(hero.a.rotation.z)>.07 &&
+        $("hint").textContent.includes("brass") && (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }),"portrait spike crossing shows the actual cage, its footprint and its predicted lane while carving");
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {

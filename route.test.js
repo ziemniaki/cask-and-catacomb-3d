@@ -2937,7 +2937,35 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
     study.blades[0].s===254 && study.blades[0].offset<-.9 &&
     rootfallLesson(1).includes("Steer") && rootfallLesson(35).includes("right") &&
     rootfallLesson(262).includes("Tap Jump"));
+  const pend=study.hazards.find(h=>h.kind==="sweep"), q=pend.swing;
+  const phase=(pi/2-pend.s*.39+pi*22)/2.3;
+  const measure=(s, t, lane)=>{
+    p.set(rootX(s),rootY(s),rootZ(s));joyX=joyZ=0;beginRootfall(study,s);
+    immune=0;time=t;study.lane=lane;step(.01);
+  };
+  measure(pend.s-15,phase-.01,0);
+  check(q.floorBar.visible && q.lead.visible && pend.a.visible &&
+    abs(rootSwingLength*sin(q.arm.rotation.z)-1.94)<.001 &&
+    abs(q.now.position.x-1.94)<.001 &&
+    abs(q.lead.position.x-rootSwingCue(pend,time,pend.s-15,13.8))<.001 &&
+    abs(rootSwingCue(pend,time,pend.s-15,11)-rootSwingCue(pend,time,pend.s-15,24))>.9);
+  const hangerY=pend.a.position.y;
+  measure(pend.s-.19,phase-.01,1.94);
+  check(pend.hit && pend.a.position.y===hangerY);
+  const afterHit=health;
+  for(let i=0;i<5;i++)step(.01);
+  check(health===afterHit);
+  measure(pend.s-.19,phase-.01,-1.92);
+  check(!pend.hit && health===afterHit);
+  health=12;immune=1;hud();
   const at=20;
+  p.set(rootX(at),rootY(at),rootZ(at));joyX=joyZ=0;beginRootfall(study,at);
+  for(let i=0;i<24;i++)step(.01);
+  const hipX=()=>.914*rootRideMix[13]+rootRideMix[15],neutral=hipX();
+  joyX=.7;joyZ=-1;
+  for(let i=0;i<33;i++)step(.01);
+  check(study.carve>.55 && study.lean>.84 && hipX()>neutral+.08 &&
+    abs(hero.blade.rotation.y)>2.5);
   p.set(rootX(at),rootY(at),rootZ(at));joyX=joyZ=0;beginRootfall(study,at);
   action("jump");for(let i=0;i<24;i++)step(.01);
   action("jump");
@@ -2974,5 +3002,5 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
     check(drop.ride && abs(drop.s-perch.vineLaunch)<.3 && checkpoint===perch);
   }
   load(12);check(!rootfall && checkpoint.z===0);
-  console.log("The Rootfall: tutorial order, braking, acceleration, spirals, ballistic waist-centred flips, blade and shark phases, checkpoints and legacy route passed");
+  console.log("The Rootfall: carving poses, predictable hinged spikes, ballistic waist-centred flips, shark phases, checkpoints and legacy route passed");
 }

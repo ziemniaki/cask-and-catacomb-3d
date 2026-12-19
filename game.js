@@ -1120,7 +1120,10 @@ function actor(parent, role) {
     node.position.fromArray(values, 276 + index * 3);
   }
   sample("idle", 0);
-  return { root, skin, sample, deform, socket };
+  function custom(pose,blend){
+    for(let i=0;i<sampleWidth;i++)values[i]+=(pose[i]-values[i])*blend;
+  }
+  return { root, skin, sample, deform, socket, custom };
 }
 function releaseActor(o) {
   if (o.geometry?.userData.rig) o.geometry.dispose();
@@ -10600,20 +10603,50 @@ function rootThorns(r,s,lane,kind){
   const l=swinging?0:lane, yaw=Math.atan2(-f.tx,-f.tz);
   const a=group(swinging?world:stat,x+l*f.rx,y+l*f.bank,z+l*f.rz);
   a.rotation.order="YXZ";a.rotation.y=yaw;
+  let swing;
   if(swinging){
-    const mount=group(stat,x,y,z);mount.rotation.y=yaw;
-    rootBranch(mount,"vineBark",-5.3,3.8,.46,4.9,4.1,-.60,.55,.69);
-    belfryPart(mount,rootLeaf,"vineLeaf",-1.38,3.94,.09,1.3,1.2,1.9).rotation.y=-.83;
-    belfryPart(mount,rootLeaf,"vineLeaf",2.84,4.01,-.38,1.1,1.1,1.5).rotation.y=.93;
-    belfryPart(mount,hoop,"verde",0,3.81,0,.61,.66,.68);
-    rootBranch(a,"root",0,1.19,0,0,4.0,0,.185,.21);
-    for(let i=-1;i<=1;i++){
-      const p=belfryPart(a,cone,"fang",i*.32,.88+.13*abs(i),-.02,.34,1.23,.33);
-      p.rotation.set(pi-.15*i,0,i*.16);
+    const mount=rootPlace(s),pin=group(mount,0,4.36,0);
+    for(const side of [-1,1]){
+      rootBranch(mount,"vineBark",side*5.31,-2.16,-.64,side*3.59,2.3,.12,.58,.67);
+      rootBranch(mount,"vineBark",side*3.59,2.3,.12,side*2.7,4.38,.05,.49,.59);
+      rootBranch(mount,"vineBark",side*2.7,4.38,.05,side*.37,4.36,0,.37,.45);
+      belfryPart(pin,tube,"verde",side*.24,0,0,.39,.56,.43).rotation.x=pi/2;
     }
-    belfryPart(a,round,"root",0,1.62,0,1.06,1.51,.77).rotation.z=.22;
-    mesh(a,gem,0xd18e59,0,1.34,.32,.125,.25,.07,false);
-    batch(a);
+    belfryPart(pin,tube,"forge",0,0,0,.62,.65,.62).rotation.x=pi/2;
+    mesh(pin,gem,0xc38953,0,0,.37,.23,.23,.12,false);
+
+    a.position.y=y+4.36;
+    const arm=group(a),head=group(arm,0,-rootSwingLength,0);
+    rootBranch(arm,"forge",0,-.08,0,0,-rootSwingLength,.015,.19,.26);
+    for(let i=0;i<5;i++){
+      const link=belfryPart(arm,hoop,"verde",0,-.43-i*.49,0,.33,.28,.28);
+      link.rotation.y=i%2?pi/2:0;
+    }
+    // A broad rusted seedpod cage. Bone tips and one ember silhouette the
+    // real damaging head, rather than a dark ornament drifting sideways.
+    belfryPart(head,round,"cooper",0,.14,0,1.30,1.34,.83);
+    belfryPart(head,hoop,"forge",0,.14,0,.66,.51,.51).rotation.x=pi/2;
+    for(let i=-1;i<=1;i++){
+      const tooth=belfryPart(head,cone,"tooth",i*.44,-.42+.09*abs(i),.06,.31,.89,.34);
+      tooth.rotation.set(pi-.13*i,0,i*.22);
+      mesh(head,cone,0xbb996c,i*.49,-.70+.14*abs(i),.09,.15,.36,.15,false).rotation.copy(tooth.rotation);
+    }
+    mesh(head,gem,0xd18e59,0,.28,.44,.25,.30,.15,false);
+    batch(arm);
+    const floorBar=rootPlace(s,0,.148),now=group(floorBar),lead=group(floorBar);
+    world.add(floorBar);
+    // Stitches outline the crossing. The wide footprint follows the cage;
+    // a pair of angular brass brackets marks where it will be on arrival.
+    for(let i=-3;i<=3;i++)
+      box(floorBar,0x805536,i*.69,-.032,.04,.32,.045,.086,false);
+    const mark=box(now,0x9f4d38,0,0,0,1.48,.036,.49,false);
+    for(const side of [-1,1]){
+      box(lead,0xd3ab72,side*.76,.041,.09,.148,.037,.95,false);
+      box(lead,0xd3ab72,side*.59,.041,.50,.48,.037,.138,false);
+      box(lead,0xd3ab72,side*.59,.041,-.34,.48,.037,.138,false);
+    }
+    a.visible=floorBar.visible=false;
+    swing={arm,floorBar,now,lead,mark,cross:0};
   } else{
     // Ivory thorn tips over red-brown briar make the hit lane distinct.
     rootBranch(a,"root",-.96,-.09,.11,.93,.03,-.12,.42,.49);
@@ -10630,7 +10663,7 @@ function rootThorns(r,s,lane,kind){
       tip.rotation.copy(tooth.rotation);
     }
   }
-  r.hazards.push({s,x,z,y,lane,kind,a,f,hit:false});
+  r.hazards.push({s,x,z,y,lane,kind,a,f,swing,hit:false});
 }
 function rootBlade(r,s,offset){
   const broad=s===635 || s===1304 || s===2018;
@@ -10675,7 +10708,7 @@ function rootfallLesson(s){
   if(s>=28 && s<47)return "Thorns ahead · Keep right";
   if(s>=56 && s<82)return "Amber marks · Jump the break";
   if(s>=89 && s<114)return "Thorns ahead · Keep left";
-  if(s>=118 && s<135)return "Swinging thorns · Steer";
+  if(s>=118 && s<135)return "Swinging spikes · Avoid brass";
   if(s>=166 && s<187)return "Forward speeds up · Back brakes";
   if(s>=223 && s<256)return "Blade ahead · Brake to time it";
   if(s>=259 && s<286)return "Wide break · Tap Jump again in the air";
@@ -10837,7 +10870,7 @@ function buildRootfall(end){
 }
 function beginRootfall(r,s){
   r.ride=true;r.s=s;r.lane=clamp(p.x-rootX(s),-2.52,2.52);
-  r.drift=r.hop=r.up=r.leaps=r.flipTime=0;r.speed=s===0?11.8:13.8;
+  r.drift=r.hop=r.up=r.leaps=r.flipTime=r.carve=r.lean=r.rideSettle=0;r.speed=s===0?11.8:13.8;
   rootResetFlip();
   hero.a.position.set(0,0,0);
   const next=r.perches.findIndex(q=>q.vineLaunch>s+.02);
@@ -10847,6 +10880,10 @@ function beginRootfall(r,s){
   floor=null;pending=focus=null;attack=heavyQueue=attackQueue=plunge=dash=roll=0;
   arc.visible=false;for(const edge of trail)edge.visible=false;
   shadow.visible=false;noiseSweep(260,112,.51,.23);
+}
+const rootSwingLength=3.18;
+function rootSwingCue(h,t,s,speed){
+  return rootHazardLane(h,t+clamp((h.s-s)/max(8,speed),0,1.38));
 }
 function rootHazardLane(h,t){
   return h.kind==="sweep"?1.94*sin(t*2.3+h.s*.39):h.lane;
@@ -10948,26 +10985,144 @@ function rootFloodStep(r,dt) {
   }
 }
 
+// Rootfall uses these bind-space landmarks of the packed hero (right/left
+// arm and leg cuff centres). Bake nine weight-shift poses and two air poses
+// once, then use the same compact skinning path in Canvas and WebGL.
+let rootRidePoses;
+const rootRideMix=new Float32Array(sampleWidth);
+function bakeRootRide(){
+  const V=(x,y,z)=>new T.Vector3(x,y,z), X=V(1,0,0),Z=V(0,0,1);
+  const bind=[
+    V(0,0,0),V(0,.914,0),V(0,.9966,0),V(0,1.3772,0),
+    V(.1611,1.5134,0),V(.3447,1.5134,-.0112),V(.542,1.5134,0),V(.5981,1.5134,0),V(.65,1.5134,0),
+    V(-.1611,1.5134,0),V(-.3447,1.5134,-.0112),V(-.542,1.5134,0),V(-.5981,1.5134,0),V(-.65,1.5134,0),
+    V(0,1.66,0),
+    ...[1,-1].flatMap(h=>[V(.1299*h,.9139,0),V(.1299*h,.5145,.0064),V(.1299*h,.2556,-.0151),V(.1299*h,.0457,.0781)]),
+  ];
+  const rotate=(pitch,yaw,roll)=>new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw,roll,"YXZ"));
+  const shifted=(a,b,q,at)=>b.clone().sub(a).applyQuaternion(q).add(at);
+  function poseRide(carve,pace,air){
+    const sample=new Float32Array(sampleWidth),m=new T.Matrix4(),q=new T.Quaternion();
+    const tuck=max(0,pace),brake=max(0,-pace),float=air===1,tight=air===2,inAir=!!air;
+    function write(i,center,rotation){
+      const offset=center.clone().sub(bind[i].clone().applyQuaternion(rotation));
+      m.makeRotationFromQuaternion(rotation).setPosition(offset);
+      const e=m.elements;
+      [0,4,8,12,1,5,9,13,2,6,10,14].forEach((j,k)=>sample[i*12+k]=e[j]);
+    }
+    function aimed(i,next,a,b){
+      q.setFromUnitVectors(bind[next].clone().sub(bind[i]).normalize(),b.clone().sub(a).normalize());
+      write(i,a,q);
+      return q;
+    }
+    const pelvis=V(.159*carve,.747-.108*tuck+.081*brake-(tight?.075:0),-.078+.139*tuck-.115*brake);
+    const hips=rotate(.02+.14*tuck-.105*brake,.51-.18*carve,-.18*carve);
+    const rib=rotate(.36+.24*tuck-.36*brake+(tight?.25:0),-.30+.20*carve,-.18*carve);
+    const spine=shifted(bind[1],bind[2],hips,pelvis);
+    const chest=shifted(bind[2],bind[3],rib,spine);
+    const neck=shifted(bind[3],bind[14],rib,chest);
+    write(0,V(0,-.015,0),rotate(0,0,0));write(1,pelvis,hips);
+    write(2,spine,rib);write(3,chest,rib);write(14,neck,rotate(.066+.11*tuck-.08*brake,.12*carve,-.09*carve));
+    for(const side of [1,-1]){
+      const arm=side>0?4:9,leg=side>0?15:19;
+      const shoulder=shifted(bind[3],bind[arm],rib,chest);
+      // Leading empty hand is open for balance. Sword arm hangs low behind
+      // the trailing hip; shoulders counter-rotate against the boardless stance.
+      const el=shoulder.clone().add(V(side*(side>0?.158:.106),side>0?-.086:-.126,
+        side>0?.084+.065*brake:-.104-.060*tuck));
+      const wrist=el.clone().add(V(side*(.058+(float?.086:0)),-.144+.067*brake+(tight?.092:0),
+        side>0?.148-.06*tuck:-.105-.044*brake+(tight?.13:0)));
+      const hand=aimed(arm+1,arm+2,el,wrist).clone();
+      aimed(arm,arm+1,shoulder,el);
+      write(arm+2,wrist,hand);
+      for(let j=arm+3;j<=arm+4;j++)write(j,shifted(bind[arm+2],bind[j],hand,wrist),hand);
+      if(side<0)wrist.clone().add(V(-.033,-.027,-.02)).toArray(sample,276);
+      else wrist.clone().add(V(.03,-.025,.028)).toArray(sample,285);
+
+      const hip=shifted(bind[1],bind[leg],hips,pelvis);
+      const ankle=V(side*(.338+.044*brake),.24+(inAir?(tight?.31:side>0?.21:.10):0),
+        side*(.252+.072*brake)+(tight?.29:0));
+      // Two finite-length links keep the stance low without stretched limbs.
+      const ray=ankle.clone().sub(hip),d=clamp(ray.length(),.15,.653);
+      ray.normalize();
+      ankle.copy(hip).addScaledVector(ray,d);
+      const a=.3994,b=.2598,along=(a*a-b*b+d*d)/(2*d);
+      const bend=Z.clone().addScaledVector(X,.48*side).addScaledVector(ray,-ray.dot(V(.48*side,0,1))).normalize();
+      const knee=hip.clone().addScaledVector(ray,along).addScaledVector(bend,Math.sqrt(max(0,a*a-along*along)));
+      aimed(leg,leg+1,hip,knee);aimed(leg+1,leg+2,knee,ankle);
+      const boot=rotate(inAir?(tight?-.18:.16):.035*side,.35*side+.10*brake,-.05*carve);
+      write(leg+2,ankle,boot);write(leg+3,shifted(bind[leg+2],bind[leg+3],boot,ankle),boot);
+    }
+    chest.toArray(sample,279);neck.toArray(sample,282);
+    return sample;
+  }
+  return {ground:[-1,0,1].flatMap(lean=>[-1,0,1].map(pace=>poseRide(lean,pace,0))),
+    float:poseRide(.23,.18,1),tuck:poseRide(.08,.86,2)};
+}
+function rootRidePose(r,dt,pedal,flip){
+  const rig=rootRidePoses??=bakeRootRide();
+  const want=clamp(r.drift/6.5+.13*sin(r.s*.42),-1,1);
+  const settle=r.rideSettle;r.rideSettle=max(0,settle-dt*4);
+  r.carve+=(want-r.carve)*min(1,dt*7.2);
+  r.lean+=(pedal-r.lean)*min(1,dt*6.4);
+  const inAir=r.hop>.02,air=r.hop>0?clamp(r.hop/.66,0,1):0;
+  const weight=clamp(r.lean+settle*.61,-1,1);
+  const ix=r.carve<0?0:1,iy=weight<0?0:1;
+  const u=r.carve+1-ix,v=weight+1-iy,at=ix*3+iy;
+  const g=rig.ground,a=g[at],b=g[at+1],c=g[at+3],d=g[at+4];
+  const curl=flip?.94:inAir?clamp(.24+r.up*.021,0,.49):0;
+  for(let i=0;i<sampleWidth;i++){
+    const near=a[i]+(b[i]-a[i])*v,far=c[i]+(d[i]-c[i])*v;
+    const ground=near+(far-near)*u,aloft=rig.float[i]+(rig.tuck[i]-rig.float[i])*curl;
+    rootRideMix[i]=ground+(aloft-ground)*air;
+  }
+  hero.model.custom(rootRideMix,min(1,dt*(flip?30:18)));
+  const blade=hero.blade;
+  // Tip down and back, never upright in the camera like a combat idle.
+  blade.rotation.set(-.21+.085*r.carve,2.92-.20*r.carve,.17,"YXZ");
+  pole.quaternion.copy(blade.quaternion);pole.position.z=0;
+  glacier.quaternion.copy(blade.quaternion);
+  ghost.quaternion.copy(blade.quaternion).multiply(neckOffset);
+  const wind=clamp(r.speed/26,0,1.08);
+  hero.charm.rotation.set(.18+wind*.96+.14*sin(time*6),0,-r.carve*.47+.19*sin(time*5.2));
+  for(let i=0;i<ribbons.length;i++){
+    const j=i%7,part=ribbons[i];
+    part.rotation.x=j===0?.41+wind*.77:.105*sin(time*10.6-j*.81+i*.091);
+    part.rotation.z=j===0?(i<7?-.37:.37)-r.carve*.32:.075*sin(time*7.3-j*.9);
+  }
+}
+
 const rootFlipDuration=.43,rootWaist=.93;
 function rootRollPose(progress){
   // Rotate the rig and its sockets around a fixed waist, never around p or
   // the chase camera. A slightly eased single forward turn leaves no orbit.
   const t=clamp(progress,0,1),theta=2*pi*(t-sin(2*pi*t)*.095);
   const model=hero.model.root;
-  model.rotation.x=theta;
+  model.rotation.set(theta,0,0);
   model.position.set(0,rootWaist*(1-cos(theta)),-rootWaist*sin(theta));
 }
 function rootResetFlip(){rootRollPose(0);}
 function rootfallMotion(r,dt){
   for(const h of r.hazards){
     if(h.kind!=="sweep")continue;
-    const near=abs(p.z-h.z)<39 && abs(p.x-h.x)<39 && abs(p.y-h.y)<18;
+    const q=h.swing,dist=h.s-r.s;
+    const near=r.ride && abs(dist)<43 || !r.ride && abs(p.z-h.z)<39 && abs(p.x-h.x)<39 && abs(p.y-h.y)<18;
     h.a.visible=near;
+    q.floorBar.visible=near && r.ride && dist>-4 && dist<max(26,r.speed*1.35);
     if(near){
       const lane=rootHazardLane(h,time);
-      h.a.position.set(h.x+lane*h.f.rx,h.y+lane*h.f.bank,h.z+lane*h.f.rz);
-      h.a.rotation.z=-.23*lane;
-    }
+      // Fixed hinge, real arc. The horizontal position is the exact hit lane.
+      const angle=Math.asin(lane/rootSwingLength);
+      q.arm.rotation.z=angle;
+      q.now.position.x=lane;
+      q.lead.position.x=rootSwingCue(h,time,r.s,r.speed);
+      q.lead.visible=dist>1.3;
+      q.mark.scale.z=.49*(1+.2*(1-abs(lane)/1.94));
+      const cross=Math.sign(lane);
+      if(r.ride && dist>0 && dist<19 && q.cross && cross!==q.cross)
+        noiseSweep(460,155,.13,.083);
+      q.cross=cross;
+    }else q.cross=0;
   }
   rootFloodStep(r,dt);
   for(const h of r.blades){
@@ -11032,7 +11187,7 @@ function rootfallMotion(r,dt){
   const f=rootFrame(r.s,rootFrameA);
   p.set(f.x+r.lane*f.rx,f.y+r.hop+r.lane*f.bank,f.z+r.lane*f.rz);
   vx=(p.x-x0)/dt;vz=(p.z-z0)/dt;vy=(p.y-y0)/dt;
-  if(was>.01 && !r.hop && !rootGap(r.s)){r.leaps=r.flipTime=0;strikeSound("body",.58,.12);}
+  if(was>.01 && !r.hop && !rootGap(r.s)){r.leaps=r.flipTime=0;r.rideSettle=.63;strikeSound("body",.58,.12);}
   for(const h of r.hazards){
     if(h.hit || abs(h.s-r.s)>(h.kind==="sweep"?.99:.67) || immune>0)continue;
     const lane=h.kind==="sweep"?rootHazardLane(h,time):h.lane;
@@ -11072,11 +11227,12 @@ function rootfallMotion(r,dt){
     rootResetFlip();hero.a.rotation.set(0,pi,0);say("Checkpoint · The Lower Vault");
     return true;
   }
-  hero.a.rotation.set(-.19-.11*clamp(r.up/10,-1,1),
-    Math.atan2(f.tx+f.rx*r.drift*.032,f.tz+f.rz*r.drift*.032),clamp(f.bank*.46-r.drift*.069,-.55,.55),"YXZ");
   const flip=!calmCamera && r.flipTime>0 && r.hop>.02;
+  rootRidePose(r,dt,pedal,flip);
+  hero.a.rotation.set(-.065-.12*r.lean-.08*clamp(r.up/10,-1,1),
+    Math.atan2(f.tx+f.rx*r.drift*.037,f.tz+f.rz*r.drift*.037),
+    clamp(f.bank*.32-r.carve*(r.hop>.02?.13:.245),-.42,.42),"YXZ");
   rootRollPose(flip?1-r.flipTime/rootFlipDuration:0);
-  hero.model.sample("jump",flip?.44:r.hop>.02?.36+.25*clamp((10-r.up)/20,0,1):.16+.037*sin(r.s*.92),min(1,dt*28));
   hero.model.socket(hero.hand,0);hero.model.socket(hero.body,2);
   track(dt);
   return true;
@@ -12576,11 +12732,12 @@ function follow() {
   if(rootfall && v.vine>.004){
     const k=v.vine,s=rootfall.s,f=rootFrame(s,rootFrameA),far=rootFrame(s+9.6,rootFrameB);
     const intro=1-clamp(s/165,0,1);
-    const back=7.65+thin*.97+intro*1.5, lead=rootfall.lane*.67;
-    const ex=f.x+f.rx*lead-f.tx*back,ez=f.z+f.rz*lead-f.tz*back;
+    const back=7.37+thin*.97+intro*1.20, lead=rootfall.lane*.67;
+    const sideLead=lead+.73;
+    const ex=f.x+f.rx*sideLead-f.tx*back,ez=f.z+f.rz*sideLead-f.tz*back;
     eyeX+=(ex-eyeX)*k;
     const rideY=rootfall.fall?p.y:f.y+rootfall.lane*f.bank+rootfall.hop*.20;
-    eyeY+=(rideY+5.8+thin*.86+intro*.45-eyeY)*k;
+    eyeY+=(rideY+5.66+thin*.86+intro*.45-eyeY)*k;
     eyeZ+=(ez-eyeZ)*k;
     const lx=f.x+f.tx*8.9,lz=f.z+f.tz*8.9;
     gazeX=eyeX+(lx+(far.x-lx)*.43+f.rx*lead*.69-eyeX)*k;
@@ -17126,7 +17283,7 @@ function display() {
       const shelf=r.sharks.find(h=>h.s-r.s>0 && h.s-r.s<look+3 && h.frame.warning);
       vineHint=split?(split[1]-split[0]>9.5?"Wide split · Double jump":"Broken vine · Jump"):
         blade?"Blades · Brake or speed up":shelf?"Shark wake · Steer or jump":
-        lesson || (r.hazards.some(h=>h.kind==="sweep" && h.s-r.s>0 && h.s-r.s<look)?"Swinging thorns · Steer":"");
+        lesson || (r.hazards.some(h=>h.kind==="sweep" && h.s-r.s>0 && h.s-r.s<look)?"Swinging spikes · Avoid brass":"");
     } else if(floor?.vineLaunch!=null)vineHint=floor.vineLaunch?floor.vineName+" · Back onto the vine":"Rootfall · Step onto the vine";
     if(vineHint)hint=vineHint;
     else if(rootfall?.ride || rootfall?.fall)hint="";
