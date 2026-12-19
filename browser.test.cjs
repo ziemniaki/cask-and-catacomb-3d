@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v81");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v82");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -1069,7 +1069,7 @@ async function check(webgl) {
       put(j.q[13]);const high=scene.fog.density;
       const player=p.clone().add(new T.Vector3(0,1.05,0)).project(camera);
       const cap=masonry.reduce((n,b)=>n+b.mesh.count,0);
-      const tiled=masonry.some(b=>b.mesh.material.userData.belfry==="vineBark" && b.mesh.visible);
+      const tiled=masonry.some(b=>b.mesh.material.userData.belfry==="heartFibre" && b.mesh.visible);
       const end=j.court;
       put(end,5.5); const e=j.boss;
       choirCue(e,"lane");display();
