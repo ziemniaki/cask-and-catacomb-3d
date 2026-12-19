@@ -12633,6 +12633,7 @@ function buildJungle(){
   villageRainforest(j);
   villagePopulations(j);
   villageWildlife(j);
+  villageLandmarkPass(j);
   spawnJungleChoir(j);
   return j;
 }
@@ -12677,7 +12678,17 @@ function buildVillageRoute(j){
         j.bridge=bridge;main.push(q.push(bridge)-1);
         villageLink(last,bridge);last=bridge;
       }
-      const z=last.z-last.d*.5-(crossing?.73:gap)-d*.5;
+      const rooftops=district.name==="The Roof of Teeth" && k===4;
+      if(rooftops){
+        j.rooftops=[];
+        for(const [xx,yy,ww,dd,g] of [[-5.0,14.16,4.7,4.5,1.77],[-.60,14.53,4.9,4.5,2.1],[3.77,14.89,5,4.6,2.18]]){
+          const z=last.z-last.d*.5-g-dd*.5;
+          const roof=villageFeature(xx,yy,z,ww,dd,"Rafter Teeth "+(j.rooftops.length+1),"rafter",district);
+          j.rooftops.push(roof);main.push(q.push(roof)-1);
+          villageLink(last,roof);last=roof;
+        }
+      }
+      const z=last.z-last.d*.5-(crossing?.73:rooftops?1.72:gap)-d*.5;
       const finish=k===0 || k===6 ? skin==="bark"?"loam":"temple" : skin;
       const a=jungleShelf(x,y,z,w,d,k===0?name:name+" "+(k+1),finish);
       a.village=district;a.villageIndex=k;
@@ -12735,6 +12746,18 @@ function villageFeature(x,y,z,w,d,name,kind,district){
         rootBranch(a,"root",dx,.61,mid-1.41,dx,.75,mid+1.41,.114);
       }
     }
+  }else if(kind==="rafter"){
+    belfryPart(a,cube,"palmThatch",0,-.17,0,w,.34,d);
+    for(const k of [-1,1]){
+      const flank=belfryPart(a,villageRoof,"palmThatch",k*w*.29,-1.02,0,w*.71,2.06,d+.36);
+      flank.rotation.z=k*.22;
+      rootBranch(a,"root",k*w*.37,-2.62,-d*.4,k*w*.37,-.31,d*.4,.26);
+      rootBranch(a,"bambooSkin",k*w*.40,-4.18,-d*.32,k*w*.40,-.41,-d*.32,.24);
+      rootBranch(a,"bambooSkin",k*w*.40,-4.12,d*.31,k*w*.40,-.41,d*.31,.24);
+      rootBranch(a,"mirePalm",k*w*.33,-10.52,-.30,k*w*.37,-2.62,-d*.40,.55,.49);
+      rootBranch(a,"root",k*w*.21,-9.41,.84,k*w*.37,-4.04,d*.39,.41,.38);
+    }
+    rootBranch(a,"grain",0,-.037,-d*.5,0,-.037,d*.5,.23,.145);
   }else if(kind==="stone"){
     belfryPart(a,cube,"wetOnyx",0,-.10,0,w,.20,d);
     const b=belfryPart(a,swampSkirt,"templeClay",0,-1.34,0,w*1.09,2.56,d*1.07);
@@ -12855,7 +12878,7 @@ function villageRainforest(j){
       const ph=i*2.13+k*2.39+s*.64;
       for(let n=0;n<3;n++){
         const z=q.z+q.d*(.35-n*.34)+.69*sin(ph+n*3), xx=q.x+s*(q.w*.5+1.28+.58*cos(ph+n));
-        const routeClear=i===4 && s<0 && (k===2 || k===3);
+        const routeClear=i===4 && (s<0 && k===2 || (k===3 && n===2) || (k===4 && n===0));
         if(!routeClear)villageBush(xx,q.y-.66-.47*(n%2),z,1.42+.5*sin(ph+n)**2,ph+n*1.32);
         if(!routeClear && (i+k+n+(s>0?1:0))%3!==0)
           mirePalm(xx+s*(2.3+.59*n),q.y-(i===2?3.2:3.85),z+1.68,
@@ -12887,6 +12910,171 @@ function villageWildlife(j){
   for(const [zone,k] of [[0,6],[2,0],[4,5],[5,4]]){
     const q=j.districts[zone].route[k];
     mireHunter(q,"beetle",q.x-q.w*.23,q.z-3.2,-1);
+  }
+}
+
+function villageLandmarkPass(j){
+  const [hamlet,market,weir,thread,roofs,ember]=j.districts.map(v=>v.route);
+  // Footing and route hints first; all important silhouettes sit to the
+  // side of the player's sightline rather than above the chase camera.
+  for(const [q,x,z,s] of [[hamlet[2],.24,.32,1],[market[3],-.26,.22,-1],[thread[3],.29,.19,1]]){
+    const xx=q.x+q.w*x,zz=q.z+q.d*z,g=group(stat,xx,q.y,zz);
+    g.rotation.y=s*.49;
+    for(const side of [-1,1]){
+      rootBranch(g,"mirePalm",side*1.52,-.30,-.99,side*1.43,2.78,-.91,.24,.25);
+      rootBranch(g,"mirePalm",side*1.52,-.32,.93,side*1.42,2.34,.86,.27,.25);
+      rootBranch(g,"root",side*1.53,2.31,.84,side*1.51,2.73,-.91,.15);
+    }
+    const sail=belfryPart(g,cube,q===thread[3]?"maw":"wovenPalm",0,2.57,0,3.54,.12,2.52);
+    sail.rotation.x=-.24;
+    belfryPart(g,cube,"cooper",.12,.62,-.09,2.89,.18,1.53);
+    for(let i=0;i<4;i++){
+      const n=(i-1.6)*.61;
+      belfryPart(g,i===2?gem:round,i===3?"pall":"templeClay",n,.89,-.21+.38*sin(i*3),
+        .49,.41+.13*(i%3),.52).rotation.y=i*1.76;
+    }
+    wharfBarrier(xx,zz,2.45,.82,q.y+.7);
+    villageBrazier(j,q,xx-s*1.67,zz+.31,false);
+  }
+  // Split-colored shutters and curtained shopfronts define a real narrow
+  // street on one side of the Market, with a clear sprint line opposite.
+  for(const [k,q] of [[0,market[2]],[1,market[3]],[2,market[4]]]){
+    const x=q.x+q.w*.22,z=q.z-q.d*.12,g=group(stat,x,q.y,z);
+    for(const s of [-1,1]){
+      const zz=s*1.95;
+      rootBranch(g,"mirePalm",-.9,-.08,zz,-.84,2.77,zz,.235,.21);
+      rootBranch(g,"mirePalm",1.01,-.09,zz,.94,2.67,zz,.26,.23);
+    }
+    const sail=belfryPart(g,cube,k===1?"maw":"wovenPalm",.07,2.62,0,2.51,.115,4.27);
+    sail.rotation.z=.16;
+    belfryPart(g,cube,"cooper",.11,.48,0,1.98,.67,3.55);
+    for(let i=0;i<6;i++)belfryPart(g,cube,k%2?"pall":"grain",.78,1.84,(i-2.5)*.51,
+      .16,1.16+.10*sin(i*2.7),.48).rotation.y=.19*sin(i*2.37+k);
+    wharfBarrier(x,z,1.79,3.53,q.y+.83);
+  }
+  const store=j.districts[1].side[2];
+  place(store.x,store.y,store.z+2.6,2.4,"The shutters have latches on the outside.");
+  place(thread[3].x-2.65,thread[3].y,thread[3].z+4.4,2.8,
+    "The red thread runs into the doors. It never runs out.");
+  const threshold=ember[5], r=ember[6];
+  // The funeral avenue lets the split towers emerge one layer at a time.
+  for(const [k,q] of [[0,threshold],[1,r]]){
+    for(const s of [-1,1]){
+      const x=q.x+s*(3.45+k*.49),z=q.z+q.d*.12;
+      for(let n=0;n<3;n++){
+        const w=2.12-n*.40;
+        belfryPart(stat,cube,n===1?"wetOnyx":"templeClay",x,q.y+.20+n*.33,z,w,.42,1.62-n*.24);
+      }
+      const obelisk=belfryPart(stat,needleColumn,"templeClay",x,q.y+1.92,z,
+        .93,1.82,.91);
+      obelisk.rotation.y=s*.70;
+      belfryPart(stat,gem,"pall",x,q.y+3.09,z,.60,1.01,.57).rotation.z=s*.16;
+      mireEffigyPost(x+s*2.7,q.y,z-.57,s*.88,1.13);
+      villageBrazier(j,q,x-s*.44,z+2.08,false);
+    }
+  }
+  const last=j.court;
+  // A segmented courtyard mosaic marks the safe center but never competes
+  // with the Choir's attack cues. Warm reflections point toward the exit.
+  for(let i=0;i<28;i++){
+    const a=2*pi*i/28,r=12.25;
+    belfryPart(stat,cube,i%4?"wetOnyx":"templeClay",sin(a)*r,last.y+.012,last.z+cos(a)*r,
+      1.77,.028,.25).rotation.y=a;
+  }
+  place(roofs[3].x,roofs[3].y,roofs[3].z-2.2,3.65,"Rafter Teeth · Follow the pale knots across the roofs.");
+  for(const [i,q] of j.rooftops.entries()){
+    jungleRouteKnot(stat,q.x,q.y+.015,q.z+.42,0,.91);
+    pickup(q,i===1?"diamond":"coin",0,0);
+  }
+  // Bank lamps show the wheel from either approach, without lighting the
+  // surrounding forest. The stone route stays outside its reach.
+  villageBrazier(j,weir[2],j.bridge.x-2.44,weir[2].z-weir[2].d*.5+.56,false);
+  villageBrazier(j,weir[3],j.bridge.x+2.32,weir[3].z+weir[3].d*.5-.76,false);
+  const a=weir[3];pickup(a,"heal",1.3,1.8).reserveAtFull=true;
+  for(const [dx,dz,size] of [[-5.0,5.9,1.21],[5.7,-5.7,1.13],[-5.7,-4.6,1.32]]){
+    const x=j.bridge.x+dx,z=j.bridge.z+dz,y=j.creek.y;
+    mirePalm(x,y-.68,z,size,-dx*.43);
+    villageBush(x,y+.10,z+1.3,1.83,dx*.48);
+    swampRushes(x+1.2,y+.09,z-.2,dz,1.02);
+  }
+  buildSluice(j);
+}
+
+function buildSluice(j){
+  const q=j.bridge, x=q.x+q.w*.5+.92,z=q.z-.44,y=q.y;
+  const housing=group(stat,x,y,z);
+  rootBranch(housing,"mirePalm",0,-3.05,-.76,0,1.98,-.76,.48,.52);
+  rootBranch(housing,"mirePalm",0,-3.06,.76,0,1.98,.76,.48,.52);
+  rootBranch(housing,"cooper",0,1.89,-1.02,0,1.89,1.04,.36,.78);
+  const shaft=group(world,x,y+.87,z);
+  belfryPart(shaft,hoop,"wetOnyx",0,0,0,2.26,2.26,.28);
+  belfryPart(shaft,needleColumn,"root",0,0,0,.45,.77,.45).rotation.x=pi*.50;
+  for(let n=0;n<7;n++){
+    const a=n*2*pi/7;
+    rootBranch(shaft,"cooper",0,0,0,sin(a)*1.03,cos(a)*1.03,0,.125);
+  }
+  batch(shaft);
+  const beam=group(world,x,y+.61,z),span=q.w+.18;
+  rootBranch(beam,"grain",0,0,0,-span-.82,0,0,.32,.30);
+  for(let i=0;i<5;i++){
+    const mx=-1.24-i*.91;
+    const plate=belfryPart(beam,cube,i===3?"maw":"wetOnyx",mx,0,.025,.66,.27,.45);
+    plate.rotation.y=.11*sin(i*3.1);
+  }
+  belfryPart(beam,gem,"tooth",-span-.73,0,0,.39,.45,.42);
+  batch(beam);
+  const mark=windMesh(world,"lane",0xd19156);
+  mark.rotation.y=-pi/2;
+  mark.position.set(x-.87,y+.041,z);
+  mark.scale.set(.51,1,span);
+  mark.visible=false;
+  const eye=mesh(world,gem,0xffbf6f,x-.43,y+1.43,z+.6,.17,.19,.16,false);
+  eye.visible=false;
+  j.sluice={q,x,y,z,shaft,beam,mark,eye,state:"idle",t:0,tagged:false};
+  beam.position.y=y-1.08;beam.visible=false;
+  place(q.x,q.y,q.z+4.25,2.6,"Blackwater Sluice · The paddle rises at the rattle.");
+}
+function sluiceStep(j,dt){
+  const h=j.sluice;
+  if(!h)return;
+  const {q,x,y,z,shaft,beam,mark,eye}=h, dz=p.z-z;
+  const visible=abs(dz)<30 && abs(p.x-x)<24;
+  shaft.visible=visible;
+  if(!visible){
+    h.state="idle";h.t=0;h.tagged=false;beam.visible=mark.visible=eye.visible=false;
+    return;
+  }
+  const crossing=abs(dz)<9.15 && abs(p.x-q.x)<q.w*.5+.55 && abs(p.y-y)<2.35;
+  if(h.state==="idle" && crossing){
+    h.state="warn";h.t=.60;h.tagged=false;
+    mark.visible=eye.visible=true;
+    strikeSound("iron",.54,.29);
+  }
+  if(h.state==="idle"){shaft.rotation.z=.099*sin(time*1.7);return;}
+  h.t-=dt;
+  if(h.state==="warn"){
+    const f=clamp(1-h.t/.60,0,1);
+    shaft.rotation.z=-f*.73;
+    beam.visible=true;beam.position.y=y-1.08+f*.23;
+    const pulse=.80+.25*sin(time*20);
+    eye.scale.set(.24*pulse,.30*pulse,.24*pulse);mark.scale.x=.46+pulse*.11;
+    if(h.t<=0){h.state="sweep";h.t=.53;strikeSound("iron",.78,.26);}
+  }else if(h.state==="sweep"){
+    const f=clamp(1-h.t/.53,0,1);
+    const lift=sin(pi*f);
+    const lastY=beam.position.y;
+    shaft.rotation.z=-.73+pi*f;
+    beam.position.y=y-.85+lift*1.60;
+    // One fixed obstruction, matched to the moving mesh. A normal jump
+    // clears the top; arriving after the noise is a valid second option.
+    if(!h.tagged && abs(dz)<.57 && abs(p.x-q.x)<q.w*.5+.19 &&
+      p.y<max(lastY,beam.position.y)+.23 && p.y+1.03>min(lastY,beam.position.y)-.23){
+      h.tagged=true;hurt(1);
+    }
+    if(h.t<=0){h.state="rest";h.t=1.36;beam.visible=mark.visible=eye.visible=false;}
+  }else{
+    shaft.rotation.z=2.41-(1-clamp(h.t/1.36,0,1))*2.41;
+    if(h.t<=0)h.state="idle";
   }
 }
 
@@ -19413,7 +19601,7 @@ function step(dt) {
   if (level === 3) { belfryStep(); vesperStalkStep(dt); }
   if (level === 9) { harborSharks(); wharfStep(); saltWallStep(); }
   if (rootSwamp) harborSharks();
-  if (jungle) {jungleHazards(dt);villageDartStep(jungle,dt);villageSeals(jungle);}
+  if (jungle) {jungleHazards(dt);villageDartStep(jungle,dt);sluiceStep(jungle,dt);villageSeals(jungle);}
   if (level === 10) reliquaryStep();
   if (mode !== "play") return;
   if (
@@ -19958,14 +20146,17 @@ function display() {
     const high=smooth(clamp((p.y-4.1)/7.2,0,1)),
       settlement=smooth(clamp((-p.z-176)/57,0,1)),
       temple=smooth(clamp((jungle.court.z+166-p.z)/138,0,1));
-    const wet=settlement*smooth(clamp((6.2-p.y)/4.3,0,1));
-    const r=33-5*high-3*wet+27*temple,g=49+4*high+3*wet-15*temple,b=36+17*high+8*wet-8*temple;
-    sun.color.setRGB(.86-.14*high+.16*temple,.74+.09*high-.12*temple,.59+.22*high-.17*temple);
+    const wet=smooth(clamp(1-abs(p.z-jungle.bridge.z)/82,0,1)),
+      roofAir=smooth(clamp(1-abs(p.z-jungle.rooftops[1].z)/71,0,1));
+    const r=33-5*high-7*wet+27*temple-6*roofAir,
+      g=49+4*high+6*wet-15*temple+3*roofAir,b=36+17*high+16*wet-8*temple+6*roofAir;
+    sun.color.setRGB(.86-.14*high+.16*temple-.12*wet,.74+.09*high-.12*temple+.037*wet,
+      .59+.22*high-.17*temple+.12*wet+.08*roofAir);
     sun.intensity=1.31+.15*high-.18*settlement+.24*temple;
     rim.intensity=1.29+.17*high-.21*settlement+.26*temple;
     sky.material.uniforms.edge.value.set(.034+.024*temple,.076+.014*high,.055+.031*high);
-    scene.fog.color.setHex(0x26352a);
-    scene.fog.density=.100-.024*high+.009*temple-.020*settlement;
+    scene.fog.color.setRGB((r+5)/255,(g+4)/255,(b+2)/255);
+    scene.fog.density=.100-.024*high+.009*temple-.020*settlement+.010*wet-.009*roofAir;
     carillonMist.value.set(r/255,g/255,b/255,.74);
     jungle.fog[0]=darkFogRGB[0]*.26+r*.74;
     jungle.fog[1]=darkFogRGB[1]*.26+g*.74;

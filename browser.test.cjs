@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v84");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v85");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -1116,6 +1116,22 @@ async function check(webgl) {
         abs(flight.x)<.9 && abs(flight.y)<.9 &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }),"the hamlet jaw, warning lane and dart are visible in portrait play");
+    assert.ok(await page.evaluate(()=>{
+      load(12);
+      const j=jungle,h=j.sluice;
+      floor=h.q;p.set(h.q.x,h.y,h.z+4.8);resetView();
+      for(let i=0;i<88;i++){time+=.01;sluiceStep(j,.01);}
+      display();
+      const paddle=h.beam.position.clone().setX(h.q.x).project(camera);
+      const visible=h.state==="sweep" && h.beam.visible && h.mark.visible &&
+        abs(paddle.x)<.80 && abs(paddle.y)<.91;
+      const roof=j.rooftops[0],diamond=loot.find(l=>l.q===j.rooftops[1] && l.kind==="diamond");
+      p.set(roof.x,roof.y,roof.z+.29);floor=roof;resetView();display();
+      const gem=diamond.a.position.clone().project(camera);
+      return visible && abs(gem.x)<.91 && abs(gem.y)<.91 &&
+        masonry.reduce((n,bin)=>n+bin.mesh.count,0)<680 &&
+        (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }),"the moving paddle and offset roof reward are both visible in portrait play");
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {

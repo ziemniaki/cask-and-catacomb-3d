@@ -249,3 +249,9 @@ The front of a Grinfolk is not a safe place to spam light attacks: let it
 commit, dodge the marked bite, then attack during recovery or use a heavy.
 Marsh Razors coordinate dives; the Mire Stag's shell protects it from light
 frontal attacks until it finishes charging.
+
+The follow-up village pass adds three exposed Rafter Teeth crossings with
+knots and a diamond, a timed mechanical paddle at the Blackwater Sluice
+(jump it or take the stones), shuttered market stalls, and a funeral
+procession of braziers up the Ember Steps. The three existing district seals
+and the Choir stay in place; the new pace comes from the route, not more HP.

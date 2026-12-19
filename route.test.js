@@ -232,6 +232,9 @@ function go(dst, n, campaign = false) {
     if (campaign) {
       evadeCharge();
       if(n===3)evadeBelfry();
+      const sluice=n===12 ? jungle?.sluice : null;
+      if(sluice && floor===sluice.q && abs(p.z-sluice.z)<3.1 &&
+        (sluice.state==="warn" && sluice.t<.27 || sluice.state==="sweep"))action("jump");
       if(n===12 && floor && jungle.dartTotems.some(t=>t.q===floor &&
         (t.state==="tell" && t.age>.39 || t.state==="fire") &&
         abs((p.x-t.x)*t.az-(p.z-t.z)*t.ax)<1.76))action("jump");
@@ -3314,6 +3317,8 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
     door.position.z<-1150 && j.dartTotems.length>=18 && j.sentries.length===3 &&
     j.huts.length>=35 && enemies.filter(v=>v.folk).length>=28 &&
     !inside(goal,goal.x+16,goal.z+16,0) && inside(goal,0,goal.z+17.9,0));
+  check(enemies.filter(v=>v.mire?.kind==="bat").length===12 &&
+    enemies.filter(v=>v.mire?.kind==="beetle").length===9);
   check(j.sealGates.every(g=>fixtures.includes(g.blocker) && !g.open));
   // Isolate map traversal here; low-level gate state is exercised below.
   for(const g of j.sealGates)openVillageSeal(g);
@@ -3333,9 +3338,7 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   // The crossing has real support; both optional terrain routes rejoin by
   // moving and jumping, not by an invisible collision plane.
   check(route.includes(j.bridge) && j.bridge.links.length===2 &&
-    villageWaterHeight(j, j.bridge.x, j.bridge.z)===j.creek.y &&
-    enemies.filter(v=>v.mire?.kind==="bat").length===12 &&
-    enemies.filter(v=>v.mire?.kind==="beetle").length===9);
+    villageWaterHeight(j, j.bridge.x, j.bridge.z)===j.creek.y);
   for(const path of j.paths.filter(a=>j.q[a[1]].villageFeature)){
     const [start,...rest]=path.map(i=>j.q[i]);
     p.set(start.x,start.y,start.z); floor=checkpoint=start;vx=vz=0;
@@ -3349,6 +3352,21 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   floor=null;vx=vz=hitStop=0;vy=-8;step(.02);
   check(sinking>0 && sinkHeight===j.creek.y && p.y===j.creek.y);
   sinking=0;fallFade=0;
+  const w=j.sluice;
+  check(j.rooftops.length===3 && j.rooftops.every(q=>route.includes(q) &&
+    q.villageFeature==="rafter" && q.links.length===2) && route.length>=61);
+  const armSluice=(x,y)=>{
+    p.set(x,y,w.z);floor=w.q;health=13;immune=dash=0;w.state="idle";sluiceStep(j,.01);
+    check(w.state==="warn" && w.mark.visible && w.eye.visible && health===13);
+  };
+  armSluice(w.q.x,w.y);
+  for(let i=0;i<110;i++){immune=0;sluiceStep(j,.01);}
+  check(health===12 && w.tagged && w.beam.visible);
+  armSluice(w.q.x,w.y+1.68);
+  for(let i=0;i<115;i++){immune=0;sluiceStep(j,.01);}
+  check(health===13 && !w.tagged && w.state==="rest" && !w.mark.visible);
+  p.z+=34;sluiceStep(j,.01);
+  check(w.state==="idle" && !w.beam.visible && !w.shaft.visible);
   const h=j.dartTotems[0];
   const arm=()=>{p.set(h.x+h.ax*3,h.q.y,h.z+h.az*3);floor=h.q;health=13;immune=dash=0;};
   arm();h.state="idle";villageDartStep(j,.01);
