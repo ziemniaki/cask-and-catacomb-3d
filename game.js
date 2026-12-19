@@ -1549,14 +1549,16 @@ function nave() {
   // Continuous walls and pointed arcades disappear into the shaft.
   const naveEnd = needleMouth ? needleMouth.z + 3.1 : reliquaryWing?.edge ?? belfryHall?.edge ?? extent.minZ - 1.9;
   const naveRim=s=>reliquaryWing?s*11.05:rimX(s);
-  const tall = !needleMouth && !reliquaryWing && extent.maxY > 6.5,
-    wallH = tall ? extent.maxY * 2 + 44 : 56,
-    wallY = tall ? extent.maxY / 2 - 12 : -12,
-    colH = tall ? extent.maxY * 2 + 22 : 33,
-    colY = tall ? extent.maxY - 6 : 0;
+  const ceiling = rootfall ? max(...platforms.filter(q=>q.vineLaunch==null).map(q=>q.y)) : extent.maxY;
+  const hallTop = rootfall ? rootfall.end.z+rootfall.end.d*.5 : extent.maxZ;
+  const tall = !needleMouth && !reliquaryWing && ceiling > 6.5,
+    wallH = tall ? ceiling * 2 + 44 : 56,
+    wallY = tall ? ceiling / 2 - 12 : -12,
+    colH = tall ? ceiling * 2 + 22 : 33,
+    colY = tall ? ceiling - 6 : 0;
   for (let s of [-1, 1]) {
-    for (let j = 0; j < Math.ceil((extent.maxZ - extent.minZ) / 8) + 2; j++) {
-      let z = extent.maxZ - j * 8,
+    for (let j = 0; j < Math.ceil((hallTop - extent.minZ) / 8) + 2; j++) {
+      let z = hallTop - j * 8,
         x = naveRim(s) + s * 2.6;
       if ((needleMouth || reliquaryWing || belfryHall) && z < naveEnd) break;
       box(stat, 0x1d1d25, x + s * 1.1, wallY, z, 1.5, wallH, 8.05);
@@ -1624,8 +1626,8 @@ function nave() {
   }
   const far = naveEnd;
   for (let s of [-1, 1])
-    for (let i = 0; extent.maxZ - i * 7 >= far; i++) {
-      let z = extent.maxZ - i * 7;
+    for (let i = 0; hallTop - i * 7 >= far; i++) {
+      let z = hallTop - i * 7;
       if (z < far) break;
       let x = naveRim(s) - s * 0.9;
       cyl(stat, 0x28242a, x, -9, z, 1.49, 18);
@@ -4779,6 +4781,10 @@ function linkMap() {
     a.edges = [];
     for (let b of platforms) {
       if (a === b) continue;
+      if(a.vineLaunch!=null || b.vineLaunch!=null){
+        if(a.links?.includes(b))a.edges.push({to:b,cost:8});
+        continue;
+      }
       if (a.spire || b.spire || a.harbor || b.harbor || a.reliquary || b.reliquary || a.belfryHall || b.belfryHall) {
         if (a.links?.includes(b)) a.edges.push({to:b, cost:1 + 0.13 * hypot(a.base-b.base,a.z-b.z)});
         continue;
@@ -6209,7 +6215,7 @@ function depths() {
   pool.name = cellar ? "Wine cellar floor" : "Lethal floor";
   const mat = surfaceMaterial(level === 2 ? vaultFlood : (pits[k] ?? boards));
   // One batched mesh, no extra lamps or transparency passes.
-  const apron = level === 9 ? 4 : 1, near = level === 9 ? 38 : extent.maxZ + 8;
+  const apron = level === 9 ? 4 : 1, near = level === 9 ? 38 : rootfall ? 12 : extent.maxZ + 8;
   for (let x = Math.floor(extent.minX / 8) - apron; x <= Math.ceil(extent.maxX / 8) + apron; x++)
     for (let j = 0; j < Math.ceil((near - extent.minZ) / 8) + 3; j++) {
       const z = near - j * 8;
@@ -6259,7 +6265,7 @@ function depths() {
   });
 }
 function hitPool() {
-  const k = pitKind, abyss = level === 7;
+  const k = pitKind, abyss = level === 7 || !!(rootfall && p.z>5);
   if (crucible?.start && !crucible.paid && p.z < crucible.z)
     crucible.fell = true;
   sinking = abyss ? voidDrop : hazardLengths[k];
@@ -6300,7 +6306,7 @@ function hitPool() {
 }
 function sinkStep(dt) {
   sinking = max(0, sinking - dt);
-  const k = pitKind, abyss = level === 7;
+  const k = pitKind, abyss = level === 7 || !!(rootfall && p.z>5);
   const t = 1 - sinking / (abyss ? voidDrop : hazardLengths[k]);
   time += dt;
   effects(dt);
@@ -6358,7 +6364,7 @@ function scenery() {
   const hue = level === 7 ? 0xb6a3b6 : level === 2 ? 0xb5a798 : [0xf5c591, 0xacc454, 0xff5726, 0x9cccff][district];
   rim.color.setHex(hue);
 
-  let length = extent.maxZ - extent.minZ + 8;
+  let length = (rootfall?rootfall.end.z+rootfall.end.d*.5:extent.maxZ) - extent.minZ + 8;
   const quayStart = level === 2 ? platforms.find((q) => q.annex) : null;
   for (let s of [-1, 1])
     for (let j = 0; j < length / 8; j++) {
@@ -9176,6 +9182,7 @@ function belfryFinish(kind) {
     granite:[[29,26,32],[77,70,72],[125,113,106]],
     pall:[[23,16,19],[70,36,38],[103,57,51]],
     cooper:[[25,17,14],[69,43,30],[128,88,60]],
+    root:[[24,28,21],[65,67,44],[124,114,71]],
     toad:[[19,23,20],[56,67,48],[117,113,77]],
     maw:[[28,12,16],[91,38,38],[148,79,63]],
     tooth:[[37,24,22],[118,103,75],[179,166,121]],
@@ -9230,7 +9237,7 @@ function belfryFinish(kind) {
       else if(fibre<2.8)shine+=.19;
       if(speck>.77 && v>48)shine+=.14;
       stain=.24*clamp(1.7*(patch+speck-.91),0,1);
-    } else if(kind==="cooper"){
+    } else if(kind==="cooper" || kind==="root"){
       const warp=u+sin(v*.125+u*.16)*2.1+(patch-.45)*5.8;
       shine=.15+.32*patch+.15*grit+.29*noise(warp*.44,v*.042);
       if((warp+70)%9<1.6)shine*=.49;
@@ -10443,6 +10450,276 @@ function buildBelfryHall(edge) {
   return vesperRooms(b,vestibule,cursor);
 }
 
+// The Rootfall: Level 11's opening ride. Distance down the root is the
+// clock for the geometry and physics; ordinary combat resumes at the foot.
+let rootfall=null;
+const rootRun=336, rootTop=34.2, rootLip=rootRun+3.86, rootMid=165;
+const rootGaps=[[65,70.6],[151,157.5],[215,222.0],[286,293.8]], rootBarkCache=new Map();
+const rootFogRGB=[9,6,10], rootMistRGB=[45,52,48];
+function rootX(s){
+  const u=clamp(s/rootRun,0,1);
+  return sin(pi*u)**2*(5.9*sin(u*5*pi)+2.25*sin(u*9*pi));
+}
+function rootY(s){
+  const u=clamp(s/rootRun,0,1);
+  return rootTop*(1-u)+2.05*sin(2*pi*u)*sin(pi*u);
+}
+const rootZ=s=>rootLip-s;
+const rootGap=s=>rootGaps.find(([a,b])=>s>a && s<b);
+function rootBark(lo,hi){
+  const cached=rootBarkCache.get(lo);
+  if(cached)return belfryPart(stat,cached,"root",0,0,0);
+  const xyz=[],uv=[],indices=[];
+  const sides=[[-2.84,-.23],[-2.36,-.086],[-1.40,-.022],[0,0],[1.40,-.022],[2.36,-.086],[2.84,-.23],
+    [2.22,-.72],[.80,-1.15],[-.82,-1.09],[-2.19,-.74],[-2.84,-.23]];
+  const n=Math.ceil((hi-lo)/1.45);
+  for(let j=0;j<=n;j++){
+    const s=lo+(hi-lo)*j/n,cx=rootX(s),cy=rootY(s),cz=rootZ(s);
+    for(let i=0;i<sides.length;i++){
+      const [x,y]=sides[i], edge=abs(x)/2.84;
+      xyz.push(cx+x*(1+.022*sin(s*.63)),cy+y+.038*edge*sin(s*1.77+i),cz);
+      uv.push(i*.24,s*.31);
+      if(j && i){
+        const k=xyz.length/3-1,k0=k-sides.length;
+        indices.push(k0-1,k0,k,k0-1,k,k-1);
+      }
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute("position",new T.Float32BufferAttribute(xyz,3));
+  geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  rootBarkCache.set(lo,geo);
+  const a=belfryPart(stat,geo,"root",0,0,0);
+  a.name="The Rootfall · woven living bark";
+  return a;
+}
+const rootUp=new T.Vector3(0,1,0),rootVector=new T.Vector3();
+function rootBranch(g,finish,ax,ay,az,bx,by,bz,w,d=w){
+  rootVector.set(bx-ax,by-ay,bz-az);
+  const a=belfryPart(g,needleColumn,finish,(ax+bx)/2,(ay+by)/2,(az+bz)/2,w,rootVector.length()+.045,d);
+  a.quaternion.setFromUnitVectors(rootUp,rootVector.normalize());
+  return a;
+}
+function rootThorns(r,s,lane,kind){
+  const x=rootX(s),y=rootY(s),z=rootZ(s), swinging=kind==="sweep";
+  const a=group(swinging?world:stat,x+(swinging?0:lane),y,z);
+  if(swinging){
+    const mount=group(stat,x,y,z);
+    rootBranch(mount,"root",-5.3,3.8,.46,4.9,4.1,-.60,.55,.69);
+    belfryPart(mount,hoop,"verde",0,3.81,0,.61,.66,.68);
+    rootBranch(a,"root",0,1.19,0,0,4.0,0,.185,.21);
+    for(let i=-1;i<=1;i++){
+      const p=belfryPart(a,cone,"fang",i*.32,.88+.13*abs(i),-.02,.34,1.23,.33);
+      p.rotation.set(pi-.15*i,0,i*.16);
+    }
+    belfryPart(a,round,"root",0,1.62,0,1.06,1.51,.77).rotation.z=.22;
+    mesh(a,gem,0xd18e59,0,1.34,.32,.125,.25,.07,false);
+    batch(a);
+  } else{
+    // Bunches lean into the run. The pale cuts show the part a hop clears.
+    rootBranch(a,"root",-.96,-.09,.11,.93,.03,-.12,.42,.49);
+    for(let i=-2;i<=2;i++){
+      const edge=abs(i),h=.89-.082*edge,jag=sin(i*4.8+s);
+      const tooth=belfryPart(a,cone,"fang",i*.36,.42+(2-edge)*.04,.078*jag,.28,h,.32);
+      tooth.rotation.set(.34+.095*jag,0,-.17*i);
+      belfryPart(a,cone,"oldCut",i*.36+.028,.59+(2-edge)*.052,.04,.12,.43,.14).rotation.x=.34;
+    }
+  }
+  r.hazards.push({s,x,z,y,lane,kind,a,hit:false});
+}
+function buildRootfall(end){
+  const start=platform(0,rootTop,rootLip+4.4,11.4,8.8,"stone",pallidStone);
+  start.vineLaunch=0;
+  const rest=platform(rootX(rootMid-2.8),rootY(rootMid-2.8),rootZ(rootMid-2.8),7.6,6.2,"stone",nightstone);
+  rest.a.clear();rest.vineLaunch=rootMid;rest.save=true;
+  const r=rootfall={start,rest,end,ride:false,fall:0,s:0,lane:0,drift:0,hop:0,up:0,speed:14,settled:false,hazards:[]};
+  start.links=[rest];rest.links=[end];
+  for(let s=0;s<rootRun;){
+    const gap=rootGaps.find(([a,b])=>s>=a-.0001 && s<b);
+    if(gap){s=gap[1];continue;}
+    const cut=rootGaps.find(([a])=>a>s+.0001)?.[0]??rootRun;
+    const hi=min(s+13.8,cut,rootRun);
+    rootBark(s,hi);
+    for(const side of [-1,1]){
+      const n=Math.ceil((hi-s)/2.75);
+      for(let j=0;j<n;j++){
+        const a=s+(hi-s)*j/n,b=s+(hi-s)*(j+1)/n;
+        const edge=k=>side*(2.45+.18*sin(k*.65+side));
+        const sag=k=>rootY(k)-.27+.105*sin(k*.92+side);
+        rootBranch(stat,"grain",rootX(a)+edge(a),sag(a),rootZ(a),rootX(b)+edge(b),sag(b),rootZ(b),.31,.41);
+      }
+    }
+    s=hi;
+  }
+  const door=group(stat,0,rootTop,rootLip+1.4);
+  arch(door,0,0,0,3.55,5.25);
+  for(const side of [-1,1]){
+    rootBranch(door,"root",side*5.0,-.46,2.4,side*3.48,4.8,-1.0,1.37,1.76);
+    rootBranch(door,"root",side*3.51,4.8,-1.0,side*.80,5.25,-2.62,.92,1.16);
+    lamp(door,side*3.91,.54);
+    for(let k=0;k<4;k++)
+      belfryPart(door,cube,"forge",side*2.99,.018,1.38+k*.78,.14,.053,.51);
+    // The restart perch is braced around, not across, the moving root.
+    const x=rest.x+side*3.22,z=rest.z;
+    belfryPart(stat,cube,"granite",x,rest.y-.29,z,1.07,.62,5.9);
+    rootBranch(stat,"root",x+side*1.72,rest.y-3.75,z+.92,x,rest.y-.27,z-.60,.79,1.01);
+    lamp(group(stat,x,rest.y,z),0,1.75);
+  }
+  // Old arches swallowed by roots give the descent changing silhouettes.
+  // Fixed three-way palette, shared meshes, and no new lights in the canyon.
+  for(let s=14,i=0;s<rootRun-9;s+=12.2,i++){
+    const x=rootX(s),y=rootY(s),z=rootZ(s), side=i%2?1:-1;
+    const w=4.5+.93*sin(i*7);
+    rootBranch(stat,"root",x+side*(w+3.6),y-13.5,z-3.7,x+side*w,y+2.7+.8*sin(i),z+.14,2.15,1.71);
+    rootBranch(stat,"root",x+side*w,y+2.7,z+.14,x+side*(w+4.8),y+5.9,z-2.4,1.23,1.16);
+    rootBranch(stat,"grain",x+side*(w+.55),y-5.8,z+.61,x+side*2.73,y-.33,z-.75,.66,.69);
+    const toe=2.76+sin(i*4.1)*.18;
+    const vine=group(stat,x-side*toe,y-.16,z-.79);
+    rootBranch(vine,"root",0,-.61,1.10,-side*.44,.65,-.48,.20,.25);
+    for(let k=0;k<4;k++){
+      const leaf=belfryPart(vine,gem,k%2?"root":"grain",-side*(.35+.19*k),.28+k*.17,-k*.32,
+        .52+k*.11,.115,.85-.09*k);
+      leaf.rotation.set(-.34+k*.09,side*(.88+.20*k),.39*side);
+    }
+    if(i%3===0){
+      const lantern=group(stat,x-side*(w-1.10),y-.72,z+.64);
+      rootBranch(lantern,"root",0,-1.28,0,.03,1.38,0,.12,.17);
+      belfryPart(lantern,gem,"pall",0,-.38,0,.41,.62,.44);
+      mesh(lantern,gem,0xbd8b52,0,-.39,.19,.16,.29,.12,false);
+    }
+    if(i%4===1){
+      const vault=arch(stat,x,y-1.42,z+5.9,6.35,7.8);
+      vault.rotation.z=side*.095;
+    }
+    const studs=group(stat,x,y,z);
+    for(const k of [-1,1])for(let n=0;n<3;n++){
+      const a=mesh(studs,gem,n===1?0xc0ad68:0x77734e,
+        k*(2.33+.13*sin(i+n)),-.061,n*.24,.14,.085,.23,false);
+      a.rotation.y=i*.72+n;
+    }
+  }
+  for(const [a,b] of rootGaps){
+    for(const side of [-1,1]){
+      const x=rootX(a),z=rootZ(a),y=rootY(a);
+      for(let k=0;k<4;k++){
+        const d=1.55+k*.43;
+        const tip=belfryPart(stat,cone,"cooper",x+side*d,y-.36+.11*sin(k*2),z-.19,.28,
+          .64+.39*sin(k*2.3+1),.31);
+        tip.rotation.x=-pi*.48;
+      }
+    }
+    lightPool(rootX(a-2.7),rootY(a-2.7)+1.85,rootZ(a-2.7),0xc4a06b,7.2,10.6,false);
+    for(let k=0;k<3;k++){
+      const s=a-6.1+k*1.90,x=rootX(s),y=rootY(s),z=rootZ(s);
+      // Three amber pairs point at a real break in the vine, not a hop decal.
+      for(const side of [-1,1]){
+        const v=box(stat,0xc39756,x+side*1.68,y+.051,z,.55,.045,.112,false);
+        v.rotation.y=side*.54;
+      }
+    }
+  }
+  for(const [s,x] of [[22,-1.62],[37,1.57],[52,.12],[88,-1.46],[109,1.68],
+    [137,1.54],[181,-1.67],[198,.12],[207,1.58],[232,1.48],[254,-1.65],[278,1.52],[306,-1.48],[320,.06]])
+    rootThorns(r,s,x,"thorns");
+  for(const s of [98,191,243,268,328])rootThorns(r,s,0,"sweep");
+  const exit=group(stat,0,0,3.2);
+  arch(exit,0,0,.42,3.75,5.0);
+  for(const side of [-1,1])lamp(exit,side*3.97,.2);
+  return start;
+}
+function beginRootfall(r,s){
+  r.ride=true;r.s=s;r.lane=clamp(p.x-rootX(s),-2.52,2.52);
+  r.drift=r.hop=r.up=0;r.speed=13.8;r.settled=false;
+  for(const h of r.hazards)if(h.s>=s)h.hit=false;
+  floor=null;pending=focus=null;attack=heavyQueue=attackQueue=plunge=dash=roll=0;
+  arc.visible=false;for(const edge of trail)edge.visible=false;
+  shadow.visible=false;noiseSweep(260,112,.51,.23);
+}
+function rootHazardLane(h,t){
+  return h.kind==="sweep"?1.94*sin(t*2.3+h.s*.39):h.lane;
+}
+function rootfallMotion(r,dt){
+  for(const h of r.hazards){
+    if(h.kind!=="sweep")continue;
+    const near=abs(p.z-h.z)<31;
+    h.a.visible=near;
+    if(near){
+      const lane=rootHazardLane(h,time);
+      h.a.position.x=h.x+lane;
+      h.a.rotation.z=-.23*lane;
+    }
+  }
+  if(r.fall){
+    r.fall=max(0,r.fall-dt);
+    vx*=max(0,1-dt*3);vz*=max(0,1-dt*3);
+    p.x+=vx*dt;p.z+=vz*dt;vy-=24*dt;p.y+=vy*dt;
+    fallFade=clamp(1.35-r.fall*1.84,0,1);
+    hero.model.sample("jump",.60,min(1,dt*22));
+    hero.a.rotation.x=.44+(1-r.fall)*.80;hero.a.rotation.z=.35*(1-r.fall);
+    hero.model.socket(hero.hand,0);hero.model.socket(hero.body,2);track(dt);
+    if(!r.fall){
+      health=max(0,health-2);hud();
+      if(health){respawn();say("Swallowed by the roots · −2 HP");}
+      else{deathLine="The Rootfall swallowed you.";menu("lost");}
+    }
+    return true;
+  }
+  if(!r.ride){
+    const q=floor;
+    if(q?.vineLaunch==null || abs(p.x-q.x)>2.58 || p.z>q.z-q.d*.5+.64 ||
+      movementIntent().z>-.12)return false;
+    beginRootfall(r,q.vineLaunch);
+  }
+  const {x}=movementIntent(), from=r.s;
+  // No accelerators needed: gravity drives the whole ride. Left/right
+  // has inertia, a soft edge and a little less grip while airborne.
+  r.speed+=(16.4+3.1*sin(pi*r.s/rootRun)-r.speed)*min(1,dt*1.57);
+  r.drift+=(clamp(x,-1,1)*7.4-r.drift)*min(1,dt*(r.hop>.02?7.2:11));
+  r.lane=clamp(r.lane+r.drift*dt,-2.54,2.54);
+  if(abs(r.lane)>=2.54 && Math.sign(r.lane)===Math.sign(r.drift))r.drift=0;
+  if(buffer>0 && r.hop<=.009 && !rootGap(from)){
+    buffer=0;r.hop=.012;r.up=10.65;
+    tone(214,79,.16,"triangle",.13);
+  }
+  const was=r.hop;
+  if(r.hop>0 || r.up>0){
+    r.up-=25.8*dt;r.hop=max(0,r.hop+r.up*dt);
+    if(!r.hop)r.up=0;
+  }
+  r.s=min(rootRun,from+r.speed*dt);
+  const x0=p.x,y0=p.y,z0=p.z;
+  p.set(rootX(r.s)+r.lane,rootY(r.s)+r.hop,rootZ(r.s));
+  vx=(p.x-x0)/dt;vz=(p.z-z0)/dt;vy=(p.y-y0)/dt;
+  if(was>.01 && !r.hop && !rootGap(r.s))strikeSound("body",.58,.12);
+  for(const h of r.hazards){
+    if(h.hit || abs(h.s-r.s)>(h.kind==="sweep"?.99:.67) || immune>0)continue;
+    const lane=h.kind==="sweep"?h.a.position.x-h.x:h.lane;
+    if(abs(r.lane-lane)>(h.kind==="sweep"?.74:.93) || r.hop>(h.kind==="sweep"?2.36:.89))continue;
+    h.hit=true;r.speed*=.83;hurt(h.kind==="sweep"?2:1);
+    if(mode!=="play")return true;
+  }
+  if(r.s>=rootMid && !r.settled && checkpoint===r.start){
+    checkpoint=r.rest;r.settled=true;
+    say("Checkpoint · Rootheart");
+  }
+  if(rootGap(r.s) && r.hop<=.009){
+    r.ride=false;r.fall=1.08;vy=-3.2;noiseSweep(830,74,.86,.27);
+  } else if(r.s>=rootRun){
+    r.ride=false;floor=checkpoint=r.end;
+    p.set(clamp(p.x,-2.54,2.54),r.end.y,rootZ(rootRun)-.15);
+    vy=jumps=buffer=0;grace=.13;boost=.86;vz=-8.0;
+    hero.a.rotation.set(0,pi,0);say("Checkpoint · The Lower Vault");
+    return true;
+  }
+  hero.a.rotation.set(-.19-.11*clamp(r.up/10,-1,1),
+    Math.atan2(clamp(vx,-6,6)*.52,vz),clamp(-r.drift*.069,-.46,.46));
+  hero.model.sample("jump",r.hop>.02?.36+.25*clamp((10-r.up)/20,0,1):.16+.037*sin(r.s*.92),min(1,dt*28));
+  hero.model.socket(hero.hand,0);hero.model.socket(hero.body,2);
+  track(dt);
+  return true;
+}
+
 function buildDepth(n, duel) {
   let rows = plans[n];
   for (let i = 0; i < rows.length; i++)
@@ -11439,7 +11716,7 @@ function load(n, lobby = false) {
   needleMouth = null;
   needleMotion.length = harborTeeth.length = saltWallTraps.length = 0;
   wharfBattle = null;
-  reliquaryWing = belfryHall = null;
+  reliquaryWing = belfryHall = rootfall = null;
   belfrySlabs.length=0;
   harborMist.value = sky.material.uniforms.harborMist.value = n === 9 ? 1 : 0;
   labHall = lobby;
@@ -11536,6 +11813,7 @@ function load(n, lobby = false) {
     place(0,0,-8.51,1.36,"Speedrun · Cross the gate to start the clock.");
   } else {
     const end = n === 9 ? buildHarbor(start) : buildDepth(n, duel);
+    if(n===11)start=buildRootfall(start);
     if (n === 4) pickup(end, "heal", 0, 8.2).reserveAtFull = true;
     else if (n === 7) pickup(end, "heal", 0, 0.66);
     treasure({ x: -3.8, z: -3.1, y: 0 });
@@ -11781,7 +12059,7 @@ function resetView() {
   const climb=climbFraming(floor);
   const shot=vesperFraming();
   Object.assign(view, {
-    vesper:shot.stage, crane:shot.crane, sightX:shot.x,frog:0,
+    vesper:shot.stage, crane:shot.crane, sightX:shot.x,frog:0,vine:0,
     x: p.x,
     z: p.z,
     ground: p.y,
@@ -11804,6 +12082,7 @@ function resetView() {
 function track(dt) {
   const v = view;
   const smooth = (x, y, k) => x + (y - x) * (1 - Math.exp(-k * dt));
+  v.vine=smooth(v.vine,rootfall && (rootfall.ride || rootfall.fall)?1:0,5.2);
   const side = clamp(vx / 9, -1, 1),
     north = clamp(-vz / 9, -1, 1);
   v.x = clamp(smooth(v.x, p.x, 20), p.x - 0.56, p.x + 0.56);
@@ -11930,14 +12209,25 @@ function follow() {
     gazeY+=(close.look-gazeY)*f;
     gazeZ+=(close.ahead-gazeZ)*f;
   }
+  let gazeX=eyeX;
+  if(rootfall && v.vine>.004){
+    const k=v.vine,s=rootfall.s,near=rootX(s),far=rootX(s+11.5);
+    eyeX+=(near+(p.x-near)*.60-eyeX)*k;
+    eyeY+=(p.y+5.7+thin*.95-eyeY)*k;
+    eyeZ+=(p.z+7.5+thin*1.0-eyeZ)*k;
+    gazeX=eyeX+clamp(far-eyeX,-2.55,2.55)*k*.61;
+    gazeY+=(rootY(s+7)+1.4-gazeY)*k;
+    gazeZ+=(p.z-9.15-gazeZ)*k;
+  }
   camera.position.set(eyeX,eyeY,eyeZ);
-  camera.lookAt(eyeX,gazeY,gazeZ);
+  camera.lookAt(gazeX,gazeY,gazeZ);
   const tremor=shock*r*(1-f*.63);
   camera.position.x += tremor * sin(time * 130);
   camera.position.y += tremor * cos(time * 144) * .68;
 
 }
 function respawn() {
+  if(rootfall){rootfall.ride=false;rootfall.fall=rootfall.hop=rootfall.up=0;}
   clearFrog();clearVesperCurse();resetVesperStalk();
   for(const slab of belfrySlabs)resetBelfrySlab(slab);
   sinking = 0;
@@ -15527,6 +15817,7 @@ function step(dt) {
   dashWindow = dash > 0 ? max(dashWindow, 0.45) : max(0, dashWindow - dt);
   grace -= dt;
   buffer -= dt;
+  if(rootfall && rootfallMotion(rootfall,dt))return;
   for (const q of needleMotion) moveSpire(q, time);
   for (let q of platforms)
     if (q.type === "move") {
@@ -16087,6 +16378,11 @@ onblur = pauseIfPlaying;
 function action(k) {
   if (sinking) return;
   if (mode !== "play") return;
+  if(rootfall?.fall)return true;
+  if(rootfall?.ride){
+    if(k==="jump")buffer=.16;
+    return true;
+  }
   if(frogTime>0 && k!=="jump")return;
   if (k === "heavy" && useCooperDoor()) return true;
   if (labHall && (k === "heavy" || k === "hit")) {
@@ -16223,6 +16519,8 @@ function vesperEye(e){
   return true;
 }
 function display() {
+  const vine=rootfall?.ride?"yes":"no";
+  if($("pad").dataset.vine!==vine)$("pad").dataset.vine=vine;
   const frog=frogTime>0 && mode!=="menu" && !!frogForm;
   if(frogForm){
     frogForm.visible=frog;
@@ -16240,6 +16538,17 @@ function display() {
   scene.fog.density =
     level === 0 || level === 13 ? 0.062 : level === 2 ? 0.086 : level === 9 ? 0.101 : needleMouth && p.z < needleMouth.z + 3 ? 0.076 + 0.10 * fallFade : 0.098 + 0.10 * fallFade;
   if (level === 9) seaGateView();
+  if(rootfall && p.z>4.1){
+    const reach=clamp((p.z-4.1)/16,0,1);
+    scene.fog.density=.098-.039*reach+.144*fallFade;
+    scene.fog.color.setHex(0x263531).lerp(voidBlack,fallFade);
+    const amount=.51*reach*(1-fallFade);
+    carillonMist.value.set(rootMistRGB[0]/255,rootMistRGB[1]/255,rootMistRGB[2]/255,amount);
+    for(let i=0;i<3;i++)rootFogRGB[i]=darkFogRGB[i]+(rootMistRGB[i]-darkFogRGB[i])*amount;
+  } else if(rootfall){
+    scene.fog.color.setHex(dusk[11][2]);carillonMist.value.w=0;
+    for(let i=0;i<3;i++)rootFogRGB[i]=darkFogRGB[i];
+  }
   const bossEye=level===3 ? enemies.find(e=>e.vesper) : null;
   let eyeShot=false;
   if (level === 3 && belfryHall){
@@ -16346,7 +16655,9 @@ function display() {
     $("toast").hidden = notice <= (compact ? 0.45 : 0) || bossHud ||
       (compact && levelBanner > 1.2);
     let [target, task] = objective();
-    if (!labHall) target = guide(target);
+    if(rootfall?.ride){
+      const s=rootfall.s+15;target={x:rootX(s),y:rootY(s),z:rootZ(s)};
+    } else if (!labHall) target = guide(target);
     let hint =
       poison > 0
         ? "Poison • Jump clear"
@@ -16437,6 +16748,13 @@ function display() {
         : furthestReached ? "Level Gallery · "+furthestReached+"/13 reached in Speedrun" :
           "No levels yet · Reach level 1 in Speedrun";
     }
+    const vineHint=rootfall?.ride ? (rootGaps.some(([a])=>a>rootfall.s && a-rootfall.s<13) ?
+      "Broken vine · Jump" :
+      rootfall.hazards.some(h=>h.kind==="sweep" && h.s>rootfall.s && h.s-rootfall.s<11) ?
+      "Swinging thorns · Steer" : rootfall.s<23 || abs(rootfall.s-rootMid)<14 ? "Steer · Jump the breaks" : "") :
+      floor?.vineLaunch!=null ? (floor.vineLaunch?"Rootheart · Back onto the vine":"Rootfall · Step onto the vine") : "";
+    if(vineHint)hint=vineHint;
+    else if(rootfall?.ride || rootfall?.fall)hint="";
     const pursuit=level===3 && !bossHud ? stalkHint() : "";
     if(pursuit)hint=pursuit;
     if (sinking) hint = level === 7 ? "" : level === 9 ? "Drowned docks" : sinkNames[pitKind];
@@ -16445,7 +16763,7 @@ function display() {
       mobileHintAge = 0;
     }
     if (compact) {
-      const urgent = !!pursuit || sinking || poison > 0 || riposte > 0 || !!hunter ||
+      const urgent = !!vineHint || !!pursuit || sinking || poison > 0 || riposte > 0 || !!hunter ||
         foe?.state === "lower" || foe?.state === "stunned" ||
         foe?.state === "forming" || !!(crucible?.start && !crucible.paid && p.z < crucible.z + 1);
       const memory = $("memory"), toast = $("toast");
@@ -16479,16 +16797,16 @@ function display() {
     (compactHud() && (!$("boss").hidden || !$("memory").hidden || !$("toast").hidden ||
       !$("hint").hidden));
   if (!banner.hidden) banner.style.opacity = clamp(titleTime / 0.28, 0, 1);
-  const voidScreen = level === 7 && (sinking || fallFade > 0.2);
+  const voidScreen = (level === 7 || (rootfall && p.z>5)) && (sinking || rootfall?.fall || fallFade > 0.2);
   $("ui").style.opacity = voidScreen ? "0" : "";
-  $("bearing").hidden = voidScreen || labHall || (!banner.hidden && compactHud()) ||
+  $("bearing").hidden = voidScreen || !!rootfall?.ride || labHall || (!banner.hidden && compactHud()) ||
     (level===9 && !$("boss").hidden && $("boss").dataset.brine==="yes");
   for (const q of lofts) {
     // Cut away overhead decking as the camera passes underneath.
     q.a.visible = p.y > q.y - 2.28 || q.z < p.z - 5.3;
   }
   // Keep the simulation running beyond the fog, skip rendering distant actors.
-  const sight = reliquaryWing && p.z<reliquaryWing.edge-30 ? 42 : needleMouth ? 36 : level === 0 || level === 13 ? 36 : 32;
+  const sight = rootfall && p.z>5 ? 43 : reliquaryWing && p.z<reliquaryWing.edge-30 ? 42 : needleMouth ? 36 : level === 0 || level === 13 ? 36 : 32;
   for (const q of needleMotion) {
     q.a.visible = rangeXZ(q) < sight;
     if(q.hoistCable)q.hoistCable.visible=q.a.visible;
@@ -16536,7 +16854,7 @@ function display() {
   firelight();
   carillonLight();
   camera.fov =
-    mode === "menu" ? 48 : eyeShot ? (portrait?64:58) : min(74,55+clamp((0.94-camera.aspect)*30,0,17)+view.frog*6);
+    mode === "menu" ? 48 : eyeShot ? (portrait?64:58) : min(76,55+clamp((0.94-camera.aspect)*30,0,17)+view.frog*6+view.vine*4);
   camera.updateProjectionMatrix();
   drawScenery(sight);
   showWarden();
@@ -16813,7 +17131,7 @@ function createRenderer() {
         dy = m[13] - p.y;
       const r = Math.max(0, Math.hypot(dx, dz, dy - 0.9) - 2.5);
       const fog = mat.fog ? 1 - 0.985 * Math.exp(-((r * scene.fog.density) ** 2)) : 0;
-      const [fr,fg,fb] = level===9 ? coastFogRGB : level===3 && belfryHall ? carillonAir.rgb:darkFogRGB;
+      const [fr,fg,fb] = level===9 ? coastFogRGB : level===3 && belfryHall ? carillonAir.rgb:rootfall ? rootFogRGB :darkFogRGB;
       const warm = mat.isMeshBasicMaterial
         ? 0
         : clamp(1 - (dx * dx + dz * dz + dy * dy) / (torch.distance ** 2), 0, 1) *

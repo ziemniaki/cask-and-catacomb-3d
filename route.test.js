@@ -154,6 +154,33 @@ function evadeBelfry() {
   if(blade)action(dc<=0?"dash":"jump");
 }
 
+function slideRoots() {
+  const r=rootfall;
+  const begun=time, hp=health;
+  let leaps=0, fastest=0, steered=false, heart=false;
+  for(let i=0;i<2400 && level===11 && mode==="play" && checkpoint!==r.end;i++){
+    joyZ=-1;joyX=0;
+    if(r.ride){
+      const h=r.hazards.find(h=>h.s-r.s<12 && h.s-r.s>-.9), g=rootGaps.find(([a])=>a-r.s>0);
+      if(h){
+        const lane=rootHazardLane(h,time+max(0,(h.s-r.s)/max(10,r.speed)));
+        const side=lane<0?1:-1;
+        joyX=clamp((side*1.77-r.lane)*.94,-1,1);
+      }
+      if(g && g[0]-r.s<5.4 && g[0]-r.s>4.95 && r.hop<=.009){
+        action("jump");leaps++;
+      }
+      fastest=max(fastest,r.speed);
+      steered ||= abs(r.lane)>1.1;
+      heart ||= checkpoint===r.rest;
+    }
+    step(.01);
+  }
+  joyX=joyZ=0;
+  check(floor===r.end && !r.ride && !r.fall && health===hp && heart &&
+    time-begun>16 && time-begun<24 && leaps===4 && fastest>18 && steered);
+}
+
 function go(dst, n, campaign = false) {
   if (n===10 && floor && dst.reliquary && floor!==dst) return reachEclipse(dst);
   if (n === 7 && (floor?.spire || floor?.spireApproach) && dst.links && floor !== dst &&
@@ -399,6 +426,7 @@ for (let n = 0; n < 14; n++) {
     check(locked() && pathTo(p, door.position).some((q) => q.vaultRun === 1));
   }
   if (n===9) { fightMedusa(floor); clearLoadingWharf(); }
+  if(n===11)slideRoots();
   for (let cycle = 0; cycle < 16 && level === n && mode === "play"; cycle++) {
     const enemy = enemies.find((e) => e.ward || e.boss);
     const target =
@@ -2867,4 +2895,28 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   time=saved;load(2);
   check(!belfryHall && rose.a.parent!==world);
   console.log("Rose-window spikes: exact ledge, warning, motion, one hit, safe route, jump/dash and unload passed");
+}
+
+// Missing the first gap drops into the dark and retries; a complete ride
+// hands off to the real, unchanged Level 11 portal route.
+{
+  start();load(11);
+  const r=rootfall;
+  check(r.start===checkpoint && r.rest.vineLaunch===rootMid && r.hazards.length===19 &&
+    r.start.links[0]===r.rest && r.rest.links[0]===r.end && goal.z<r.end.z);
+  joyZ=-1;
+  for(let i=0;i<900 && !r.fall && mode==="play";i++)step(.01);
+  joyZ=0;
+  check(r.fall>0 && !r.ride && r.s>rootGaps[0][0] && r.s<rootGaps[0][1]);
+  const healthOnDrop=health;
+  for(let i=0;i<150 && r.fall;i++)step(.01);
+  check(!r.fall && floor===r.start && health===healthOnDrop-2);
+  slideRoots();
+  check(pathTo(p,door.position).length>4);
+  checkpoint=r.rest;respawn();joyZ=-1;
+  for(let i=0;i<110 && !r.ride;i++)step(.01);
+  joyZ=0;
+  check(r.ride && abs(r.s-rootMid)<.3 && checkpoint===r.rest);
+  load(12);check(!rootfall && checkpoint.z===0);
+  console.log("The Rootfall: natural latch, steer, four breaks, cliff fall, both checkpoints, and legacy route passed");
 }

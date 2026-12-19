@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v67");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v68");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -840,6 +840,31 @@ async function check(webgl) {
         scene.fog.density<.063 && $("boss").hidden && reliquaryGuarded() &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }), "portrait Eclipse Court, rotating route, and Blackwatch guard cues in both renderers");
+    await page.setViewportSize({width:375,height:812});
+    await page.evaluate(()=>{
+      load(11);resize();
+      joyZ=-1;
+      for(let i=0;i<200 && !rootfall.ride;i++)step(.01);
+      joyZ=0;joyX=.56;
+      for(let i=0;i<44;i++)step(.01);
+      joyX=0;display();
+    });
+    assert.ok(await page.evaluate(()=>{
+      const r=rootfall, avatar=p.clone().add(new T.Vector3(0,.71,0)).project(camera);
+      const next=r.s+14;
+      const path=new T.Vector3(rootX(next),rootY(next)+.15,rootZ(next)).project(camera);
+      return r.ride && abs(r.lane)>1.05 && Math.abs(avatar.x)<.80 && Math.abs(avatar.y)<.8 &&
+        Math.abs(path.x)<.89 && Math.abs(path.y)<.86 &&
+        $("pad").dataset.vine==="yes" && !$("hint").hidden &&
+        $("hint").textContent.includes("Steer") && scene.fog.density<.074;
+    }),"portrait Rootfall shows both runner and track ahead while steering");
+    await page.tap("#jump");
+    assert.ok(await page.evaluate(()=>{
+      for(let i=0;i<22;i++)step(.01);
+      display();
+      return rootfall.ride && rootfall.hop>1.0 && camera.fov>=73 &&
+        (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }),"mobile jump throws the runner off the vine and into the air");
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {

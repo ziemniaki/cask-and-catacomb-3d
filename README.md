@@ -22,6 +22,10 @@ Use your shadow to judge landings. Red floors mark incoming attacks. Jump clear 
 
 At an unlocked portal, use **Heavy** to start the level. Some portals also offer **Slash** to jump directly to a boss or a platforming section. Pause to return to the Level Gallery or the Tavern.
 
+## The escape: Rootfall (Level 11)
+
+Walk onto the giant vine to start sliding. It carries you downhill automatically. Steer with Left/Right, A/D, or the touch stick. Jump at the amber markers before each break; steer around the hanging thorns. If you fall, you lose 2 HP and return to the last ledge. Rootheart is the halfway checkpoint. At the bottom, the original Royal Portal route continues.
+
 ## A room for the living
 
 The cat was lured below with a promise of wine and bricked in alive. The Faceless heard the scratching, broke the wall, and gave the survivor a place by the fire. What the cat does with the blade is their own choice. The setup takes its cue from Edgar Allan Poe’s *The Cask of Amontillado*. The rest is in small scraps of conversation off the Tavern’s main floor.
