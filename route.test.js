@@ -261,31 +261,45 @@ function duelGrinfolk(e){
   joyX=joyZ=0;held=true;check(mode==="play" && !enemies.includes(e));
 }
 function duelChoir(e){
-  const c=e.choir,q=e.q,b=e.a.position;
+  const c=e.choir,q=e.q,b=e.a.position,r=jungle.rain.realm;
   held=false;attackQueue=0;
-  let opens=0,prior="";
-  for(let i=0;i<6500 && mode==="play" && enemies.includes(e);i++){
+  let opens=0,prior="",crossTo=null;
+  for(let i=0;i<9500 && mode==="play" && enemies.includes(e);i++){
     let x=b.x-p.x,z=b.z-p.z,d=hypot(x,z);
-    if(c.state==="open"){
-      if(prior!=="open")opens++;
-      if(d<2.78){attackQueue=.17;}
+    if(c.state==="open" && prior!=="open")opens++;
+    const wants=r.focusPad && (c.state==="manifest" || c.state==="open") ? r.focusPad:r.heart;
+    if(floor)crossTo=null;
+    const crossing=r.active && ((floor && floor!==wants) || crossTo);
+    if(crossing){
+      if(floor)crossTo=floor!==r.heart && wants!==r.heart?r.heart:wants;
+      x=crossTo.x-p.x;z=crossTo.z-p.z;
+      const d=max(.001,hypot(x,z)),ux=x/d,uz=z/d;
+      if(floor && !inside(floor,p.x+ux*1.12,p.z+uz*1.12,-.012))action("jump");
+    } else if(c.state==="open"){
+      if(d<3.12){attackQueue=.17;}
       if(d<1.53){x=0;z=0;}
     } else if(c.kind==="steps" && (c.state==="warn" || c.state==="strike")){
       const dx=p.x-q.x,dz=p.z-q.z;
       const tx=abs(dx)+abs(dz)<.1?1:dz,tz=-dx;
-      const n=max(1,hypot(tx,tz));
-      const makesRoom=inside(q,p.x+tx/n*3,p.z+tz/n*3,-1.25);
+      const n=max(1,hypot(tx,tz)) , pad=r.active?r.heart:q;
+      const makesRoom=inside(pad,p.x+tx/n*2.15,p.z+tz/n*2.15,-.76);
       x=makesRoom?tx:-dx-tx;z=makesRoom?tz:-dz-tz;
       if(floor && c.state==="strike" && c.steps.marks.some(m=>m.set && hypot(m.x-p.x,m.z-p.z)<1.50))action("jump");
     } else if(c.kind==="ring" && (c.state==="warn" || c.state==="strike")){
-      const dx=p.x-q.x,dz=p.z-q.z,r=hypot(dx,dz);
-      if(c.state==="warn" && r<4.8){x=r>.01?dx:1;z=dz;}else{x=0;z=0;}
-      if(c.state==="strike" && floor && r>c.ringPrev-.72 &&
-        r<c.ringRadius+3.1)action("jump");
+      const dx=p.x-q.x,dz=p.z-q.z,radius=hypot(dx,dz);
+      if(c.state==="warn" && radius<3.7){x=dx>.01?dx:1;z=dz;}else{x=0;z=0;}
+      if(c.state==="strike" && floor && radius>c.ringPrev-.72 &&
+        radius<c.ringRadius+3.1)action("jump");
+    } else if(c.kind==="palms" && (c.state==="warn" || c.state==="strike")){
+      x=0;z=0;
+      if(c.state==="strike" && r.palms.some((h,i)=>{
+        const t=choirPalmTimes[i]-(choirPalmBeat-c.t);
+        return t>=-.02 && t<.24 && hypot(h.x-p.x,h.z-p.z)<3.05;
+      }) && (floor || jumps<2&&vy<1.1))action("jump");
     } else if((c.state==="warn" || c.state==="strike") && choirFootprint(c,p.x,p.z)){
       if(c.kind==="lane"){
         const dir=(p.x-c.aim.x)*c.az-(p.z-c.aim.z)*c.ax>=0?1:-1;
-        const sign=inside(q,p.x+c.az*dir*2.9,p.z-c.ax*dir*2.9,-.85)?dir:-dir;
+        const sign=inside(r.active?r.heart:q,p.x+c.az*dir*2.9,p.z-c.ax*dir*2.9,-.85)?dir:-dir;
         x=c.az*sign*4;z=-c.ax*sign*4;
         if(floor && c.t<.15)action("jump");
       }else{
@@ -295,11 +309,14 @@ function duelChoir(e){
     }
     const l=max(1.0,hypot(x,z));
     joyX=x/l;joyZ=z/l;
+    if(r.active && !crossing && floor?.choirIsland && !inside(floor,p.x+joyX*.71,p.z+joyZ*.71,-.25)){
+      joyX*=.23;joyZ*=.23;
+    }
     prior=c.state;step(.01);
   }
   joyX=joyZ=0;held=true;
-  if(enemies.includes(e))console.log("Choir fight",health,e.hp,p.toArray(),b.toArray(),c.state,opens);
-  check(mode==="play" && !enemies.includes(e) && opens>=2);
+  if(enemies.includes(e))console.log("Choir fight",health,e.hp,p.toArray(),b.toArray(),c.state,opens,r.active);
+  check(mode==="play" && !enemies.includes(e) && opens>=3 && c.realmOpening>=2);
 }
 function duelVesper(e) {
   const b=e.a.position,v=e.vesper;
@@ -3346,13 +3363,17 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   choirStep(c,.01);check(voice.state==="wake" && voice.entered);
   voice.state="open";voice.t=.01;c.hp=c.total*.5;
   choirStep(c,.02);check(voice.state==="break" && voice.t>1);
-  for(let i=0;i<111;i++)choirStep(c,.01);
-  check(voice.phase===2 && voice.kind==="ring" && voice.sigil.visible && voice.state==="warn");
+  for(let i=0;i<150;i++)choirStep(c,.01);
+  const realm=jungle.rain.realm;
+  check(realm.active && realm.a.visible && floor===realm.entry && p.y>goal.y+30 &&
+    voice.phase===2 && voice.kind==="ring" && voice.sigil.visible && voice.state==="warn");
+  p.set(0,realm.entry.y,realm.zone.z+7.35);
   for(let i=0;i<130;i++){immune=0;choirStep(c,.01);}
   check(health===12 && voice.hit && voice.reedWave.visible && voice.ringRadius>7);
-  choirCue(c,"ring");p.y=goal.y+1.36;health=13;
+  choirCue(c,"ring");p.y=realm.entry.y+1.36;health=13;
   for(let i=0;i<192;i++){immune=0;choirStep(c,.01);}
   check(health===13 && voice.echo && voice.kind==="steps" && voice.steps.state==="record" && !voice.reedWave.visible);
+  returnChoirCourt(jungle);
   c.hp=c.total;voice.phase=1;voice.echo=false;
   p.set(b.x,b.y,b.z+1.6);immune=0;health=13;held=true;
   choirCue(c,"lane");const before=c.hp;
@@ -3366,6 +3387,45 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   check(level===13 && !jungle);
   console.log("The Hollow Canopy: both branches, cache, checkpoints, blooms, committed widow lunge, Choir and finale portal passed");
 }
+{
+  start();load(12);wardens=0;
+  const j=jungle,e=j.boss,c=e.choir,r=j.rain.realm;
+  check(!r.active && !r.a.visible && r.pads.length===5 && r.pads.every(q=>q.choirIsland && platforms.includes(q)));
+  enterChoirRealm(e);c.phase=2;c.entered=true;e.hp=33;
+  const stand=(y=0)=>{
+    c.state="listen";c.t=1;floor=r.heart;
+    p.set(r.zone.x+.31,r.heart.y+y,r.zone.z+2.42);
+    health=13;immune=0;vx=vy=vz=0;
+  };
+  stand();
+  choirCue(e,"palms");
+  check(r.palms.every(h=>h.edge.visible && !h.ghost.visible));
+  const planned=r.palms.map(o=>[o.x,o.z]);
+  for(let i=0;i<130;i++){immune=0;choirStep(e,.01);}
+  check(health===11 && r.palms[0].hit && !r.palms[1].hit && planned.every(([x,z],i)=>r.palms[i].x===x && r.palms[i].z===z));
+  stand(1.41);choirCue(e,"palms");
+  for(let i=0;i<175;i++){immune=0;choirStep(e,.01);}
+  check(health===13 && r.palms.every(h=>!h.hit));
+  stand();choirUnveiling(e,r);const first=r.focusPad;
+  check(r.beacon.visible && c.state==="manifest" && first===r.right);
+  for(let i=0;i<97;i++)choirStep(e,.01);
+  check(c.state==="open" && inside(first,e.a.position.x,e.a.position.z,-.5));
+  choirUnveiling(e,r);check(r.focusPad===r.left);
+  // A missed landing costs health but never reloads the earthly fight.
+  const hp=e.hp;
+  p.set(7.7,r.zone.y-4.39,r.zone.z);floor=null;vy=-14;
+  step(.01);check(sinking>.90 && r.active);
+  for(let i=0;i<170 && sinking;i++)step(.01);
+  check(r.active && floor===r.entry && e.hp===hp && health===11 && c.state==="listen");
+  returnChoirCourt(j);
+  check(!r.active && !r.a.visible && floor===j.court && p.y===j.court.y);
+  const score0={index:0,at:0,duel:2,realm:true,salt:13},notes=[];
+  for(let i=0;i<28;i++)scoreTick(score0,12,0,.42,(s,t,id,rate,amp,duration)=>notes.push({t,id,rate,amp,duration}));
+  check(notes.some(n=>n.id===19) && notes.filter(n=>n.id===20).length===6 &&
+    notes.every(n=>n.rate>0 && n.amp>0 && n.duration>0));
+  console.log("Transcendent Court: true gaps, fixed palm strikes, alternating openings, phase checkpoint and counterpoint passed");
+}
+
 {
   start();load(12);
   const j=jungle, t=time, route=j.paths[0].map(i=>j.q[i]);

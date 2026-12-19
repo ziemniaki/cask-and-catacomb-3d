@@ -702,6 +702,17 @@
           top: 7%;
         }
       }
+      #boss[data-choir="yes"] {
+        top: max(9px, env(safe-area-inset-top));
+        max-width: min(295px, 52vw);
+        padding: 3px 9px;
+        background: #130f18c9;
+        border-color: #9c795054;
+      }
+      #boss[data-choir="yes"] meter { height: 7px; }
+      @media (orientation: portrait) {
+        #boss[data-choir="yes"] { top: max(86px, calc(env(safe-area-inset-top) + 60px)); }
+      }
       #boss[data-brine="yes"] {
         top: max(45px, 9%, calc(env(safe-area-inset-top) + 24px));
         padding: 3px 9px;
@@ -930,7 +941,7 @@
       </div>
     </div>
     <div id="veil">
-      <small id="buildVersion" aria-label="Version 93">v93</small>
+      <small id="buildVersion" aria-label="Version 94">v94</small>
       <div id="menu">
         <div id="crest">✦</div>
         <h1 id="title"><span>Cask &amp;</span><span>Catacomb</span></h1>
@@ -971,6 +982,6 @@
     <script src="three.min.js"></script>
     <script src="actors.js?v=13"></script>
     <script src="props.js?v=8"></script>
-    <script src="game.js?v=93"></script>
+    <script src="game.js?v=94"></script>
   </body>
 </html>

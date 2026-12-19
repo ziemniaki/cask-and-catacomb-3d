@@ -303,3 +303,11 @@ keep their stake attack.
 Level 12’s beetles are Graveshells: forked mandibles, six scuttling legs
 and chipped shell plates over folded wings. The shell opens after a
 charge to expose the soft back. The Witchmire’s Mire Stags are unchanged.
+
+The Hollow Choir now wears a monumental black-lacquer, vermilion and
+chased-gold mask in an open temple court. At half health the floor gives
+way to the Transcendent Court: five island platforms, a new seven-beat
+score, and two telegraphed palms that strike in sequence. Cross to the
+lit side island when the mask opens. A missed jump costs two health and
+returns you to the Witness Stone without replaying the first phase.
+The original temple and its exit return after victory.

@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v93");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v94");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -1236,6 +1236,53 @@ async function check(webgl) {
         hit.point.y<q.y-3 && untouchable &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }),"the Ash Switchback is backed by textured rock in both renderers, not by new collision");
+    {
+      await page.evaluate(()=>{
+        load(12);wardens=0;
+        const j=jungle,e=j.boss;
+        e.choir.phase=2;e.choir.entered=true;e.choir.state="listen";e.choir.t=10;
+        enterChoirRealm(e);fallFade=0;
+        for(let i=0;i<40;i++)track(.015);
+        display();
+      });
+      const cdp=await page.context().newCDPSession(page);
+      const touch=async (type,touchPoints)=>cdp.send("Input.dispatchTouchEvent",{type,touchPoints});
+      const stick=await page.locator("#stick").boundingBox(), jumping=await page.locator("#jump").boundingBox();
+      const finger={id:1,x:Math.round(stick.x+stick.width/2),y:Math.round(stick.y+stick.height/2)};
+      const forward={...finger,y:finger.y-48};
+      const jumper={id:2,x:Math.round(jumping.x+jumping.width/2),y:Math.round(jumping.y+jumping.height/2)};
+      await touch("touchStart",[finger]);
+      await touch("touchMove",[forward]);
+      assert.ok(await page.evaluate(()=>{
+        const r=jungle.rain.realm,b=jungle.boss.a.position;
+        const crown=b.clone().add(new T.Vector3(0,7.3,0)).project(camera);
+        const landing=new T.Vector3(r.heart.x,r.heart.y,r.heart.z+5.25).project(camera);
+        if(!r.active || stat.visible || Math.abs(crown.y)>.85 || Math.abs(landing.y)>.88 || joyZ>-.45)return false;
+        for(let i=0;i<95 && p.z>r.entry.z-r.entry.d*.5+1.12;i++)step(.01);
+        return floor===r.entry;
+      }),"portrait camera shows the crown and the literal island gap");
+      await touch("touchStart",[forward,jumper]);
+      assert.ok(await page.evaluate(()=>{
+        const r=jungle.rain.realm;
+        let air=false;
+        for(let i=0;i<112 && floor!==r.heart;i++){step(.01);air ||= !floor;}
+        display();
+        return air && floor===r.heart && r.active && !sinking &&
+          (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+      }),"two-thumb touch jump crosses the Transcendent Court gap onto solid stone");
+      await touch("touchEnd",[]);await cdp.detach();
+      assert.ok(await page.evaluate(()=>{
+        const r=jungle.rain.realm,e=jungle.boss,c=e.choir;
+        p.set(r.heart.x-.2,r.heart.y,r.heart.z+1.6);floor=r.heart;
+        c.lastSide=-1;choirUnveiling(e,r);resetView();
+        for(let i=0;i<96;i++){choirStep(e,.01);track(.01);}
+        display();
+        const face=e.a.position.clone().add(new T.Vector3(0,3.8,0)).project(camera);
+        const runner=p.clone().add(new T.Vector3(0,.84,0)).project(camera);
+        return c.state==="open" && r.focusPad===r.right && r.beacon.visible &&
+          Math.abs(face.x)<.8 && Math.abs(runner.x)<.88 && Math.abs(face.y)<.8;
+      }),"portrait side-opening camera keeps the mask, the player and the next landing in view");
+    }
     for(const jump of [false,true]){
       await page.evaluate(()=>{
         load(12);
