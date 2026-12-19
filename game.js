@@ -2936,6 +2936,7 @@ function contact(m, base, point) {
       }
     }
     const kill = e.hp <= 0;
+    if(e.threadbound && !kill && (heavy || burst || m.counter || hammer))threadboundRecover(e,.77);
     if(e.mire && !kill && (heavy || burst || m.counter || hammer))mireHunterRest(e,.79);
     if(e.blackKnight && !kill && (heavy || burst || m.counter || hammer))blackKnightInterrupt(e,hammer);
     if(e.tide) {
@@ -9289,6 +9290,10 @@ function belfryFinish(kind) {
     mireShell:[[14,24,21],[48,64,43],[127,125,78]],
     mireWing:[[29,18,24],[86,48,49],[138,76,64]],
     mireVeil:[[30,35,27],[82,94,58],[148,150,95]],
+    mirePalm:[[23,22,18],[69,63,44],[121,108,74]],
+    mireFrond:[[16,29,17],[52,92,50],[111,135,81]],
+    oliveFrond:[[28,34,16],[77,97,48],[140,145,82]],
+    jungleLoam:[[29,24,17],[77,60,35],[114,101,64]],
     peat:[[27,29,25],[69,69,53],[110,105,78]],
     toad:[[19,23,20],[56,67,48],[117,113,77]],
     maw:[[28,12,16],[91,38,38],[148,79,63]],
@@ -9344,7 +9349,7 @@ function belfryFinish(kind) {
       else if(fibre<2.8)shine+=.19;
       if(speck>.77 && v>48)shine+=.14;
       stain=.24*clamp(1.7*(patch+speck-.91),0,1);
-    } else if(kind==="vineBark" || kind==="vineLeaf" || kind==="mireWing" || kind==="mireVeil"){
+    } else if(kind==="vineBark" || kind==="vineLeaf" || kind==="mireWing" || kind==="mireVeil" || kind==="mireFrond" || kind==="oliveFrond"){
       // Long fibres and raised veins, not the rectangular seams of barrel wood.
       const leaf=kind!=="vineBark",warp=u+sin(v*.115+u*.125)*3.2+(patch-.45)*5.5;
       const ridge=(warp+128)%12.8;
@@ -9358,7 +9363,7 @@ function belfryFinish(kind) {
       }
       ox=clamp((broad*.86+speck*.44-.64)*2,0,.54);
       rustColor=leaf?[82,73,35]:[96,87,46];
-    } else if(kind==="cooper" || kind==="root"){
+    } else if(kind==="cooper" || kind==="root" || kind==="mirePalm"){
       const warp=u+sin(v*.125+u*.16)*2.1+(patch-.45)*5.8;
       shine=.15+.32*patch+.15*grit+.29*noise(warp*.44,v*.042);
       if((warp+70)%9<1.6)shine*=.49;
@@ -9367,7 +9372,7 @@ function belfryFinish(kind) {
       if(speck>.70 && grit>.55)shine+=.18;
       ox=clamp((broad*.6+speck*.55-.61)*2.8,0,.59);
       rustColor=[40,47,37];
-    } else if(kind==="toad" || kind==="peat" || kind==="mireHide" || kind==="mireShell"){
+    } else if(kind==="toad" || kind==="peat" || kind==="mireHide" || kind==="mireShell" || kind==="jungleLoam"){
       const tuft=(u+(.56*sin(v*.46)+patch)*8)%11;
       shine=.16+.40*patch+.16*grit+.18*speck;
       if(speck>.59 && grit>.47)shine+=.25;
@@ -9414,6 +9419,7 @@ function belfryFinish(kind) {
   map.minFilter=T.LinearMipmapLinearFilter;
   map.generateMipmaps=map.needsUpdate=true;
   const mat=new T.MeshLambertMaterial({map,flatShading:true});
+  if(kind==="mireFrond" || kind==="oliveFrond")mat.side=T.DoubleSide;
   mat.userData.pixels=px;
   mat.userData.patina=true;
   mat.userData.belfry=kind;
@@ -10963,7 +10969,7 @@ function swampShelf(x,y,z,w,d,kind,name){
   const a=group(stat,x,y,z),q={a,x,y,z,w,d,base:x,type:"swamp",swamp:name,links:[],bottom:swampWaterY-.45};
   platforms.push(q);
   const wood=kind==="boards",count=Math.ceil(d/(wood?.68:2.05)),cols=wood?1:Math.ceil(w/2.5);
-  const material=wood?"grain":kind==="rune"?"verde":"peat",depth=y-swampWaterY;
+  const jungle=kind==="jungle",material=wood?"grain":jungle?"jungleLoam":kind==="rune"?"verde":"peat",depth=y-swampWaterY;
   if(wood){
     q.bottom=y-.54;
     for(const k of [-1,1]){
@@ -10974,10 +10980,10 @@ function swampShelf(x,y,z,w,d,kind,name){
       }
     }
   } else {
-    belfryPart(a,swampSkirt,"peat",0,-.17,0,w,depth+.46,d);
+    belfryPart(a,swampSkirt,jungle?"jungleLoam":"peat",0,-.17,0,w,depth+.46,d);
     for(let i=0;i<8;i++){
       const h=i*pi/4+.14;
-      const bank=belfryPart(a,round,"peat",cos(h)*w*.47,-.61-depth*.21-.24*sin(i*3),sin(h)*d*.47,
+      const bank=belfryPart(a,round,jungle?"jungleLoam":"peat",cos(h)*w*.47,-.61-depth*.21-.24*sin(i*3),sin(h)*d*.47,
         2.1+.73*cos(i*4.2),.66+depth*.32,1.36+.9*sin(i*5)**2);
       bank.rotation.y=h;
     }
@@ -11297,6 +11303,322 @@ function mireHunterStep(e,dt) {
   if(bat)tone(632,1210,.17,"triangle",.085);
   else strikeSound("iron",1.43,.23);
 }
+const mireCanopyFog=[28,37,28];
+function mireGroveWeight(z) { return smooth(clamp((-z-121)/51,0,1)); }
+// One frond shape reused for the ferns and the palms. Offset the leaflets
+// around a bent spine instead of using a solid rectangular billboard.
+const mireFern=(()=>{
+  const xyz=[],uv=[];
+  const point=(x,y,z,u,v)=>({x,y,z,u,v});
+  const tri=(a,b,c)=>{for(const t of [a,b,c]){xyz.push(t.x,t.y,t.z);uv.push(t.u,t.v);}};
+  const spine=t=>point(.12*sin(t*pi),.53*sin(t*pi*.94)-.15*t,-t,.5,t);
+  for(let i=0;i<9;i++){
+    const t=.12+i*.092,a=spine(t-.07),b=spine(t+.095),mid=spine(t);
+    const stretch=.27*sin(pi*t)**.77;
+    for(const s of [-1,1]){
+      const tip=point(mid.x+s*stretch,mid.y-.068-.027*i,-t+.14,s>0?1:0,t-.11);
+      const rib=point(mid.x+s*stretch*.55,mid.y+.043,-t+.065,.5+s*.26,t-.05);
+      tri(a,rib,mid);tri(a,tip,rib);tri(mid,rib,b);tri(rib,tip,b);
+    }
+    const l=point(mid.x-.018,mid.y+.009,mid.z,.44,t),r=point(mid.x+.018,mid.y+.009,mid.z,.56,t);
+    tri(a,l,b);tri(a,b,r);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute("position",new T.Float32BufferAttribute(xyz,3));
+  geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  geo.computeVertexNormals();
+  return geo;
+})();
+function mirePalm(x,y,z,sz,phase,crown=true){
+  const g=group(stat,x,y,z),lean=.62*sin(phase);
+  g.rotation.y=phase;g.scale.setScalar(sz);
+  for(const [a,b,w] of [
+    [[0,-.4,0],[.15,2.50,-.13],.63],
+    [[.15,2.48,-.13],[lean,5.30,.26],.43],
+    [[lean,5.28,.26],[lean+.45,7.44,.44],.36],
+  ])rootBranch(g,"mirePalm",...a,...b,w,w*.87);
+  for(let i=0;i<6;i++){
+    const az=i*pi/3+.31,dx=cos(az),dz=sin(az);
+    rootBranch(g,"mirePalm",.07,.85,.02,dx*1.68,-.25,dz*1.68,.29,.45);
+  }
+  if(!crown)return;
+  for(let i=0;i<10;i++){
+    const a=group(g,lean+.45,7.1+(i%3)*.21,.44);
+    a.rotation.y=i*2.39+phase;
+    const f=belfryPart(a,mireFern,i%4?"mireFrond":"oliveFrond",0,0,0,
+      3.63+.97*sin(i)**2,1.96+.69*cos(i),3.58+.91*cos(i*2));
+    f.rotation.x=-.19+.44*sin(i*1.1);
+  }
+}
+function mireFernBed(x,y,z,size,phase){
+  const a=group(stat,x,y,z);
+  for(let i=0;i<6;i++){
+    const yaw=phase+i*2.399,wide=size*(.87+.28*sin(i+phase)**2);
+    belfryPart(a,mireFern,i%3?"mireFrond":"oliveFrond",0,0,0,wide,wide*.92,wide*1.14)
+      .rotation.set(-.31+.46*cos(i+phase),yaw,.067*sin(i),"YXZ");
+  }
+}
+function witchStitch(g,x,y,z,scale,tint=0xa96049){
+  const a=group(g,x,y,z);a.scale.setScalar(scale);
+  for(const k of [-1,1]){
+    box(a,tint,k*.092,.025,0,.043,.027,.41,false).rotation.y=k*.47;
+    box(a,tint,k*.112,.026,-.058,.175,.026,.034,false).rotation.y=-k*.40;
+  }
+  mesh(a,gem,0xc17b59,0,.041,-.015,.083,.045,.083,false);
+}
+function mireEffigyPost(x,y,z,phase,scale=1){
+  const g=group(stat,x,y,z);
+  g.rotation.y=phase;g.scale.setScalar(scale);
+  rootBranch(g,"mirePalm",0,-.38,0,.16,2.7,.04,.32,.27);
+  rootBranch(g,"root",-.72,1.94,.04,.85,2.04,.02,.17,.19);
+  for(let i=0;i<3;i++){
+    const k=i-1,wx=k*.47;
+    rootBranch(g,"pall",wx,1.94,.025,wx+.08,1.28-.17*i,.068,.035);
+    const doll=group(g,wx+.08,1.11-.17*i,.09);
+    doll.rotation.z=k*.23+.13;
+    belfryPart(doll,round,"mireHide",0,.18,0,.21,.23,.19);
+    belfryPart(doll,gem,"grain",0,-.055,0,.234,.37,.19);
+    belfryPart(doll,cube,"pall",0,.013,.093,.265,.069,.077).rotation.z=.34;
+    rootBranch(doll,"root",-.21,.10,0,.20,.067,0,.058);
+    for(const s of [-1,1])
+      rootBranch(doll,"root",s*.04,-.15,0,s*.14,-.38,.028,.052);
+  }
+  belfryPart(g,gem,"pall",.15,2.56,.03,.35,.27,.25).rotation.z=.16;
+}
+function mireCanopy(decks,threshold){
+  const [approach,dell,bank,gate]=decks;
+  const scenes=[[threshold,.25],[approach,.78],[dell,1.05],[bank,1.22],[gate,1.31]];
+  for(let j=0;j<scenes.length;j++){
+    const [q,density]=scenes[j];
+    for(const side of [-1,1]){
+      const x=q.x+side*(q.w*.5+1.6);
+      mirePalm(x,q.y-.66,q.z-2.7,1.13+density*.41,j*2.61+side*.61,j!==0 || side>0);
+      if(j){
+        mirePalm(x+side*2.93,q.y-2.84,q.z+2.42,1.22+density*.49,j*3.14+side*.52);
+        mirePalm(x+side*4.85,q.y-2.7,q.z-4.9,1.40+density*.46,j*2.44+side*.7);
+      }
+      for(let i=0;i<4;i++){
+        const zz=q.z+q.d*((i+.46)/4-.5);
+        mireFernBed(x-.77*side,q.y-.4,zz,(.8+.6*density)*(1+.20*sin(i*5+j)),j+i*1.27+side);
+        if(j>=2) mireFernBed(x+side*2.2,q.y-.99,zz+1.1,1.52+.22*cos(i+j),i+j*2.7);
+      }
+      if(j){
+        const at=q.x+side*q.w*.415;
+        mireEffigyPost(at,q.y,q.z-.83+1.33*sin(j),-side*.24,.80+.11*j);
+        if(j>=2) witchStitch(stat,at-side*.5,q.y+.005,q.z+1.55,1.36);
+      }
+    }
+    if(j>=2){
+      const lock=group(stat,q.x,q.y,q.z);
+      for(let i=0;i<4;i++){
+        const k=i%2===0?-1:1,xx=k*(2.5+.65*i),zz=2.65*cos(i*2.47);
+        belfryPart(lock,round,"jungleLoam",xx,.03,zz,1.13+.14*i,.13,.81+.32*i).rotation.y=i*.91;
+        if(i>0){
+          mireFernBed(q.x+xx,q.y+.005,q.z+zz,.83+.17*j,i*2.49+j);
+          belfryPart(lock,rootLeaf,"oliveFrond",xx-k*.63,.085,zz+.63,1.12,.32,1.55).rotation.y=j+i*2.1;
+        }
+      }
+      for(const k of [-1,1]){
+        const x=k*(3.25+.27*j),z=2.36*k;
+        const root=group(lock,x,.015,z);
+        root.rotation.y=j*.93+1.57*k;
+        rootBranch(root,"mirePalm",0,-.08,1.8,0,.08,.28,.36,.25);
+        rootBranch(root,"mirePalm",0,.08,.28,-.35,-.11,-.93,.29,.19);
+        for(let i=0;i<4;i++)belfryPart(root,rootLeaf,i%2?"oliveFrond":"mireFrond",
+          i*.37-.6,.095,i*.31-.12,.62,.20,.83).rotation.y=i*2.7;
+      }
+    }
+  }
+  // An old line of bent stakes continues from the dry bank into the
+  // clearing. Broken strands like these also hang at the swamp threshold.
+  for(const [q,side] of [[approach,-1],[dell,1],[bank,-1]]){
+    const g=group(stat,q.x+side*2.95,q.y,q.z+q.d*.29);
+    g.rotation.y=side*.57;
+    rootBranch(g,"mirePalm",-1.27,-.11,.02,-1.03,1.18,-.13,.14);
+    rootBranch(g,"mirePalm",1.17,-.11,.01,1.25,1.46,0,.17);
+    rootBranch(g,"pall",-1.04,1.16,-.13,-.11,.91,-.017,.043);
+    rootBranch(g,"pall",-.13,.92,-.017,1.24,1.43,0,.043);
+    const wax=belfryPart(g,gem,"pall",-.20,.84,-.008,.21,.23,.17);
+    wax.rotation.z=-.42;
+    mesh(g,gem,0xd18c60,-.18,.87,.084,.093,.092,.068,false);
+  }
+  // Fern and palm silhouettes behind the gate hint at a larger forest,
+  // not another stone wall. Bigger trees step back and upwards in layers.
+  for(let i=0;i<14;i++){
+    const x=gate.x+(i-6.5)*3.36,z=gate.z-10.9-2.73*(i%4);
+    mirePalm(x,gate.y-2.77,z,1.53+.66*sin(i*1.45)**2,i*2.59);
+    mireFernBed(x,gate.y-1.42,z+3.1,2.8+.40*cos(i*3),i*1.42);
+  }
+  for(const [q,x,z] of [[approach,-4,1.3],[dell,3.8,1.2],[bank,-5.3,-1.3],[gate,4.7,2.9]])
+    lightPool(q.x+x,q.y+1.53,q.z+z,0xd39860,10.4,7.6,false);
+  place(threshold.x+.9,threshold.y,threshold.z-1.6,2.2,"Red thread winds around the last ferryman’s post.");
+  place(dell.x,dell.y,dell.z+.6,3.1,"The Stitchwood · Something has been tying the roots together.");
+}
+// The Threadbound is an in-world reed effigy, animated by its own knots.
+// Its warning and strike use the same fixed points on the home clearing.
+function spawnThreadbound(q, dx=0, dz=0) {
+  const x=q.x+dx,z=q.z+dz,a=group(world,x,q.y,z);
+  a.name="The Threadbound";
+  const chest=group(a,0,.81,.04), ribs=group(chest), limbs=[], legs=[];
+  belfryPart(ribs,needleColumn,"grain",0,.13,-.14,.20,.71,.18).rotation.x=.20;
+  belfryPart(ribs,round,"peat",0,.23,.015,.69,.66,.46);
+  belfryPart(ribs,needleColumn,"cooper",0,.40,.02,.78,.093,.65).rotation.z=pi/2;
+  for(let i=0;i<5;i++){
+    const s=i%2?1:-1;
+    rootBranch(ribs,"grain",s*.24,.44-i*.062,.078,-s*.20,.33-i*.064,.243,.036,.044);
+  }
+  belfryPart(ribs,gem,"pall",0,.28,.249,.14,.19,.108).rotation.z=.34;
+  const knot=mesh(ribs,gem,0x904537,.02,.29,.298,.092,.13,.06,false);
+  knot.rotation.z=-.29;
+  for(const s of [-1,1]){
+    rootBranch(ribs,"grain",s*.26,.16,-.145,s*.47,.52,-.30,.075,.09);
+    rootBranch(ribs,"cooper",s*.43,.48,-.29,s*.58,.75,-.44,.037);
+    const arm=group(chest,s*.37,.40,-.075), elbow=group(arm,s*.39,-.35,.17);
+    rootBranch(arm,"grain",0,0,0,s*.14,-.095,.055,.17,.19);
+    rootBranch(arm,"cooper",s*.14,-.095,.055,s*.39,-.35,.17,.11,.14);
+    rootBranch(elbow,"grain",0,0,0,-s*.07,-.29,.22,.11,.13);
+    const wrist=belfryPart(elbow,needleColumn,"pall",-s*.048,-.22,.172,.143,.12,.17);
+    wrist.rotation.x=-.58;wrist.rotation.z=s*.48;
+    for(let i=0;i<3;i++)
+      rootBranch(elbow,i===1?"pall":"grain",-s*.07,-.28,.22,(i-1)*.07-s*.05,-.42,.285+i*.039,.043);
+    arm.remove(elbow);batch(arm);arm.add(elbow);batch(elbow);limbs.push({arm,elbow,s});
+    const leg=group(a,s*.21,.80,-.09),foot=group(leg,s*.16,-.35,.085);
+    rootBranch(leg,"grain",0,0,0,s*.16,-.35,.085,.19,.20);
+    rootBranch(foot,"root",0,0,0,-s*.09,-.385,.12,.125,.15);
+    belfryPart(foot,gem,"grain",-s*.085,-.37,.19,.21,.115,.39);
+    belfryPart(foot,needleColumn,"pall",-s*.065,-.25,.085,.153,.079,.13).rotation.x=-.29;
+    leg.remove(foot);batch(leg);leg.add(foot);batch(foot);legs.push({leg,foot,s});
+  }
+  const face=group(chest,0,.63,.156);
+  belfryPart(face,round,"mireHide",0,0,0,.58,.52,.45);
+  belfryPart(face,gem,"granite",0,-.015,.124,.52,.42,.22);
+  for(const s of [-1,1]){
+    belfryPart(face,gem,"forge",s*.112,.055,.225,.154,.064,.029).rotation.z=s*.18;
+    mesh(face,gem,0xdfa270,s*.112,.052,.25,.051,.030,.037,false);
+    rootBranch(face,"pall",s*.218,-.15,.095,s*.25,.154,.15,.035);
+  }
+  for(let i=0;i<3;i++)
+    belfryPart(face,needleColumn,"pall",(i-1)*.063,-.098,.213,.027,.10,.031).rotation.z=(i-1)*.26;
+  batch(face);batch(ribs);
+  const mark=group(world);
+  const seam=windMesh(mark,"lane",0xd27d67);
+  const stakes=[];
+  for(let i=0;i<7;i++){
+    const post=group(mark);
+    const pin=belfryPart(post,needleColumn,"grain",0,.67,0,.18,1.34,.176);
+    pin.rotation.set(.13*sin(i*2),0,.20*cos(i*4.3));
+    belfryPart(post,cone,"pall",0,1.29,0,.20,.32,.19);
+    belfryPart(post,needleColumn,"pall",0,.92,0,.23,.061,.22).rotation.z=.11;
+    stakes.push(post);
+  }
+  mark.visible=false;
+  const e={q,a,mark,hp:19,total:19,coins:75,flash:0,threadbound:{
+    x,z,chest,face,ribs,limbs,legs,knot,seam,stakes,mode:"idle",t:.38,
+    ax:0,az:1,len:0,spent:false,active:false,gait:0,
+  }};
+  enemies.push(e);
+  return e;
+}
+function threadboundRecover(e, t=.91){
+  e.threadbound.mode="rest";
+  e.threadbound.t=t;
+  e.mark.visible=false;
+}
+function threadboundCast(e){
+  const h=e.threadbound,b=e.a.position,q=e.q;
+  const x=p.x+clamp(vx*.12,-.8,.8)-b.x,z=p.z+clamp(vz*.12,-.8,.8)-b.z,L=hypot(x,z);
+  if(L<.1)return false;
+  h.ax=x/L;h.az=z/L;h.len=0;
+  let n=0;
+  for(let j=0;j<h.stakes.length;j++){
+    const s=.45+j*.86;
+    if(!inside(q,b.x+h.ax*s,b.z+h.az*s,-.18))break;
+    h.len=s;n++;
+  }
+  if(n<2 || L>h.len+.62)return false;
+  h.count=n;h.mode="stitch";h.t=.60;h.spent=false;
+  e.a.rotation.y=e.mark.rotation.y=Math.atan2(h.ax,h.az);
+  e.mark.position.set(b.x,q.y+.075,b.z);
+  h.seam.scale.set(.73,1,h.len+.38);h.seam.visible=true;
+  for(let i=0;i<h.stakes.length;i++){
+    const post=h.stakes[i];
+    post.position.set(0,0,.45+i*.86);
+    post.visible=false;
+  }
+  e.mark.visible=true;
+  strikeSound("bone",.74,.22);
+  tone(176,265,.23,"triangle",.09);
+  return true;
+}
+const threadboundFoot={x:0,y:0,z:0};
+function threadboundStep(e,dt){
+  const h=e.threadbound,b=e.a.position,q=e.q,d=gap(b);
+  if(hypot(p.x-h.x,p.z-h.z)>17 || abs(p.y-q.y)>8){
+    if(h.active){
+      b.set(h.x,q.y,h.z);h.mode="idle";h.t=.38;h.active=e.mark.visible=false;
+    }
+    return;
+  }
+  h.active=true;h.t-=dt;
+  const stitch=h.mode==="stitch",burst=h.mode==="burst",rest=h.mode==="rest";
+  const flex=stitch?smooth(clamp(1-h.t/.60,0,1)):burst?1:rest?-0.7:0;
+  h.chest.rotation.x=.21-.49*flex+.035*sin(time*4.1);
+  h.chest.position.y=.79+.08*flex+.024*sin(h.gait*2);
+  h.face.rotation.x=-.24*flex;
+  h.face.rotation.z=.08*sin(time*2.7+h.x);
+  const knotScale=1+max(0,flex)*.33;
+  h.knot.scale.set(.092*knotScale,.13*knotScale,.06*knotScale);
+  for(const {arm,elbow,s} of h.limbs){
+    arm.rotation.x=-.14-1.10*max(0,flex)+s*.16*sin(h.gait);
+    arm.rotation.z=-s*(.12+max(0,flex)*.39);
+    elbow.rotation.x=-.48+.38*flex;
+  }
+  for(const {leg,foot,s} of h.legs){
+    leg.rotation.x=s*.40*sin(h.gait)+rest*.17;
+    foot.rotation.x=.16+max(0,-leg.rotation.x)*.66;
+  }
+  if(stitch){
+    if(h.seam.material.transparent)h.seam.material.opacity=.50+.45*max(0,flex);
+    if(h.t<=0){
+      h.mode="burst";h.t=.45;
+      strikeSound("iron",.78,.26);noiseSweep(768,120,.27,.25);
+    }
+    return;
+  }
+  if(burst){
+    const t=.45-h.t,px=p.x-b.x,pz=p.z-b.z;
+    const along=px*h.ax+pz*h.az,side=abs(px*h.az-pz*h.ax);
+    for(let i=0;i<h.count;i++){
+      const post=h.stakes[i],age=t-.049*i;
+      post.visible=age>=0 && age<.185;
+      if(post.visible)post.scale.y=.25+.75*sin(pi*clamp(age/.185,0,1))**.45;
+      if(!h.spent && post.visible && age>.019 && side<.71 &&
+        abs(along-post.position.z)<.62 && p.y>q.y-.41 && p.y<q.y+1.15 && !sinking){
+        h.spent=true;perfect();hurt(2);
+      }
+    }
+    if(h.t<=0)threadboundRecover(e);
+    return;
+  }
+  if(rest){
+    if(h.t<=0){h.mode="idle";h.t=.29;}
+    return;
+  }
+  const onFloor=inside(q,p.x,p.z,.10) && abs(p.y-q.y)<1.9;
+  const yaw=Math.atan2(p.x-b.x,p.z-b.z);
+  if(onFloor)
+    e.a.rotation.y+=clamp(Math.atan2(sin(yaw-e.a.rotation.y),cos(yaw-e.a.rotation.y)),-dt*5.2,dt*5.2);
+  if(h.t<=0 && d>.72 && d<6.45 && onFloor && clearRay(b,p) && threadboundCast(e))return;
+  // Circle locally; never follow the player onto a plank or into the maze.
+  const pace=onFloor?(d>1.7?2.45:d<.82?-1.40:0):0;
+  if(pace){
+    const angle=e.a.rotation.y+.78*sin(time*1.6+h.x);
+    const x=clamp(b.x+sin(angle)*pace*dt,max(q.x-q.w*.5+.52,h.x-3.15),min(q.x+q.w*.5-.52,h.x+3.15));
+    const z=clamp(b.z+cos(angle)*pace*dt,max(q.z-q.d*.5+.52,h.z-3.15),min(q.z+q.d*.5-.52,h.z+3.15));
+    threadboundFoot.x=x;threadboundFoot.y=q.y;threadboundFoot.z=z;
+    if(clearRay(b,threadboundFoot)){h.gait+=hypot(x-b.x,z-b.z)*5.8;b.set(x,q.y,z);}
+  }
+}
 function buildRootSwamp(){
   const cfg=[
     // Landing and split. The west banks climb quickly; the east crossing
@@ -11322,26 +11644,37 @@ function buildRootSwamp(){
     [14,.48,-28.5,7,5.4,"boards","Drowned Toll"],
     // The routes split again: high tomb banks or the floodplain stairs.
     [-14,3,-50,7,5.4,"boards","Bone Ladder"],
-    [-20,3.8,-58,7,9,"peat","The Witch’s Grave"],
-    [-18,3.4,-70,9.2,14.4,"rune","North Gravebank"],
+    [-20,3.8,-58,7,9,"jungle","The Witch’s Grave"],
+    [-18,3.4,-70,9.2,14.4,"jungle","North Gravebank"],
     [-8,4,-72,9,8,"boards","Pilgrim’s Span"],
     [7,2.4,-51,7.5,6.2,"boards","Mire Steps"],
-    [16,2.65,-54.4,8.8,7,"peat","Bent Willow"],
+    [16,2.65,-54.4,8.8,7,"jungle","Bent Willow"],
     [22,2.05,-62,8,7,"boards","Drowned Causeway"],
-    [17,2.66,-69,7,7.8,"peat","Candle Bog"],
+    [17,2.66,-69,7,7.8,"jungle","Candle Bog"],
     [10,3.55,-73,6,7,"boards","Last Crossing"],
-    [1,4.3,-79,14,12,"rune","The Wicker Gate"],
+    [1,5.64,-115.3,15.2,13.4,"jungle","The Wicker Gate"],
+    [1,4.21,-78.4,14.6,12.8,"jungle","Fernbank"],
+    [-3.6,4.72,-90.75,16.3,12.1,"jungle","The Stitchwood"],
+    [-1.22,5.16,-102.9,16.5,12.1,"jungle","Knotroot Terrace"],
   ];
   const q=cfg.map(([x,y,z,...shape],i)=>swampShelf(x,y,i>=18?z-mireMazeShift:z,...shape));
   const maze=buildMireMaze(q[13]);
   const paths=[[0,1,2,3,4,5,6,13],[1,7,8,9,10,11,12,13],[3,14,15,16,17,9],[8,17],
-    [18,19,20,21,27],[22,23,24,25,26,27]];
+    [18,19,20,21,28],[22,23,24,25,26,28],[28,29,30,27]];
   for(const path of paths)for(let i=1;i<path.length;i++)harborLink(q[path[i-1]],q[path[i]]);
   for(const end of [q[18],q[22]])harborLink(maze.threshold,end);
-  for(const i of [1,13,27])q[i].save=true;
+  for(const i of [1,13,28,27])q[i].save=true;
   pickup(q[15],"diamond",.84,-1.2);
   bell(q[19]);
   pickup(q[23],"heal",1.82,.5).reserveAtFull=true;
+  pickup(q[28],"heal",4.4,3.4).reserveAtFull=true;
+  mireCanopy([q[28],q[29],q[30],q[27]],maze.threshold);
+  // One recurring mark links the dry bank to the older swamp without
+  // turning maze branches into signposts.
+  for(const side of [-1,1]){
+    witchStitch(stat,q[13].x+side*2.18,q[13].y+.02,q[13].z-2.9,.87);
+    witchStitch(stat,maze.threshold.x+side*2.75,maze.threshold.y+.02,maze.threshold.z+.95,1.24);
+  }
   pickup(q[13],"heal",-2.47,-1.2).reserveAtFull=true;
   for(const i of [2,6,8,11,14,16,18,22,25])
     for(const k of [-1,1])pickup(q[i],"coin",.48*k,.91*k);
@@ -11419,6 +11752,7 @@ function buildRootSwamp(){
   }
   rootSwamp={landing:q[0],split:q[1],ring:q[13],goal:q[27],paths,q,maze};
   buildMireHunters(rootSwamp);
+  for(const [i,x,z] of [[19,1.67,-1.7],[29,2.1,-1.35],[30,-3.65,-2.14]])spawnThreadbound(q[i],x,z);
   return rootSwamp;
 }
 function buildRootfall(end){
@@ -13516,7 +13850,7 @@ function follow() {
     thin = clamp((0.9 - camera.aspect) / 0.46, 0, 1);
   const d = 9.1 + thin * 2.08 + v.wide * 2.05 + v.wall * (4.26 + thin*.83) + v.eclipse*2.35 + v.trapHall*1.52 + v.vesper*(1.68+thin*.72) + v.crane*(3.25+thin*.86) +
     (level === 0 || level === 13 ? 2.05 + thin * 3.65 : 0) +
-    (rootSwamp?2.45*thin*clamp(1-abs(p.z-rootSwamp.split.z)/8,0,1)-1.4*mireMazeFog(p.z):0);
+    (rootSwamp?2.45*thin*clamp(1-abs(p.z-rootSwamp.split.z)/8,0,1)-1.4*mireMazeFog(p.z)-1.33*mireGroveWeight(p.z):0);
   const x = v.x * (1-.09*v.wall) + v.lead*(1-.46*v.wall) + v.panX + v.climbX*v.wall + v.sightX,
     z = v.z - v.ahead*(1-.69*v.wall) + v.panZ;
   const r = touch ? 0.12 : 1;
@@ -15722,6 +16056,7 @@ const monsterProfiles = {
   bat:     [820, 2350, 3620, 0.38, 29, 0.17, 0.61],
   razor:   [651, 1940, 3410, 0.48, 34, 0.19, 0.76],
   stag:    [248, 1060, 2840, 0.58, 39, 0.27, 0.88],
+  thread:  [134,  668, 2420, 0.71, 18, 0.27, 0.97],
   slime:   [157,  470, 1330, 0.53, 14, 0.26, 0.76],
   drop:    [320,  880, 2000, 0.56, 23, 0.16, 0.44],
   wraith:  [284,  720, 2410, 0.73,  7, 0.32, 1.02],
@@ -15737,6 +16072,7 @@ const monsterProfiles = {
 };
 const monsterBank = new Map(), monsterChannels = new Set();
 function monsterVoice(e) {
+  if(e.threadbound)return "thread";
   if(e.mire)return e.mire.kind==="bat"?"razor":"stag";
   if(e.mimic)return "mimic";
   if(e.blackKnight)return "blackwatch";
@@ -15758,7 +16094,7 @@ function monsterSample(id, death) {
     const r = j === 0 ? 0.93 : 0.87;
     return [2 * r * cos(2 * pi * f / rate), r * r, 0, 0];
   });
-  const skeleton = id === "bones" || id === "reaper" || id === "guard" || id === "blackwatch";
+  const skeleton = id === "bones" || id === "thread" || id === "reaper" || id === "guard" || id === "blackwatch";
   const wet = id === "slime" || id === "drop" || id === "brood" || id==="veil" || id==="gill" || id==="mimic";
   const high = id === "bat" || id === "razor" || id === "stag" || id === "tick" || id === "wraith" || id==="veil";
   const squeal = id === "bull" || id === "brood";
@@ -17064,6 +17400,7 @@ function ashStep(e, dt) {
   strikeSound("iron", e.sweep ? 0.55 : 0.69, 0.19);
 }
 function duelStep(e, dt) {
+  if(e.threadbound)return threadboundStep(e,dt);
   if(e.mire)return mireHunterStep(e,dt);
   if(e.mimic)return belfryMimicStep(e,dt);
   if(e.vesper)return vesperStep(e,dt);
@@ -17814,6 +18151,7 @@ function display() {
   if (level === 9) seaGateView();
   const mazeMist=rootSwamp?mireMazeFog(p.z):0;
   if(rootfall && p.z>4.1){
+    sun.intensity=1.23;rim.intensity=1.29;
     sky.material.uniforms.edge.value.set(.026,.105,.15);
     const reach=clamp((p.z-4.1)/16,0,1);
     const intro=1-clamp(rootfall.s/165,0,1);
@@ -17823,12 +18161,16 @@ function display() {
     carillonMist.value.set(rootMistRGB[0]/255,rootMistRGB[1]/255,rootMistRGB[2]/255,amount);
     for(let i=0;i<3;i++)rootFogRGB[i]=darkFogRGB[i]+(rootMistRGB[i]-darkFogRGB[i])*amount;
   } else if(rootfall){
-    const wet=clamp((8-p.z)/12,0,1), amount=.66*wet+.25*mazeMist;
-    sky.material.uniforms.edge.value.set(.026+.038*wet,.105+.016*wet,.15-.055*wet);
+    const wet=clamp((8-p.z)/12,0,1), grove=mireGroveWeight(p.z),
+      amount=.66*wet+.25*mazeMist+.08*grove;
+    sky.material.uniforms.edge.value.set(.026+.038*wet-.026*grove,.105+.016*wet-.043*grove,.15-.055*wet-.045*grove);
+    sun.intensity=1.23-.36*grove;
+    rim.intensity=1.29-.31*grove;
     scene.fog.color.setHex(0x243830);
-    scene.fog.density=.086-.020*wet+.096*mazeMist;
+    scene.fog.density=.086-.020*wet+.096*mazeMist+.011*grove;
     for(let i=0;i<3;i++){
-      const channel=swampFogRGB[i]+(mireMazeDark[i]-swampFogRGB[i])*mazeMist;
+      const channel=swampFogRGB[i]+(mireMazeDark[i]-swampFogRGB[i])*mazeMist+
+        (mireCanopyFog[i]-swampFogRGB[i])*grove;
       carillonMist.value.setComponent(i,channel/255);
       rootFogRGB[i]=darkFogRGB[i]+(channel-darkFogRGB[i])*amount;
     }

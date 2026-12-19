@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v77");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v78");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -1040,6 +1040,24 @@ async function check(webgl) {
       return warning && wingTextures && !bug.mark.visible && h.mode==="rest" && h.beetle.belly.visible &&
         bats.length===6 && !locked() && (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }),"portrait Witchmire hunters have textured wings, a visible charge warning and an exposed recovery");
+    assert.ok(await page.evaluate(()=>{
+      load(11);
+      const mire=rootSwamp,put=q=>{
+        p.set(q.x,q.y,q.z);floor=q;resetView();display();
+      };
+      put(mire.maze.nodes.get("-1:2"));const waterFog=scene.fog.density;
+      put(mire.maze.threshold);const shoreFog=scene.fog.density,shoreKey=sun.intensity;
+      put(mire.q[29]);const forestKey=sun.intensity;
+      const e=enemies.find(e=>e.threadbound && e.q===floor),h=e.threadbound;
+      p.set(e.a.position.x,e.q.y,e.a.position.z+3.1);resetView();
+      h.t=0;vx=vz=0;duelStep(e,.01);display();
+      const on=e.a.position.clone().add(new T.Vector3(0,1.3,0)).project(camera);
+      const textured=masonry.some(bin=>bin.mesh.material.userData.belfry==="mireFrond" && bin.mesh.visible) &&
+        masonry.some(bin=>bin.mesh.material.userData.belfry==="jungleLoam" && bin.mesh.visible);
+      return waterFog>shoreFog+.055 && shoreKey>forestKey+.23 && textured && h.mode==="stitch" &&
+        e.mark.visible && abs(on.x)<.80 && abs(on.y)<.8 && mire.goal.z<mire.maze.threshold.z-65 && !locked() &&
+        (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }),"the portrait jungle fringe clears swamp fog, layers textured foliage, and shows the Threadbound attack tell");
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {

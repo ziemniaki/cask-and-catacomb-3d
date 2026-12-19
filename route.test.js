@@ -3039,15 +3039,15 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
 // Both banks, both maze routes and a boardwalk switchback must be
 // playable with ordinary controls, not just reachable in the route graph.
 {
-  const west=[1,2,3,4,5,6,13,18,19,20,21,27];
-  const east=[1,7,8,9,10,11,12,13,22,23,24,25,26,27];
-  const switchback=[1,2,3,14,15,16,17,9,10,11,12,13,22,23,24,25,26,27];
+  const west=[1,2,3,4,5,6,13,18,19,20,21,28,29,30,27];
+  const east=[1,7,8,9,10,11,12,13,22,23,24,25,26,28,29,30,27];
+  const switchback=[1,2,3,14,15,16,17,9,10,11,12,13,22,23,24,25,26,28,29,30,27];
   for(const path of [west,east,switchback]){
     start();load(11);checkpoint=rootSwamp.landing;respawn();health=13;
     const mire=rootSwamp, maze=mire.maze;
     check(rootfall.end===mire.landing && mire.split.save && mire.ring.save &&
       !blocks.length && pitKind===1 && pitY===swampWaterY &&
-      goal===mire.goal && mire.q.length===28 && goal.y>4 && maze.threshold.save);
+      goal===mire.goal && mire.q.length===31 && goal.y>4 && maze.threshold.save);
     const route=path.flatMap(i=>i===13?[mire.q[i],...(path===east?maze.east:maze.west)]:[mire.q[i]]);
     for(const dst of route){
       const from=floor;
@@ -3145,4 +3145,31 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   check(other.hp<other.total);
   load(12);check(!enemies.some(e=>e.mire));
   console.log("Witchmire hunters: pack turns, charge tell, sidestep/jump, single hit, armor, punish and cleanup passed");
+}
+
+// The Threadbound fights only on a clearing; the lane and emerging stakes
+// are fixed once marked, and either a sidestep or a jump is a real answer.
+{
+  start();load(11);
+  const local=enemies.filter(e=>e.threadbound);
+  const e=local.find(e=>e.q===rootSwamp.q[29]),pad=e.q,h=e.threadbound;
+  check(local.length===3 && local.every(e=>!e.boss && !e.ward && e.q.y>3) && !locked());
+  const x=e.a.position.x,z=e.a.position.z+3.25;
+  floor=pad;p.set(x,pad.y,z);health=13;immune=dash=vx=vz=0;h.t=0;
+  duelStep(e,.01);
+  check(h.mode==="stitch" && e.mark.visible && h.count>=4);
+  const ax=h.ax,az=h.az;
+  p.x+=1.62;
+  for(let i=0;i<109;i++){time+=.01;duelStep(e,.01);}
+  check(health===13 && h.mode==="rest" && ax===h.ax && az===h.az && !e.mark.visible);
+  p.set(x,pad.y,z);h.mode="idle";h.t=0;duelStep(e,.01);
+  for(let i=0;i<109;i++){time+=.01;immune=0;duelStep(e,.01);}
+  check(health===11 && h.mode==="rest" && !e.mark.visible);
+  h.mode="idle";h.t=0;duelStep(e,.01);p.y+=1.55;
+  for(let i=0;i<109;i++){time+=.01;immune=0;duelStep(e,.01);}
+  check(health===11 && h.mode==="rest");
+  p.set(x,pad.y,z);h.mode="idle";h.t=0;duelStep(e,.01);
+  check(e.mark.visible);threadboundRecover(e,.77);check(!e.mark.visible && h.mode==="rest");
+  load(12);check(!enemies.some(e=>e.threadbound) && !rootSwamp);
+  console.log("The Threadbound: planted lane, sequential stakes, dodge/jump, single hit, recovery and no gate lock passed");
 }
