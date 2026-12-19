@@ -1391,10 +1391,16 @@ const wingSkin = (() => {
   geo.computeVertexNormals();
   return geo;
 })();
-function vampireBat(a, wings) {
+function vampireBat(a, wings, mire = false) {
   const torso = group(a);
-  ball(torso, pelt, 0, 0.862, 0, 0.442, 0.645, 0.459);
-  muzzle(torso, batMask, pelt, 0, 0.971, 0.198, 0.473, 0.46, 0.39);
+  if(mire){
+    belfryPart(torso,round,"mireHide",0,.85,0,.58,.745,.52);
+    muzzle(torso,batMask,pelt,0,1.02,.246,.51,.51,.44);
+    belfryPart(torso,gem,"pall",0,.89,.41,.28,.19,.16);
+  }else{
+    ball(torso, pelt, 0, 0.862, 0, 0.442, 0.645, 0.459);
+    muzzle(torso, batMask, pelt, 0, 0.971, 0.198, 0.473, 0.46, 0.39);
+  }
   for (let s of [-1, 1]) {
     tip(
       torso,
@@ -1409,8 +1415,12 @@ function vampireBat(a, wings) {
     tip(torso, horn, 0.083 * s, 0.867, 0.379, 0.043, 0.144).rotation.z = pi;
     const wing = group(a, s * 0.167, 0.922, 0);
     wings.push(wing);
-    mesh(wing, wingSkin, membrane, 0, 0, 0, s, 1, 1).material.side =
-      T.DoubleSide;
+    if(mire){
+      const skin=belfryPart(wing,wingSkin,"mireWing",0,0,0,s*1.22,1.13,1);
+      skin.material.side=T.DoubleSide;
+      mesh(torso,gem,0xedbc83,s*.126,1.075,.446,.09,.061,.071,false);
+      belfryPart(torso,cone,"mireHide",s*.19,1.31,.10,.176,.50,.17).rotation.z=-s*.39;
+    }else mesh(wing, wingSkin, membrane, 0, 0, 0, s, 1, 1).material.side=T.DoubleSide;
     for (let [x, y, z] of [
       [0.7, 0.58, 0],
       [1.24, 0.32, -0.17],
@@ -1431,6 +1441,7 @@ function vampireBat(a, wings) {
         new T.Vector3(x * s, y, z).normalize(),
       );
     }
+    if(mire)wing.scale.set(1.09,1,.97);
     batch(wing);
   }
   batch(torso);
@@ -2857,6 +2868,7 @@ function contact(m, base, point) {
     if (e.beast && hammer) e.freeze = 0.7;
     if (e.beast === "bull" && e.state === "stunned") dmg *= 2;
     if (e.porter && e.exposed > 0) dmg *= 2;
+    if(e.mire)dmg=mireHunterDamage(e,dmg,heavy,m);
     const dealt =
       e.boss === 4
         ? dmg * (m.counter ? 1.35 : 1.2)
@@ -2924,6 +2936,7 @@ function contact(m, base, point) {
       }
     }
     const kill = e.hp <= 0;
+    if(e.mire && !kill && (heavy || burst || m.counter || hammer))mireHunterRest(e,.79);
     if(e.blackKnight && !kill && (heavy || burst || m.counter || hammer))blackKnightInterrupt(e,hammer);
     if(e.tide) {
       if(kill) {
@@ -9272,6 +9285,10 @@ function belfryFinish(kind) {
     root:[[24,28,21],[65,67,44],[124,114,71]],
     vineBark:[[24,29,18],[77,86,42],[157,152,91]],
     vineLeaf:[[18,29,22],[55,76,45],[117,134,73]],
+    mireHide:[[30,20,23],[74,48,42],[125,91,67]],
+    mireShell:[[14,24,21],[48,64,43],[127,125,78]],
+    mireWing:[[29,18,24],[86,48,49],[138,76,64]],
+    mireVeil:[[30,35,27],[82,94,58],[148,150,95]],
     peat:[[27,29,25],[69,69,53],[110,105,78]],
     toad:[[19,23,20],[56,67,48],[117,113,77]],
     maw:[[28,12,16],[91,38,38],[148,79,63]],
@@ -9327,9 +9344,9 @@ function belfryFinish(kind) {
       else if(fibre<2.8)shine+=.19;
       if(speck>.77 && v>48)shine+=.14;
       stain=.24*clamp(1.7*(patch+speck-.91),0,1);
-    } else if(kind==="vineBark" || kind==="vineLeaf"){
+    } else if(kind==="vineBark" || kind==="vineLeaf" || kind==="mireWing" || kind==="mireVeil"){
       // Long fibres and raised veins, not the rectangular seams of barrel wood.
-      const leaf=kind==="vineLeaf",warp=u+sin(v*.115+u*.125)*3.2+(patch-.45)*5.5;
+      const leaf=kind!=="vineBark",warp=u+sin(v*.115+u*.125)*3.2+(patch-.45)*5.5;
       const ridge=(warp+128)%12.8;
       shine=.20+.26*patch+.24*noise(warp*.48,v*.033)+.13*grit;
       if(ridge<1.6)shine*=.52;
@@ -9350,7 +9367,7 @@ function belfryFinish(kind) {
       if(speck>.70 && grit>.55)shine+=.18;
       ox=clamp((broad*.6+speck*.55-.61)*2.8,0,.59);
       rustColor=[40,47,37];
-    } else if(kind==="toad" || kind==="peat"){
+    } else if(kind==="toad" || kind==="peat" || kind==="mireHide" || kind==="mireShell"){
       const tuft=(u+(.56*sin(v*.46)+patch)*8)%11;
       shine=.16+.40*patch+.16*grit+.18*speck;
       if(speck>.59 && grit>.47)shine+=.25;
@@ -11131,6 +11148,155 @@ function buildMireMaze(ring){
     west:[mouthA,mouthB,...west,...rejoin.slice(1),exitA,threshold],
     east:[mouthA,mouthB,...east,...rejoin.slice(1),exitA,threshold]};
 }
+const mireHunts={
+  bat:{hp:11,roam:9.1,wind:.43,burst:.39,speed:18.2,rest:.86,damage:2,tint:0xd9a17c},
+  beetle:{hp:17,roam:8.1,wind:.48,burst:.41,speed:21.3,rest:1.04,damage:3,tint:0xc2b375},
+};
+function mireBeetleModel(a,wings) {
+  const body=group(a,0,.81,0),shell=group(body);
+  belfryPart(body,round,"mireHide",0,-.08,-.13,1.30,.76,1.71);
+  belfryPart(body,round,"maw",0,.025,.42,.71,.50,.70);
+  belfryPart(body,gem,"pall",0,.09,.74,.66,.23,.32);
+  for(const s of [-1,1]){
+    belfryPart(body,cone,"tooth",s*.22,-.19,.67,.155,.61,.175).rotation.set(-2.41,0,s*.31);
+    belfryPart(body,cone,"root",s*.31,.31,.52,.11,.68,.11).rotation.set(.52,0,-s*.44);
+    const eye=mesh(body,gem,0xc3bb70,s*.29,.16,.69,.19,.16,.15,false);
+    eye.rotation.y=s*.44;
+    for(let i=0;i<3;i++){
+      const leg=group(body,s*.42,-.19,.30-i*.44);
+      leg.rotation.y=s*(i-1)*.43;
+      belfryPart(leg,needleColumn,"root",s*.20,-.03,0,.115,.53,.13).rotation.z=s*1.26;
+      belfryPart(leg,cone,"peat",s*.44,-.24,.04,.16,.63,.17).rotation.z=s*2.85;
+    }
+  }
+  batch(body);
+  body.add(shell); // Keep the hinged carapace separate from the body batch.
+  const halves=[];
+  for(const s of [-1,1]){
+    const hinge=group(shell,s*.075,.25,-.11);
+    for(let i=0;i<3;i++){
+      const plate=belfryPart(hinge,gem,"mireShell",s*(.22-.016*i),.063-i*.037,.37-i*.43,
+        .66-i*.08,.42-i*.06,.84-i*.067);
+      plate.rotation.y=s*(.12+i*.07);
+      plate.rotation.x=(-i+.8)*.21;
+    }
+    const rib=belfryPart(hinge,needleColumn,"verde",s*.29,.13,-.11,.079,1.14,.083);
+    rib.rotation.x=pi*.50;
+    batch(hinge);halves.push(hinge);
+    const wing=group(a,s*.31,1.13,-.17);
+    belfryPart(wing,rootLeaf,"mireVeil",s*.16,0,-.11,.61,1,1.58)
+      .rotation.y=-s*1.53;
+    batch(wing);wings.push(wing);
+  }
+  const belly=belfryPart(body,gem,"maw",0,.38,-.16,.41,.22,.93);
+  return {body,halves,belly};
+}
+function mireHunter(q,kind,x,z,side,pack=null) {
+  const spec=mireHunts[kind],a=group(world,x,q.y+.7,z),wings=[],rig=group(a);
+  a.name=kind==="bat"?"Marsh Razor":"Mire Stag";
+  let beetle=null;
+  if(kind==="bat")vampireBat(rig,wings,true);
+  else beetle=mireBeetleModel(rig,wings);
+  const mark=windMesh(world,"lane",spec.tint);
+  mark.visible=false;
+  const e={a,q,wings,mark,hp:spec.hp,total:spec.hp,coins:kind==="bat"?38:66,flash:0,
+    mire:{kind,spec,rig,beetle,x,z,side,pack,mode:"patrol",timer:.26+.24*(side>0),
+      ax:0,az:0,spent:false,t:0, phase:abs(x*.64+z*.51)}};
+  enemies.push(e);
+  return e;
+}
+function buildMireHunters(swamp){
+  const q=swamp.q;
+  for(const i of [3,9,23]){
+    const floor=q[i],pack={ready:0};
+    for(const k of [-1,1])mireHunter(floor,"bat",floor.x+k*floor.w*.27,floor.z+k*1.17,k,pack);
+  }
+  for(const [f,x,z,side] of [[q[12],1.50,-.92,1],[q[15],-1.6,.57,-1],
+    [q[25],1.65,-1.62,1],[swamp.maze.nodes.get("3:1"),-.70,-.31,-1]])
+    mireHunter(f,"beetle",f.x+x,f.z+z,side);
+}
+function mireHunterDamage(e,dmg,heavy,m) {
+  const h=e.mire;
+  if(h.kind!=="beetle" || h.mode==="rest" || heavy || m.hammer || m.counter || m.reflected || m.dashStrike)
+    return dmg;
+  const b=e.a.position,front=(p.x-b.x)*sin(e.a.rotation.y)+(p.z-b.z)*cos(e.a.rotation.y);
+  if(front<=.24)return dmg;
+  strikeSound("iron",1.17,.23);
+  return dmg*.47;
+}
+function mireHunterRest(e,t=e.mire.spec.rest){
+  e.mark.visible=false;e.mire.mode="rest";e.mire.timer=t;
+}
+function mireHunterStep(e,dt) {
+  const h=e.mire,s=h.spec,b=e.a.position,a=e.a,bat=h.kind==="bat",q=e.q;
+  const fromHome=hypot(p.x-h.x,p.z-h.z),d=gap(b),valid=abs(p.y-q.y)<2.9;
+  if(fromHome>19 || abs(p.y-q.y)>9) {
+    if(h.active){b.set(h.x,q.y+.7,h.z);h.mode="patrol";h.timer=.32;e.mark.visible=false;h.active=false;}
+    return;
+  }
+  h.active=true;h.timer-=dt;
+  const driving=h.mode==="burst",resting=h.mode==="rest";
+  for(let i=0;i<2;i++)e.wings[i].rotation.z=(i?1:-1)*sin(time*(bat?(driving?31:23):43)+h.phase)*(resting?.28:.68);
+  h.rig.rotation.x=driving?-.34:h.mode==="wind"?.21:resting?.13:0;
+  if(h.beetle){
+    const show=resting && h.timer>.19;
+    h.beetle.belly.visible=show;
+    for(let i=0;i<2;i++)h.beetle.halves[i].rotation.z=(i?1:-1)*(show?.81:h.mode==="wind"?.13:.028);
+  }
+  if(h.mode==="wind"){
+    const lift=smooth(clamp(1-h.timer/s.wind,0,1));
+    b.y=h.fromY+(h.aimY+(bat?1.41:.92)-h.fromY)*lift;
+    if(e.mark.material.transparent)e.mark.material.opacity=.34+.59*lift;
+    if(h.timer>0)return;
+    h.mode="burst";h.timer=s.burst;h.spent=false;
+    noiseSweep(bat?2280:1260,bat?389:168,.25,.24);
+    return;
+  }
+  if(driving){
+    const t=clamp(1-h.timer/s.burst,0,1);
+    const x0=b.x,y0=b.y,z0=b.z;
+    b.set(h.startX+h.ax*s.speed*s.burst*t,h.aimY+(bat?.25:.12)+
+      (bat?1.16:.80)*(1-t)**3,h.startZ+h.az*s.speed*s.burst*t);
+    const sx=b.x-x0,sy=b.y-y0,sz=b.z-z0,len=sx*sx+sy*sy+sz*sz;
+    const px=p.x-x0,py=p.y-y0-.09,pz=p.z-z0,k=len?clamp((px*sx+py*sy+pz*sz)/len,0,1):0;
+    if(!h.spent && t>.08 && !sinking && hypot(px-sx*k,pz-sz*k)<(bat?.94:1.05) &&
+      abs(py-sy*k)<.91){
+      h.spent=true;
+      perfect();
+      hurt(s.damage);
+    }
+    if(h.timer<=0)mireHunterRest(e);
+    return;
+  }
+  const angle=time*(bat?1.82:2.08)+h.phase;
+  const flank=bat && fromHome<8.5 && valid?.70:0;
+  const tx=h.x+sin(angle)*(bat?1.65:.96)+h.side*flank,
+    tz=h.z+cos(angle)*(bat?1.32:1.05);
+  const dx=tx-b.x,dz=tz-b.z,dist=hypot(dx,dz)||1;
+  const rate=min(1,(resting?3.9:s.roam)*dt/dist);
+  b.x+=dx*rate;b.z+=dz*rate;
+  const up=q.y+(resting?.20:bat?.82:.61)+sin(angle*1.37)*.24;
+  b.y+=(up-b.y)*min(1,dt*7.7);
+  const yaw=Math.atan2(p.x-b.x,p.z-b.z);
+  a.rotation.y+=clamp(Math.atan2(sin(yaw-a.rotation.y),cos(yaw-a.rotation.y)),
+    -dt*(bat?8.7:6.8),dt*(bat?8.7:6.8));
+  if(h.timer>0)return;
+  if(resting){h.mode="patrol";h.timer=bat?.32:.29;return;}
+  if(!valid || d<(bat?1.32:1.06) || d>(bat?7.20:7.85) || fromHome>8.6 ||
+    h.pack && time<h.pack.ready || !clearRay(b,p))return;
+  const lead=bat?.19:.25;
+  const x=p.x+clamp(vx*lead,-1.8,1.8)-b.x,z=p.z+clamp(vz*lead,-1.8,1.8)-b.z,L=hypot(x,z)||1;
+  h.ax=x/L;h.az=z/L;h.fromY=b.y;h.aimY=floor?.y??clamp(p.y-.52,q.y-.48,q.y+.84);
+  h.startX=b.x;h.startZ=b.z;
+  h.mode="wind";h.timer=s.wind;
+  if(h.pack)h.pack.ready=time+s.wind+s.burst+.36;
+  a.rotation.y=e.mark.rotation.y=Math.atan2(h.ax,h.az);
+  e.mark.position.set(b.x,h.aimY+.095,b.z);
+  e.mark.scale.set(bat?.69:.79,1,s.speed*s.burst);
+  e.mark.visible=true;
+  if(bat)tone(632,1210,.17,"triangle",.085);
+  else strikeSound("iron",1.43,.23);
+}
 function buildRootSwamp(){
   const cfg=[
     // Landing and split. The west banks climb quickly; the east crossing
@@ -11197,7 +11363,7 @@ function buildRootSwamp(){
     if(i%2===0)swampTree(x+side*7.7,swampWaterY+.052,z-2.37,1.33+.32*cos(i),i*.88+side);
   }
   for(const [x,z,size,willow] of [[-8,3,1.18,1],[9,1,1.45,0],[-13,-11,1.24,0],[12,-5,1.24,0],
-    [4,-18,1.35,1],[-4,-20,1.04,0],[-21,-17,1.19,1],[-28,-28,1.28,0],[30,-24,1.04,0],
+    [4,-18,1.35,1],[-4,-20,1.04,0],[-25.2,-17.2,1.19,1],[-28,-28,1.28,0],[30,-24,1.04,0],
     [28,-39,1.59,1],[-15,-34,1.44,1],[2,-35,1.3,1],[14,-35,1.32,0],[-29,-47,1.47,1],
     [0,-54,1.69,1],[-8,-58,1.38,1],[4,-61,1.24,0],[10,-64,1.54,0],[-29,-66,1.56,0],
     [26,-75,1.38,1],[-12,-82,1.66,1],[-6,-86,1.9,1],[9,-88,2.2,1],[19,-84,1.61,1]])
@@ -11251,7 +11417,9 @@ function buildRootSwamp(){
     const leaf=belfryPart(wicker,rootLeaf,"vineLeaf",k*2.92,3.8,-.25,1.1,.9,2.57);
     leaf.rotation.set(-1.31,k*.5,k*.15,"YXZ");
   }
-  return rootSwamp={landing:q[0],split:q[1],ring:q[13],goal:q[27],paths,q,maze};
+  rootSwamp={landing:q[0],split:q[1],ring:q[13],goal:q[27],paths,q,maze};
+  buildMireHunters(rootSwamp);
+  return rootSwamp;
 }
 function buildRootfall(end){
   const start=platform(0,rootTop,rootLip+4.4,11.4,8.8,"stone",pallidStone);
@@ -15552,6 +15720,8 @@ const monsterProfiles = {
   zombie:  [123,  560, 1120, 0.36, 11, 0.29, 0.83],
   porter:  [ 76,  355,  720, 0.38,  8, 0.32, 1.04],
   bat:     [820, 2350, 3620, 0.38, 29, 0.17, 0.61],
+  razor:   [651, 1940, 3410, 0.48, 34, 0.19, 0.76],
+  stag:    [248, 1060, 2840, 0.58, 39, 0.27, 0.88],
   slime:   [157,  470, 1330, 0.53, 14, 0.26, 0.76],
   drop:    [320,  880, 2000, 0.56, 23, 0.16, 0.44],
   wraith:  [284,  720, 2410, 0.73,  7, 0.32, 1.02],
@@ -15567,6 +15737,7 @@ const monsterProfiles = {
 };
 const monsterBank = new Map(), monsterChannels = new Set();
 function monsterVoice(e) {
+  if(e.mire)return e.mire.kind==="bat"?"razor":"stag";
   if(e.mimic)return "mimic";
   if(e.blackKnight)return "blackwatch";
   if(e.tide)return e.tide.role;
@@ -15589,7 +15760,7 @@ function monsterSample(id, death) {
   });
   const skeleton = id === "bones" || id === "reaper" || id === "guard" || id === "blackwatch";
   const wet = id === "slime" || id === "drop" || id === "brood" || id==="veil" || id==="gill" || id==="mimic";
-  const high = id === "bat" || id === "tick" || id === "wraith" || id==="veil";
+  const high = id === "bat" || id === "razor" || id === "stag" || id === "tick" || id === "wraith" || id==="veil";
   const squeal = id === "bull" || id === "brood";
   let seed = 9241 + mouth + (death ? 53 : 0), phase = 0, grit = 0, breath = 0, peak = 0.001;
   for (let i = 0; i < out.length; i++) {
@@ -15655,7 +15826,7 @@ function impact(e, b, heavy, kill, m) {
   blood(
     b,
     kill ? 17 : 5,
-    e.maul ? 0x8c2936 : e.tide ? (e.tide.role==="veil"?0x789794:0x916858) : e.slime ? 0x9acf37 : e.kind === "s" || e.melee ? 0xc5b99c : 0,
+    e.maul ? 0x8c2936 : e.mire ? (e.mire.kind==="bat"?0x70333e:0x7d8246) : e.tide ? (e.tide.role==="veil"?0x789794:0x916858) : e.slime ? 0x9acf37 : e.kind === "s" || e.melee ? 0xc5b99c : 0,
   );
   blood(b, hard ? 9 : 4, m.hammer ? 0x8be4ff : 0xffbc68);
   strikeSound("body", hard ? 0.88 : 1.13, hard ? 0.27 : 0.19);
@@ -16893,6 +17064,7 @@ function ashStep(e, dt) {
   strikeSound("iron", e.sweep ? 0.55 : 0.69, 0.19);
 }
 function duelStep(e, dt) {
+  if(e.mire)return mireHunterStep(e,dt);
   if(e.mimic)return belfryMimicStep(e,dt);
   if(e.vesper)return vesperStep(e,dt);
   if(e.blackKnight)return blackKnightStep(e,dt);
@@ -17786,7 +17958,7 @@ function display() {
                 : level === 9 ? (floor?.wallShelf ? "Saltwall • Watch the dust" :
                   floor?.coastZone === "cliff" ? "Pale ledges • Double-jump late" :
                   floor?.coastZone === "gate" ? "Follow the sea gate" : "Watch the wake • Jump after the breach")
-                : contours[level]?.length
+                : rootSwamp ? "" : contours[level]?.length
                   ? "Gold rims • Jump onto the stonework"
                   : level === 1
                     ? "Strike the boarded seal"

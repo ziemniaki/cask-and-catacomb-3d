@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v76");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v77");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -1026,6 +1026,20 @@ async function check(webgl) {
       return concealed && asleep && awakened && !$("bearing").hidden &&
         scene.fog.density<.096 && (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }),"the portrait maze conceals the bearing without hiding local junctions, wakes its mimics, and restores bearings at the far bank");
+    assert.ok(await page.evaluate(()=>{
+      load(11);
+      const bug=enemies.find(e=>e.mire?.kind==="beetle"),h=bug.mire;
+      const bats=enemies.filter(e=>e.mire?.kind==="bat");
+      floor=bug.q;p.set(bug.a.position.x,bug.q.y,bug.a.position.z+3.1);resize();resetView();
+      h.timer=0;vx=vz=0;step(.01);display();
+      const bugScreen=bug.a.position.clone().add(new T.Vector3(0,.82,0)).project(camera);
+      const warning=bug.mark.visible && h.mode==="wind" && abs(bugScreen.x)<.80 && abs(bugScreen.y)<.8;
+      const wingTextures=bats.every(e=>e.wings.every(w=>w.children.some(m=>m.material.userData.belfry==="mireWing")));
+      for(let i=0;i<103;i++){time+=.01;mireHunterStep(bug,.01);}
+      display();
+      return warning && wingTextures && !bug.mark.visible && h.mode==="rest" && h.beetle.belly.visible &&
+        bats.length===6 && !locked() && (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }),"portrait Witchmire hunters have textured wings, a visible charge warning and an exposed recovery");
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {

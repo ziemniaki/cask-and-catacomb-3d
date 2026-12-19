@@ -3098,3 +3098,51 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   check(floor===checkpoint && health===8);
   console.log("Witchmire: both maze routes, dead-end diamonds, mimic reveal, spike plate, gate and poison recovery passed");
 }
+// Witchmire hunters are optional local encounters. Telegraphs lock before
+// the attack moves, and a pair cannot start both dives at the same time.
+{
+  start();load(11);
+  const local=enemies.filter(e=>e.mire),bats=local.filter(e=>e.mire.kind==="bat"),
+    insects=local.filter(e=>e.mire.kind==="beetle");
+  check(bats.length===6 && insects.length===4 && local.every(e=>e.hp===e.total && !e.boss && !e.ward) &&
+    bats.every(e=>e.hp>2*4) && insects.every(e=>e.hp>2*6) && !locked());
+  const bat=bats[0],partner=bats[1],h=bat.mire,b=bat.a.position;
+  floor=bat.q;p.set(b.x+3,bat.q.y,b.z);h.timer=partner.mire.timer=0;
+  vx=vz=0;health=13;immune=dash=0;
+  mireHunterStep(bat,.01);mireHunterStep(partner,.01);
+  check(h.mode==="wind" && bat.mark.visible && partner.mire.mode==="patrol");
+  const ax=h.ax,az=h.az;
+  p.set(h.startX+h.ax*3-h.az*2.7,h.aimY,h.startZ+h.az*3+h.ax*2.7);
+  for(let i=0;i<95;i++){time+=.01;mireHunterStep(bat,.01);}
+  check(health===13 && h.mode==="rest" && !bat.mark.visible && h.ax===ax && h.az===az);
+  const beetle=insects[0],m=beetle.mire;
+  floor=beetle.q;p.set(beetle.a.position.x+3,beetle.q.y,beetle.a.position.z);
+  m.timer=0;vx=vz=0;
+  mireHunterStep(beetle,.01);
+  check(m.mode==="wind" && beetle.mark.visible &&
+    mireHunterDamage(beetle,10,false,{})<5 &&
+    mireHunterDamage(beetle,10,true,{})===10 &&
+    mireHunterDamage(beetle,10,false,{dashStrike:true})===10);
+  p.set(m.startX+m.ax*3,m.aimY,m.startZ+m.az*3);
+  for(let i=0;i<105;i++){time+=.01;immune=0;mireHunterStep(beetle,.01);}
+  check(health===10 && m.mode==="rest" && !beetle.mark.visible &&
+    m.beetle.belly.visible && mireHunterDamage(beetle,10,false,{})===10);
+  // A fresh charge clears under a genuine vertical jump, then the
+  // exposed belly remains reachable by the regular player slash.
+  load(11);
+  const other=enemies.find(e=>e.mire?.kind==="beetle"),n=other.mire;
+  floor=other.q;p.set(other.a.position.x+3,other.q.y,other.a.position.z);
+  health=13;immune=dash=vx=vz=0;n.timer=0;
+  mireHunterStep(other,.01);
+  p.set(n.startX+n.ax*3,n.aimY+2.35,n.startZ+n.az*3);
+  for(let i=0;i<102;i++){time+=.01;mireHunterStep(other,.01);}
+  check(health===13 && n.mode==="rest");
+  const o=other.a.position;
+  p.set(o.x,o.y-.15,o.z+1.12);floor=other.q;
+  lastX=0;lastZ=-1;
+  attack=0;attackQueue=.17;
+  advance(21);
+  check(other.hp<other.total);
+  load(12);check(!enemies.some(e=>e.mire));
+  console.log("Witchmire hunters: pack turns, charge tell, sidestep/jump, single hit, armor, punish and cleanup passed");
+}
