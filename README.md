@@ -281,7 +281,15 @@ wait was added, and each sequence hits at most once.
 
 Walkable joins in the village now have closed thresholds or shallow stone
 treads. Their collision follows the visible tops in both directions. The
-canopy, the alternate stone ford and the Rafter Teeth still require jumps.
+root ascent and stone ford have walkable connections too. The Rafter
+Teeth keep their jumps. Outside the Choir encounter a fall returns you
+to your last safe footing. The maze brings the camera over your shoulder
+and pulls it inward at walls.
+
+The Canopy adds a 64-bar cycle of synthesized bronze, gongs, low drums,
+insect calls and sampled flute. Choose Gamelan · All depths in the pause
+menu to layer the percussion into other dungeon scores. The setting
+persists across visits.
 
 The Hollow Canopy's surroundings now use continuous banks and terraced
 ravine rock beneath the route. Stone footings, traceable roots and a
@@ -291,12 +299,13 @@ sections are rendered; the scenery adds no walls, platforms or pickups.
 Level 12's two villager silhouettes are deliberately different: the
 low-running Grinfolk is a knot of eyes around a broad, hinged bite, and
 the local Threadbound wears a hollow carved mask, dry rushes and a skull
-staff. Both preserve their original attack tells and timing. Witchmire
+staff. Witchmire
 still has the older reed effigies.
 
 In Ash Rope Hamlet and the Thread Houses, the mage and biter hunt together.
-A Threadbound charges a visible ice needle, then commits to a line. The
-shot chills movement without doing damage; jump or dash to break the ice.
+The Threadbound backs away at close range and fires a fan of three
+ice needles. They chill movement without dealing damage. Jump or dash
+to break the ice.
 The Grinfolk closes in on the casting beat. The older Witchmire effigies
 keep their stake attack.
 

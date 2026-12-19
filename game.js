@@ -554,7 +554,7 @@ function drawScenery(sight) {
         if(abs(dz)>23 || abs(x-p.x)>24)continue;
         // The camera is always south of the runner. Cut away foreground
         // trees, never the walkable floor or walls ahead.
-        if(mesh.material.userData.forest && dz>.10 && dz<16 &&
+        if((p.z>-153 || p.z<-221) && mesh.material.userData.forest && dz>.10 && dz<16 &&
           abs(x-p.x)<min(6.6,bounds.radius*.72+.96) &&
           bounds.center.y+bounds.radius>p.y+2.35)continue;
       }
@@ -3013,9 +3013,8 @@ function contact(m, base, point) {
       cancelThreadFrost(e,true);
       if(e.threadbound.frost){
         const f=e.threadbound.frost;
-        for(const a of [f.glint,f.bolt]){a.traverse(o=>{if(o.isInstancedMesh)o.dispose();});world.remove(a);}
-        const shots=jungle.chill.shots,i=shots.indexOf(f);
-        if(i>=0)shots.splice(i,1);
+        for(const a of [f.glint,f.bolt,...f.flanks.map(v=>v.bolt)]){a.traverse(o=>{if(o.isInstancedMesh)o.dispose();});world.remove(a);}
+        jungle.chill.shots=jungle.chill.shots.filter(v=>v!==f&&!f.flanks.includes(v));
       }
     }
     if (e.seal) e.seal.visible = false;
@@ -12141,7 +12140,13 @@ function spawnThreadbound(q, dx=0, dz=0) {
   }
   if(mark)mark.visible=false;
   const frost=village?makeThreadFrost():null;
-  if(frost)jungle.chill.shots.push(frost);
+  if(frost){
+    frost.flanks=[-1,1].map(side=>{
+      const bolt=frost.bolt.clone();world.add(bolt);
+      return {bolt,side,v:new T.Vector3(),end:new T.Vector3(),life:0};
+    });
+    jungle.chill.shots.push(frost,...frost.flanks);
+  }
   const e={q,a,mark,hp:19,total:19,coins:75,flash:0,threadbound:{
     x,z,chest,face,ribs,limbs,legs,knot,seam,stakes,village,staffTip,frost,mode:"idle",t:.38,
     ax:0,az:1,len:0,spent:false,active:false,gait:0,
@@ -12181,7 +12186,7 @@ function threadboundCast(e){
   tone(176,265,.23,"triangle",.09);
   return true;
 }
-const frostTell=.64,frostLock=.41,frostLinger=.73,frostSpeed=18.4;
+const frostTell=.64,frostLock=.41,frostLinger=1.22,frostSpeed=25.8;
 function makeThreadFrost(){
   const glint=group(world),bolt=group(world),aim=new T.Vector3(),tip=new T.Vector3();
   // Small icy needle, not a light source or another full-screen effect.
@@ -12259,7 +12264,7 @@ function cancelThreadFrost(e,shot=false){
   const h=e.threadbound.frost;
   if(!h)return;
   h.glint.visible=false;
-  if(shot){h.life=0;h.bolt.visible=false;}
+  if(shot){h.life=0;h.bolt.visible=false;for(const v of h.flanks){v.life=0;v.bolt.visible=false;}}
 }
 function frostStaffTip(e){
   const h=e.threadbound, f=h.frost;
@@ -12288,11 +12293,16 @@ function threadFrostWind(e){
   f.glint.scale.setScalar(.57+.73*charge);
   if(h.t>0)return;
   threadboundRecover(e,1.03);
-  f.cool=2.74;
+  f.cool=1.78;
   if(gap(b)>12.5 || stalkObstruction(f.tip,f.aim)<=1)return;
   f.bolt.position.copy(f.tip);f.bolt.lookAt(f.aim);
   f.v.copy(f.aim).sub(f.tip).normalize().multiplyScalar(frostSpeed);
-  f.life=.79;f.bolt.visible=true;
+  f.life=1.06;f.bolt.visible=true;
+  for(const v of f.flanks){
+    v.life=f.life;
+    v.v.copy(f.v).applyAxisAngle(upAxis97,v.side*.19);
+    v.bolt.position.copy(f.tip);v.bolt.lookAt(v.end.copy(f.tip).add(v.v));v.bolt.visible=true;
+  }
   strikeSound("iron",1.38,.22);noiseSweep(1560,660,.19,.16);
   const partner=h.partner;
   if(partner?.hp>0 && partner.folk.mode!=="recover"){
@@ -12306,6 +12316,7 @@ function partnerFrost(mage,biter){
   return mage;
 }
 
+const upAxis97=new T.Vector3(0,1,0);
 const threadboundFoot={x:0,y:0,z:0};
 function threadboundStep(e,dt){
   const h=e.threadbound,b=e.a.position,q=e.q,d=gap(b);
@@ -12361,6 +12372,17 @@ function threadboundStep(e,dt){
     }
     if(h.t<=0)threadboundRecover(e);
     return;
+  }
+  if(h.village && d<4.4 && abs(p.y-q.y)<2 && d>.01){
+    const a=Math.atan2(b.x-p.x,b.z-p.z);
+    for(let i=0;i<3;i++){
+      const angle=a+(i===0?0:i===1?1.18:-1.18);
+      const x=b.x+sin(angle)*dt*6.2,z=b.z+cos(angle)*dt*6.2;
+      if(!inside(q,x,z,-.75))continue;
+      threadboundFoot.x=x;threadboundFoot.y=q.y;threadboundFoot.z=z;
+      if(!clearRay(b,threadboundFoot))continue;
+      b.set(x,q.y,z);e.a.rotation.y=a+pi;h.gait+=dt*31;return;
+    }
   }
   if(rest){
     if(h.t<=0){h.mode="idle";h.t=.29;}
@@ -13238,7 +13260,7 @@ function junglePaint(){
     "graveshellFlesh","templeClay","ravineAshlar"].map((kind,i)=>{
     const source=belfryFinish(kind);
     const mat=new T.MeshPhongMaterial({map:source.map,flatShading:true,shininess:5,
-      emissiveMap:source.map,emissive:[0x655948,0x645f52,0x769079,0x91ac75,
+      emissiveMap:source.map,emissive:[0x282630,0x252031,0x284339,0x42533e,
         0xd5ab87,0xffbb70,0xb7af88,0x898769][i],side:i===2||i===3?T.DoubleSide:T.FrontSide});
     mat.userData={...source.userData,forest:i,patina:true};
     mat.onBeforeCompile=radialFog;
@@ -13390,8 +13412,8 @@ function rootLabyrinth(j){
     place(turn.x,turn.y,turn.z,3.8,side<0?"West · A heart of the Queen lies here.":"East · The Queen hides a heart in the roots.");
     for(let i=1;i<=3;i++)pickup(turn,"coin",side*i,0);
   }
-  for(const key of ["11","71","35","55","17","67","48"]){
-    const a=cells.get(key);jungleBeacon(a,key[0]<4?-2.3:2.3,-2,"amber");
+  for(const key of ["11","71","35","55","17","67","48","41","13","73","47"]){
+    const a=cells.get(key);villageBrazier(j,a,a.x+(key[0]<4?-2.57:2.57),a.z-2,true);
     pickup(a,"coin",0,.1);
   }
   for(const key of ["45","48"])pickup(cells.get(key),"heal",0,0).reserveAtFull=true;
@@ -13649,7 +13671,7 @@ function buildJungle(){
     [2,6,7,8,9],[13,19]];
   for(const path of paths)for(let i=1;i<path.length;i++)link(path[i-1],path[i]);
   for(const i of [2,9,13,16,18])q[i].save=true;
-  const j=jungle={q,start:q[0],paths,breaths:[],fog:[9,6,10],chill:makeJungleChill()};
+  const j=jungle={q,start:q[0],paths,braziers:[],breaths:[],fog:[9,6,10],chill:makeJungleChill()};
   rootLabyrinth(j);
   buildVillageRoute(j);
   buildJungleFootings(j);
@@ -13669,6 +13691,13 @@ function buildJungle(){
   buildRainCourt(j);
   buildChoirApproach(j);
   spawnJungleChoir(j);
+  enemy(q[12]);enemy(j.districts[1].side[1]);
+  tickDrone(q[5]);tickDrone(j.districts[3].route[4]);
+  const ghost=haunt(j.districts[4].route[0]);ghost.spireGuard=ghost.q;
+  for(const side of [-1,1]){
+    const archer=spawnFoe(j.court,"s",false,side*10,j.court.z-2);
+    archer.courtGuard=true;archer.cd=side<0?1.7:3.1;
+  }
   procession(j);solarCourt(j);bladeTrail(j);
   return j;
 }
@@ -13700,7 +13729,7 @@ const villageRound=(()=>{
 })();
 function villageLink(a,b){a.links.push(b);b.links.push(a);}
 function buildVillageRoute(j){
-  const q=j.q,main=j.paths[0];j.districts=[];j.dartTotems=[];j.braziers=[];j.huts=[];j.sentries=[];j.sealGates=[];
+  const q=j.q,main=j.paths[0];j.districts=[];j.dartTotems=[];j.huts=[];j.sentries=[];j.sealGates=[];
   q[17].villageApproach=q[18].villageApproach=true;
   let last=q[18];
   for(const [name,skin,rows] of villageDistricts){
@@ -13779,6 +13808,7 @@ function buildVillageRoute(j){
 const jungleRiser=.28;
 function buildJungleFootings(j){
   j.walkJoins=[];
+  j.safe=new T.Vector3();j.bank=j.start;
   const join=(front,back)=>{
     if(front.z<back.z)[front,back]=[back,front];
     const radius=back.villageRadius;
@@ -13822,11 +13852,10 @@ function buildJungleFootings(j){
   for(let i=1;i<path.length;i++){
     const a=path[i-1],b=path[i],gap=a.z-a.d*.5-(b.z+b.d*.5);
     if(a.villageFeature==="rafter" || b.villageFeature==="rafter")continue;
-    const ground=i<=2 || (a===j.q[5] && b===j.q[9]) ||
-      a===j.q[16] || a.villageApproach || (a.village && (b.village || b.villageRadius));
-    if(ground && gap<=1.46)join(a,b);
+    if(a.maze && b.maze)continue;
+    if(gap<=3)join(a,b);
   }
-  for(const [a,b] of [[2,6],[6,7],[7,8]])join(j.q[a],j.q[b]);
+  for(const [a,b] of [[2,6],[6,7],[7,8],[8,9]])join(j.q[a],j.q[b]);
 }
 // Only a planted foot can climb an adjacent tread. Unrelated ledges
 // still use the ordinary solid-wall sweep; airborne movement is unchanged.
@@ -14162,7 +14191,7 @@ function villageLandmarkPass(j){
   const [hamlet,market,weir,thread,roofs,ember]=j.districts.map(v=>v.route);
   // Footing and route hints first; all important silhouettes sit to the
   // side of the player's sightline rather than above the chase camera.
-  for(const [q,x,z,s] of [[hamlet[2],.24,.32,1],[market[3],-.26,.22,-1],[thread[3],.29,.19,1]]){
+  for(const [q,x,z,s] of [[hamlet[2],.37,.06,1],[market[3],-.26,.22,-1],[thread[3],.29,.19,1]]){
     const xx=q.x+q.w*x,zz=q.z+q.d*z,g=group(stat,xx,q.y,zz);
     g.rotation.y=s*.49;
     for(const side of [-1,1]){
@@ -15491,6 +15520,10 @@ function clearChoirPalms(r){
   if(r)for(const h of r.palms){h.stamp.visible=h.edge.visible=h.ghost.visible=false;}
 }
 function enterChoirRealm(e){
+  for(let i=enemies.length-1;i>=0;i--){
+    const g=enemies[i];if(!g.courtGuard)continue;
+    world.remove(g.a);if(g.warn)world.remove(g.warn);enemies.splice(i,1);
+  }
   const r=jungle.rain.realm,c=e.choir;
   r.active=true;r.a.visible=true;r.ascent.visible=false;
   floor=checkpoint=r.entry;
@@ -15886,7 +15919,7 @@ function villageBrazier(j,q,x,z,large=false){
   }
   batch(aFire);aFire.visible=false;
   j.braziers.push({a:aFire,phase:x*1.33-z*.21,size});
-  lightPool(x,q.y+h+.92,z,large?0xffa45f:0xd98657,large?17:8.2,large?14:7.7,false);
+  lightPool(x,q.y+h+.92,z,large?0xff711a:0xff4910,large?31:17,large?10:7.7,false);
 }
 function villageFires(j){
   for(const {a,phase,size} of j.braziers){
@@ -17928,7 +17961,7 @@ function frogFraming(v,thin) {
 function follow() {
   const v = view,
     thin = clamp((0.9 - camera.aspect) / 0.46, 0, 1);
-  const maze=jungle?smooth(clamp((31-abs(p.z+187))/6,0,1)):0;
+  const maze=jungle?smooth(clamp((35-abs(p.z+187))/7,0,1)):0;
   const village=jungle&&!calmCamera?smooth(clamp((-p.z-218)/18,0,1)):0;
   const d = 9.1 + thin * 2.08 + v.wide * 2.05 + v.wall * (4.26 + thin*.83) + v.eclipse*2.35 + v.trapHall*1.52 + v.vesper*(1.68+thin*.72) + v.crane*(3.25+thin*.86) +
     (level === 0 || level === 13 ? 2.05 + thin * 3.65 : 0) +
@@ -17985,6 +18018,22 @@ function follow() {
     gazeY+=(targetY-gazeY)*k;
     gazeZ+=(lz+(far.z-lz)*.43+f.rz*lead*.69-gazeZ)*k;
   }
+  if(maze){
+    // Slide into a shoulder view. Along the back wall bring the eye over
+    // the runner's head, keeping the view axis aligned with the thumbstick.
+    const close=maze*(calmCamera?.58:1);
+    let boom=portrait?4.7:3.75;
+    for(const w of fixtures){
+      if(abs(w.x-p.x)>w.w*.5+.64 || w.top<p.y+2 || w.z<=p.z)continue;
+      boom=min(boom,max(.15,w.z-w.d*.5-p.z-.42));
+    }
+    eyeX+=(p.x+v.lead*.14-eyeX)*close;
+    eyeY+=(max(camY+3.05,p.y+2.42)+thin*.55-eyeY)*close;
+    eyeZ+=(p.z+boom-eyeZ)*close;
+    gazeX+=(p.x+v.lead*.8-gazeX)*close;
+    gazeY+=(camY+1.01-gazeY)*close;
+    gazeZ+=(p.z-3.6-gazeZ)*close;
+  }
   camera.position.set(eyeX,eyeY,eyeZ);
   camera.lookAt(gazeX,gazeY,gazeZ);
   const tremor=shock*r*(1-f*.63);
@@ -17997,6 +18046,7 @@ function respawn() {
   clearFrog();clearVesperCurse();resetVesperStalk();clearJungleChill();
   if(jungle){
     jungle.chill.lockout=0;
+    jungle.bank=checkpoint;jungle.safe.set(checkpoint.x,checkpoint.y,checkpoint.z);
     for(const e of enemies)if(e.threadbound?.frost){
       cancelThreadFrost(e,true);threadboundRecover(e,1.25);
     }
@@ -18940,6 +18990,10 @@ function firelight() {
     (lantern ? 7.5 : 0) +
     sin(time * 17) * 0.56 +
     sin(time * 9) * 0.81;
+  if(jungle && !jungle.rain.realm.active){
+    torch.color.setHex(0xff892e);
+    torch.intensity*=.82;
+  }
   // Share one local light across candle banks. Blend nearby flames so
   // crossing the centre of a symmetrical landing doesn't flip the shadows.
   let weight = 0,
@@ -21098,6 +21152,71 @@ function conduct() {
       : 1,
   );
 }
+// Short, mono sample bank synthesized once per session. Paired metal bars
+// beat against each other. Inharmonic overtones die before the fundamental.
+let nightBank,nightEverywhere=false;
+try{nightEverywhere=localStorage.getItem("canopy-ensemble")==="all";}catch{}
+function bronzeSample(id){
+  nightBank??=[];
+  if(nightBank[id])return nightBank[id];
+  const sr=22050,n=Math.floor(sr*[3.9,1.65,1.51,.94,.46][id]);
+  const buf=audio.createBuffer(1,n,sr),out=buf.getChannelData(0);
+  const hz=[68,414,421,58,3850][id],tau=2*pi;
+  for(let i=0;i<n;i++){
+    const t=i/sr,u=t*hz*tau;
+    let v;
+    if(id===4){
+      const k=t*13%1;
+      v=.39*sin(u+8*sin(t*74))*sin(pi*k)**5*(1-t*2.15);
+    }else if(id===3){
+      v=.85*sin(u+6*(1-Math.exp(-60*t)))*Math.exp(-5*t)+.21*sin(u*3.13)*Math.exp(-32*t);
+    }else{
+      const k=t*(id?2.36:.77);
+      v=.51*Math.exp(-k)*sin(u+.51*sin(19*t))+
+        .25*Math.exp(-2*k)*sin(u*(id?2.76:1.52))+
+        .15*Math.exp(-4*k)*sin(u*(id?4.92:2.08))+
+        .09*Math.exp(-9*k)*sin(7.23*u);
+    }
+    out[i]=v*min(1,t*900,(n-i)/540);
+  }
+  return nightBank[id]=buf;
+}
+function bronzeVoice(s,at,id,rate,amp){
+  if(s.active.size>=30)return;
+  const src=audio.createBufferSource(),g=audio.createGain();
+  src.buffer=bronzeSample(id);src.playbackRate.value=rate;
+  g.gain.value=amp;src.connect(g);g.connect(s.out);
+  if(id!==3)g.connect(s.echo);
+  s.active.add(src);src.onended=()=>s.active.delete(src);
+  src.stopAt=at+src.buffer.duration/rate;src.start(at);
+}
+// A 64-bar arc. Two players fill complementary subdivisions around a
+// slower melody, gathering speed before a four-bar clearing.
+const bronzeLines=[
+  [0,2,1,0,4,3,1,0],[2,4,3,1,2,0,1,3],
+  [4,2,3,4,5,3,1,2],[5,4,6,3,5,2,1,0]
+], bronzeScale=[1,1.065,1.255,1.49,1.593,2,2.13];
+function canopyBed(s,at,id,rate,amp,duration){
+  soundNote(s,at,id,rate,amp*(id===9?.41:.52),duration);
+}
+function nightPulse(s,at,dt,n){
+  const home=level===12,bar=Math.floor(n/16)%64,k=n%16,
+    act=bar>>4, line=bronzeLines[act],degree=line[(bar+(k>>2))%8],
+    intensity=bar>=60?0:s.duel?3:act,vol=home?1:.46;
+  const hit=(id,ratio,amp,late=0)=>bronzeVoice(s,at+dt*late,id,ratio,vol*amp);
+  if(!k && bar%4===0)hit(0,bronzeScale[line[bar%8]],.28);
+  if(home && (k===3 || k===11 && bar%3===0))hit(4,.91+.11*sin(bar*17+k),.056);
+  if(!k || k===9 || intensity>=2 && (k===6 || k===14))hit(3,k?1.26:.89,k?.16:.23);
+  if(k%4===0 || intensity && k%4===2){
+    hit(1,bronzeScale[degree],.109);
+    if(k%4===0)hit(2,bronzeScale[degree],.077,.04);
+  }
+  if(intensity>=2 && k%2 && (intensity===3 || k%4===3))
+    hit(2,bronzeScale[line[(bar+1+(k>>1))%8]],.081);
+  if(home && !s.duel && k===1 && bar%4!==3)
+    soundNote(s,at,9,414*bronzeScale[degree]/523.25,.126,dt*11);
+}
+
 function scheduleScore(duel, speed, surge, hpRatio) {
   const realm=level===12 && !!jungle?.rain?.realm.active && !!duel;
   if (!score || duel !== score.duel || realm !== !!score.realm) {
@@ -21106,6 +21225,15 @@ function scheduleScore(duel, speed, surge, hpRatio) {
   }
   const now = audio.currentTime;
   if (score.at < now) score.at = now + 0.007;
+  if(level===12 || nightEverywhere){
+    score.bronzeAt=max(score.bronzeAt??score.at,now+.004);
+    score.pulse??=0;
+    while(score.bronzeAt<now+.119){
+      const rise=min(1,(score.pulse%1024)/896),dt=15/(duel?136:75+33*rise);
+      nightPulse(score,score.bronzeAt,dt,score.pulse++);
+      score.bronzeAt+=dt;
+    }
+  }
   while (score.at < now + 0.119) {
     if (score.index % movements[duel ? 12 + duel : level].n === 0)
       score.threat =
@@ -21116,7 +21244,7 @@ function scheduleScore(duel, speed, surge, hpRatio) {
         );
     score.surge = surge;
     if(level===12 && (score.index%14===0 || score.duel))score.canopy=p.y>5.9;
-    scoreTick(score, level, speed, hpRatio, soundNote);
+    scoreTick(score, level, speed, hpRatio, level===12 && !duel ? canopyBed : soundNote);
   }
 }
 
@@ -21589,6 +21717,7 @@ function ashStep(e, dt) {
   strikeSound("iron", e.sweep ? 0.55 : 0.69, 0.19);
 }
 function duelStep(e, dt) {
+  if(e.courtGuard && (jungle.boss.choir.phase===2 || !jungle.boss.choir.entered || jungle.rain.answered))return;
   if(e.folk)return villageFolkStep(e,dt);
   if(e.choir)return choirStep(e,dt);
   if(e.widow)return jungleWidowStep(e,dt);
@@ -21865,6 +21994,21 @@ function step(dt) {
     }
   shadow.visible = !!below;
   if (below) shadow.position.set(p.x, below.y + 0.081, p.z);
+  // Remember a planted foot with room to stand. Missed jumps outside the
+  // temple return to the last bank, never to a moving lift or a narrow tread.
+  if(jungle && !jungle.rain.realm.active){
+    const j=jungle;
+    if(floor?.jungle && !floor.loomCar && !floor.villageRadius && floor.links?.length &&
+       inside(floor,p.x,p.z,-.75) && !solidAt(p.x,p.z)){
+      j.bank=floor;j.safe.copy(p);
+    }
+    if(!floor && vy<0 && ((!below && p.y<j.safe.y-3.1) || p.y<=pitY || (villageWaterHeight(j,p.x,p.z)!==false && p.y<=j.creek.y))){
+      floor=j.bank;p.copy(j.safe);vx=vy=vz=dash=boost=jumps=buffer=0;
+      plunge=false;immune=.85;grace=.115;dc=0;resetView();
+      noiseSweep(330,93,.22,.11);
+      return;
+    }
+  }
   const water=jungle && villageWaterHeight(jungle,p.x,p.z);
   const realm=jungle?.rain?.realm;
   const hazardY=realm?.active ? realm.zone.y-4.35 : water===false || water==null ? pitY : water;
@@ -22051,6 +22195,7 @@ function menu(state) {
   mode = state;
   $("buildVersion").hidden = state !== "menu";
   $("retry").hidden = state !== "pause";
+  $("ensemble").hidden=state!=="pause";
   $("recover").hidden = state !== "pause" || !!sinking;
   labButtons();
   if (!labSession && state === "won" && (!best || run < best)) {
@@ -22178,6 +22323,14 @@ $("veil").ontouchend = (e) => {
     button.click();
     break;
   }
+};
+function labelEnsemble(){
+  $("ensemble").textContent=nightEverywhere?"Gamelan · All depths":"Gamelan · Jungle only";
+}
+labelEnsemble();
+$("ensemble").onclick=()=>{
+  nightEverywhere=!nightEverywhere;labelEnsemble();
+  try{localStorage.setItem("canopy-ensemble",nightEverywhere?"all":"jungle");}catch{}
 };
 $("pause").onclick = () => menu("pause");
 $("sound").onclick = function () {
@@ -22424,13 +22577,13 @@ function display() {
     const wet=smooth(clamp(1-abs(p.z-jungle.bridge.z)/82,0,1)),
       loomAir=smooth(clamp(1-abs(p.z-jungle.loom.car.z+10)/36,0,1))*smooth(clamp((p.y-7.2)/5.5,0,1)),
       roofAir=max(loomAir*.71,smooth(clamp(1-abs(p.z-jungle.rooftops[1].z)/71,0,1)));
-    const r=33-5*high-7*wet+27*temple-6*roofAir,
-      g=49+4*high+6*wet-15*temple+3*roofAir,b=36+17*high+16*wet-8*temple+6*roofAir;
+    const r=6+29*temple,g=11+4*wet+8*temple,b=19+6*high+4*wet-13*temple;
     sun.color.setRGB(.86-.14*high+.16*temple-.12*wet,.74+.09*high-.12*temple+.037*wet,
       .59+.22*high-.17*temple+.12*wet+.08*roofAir);
-    sun.intensity=1.31+.15*high-.18*settlement+.24*temple;
-    rim.intensity=1.29+.17*high-.21*settlement+.26*temple;
-    sky.material.uniforms.edge.value.set(.034+.024*temple,.076+.014*high,.055+.031*high);
+    sun.color.setRGB(.37+.49*temple,.51+.14*temple,.87-.46*temple);
+    sun.intensity=.47+.79*temple;
+    rim.intensity=.58+.63*temple;
+    sky.material.uniforms.edge.value.set(.005+.039*temple,.013+.012*high,.034+.012*high);
     scene.fog.color.setRGB((r+5)/255,(g+4)/255,(b+2)/255);
     // Keep the distant gorge lost in mist, but read the near masonry
     // and root silhouettes before they disappear into it.
@@ -22454,8 +22607,8 @@ function display() {
     rim.color.setRGB(.53,.69,.79);
     jungle.fog[0]=29*(1-fallFade);jungle.fog[1]=27*(1-fallFade);jungle.fog[2]=48*(1-fallFade);
   }else if(jungle){
-    sky.material.uniforms.top.value.set(.016,.017,.024);
-    rim.color.setRGB(.48,.52,.57);
+    sky.material.uniforms.top.value.set(.002,.003,.009);
+    rim.color.setRGB(.31,.43,.72);
   }
   if(jungle){
     for(const o of jungle.offerings){
@@ -23084,9 +23237,11 @@ function createRenderer() {
           (torch.intensity / 23);
       const tint = sun.color;
       const wash=level===3 && !mat.isMeshBasicMaterial ? max(carillonAir.light,carillonAir.alarm*.87)*.58:0;
-      const kr = 0.76 + 0.24 * tint.r + 0.34 * warm - wash*(1-tint.r),
-        kg = 0.76 + 0.24 * tint.g + 0.15 * warm - wash*(1-tint.g),
-        kb = 0.76 + 0.24 * tint.b - wash*(1-tint.b);
+      const night=jungle && !jungle.rain.realm.active && !mat.isMeshBasicMaterial;
+      const flame=night?clamp(1-hypot(m[12]-glow.position.x,m[14]-glow.position.z)/6,0,1)*min(1,glow.intensity/14):0;
+      const kr = (night?.37+.57*flame:.76) + 0.24 * tint.r + 0.34 * warm - wash*(1-tint.r),
+        kg = (night?.37+.22*flame:.76) + 0.24 * tint.g + 0.15 * warm - wash*(1-tint.g),
+        kb = (night?.43:.76) + 0.24 * tint.b - wash*(1-tint.b);
 
       for (let i = 0, n = idx ? idx.length : v.length / 3; i < n; i += 3) {
         let u = idx ? idx[i] * 3 : i * 3,

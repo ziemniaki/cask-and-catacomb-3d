@@ -3321,7 +3321,7 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   start();load(12);
   const j=jungle;
   for(const g of j.sealGates)openVillageSeal(g);
-  check(j.walkJoins.length>=40);
+  check(j.walkJoins.length>=60);
   let crossed=0;
   // Three lanes in both directions. No jumps, catches, or teleports after takeoff.
   for(const {front,back,x,w,near,far} of j.walkJoins)
@@ -3488,7 +3488,7 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   }
   p.set(j.creek.x+23,j.creek.y+.04,j.creek.z+2);
   floor=null;vx=vz=hitStop=0;vy=-8;step(.02);
-  check(sinking>0 && sinkHeight===j.creek.y && p.y===j.creek.y);
+  check(!sinking && floor===j.bank && p.equals(j.safe) && health===13);
   sinking=0;fallFade=0;
   const loom=j.loom;
   check(j.ashStair.length===3 && j.ashStair.every(x=>route.includes(x)) &&
