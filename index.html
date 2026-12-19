@@ -22,7 +22,6 @@
     <style>
       * {
         box-sizing: border-box;
-        touch-action: none;
         user-select: none;
         -webkit-user-select: none;
         -webkit-tap-highlight-color: transparent;
@@ -51,6 +50,13 @@
           linear-gradient(transparent 65%, #130c2a99);
         display: flex;
         align-items: center;
+      }
+      #ui {
+        touch-action: none;
+      }
+      #menu button {
+        min-height: 44px;
+        touch-action: manipulation;
       }
       #buildVersion {
         position: absolute;
@@ -924,7 +930,7 @@
       </div>
     </div>
     <div id="veil">
-      <small id="buildVersion" aria-label="Version 78">v78</small>
+      <small id="buildVersion" aria-label="Version 79">v79</small>
       <div id="menu">
         <div id="crest">✦</div>
         <h1 id="title"><span>Cask &amp;</span><span>Catacomb</span></h1>
@@ -965,6 +971,6 @@
     <script src="three.min.js"></script>
     <script src="actors.js?v=13"></script>
     <script src="props.js?v=8"></script>
-    <script src="game.js?v=78"></script>
+    <script src="game.js?v=79"></script>
   </body>
 </html>

@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v78");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v79");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -1089,7 +1089,84 @@ async function checkQuietJump() {
     console.log("Reduced-motion tuck passed");
   } finally {await browser.close();}
 }
+async function checkFallenTouch() {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+    args: ["--disable-webgl"],
+  });
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true,
+    });
+    const errors = [];
+    page.on("pageerror", e => errors.push(e.message));
+    await page.addInitScript(() => (window.requestAnimationFrame = () => {}));
+    await page.goto(process.argv[2] || "http://localhost:8000/");
+    await page.waitForFunction(() => swatches.filter(Boolean).length === 56, null, { polling: 100 });
+    await page.tap("#go");
+    await page.evaluate(() => {
+      muted = true;
+      localStorage.setItem(reachedKey, "11");
+      furthestReached = loadReached();
+      floor = platforms.find(q => q.hubRoom === "Cooper’s Wake");
+      p.set(cooperLatch.x, floor.y, cooperLatch.z);
+    });
+    await page.tap("#heavy");
+    await page.evaluate(() => {
+      const gate = labGates[10];
+      floor = goal;
+      p.set(gate.x, gate.y, gate.z);
+    });
+    await page.tap("#heavy");
+    const cdp = await page.context().newCDPSession(page);
+    const point = async (id, selector) => {
+      const {x, y, width, height} = await page.locator(selector).boundingBox();
+      return {id, x: Math.round(x + width / 2), y: Math.round(y + height / 2)};
+    };
+    const finger = await point(1,"#stick");
+    const touch = (type,touchPoints) => cdp.send("Input.dispatchTouchEvent",{type,touchPoints});
+    const lose = () => page.evaluate(() => {
+      immune = dash = 0;
+      hurt(health);
+      display();
+      return mode === "lost" && $("title").textContent === "Fallen";
+    });
+    await touch("touchStart",[finger]);
+    assert.ok(await page.evaluate(() => gameplayPointers.size === 1 && stickId != null));
+    assert.ok(await lose());
+    assert.ok(await page.evaluate(() => !gameplayPointers.size && stickId == null && !held));
+    // Lift both after tapping Retry with the free thumb. A non-primary finger
+    // need not produce a synthesized click while the gameplay finger is down.
+    await touch("touchStart",[finger,await point(2,"#go")]);
+    await touch("touchEnd",[]);
+    assert.ok(await page.evaluate(() => mode === "play" && level === 11 && health === 13),
+      "Retry works before the old joystick touch is lifted");
+    assert.ok(await lose());
+    await page.tap("#labBack");
+    assert.ok(await page.evaluate(() => mode === "play" && labHall));
+    await page.evaluate(() => launchLab(11));
+    assert.ok(await lose());
+    await page.setViewportSize({ width: 812, height: 375 });
+    await page.tap("#labLeave");
+    assert.ok(await page.evaluate(() => mode === "play" && !labSession &&
+      floor.hubRoom === "Cooper’s Wake" && localStorage.getItem(reachedKey) === "11"));
+    await page.evaluate(() => {
+      p.set(cooperLatch.x, floor.y, cooperLatch.z);
+      useCooperDoor();
+      launchLab(11);
+    });
+    assert.ok(await lose());
+    await page.locator("#labBack").focus();
+    await page.keyboard.press("Enter");
+    assert.ok(await page.evaluate(() => mode === "play" && labHall),
+      "Enter activates the focused menu button instead of Retry");
+    assert.deepEqual(errors, []);
+    console.log("Casual defeat: two-thumb Retry, Level Gallery, and Back to Tavern passed");
+  } finally { await browser.close(); }
+}
 (async () => {
+  await checkFallenTouch();
+  if (process.env.FALLEN_ONLY) return;
   await check(true);
   await check(false);
   await checkQuietJump();

@@ -13272,8 +13272,7 @@ function labLoadout({ hp = 12, relic = 0, cash = 0, tabsHeld = 0, pets = 0,
 }
 function labResetInput() {
   keys.clear();
-  held = false;
-  resetStick();
+  resetGameplayTouches();
   frozenFrame = null;
 }
 function labButtons() {
@@ -17861,8 +17860,7 @@ function menu(state) {
     } catch {}
   }
   keys.clear();
-  held = false;
-  resetStick();
+  resetGameplayTouches();
   $("ui").hidden = $("pause").hidden = true;
   $("veil").hidden = false;
   let won = state === "won",
@@ -17966,6 +17964,17 @@ $("retry").onclick = () => {
   mode = "lost";
   start();
 };
+// A second thumb can tap the menu while the first is still down in the world.
+$("veil").ontouchend = (e) => {
+  const button = e.target.closest("#menu button");
+  if (!button || button.hidden || button.disabled || mode === "play") return;
+  for (const t of e.changedTouches) {
+    if (!button.contains(document.elementFromPoint(t.clientX, t.clientY))) continue;
+    e.preventDefault(); // Suppress any compatibility click from this same tap.
+    button.click();
+    break;
+  }
+};
 $("pause").onclick = () => menu("pause");
 $("sound").onclick = function () {
   muted = !muted;
@@ -18030,6 +18039,8 @@ function action(k) {
 }
 onkeydown = (e) => {
   let k = e.code;
+  if (mode !== "play" && (k === "Space" || k === "Enter") &&
+      e.target?.closest?.("#menu button")) return; // Let the focused button activate natively.
   if (["Space", "Enter", "ArrowDown", "ArrowUp"].includes(k))
     e.preventDefault();
   if (e.repeat) return;
@@ -18057,6 +18068,24 @@ onkeydown = (e) => {
 };
 onkeyup = (e) => keys.delete(e.code);
 let stickId = null;
+const gameplayPointers = new Map();
+function captureGameplayPointer(node, id) {
+  node.setPointerCapture(id);
+  gameplayPointers.set(id, node);
+}
+function releaseGameplayPointer(e) {
+  if (gameplayPointers.get(e.pointerId) === e.currentTarget)
+    gameplayPointers.delete(e.pointerId);
+}
+function resetGameplayTouches() {
+  for (const [id, node] of gameplayPointers)
+    if (node.hasPointerCapture(id)) node.releasePointerCapture(id);
+  gameplayPointers.clear();
+  held = false;
+  resetStick();
+  view.id = null;
+  view.peekX = view.peekZ = 0;
+}
 function resetStick() {
   joyX = joyZ = 0;
   stickId = null;
@@ -18075,22 +18104,28 @@ function stick(e) {
 }
 $("stick").onpointerdown = (e) => {
   stickId = e.pointerId;
-  $("stick").setPointerCapture(stickId);
+  captureGameplayPointer($("stick"), stickId);
   stick(e);
 };
 $("stick").onpointermove = stick;
-$("stick").onlostpointercapture = resetStick;
+$("stick").onlostpointercapture = (e) => {
+  releaseGameplayPointer(e);
+  if (e.pointerId === stickId) resetStick();
+};
 for (let k of ["jump", "dash", "hit", "heavy"]) {
   $(k).onpointerdown = (e) => {
     e.preventDefault();
     if (k === "hit" && action("hit")) return;
-    $(k).setPointerCapture(e.pointerId);
+    captureGameplayPointer($(k), e.pointerId);
     if (k === "hit") {
       held = true;
       attackQueue = 0.17;
     } else action(k);
   };
-  if (k === "hit") $(k).onlostpointercapture = () => (held = false);
+  $(k).onlostpointercapture = (e) => {
+    releaseGameplayPointer(e);
+    if (k === "hit") held = false;
+  };
 }
 // A spare finger can scout a side aisle while the stick stays live.
 const viewport = $("ui");
@@ -18105,7 +18140,7 @@ viewport.onpointerdown = (e) => {
   view.id = e.pointerId;
   view.startX = e.clientX;
   view.startZ = e.clientY;
-  viewport.setPointerCapture(view.id);
+  captureGameplayPointer(viewport, view.id);
 };
 viewport.onpointermove = (e) => {
   if (e.pointerId !== view.id) return;
@@ -18116,6 +18151,7 @@ viewport.onlostpointercapture =
   viewport.onpointerup =
   viewport.onpointercancel =
     (e) => {
+      if (e.type === "lostpointercapture") releaseGameplayPointer(e);
       if (e.pointerId !== view.id) return;
       view.id = null;
       view.peekX = view.peekZ = 0;
