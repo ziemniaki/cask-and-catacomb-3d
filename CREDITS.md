@@ -65,3 +65,7 @@ The bank includes filtered, retuned and reversed recordings alongside synthesize
 ## Packed textures
 
 The game loads `sheet.webp`, a compressed derivative of vault, depths, chapel, dead, underworld, city, mint and gallows. Both renderers use the same 32, 64 and 128 pixel tiles. The original JPEGs remain available for rebuilding the sheet. The standalone Choir Loft also uses `underworld.jpg` as its backdrop.
+
+The Hollow Canopy uses an original AI-generated texture sheet, `votive.webp`,
+for the carved mask and court ornament. The game slices it into four
+low-resolution textures shared by WebGL and Canvas.

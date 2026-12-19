@@ -6119,7 +6119,7 @@ function treasure(q) {
 let plates = [];
 function grate(q) {
   const base = group(stat, q.x, q.y + 0.039, q.z),
-    rack = group(world, q.x, q.y + 0.055, q.z), old=level===3 || level===11;
+    rack = group(world, q.x, q.y + 0.055, q.z), old=level===3 || level===11 || level===12;
   box(base, ink, 0, 0, 0, 3.54, 0.065, 3.54);
   for (let j = -2; j <= 2; j++) {
     if(old)belfryHardware(base,j*.68,.043,0,.26,.061,3.41);
@@ -6152,9 +6152,13 @@ function grate(q) {
 function springPlates(dt) {
   for (const v of plates) {
     const { q, rack, lamp } = v;
+    if(q.host){
+      rack.visible=rangeXZ(q)<24&&abs(p.y-q.y)<10;
+      if(!rack.visible){lamp.visible=false;v.left=0;v.latched=false;continue}
+    }
     if (v.left <= 0) {
       const loaded =
-        (floor === q && inside(q, p.x, p.z, -0.46)) ||
+        (floor === (q.host??q) && inside(q, p.x, p.z, -0.46)) ||
         enemies.some(
           (e) =>
             e.porter &&
@@ -13117,7 +13121,161 @@ function jungleSurface(q){
   }
 }
 
+// The same four small paintings drive the CPU sampler and the GPU.
+// Load only when the player first reaches the Canopy.
+let offerings;
+function courtPaint(){
+  if(offerings)return;
+  offerings=["choirVermilion","choirGold","wetOnyx","ravineAshlar"].map((kind,i)=>{
+    const source=belfryFinish(kind);
+    const mat=new T.MeshPhongMaterial({map:source.map,flatShading:true,shininess:6,
+      specular:0x31251b,emissiveMap:source.map,emissive:[0xbe9779,0xa57448,0x956435,0x7d826c][i]});
+    mat.userData={...source.userData,votive:i};
+    mat.onBeforeCompile=radialFog;
+    return mat;
+  });
+  if(typeof Image==="undefined")return;
+  const atlas=new Image();
+  atlas.onload=()=>offerings.forEach((mat,i)=>{
+    const n=[256,128,256,128][i],c=document.createElement("canvas");
+    c.width=c.height=n;
+    const ctx=c.getContext("2d");
+    ctx.translate(0,n);ctx.scale(1,-1);
+    ctx.drawImage(atlas,i%2*256+2,(i>>1)*256+2,252,252,0,0,n,n);
+    const px=ctx.getImageData(0,0,n,n).data;
+    const map=new T.DataTexture(px,n,n);
+    map.colorSpace=T.SRGBColorSpace;
+    map.magFilter=T.NearestFilter;map.minFilter=T.LinearMipmapLinearFilter;
+    map.generateMipmaps=map.needsUpdate=true;
+    mat.map=mat.emissiveMap=map;mat.userData.pixels=px;
+    mat.needsUpdate=true;
+  });
+  atlas.src="votive.webp";
+}
+const votiveDisc=new T.CircleGeometry(.5,48).rotateX(-pi/2);
+function votive(g,geo,i,x,y,z,w,h,d){
+  const m=new T.Mesh(geo,offerings[i]);g.add(m);
+  m.position.set(x,y,z);m.scale.set(w,h,d);return m;
+}
+// Two convex shells share one UV field across the mouth seam.
+function carvedShell(lower){
+  const v=[],uv=[],faces=[],cols=16,rows=lower?5:10;
+  for(let i=0;i<=rows;i++)for(let k=0;k<=cols;k++){
+    const u=k/cols,t=lower?.405*i/rows:.405+.595*i/rows;
+    const x=(u-.5)*2,y=(t-.5)*2;
+    const edge=Math.max(0,1-x*x);
+    v.push(3.14*x*(1-.51*y*y),.04+t*6.4-.83*x*x*Math.pow(t,4)+.48*x*x*(1-t)**4,1.08+1.53*edge-.5*y*y+.27*Math.exp(-16*(x*x+y*y)));
+    uv.push(u,t);
+    if(k&&i){const b=i*(cols+1)+k;faces.push(b-cols-2,b-cols-1,b,b-cols-2,b,b-1)}
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute("position",new T.Float32BufferAttribute(v,3));
+  geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  geo.setIndex(faces);geo.computeVertexNormals();return geo;
+}
+const choirBrow=carvedShell(false),choirChin=carvedShell(true);
+function reliquaryGate(g,x,y,z,width,height,mask){
+  for(const s of [-1,1]){
+    const a=group(g,x+s*width,y,z);
+    a.rotation.y=-s*.26;
+    votive(a,cube,3,0,height*.45,0,2.4,height,.99);
+    for(let i=0;i<4;i++){
+      const w=3.45-i*.63;
+      belfryPart(a,cube,"wetOnyx",0,height*.95+i*.49,0,w,.53,w*.55);
+      votive(a,cube,1,0,height*.95+i*.49+.2,0,w+.03,.14,w*.56);
+    }
+    if(mask)votive(a,cube,0,0,height*.57,.62,2.55,2.65,.42);
+    belfryPart(a,cone,"choirGold",0,height+2,0,.79,2,.79);
+  }
+}
+function procession(j){
+  j.offerings=[];
+  const roads=[ [j.q[2],j.q[9],j.q[16]],...j.districts.map(d=>[d.route[0],d.route[3],d.route[5]]) ];
+  for(const [i,road] of roads.entries()){
+    const run={count:0};
+    for(const [k,q] of road.entries()){
+      const s=(i+k)%2?1:-1;
+      const x=q.x+s*min(2.5,q.w*.18),z=q.z;
+      const a=group(world,x,q.y+2.55,z);
+      votive(a,villageSlit,1,0,0,0,2.15,2.15,.66);
+      mesh(a,hoop,0xffbb60,0,0,.10,1.35,1.35,.49,false);
+      votive(a,gem,1,0,0,0,.48,.92,.35);
+      j.offerings.push({a,q,run,taken:false});
+      for(let t=-1;t<=1;t++)votive(stat,cube,1,x+.32*t,q.y+.026,z+1.74+.28*abs(t),.17,.03,.69).rotation.y=t*.66;
+      if(k===0)reliquaryGate(stat,q.x,q.y-1,z-q.d*.31,q.w*.5+1,4+i%3,true);
+      if(k===1){
+        crate(q,-s*3.1,2.2);crate(q,-s*3.27,.68);
+        chest(q,-s*3.35,-1.13);
+      }
+    }
+  }
+  // Six side altars. A low row of spring teeth rewards a running leap.
+  for(const d of j.districts){
+    const q=d.route[5],o=j.offerings.find(item=>item.q===q);
+    grate({x:o.a.position.x,y:q.y,z:q.z,w:3.54,d:3.54,host:q});
+  }
+  for(const [i,q] of j.q.slice(0,19).entries()){
+    const s=i%2?-1:1;
+    if(i===2||i===9||i===16)continue;
+    const x=q.x+s*(q.w*.5+1.32);
+    votive(stat,cube,3,x,q.y-.89,q.z,2.1,6.6,2.1);
+    votive(stat,cube,1,x,q.y+2.45,q.z,2.21,.36,2.21);
+    if(i%3===0)votive(stat,cube,0,x,q.y+1.02,q.z+1.13,2.12,2.21,.25);
+    else belfryPart(stat,cone,"choirIvory",x,q.y+3.46,q.z,.65,1.87,.65);
+  }
+  // The split shrine is visible from spawn. Keep the centreline clear.
+  reliquaryGate(stat,0,-.8,-8,5.75,6,true);
+  for(const s of [-1,1]){
+    villageBrazier(j,j.start,s*3.47,-3.35,true);
+    votive(stat,cube,3,s*5.77,.57,-3.66,1.71,2.71,3.8);
+    votive(stat,cube,1,s*5.77,1.96,-3.66,1.86,.21,4.0);
+  }
+  votive(stat,votiveDisc,2,0,.045,-1,6.1,1,6.1);
+  place(0,0,-7,4,"Jump through three sun seals in each district for blood and gold.");
+}
+function takeSun(j){
+  for(const o of j.offerings){
+    if(o.taken||rangeXZ(o.a.position)>1.02||abs(p.y+1-o.a.position.y)>.91)continue;
+    o.taken=true;o.a.visible=false;
+    const n=++o.run.count;
+    goldCount+=n===3?200:25;
+    if(n===3&&health<13)health=min(13,health+2);
+    dc=0;hud();knell([110,138.6,220][n-1],.54,.34);
+    say(n===3?"Offering accepted · 200 gold · Blood restored":"Sun seal "+n+"/3 · Dash ready");
+  }
+}
+function solarCourt(j){
+  const q=j.court,r=j.rain.realm;
+  votive(stat,votiveDisc,2,q.x,q.y+.016,q.z,19,1,19);
+  for(const pad of r.pads){
+    const d=min(pad.w,pad.d)*.79;
+    votive(r.a,votiveDisc,2,pad.x,pad.y+.014,pad.z,d,1,d);
+  }
+  const backdrop=group(r.a);
+  for(const [parent,y] of [[stat,q.y],[backdrop,r.zone.y]]){
+    reliquaryGate(parent,0,y-3,q.z-18,5,11,true);
+    for(let i=-6;i<=6;i++){
+      const angle=i*.248,a=group(parent,19.65*sin(angle),y,q.z-19.65*cos(angle));
+      a.rotation.y=-angle;
+      const h=7+2*cos(i*2.7);
+      votive(a,cube,3,0,h*.5-2,0,4.96,h+1,.91);
+      votive(a,cube,1,0,h-1.42,0,5,.42,1.04);
+      if(i%2===0)votive(a,cube,0,0,h-3,.6,3.35,3.43,.57);
+    }
+  }
+  batch(backdrop);
+  // One moving strip of teeth follows the same radius as the damaging wave.
+  const teeth=new T.InstancedMesh(cone,offerings[1],64);
+  teeth.frustumCulled=false;teeth.visible=false;
+  teeth.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  world.add(teeth);j.rain.teeth=teeth;
+  const sun=group(r.a,0,r.zone.y+5,q.z-17);
+  votive(sun,votiveDisc,2,0,0,0,13,1,13).rotation.x=pi/2;
+  r.sun=sun;
+}
+
 function buildJungle(){
+  courtPaint();
   const q=[
     [0,0,0,13,11,"Wicker Threshold","loam"],
     [0,.45,-10,11,10,"The Root Throat","loam"],
@@ -13164,6 +13322,7 @@ function buildJungle(){
   buildRainCourt(j);
   buildChoirApproach(j);
   spawnJungleChoir(j);
+  procession(j);solarCourt(j);
   return j;
 }
 
@@ -13893,7 +14052,7 @@ function jungleButtress(q,side,i){
 }
 function jungleScenery(j){
   const q=j.q;
-  for(const [i,z] of [[0,2.9]])jungleArch(q[i],z,i);
+  for(const [i,z] of [[0,-11.7]])jungleArch(q[i],z,i);
   for(let i=0;i<20;i++){
     const a=q[i];
     for(const s of [-1,1]){
@@ -14379,19 +14538,48 @@ function spawnJungleChoir(j){
     const lower=belfryPart(jaw,cone,"choirIvory",x*.96,-.291,.66-.080*abs(i-3.5),.276,.453+.137*sin(i*2.1)**2,.298);
     lower.rotation.z=.10*sin(i*.88);
   }
-  const lamp=mesh(throat,villageOvoid,0xffce84,0,.102,.33,1.10,1.68,.54,false);
+  const lamp=mesh(throat,villageOvoid,0xffa141,0,.102,.33,1.10,1.68,.54,false);
+  votive(throat,villageSlit,1,0,.09,.55,1.4,1.74,.34);
+  mesh(throat,gem,0xffedac,0,.12,.76,.19,.68,.14,false);
   belfryPart(throat,villageSlit,"choirGold",0,.107,.52,1.51,1.91,.67);
   mesh(throat,gem,0xc45d41,0,.15,.62,.374,.88,.26,false);
+  // The throat stays behind the lower lip until the armour splits.
+  const visage=group(body);
+  // Raised tusks follow the split. The brows draw back before a slam.
+  for(const s of [-1,1]){
+    const tusk=belfryPart(keel,cone,"choirIvory",s*1.21,-.56,1.35,.38,1.38,.42);
+    tusk.rotation.z=pi+s*.21;
+    rootBranch(crown,"choirGold",s*1.68,.02,.57,s*2.85,1.06,.54,.48,.42);
+    rootBranch(crown,"choirIvory",s*2.85,1.06,.54,s*2.51,2.38,.78,.28,.26);
+    for(let i=0;i<5;i++){
+      const blade=votive(crown,cone,1,s*(.42+.4*i),1.16-.17*i,.32,.71,2.85-i*.29,.61);
+      blade.rotation.z=-s*i*.11;
+    }
+  }
+  const brow=votive(visage,choirBrow,0,0,0,.15,1,1,1);
+  const chin=votive(visage,choirChin,0,0,.15,1,1,1);
+  for(const s of [-1,1]){
+    for(let i=0;i<3;i++){
+      const tusk=votive(crown,cone,1,s*(2.27+i*.31),.48+i*.24,-.1,
+        .97-i*.17,2.4-i*.38,.87-i*.14);
+      tusk.rotation.z=-s*(.45-i*.17);
+    }
+    votive(ribs,villageOvoid,1,s*2.7,2.18,1.08,1.29,1.77,.68);
+    for(let i=0;i<4;i++){
+      const cord=belfryPart(ribs,cone,"choirVermilion",s*(2.41+i*.24),1.19,.97,.29,1.6+i*.24,.34);
+      cord.rotation.z=pi+s*.14;
+    }
+  }
   batch(crown);batch(ribs);batch(jaw);batch(keel);batch(throat);
   const mark=windMesh(world,"lane",0xc89758),sigil=windMesh(world,"circle",0xc89758),
     reedWave=windMesh(world,"circle",0xef9d59,true);
-  const lineMaterial=new T.MeshBasicMaterial({color:0xb77348,side:T.DoubleSide});
+  const lineMaterial=new T.MeshBasicMaterial({color:0xff9f40,side:T.DoubleSide});
   lineMaterial.onBeforeCompile=radialFog;
   const waveLine=new T.Mesh(choirWaveLine,lineMaterial);
   waveLine.position.set(q.x,q.y+.075,q.z);world.add(waveLine);
   mark.visible=sigil.visible=throat.visible=reedWave.visible=waveLine.visible=false;
   const e={a,q,boss:5,hp:79,total:79,flash:0,mark,choir:{
-    body,wings,throat,sigil,reedWave,waveLine,mask,keel,jaw,split:0,eyes,lamp,
+    body,wings,throat,sigil,reedWave,waveLine,mask,brow,chin,keel,jaw,split:0,eyes,lamp,
     steps:makeChoirEcho(q,2),hands:[choirHand(a,-1),choirHand(a,1)],
     phase:1,entered:false,state:"listen",t:1.04,count:0,hit:false,kind:"lane",echo:false,realmOpening:0,lastSide:0,
     aim:new T.Vector3(),ax:0,az:1,len:0,rad:3.25,ringPrev:0,ringRadius:0,fromX:0,fromZ:0,hopX:0,hopZ:0}};
@@ -14420,7 +14608,7 @@ function choirCue(e,kind){
     e.mark.rotation.y=Math.atan2(c.ax,c.az); e.mark.scale.set(1.55,1,c.len);
   }else if(kind==="ring"){
     c.aim.set(q.x,q.y,q.z);
-    c.ringPrev=c.ringRadius=choirWaveStart;
+    c.vaulted=false;c.ringPrev=c.ringRadius=choirWaveStart;
     c.sigil.position.set(q.x,q.y+.081,q.z);
     c.sigil.scale.set(choirWaveStart,1,choirWaveStart);
     c.reedWave.position.set(q.x,q.y+.095,q.z);
@@ -14458,17 +14646,27 @@ function choirMasks(c,dt){
     shell.rotation.z=s*(-split*.24);
     shell.rotation.y=s*(split*.86);
   }
-  c.keel.position.y=split*.37;c.keel.rotation.x=-split*.28;
+  c.keel.position.y=3.57+split*.84;
+  c.brow.position.y=split*.84;
+  c.chin.position.y=-split*.25;
+  c.chin.scale.y=1-split*.62;
+  c.throat.position.z=1.93+split*.85;
+  c.body.rotation.x=c.state==="strike"?.16:wind?-.085:-.04;
+  c.body.rotation.z=wind?.055*sin(c.t*9):0;
+  c.keel.rotation.x=-split*.28;
   c.jaw.rotation.x=.16+split*.71;
   for(const {pupil,x,y,s} of c.eyes){
-    pupil.position.x=x+s*(wind?.067:.037)+(calmCamera?0:.056*sin(time*2.9+s));
-    pupil.position.y=y-.10+.054*split+(calmCamera?0:.033*sin(time*4.1+s));
+    pupil.position.z=2.78;pupil.scale.setScalar(.54);pupil.position.x=s*.95+s*(wind?.067:.037)+(calmCamera?0:.056*sin(time*2.9+s));
+    pupil.position.y=4.26+.84*split+(calmCamera?0:.033*sin(time*4.1+s));
   }
   for(const [i,hand] of c.hands.entries()){
     const s=i?1:-1, flare=wind?.58:open?-.23:.11;
     hand.position.set(s*(4.41+flare),2.34+.42*split+(calmCamera?0:.18*sin(time*3.1+s)),.61);
     hand.rotation.set(-.33-split*.13,-s*(.28+flare*.17),-s*.36);
-    hand.scale.setScalar(.91+.14*split);
+    const clap=c.kind==="lane"&&c.state==="strike"?sin(pi*clamp(c.t/.42,0,1)):0;
+    hand.position.x*=1-.76*clap;hand.position.z+=3.8*clap;hand.position.y-=1.4*clap;
+    hand.rotation.z+=s*1.48*clap;
+    hand.scale.setScalar(.91+.14*split+.42*clap);
   }
   c.body.position.y=.24+(calmCamera?0:.075*sin(time*3.1))+(wind?.22:0)+progress*.27;
   for(const {s,hinge,arm} of c.wings){
@@ -14512,9 +14710,16 @@ function choirStep(e,dt){
       [b.x,b.z]=r.active?jungleInside(r.heart,xx,zz,2.3):jungleInside(q,xx,zz,4.7);
     }
     if(c.t<=0 && d<(r.active?18:12.4))choirCue(e,fury?(r.active?["palms","ring","palms"][c.count%3]:["ring","steps","bloom"][c.count%3]):
-       c.count%3===2?"bloom":"lane");
+       ["lane","steps","bloom"][c.count%3]);
   }else if(c.state==="warn" && c.t<=0){
     c.state="strike";c.t=c.kind==="steps"?choirPlaybackTime:c.kind==="ring"?choirWaveTime:c.kind==="palms"?choirPalmBeat:c.kind==="lane"?.21:.27;
+    if(!r.active && c.kind==="lane"){
+      // Commit to the marked line. Keep the impact point fixed after the tell.
+      const distance=min(c.len,8.5);
+      [c.endX,c.endZ]=jungleInside(q,b.x+c.ax*distance,b.z+c.az*distance,3.8);
+      c.t=.42;
+      knell(55,.51,.73);
+    }
     if(c.kind==="steps"){
       playChoirEcho(c.steps);
     }else if(c.kind==="ring"){
@@ -14537,15 +14742,29 @@ function choirStep(e,dt){
       c.reedWave.scale.set(scale,.69,scale);
       c.waveLine.scale.set(c.ringRadius,1,c.ringRadius);
     }
+    if(!r.active&&c.kind==="lane"){
+      const u=smooth(clamp(1-c.t/.42,0,1));
+      b.x=c.aim.x+(c.endX-c.aim.x)*u;
+      b.z=c.aim.z+(c.endZ-c.aim.z)*u;
+      b.y=q.y+1.23*sin(u*pi);
+      if(c.t<=0){b.y=q.y;shock=.16;knell(46,.67,.67);ring(b,0xf3873c,3.6);}
+    }
     const surface=r.active?choirPalmPad(r,p.x,p.z).y:q.y;
     if(c.kind!=="steps" && c.kind!=="palms" && !c.hit && p.y<surface+(c.kind==="ring"?.72:.92) &&
        p.y>surface-.16 && choirFootprint(c,p.x,p.z)){
       c.hit=true;hurt(c.kind==="ring"?1:2);
     }
+    if(c.kind==="ring" && !c.hit && !c.vaulted && p.y>=surface+.72 && choirFootprint(c,p.x,p.z)){
+      c.vaulted=true;dc=0;knell(277,.24,.18);
+      say("Wave vaulted · Dash ready");
+    }
     if(c.t<=0){
       c.sigil.visible=e.mark.visible=c.reedWave.visible=c.waveLine.visible=false;
       clearChoirPalms(r);
-      if(c.phase===2 && !c.echo){
+      if(!r.active && c.phase===1 && c.kind==="lane"){
+        // The landing sends a second beat across the court.
+        choirCue(e,"ring");
+      }else if(c.phase===2 && !c.echo){
         c.echo=true;
         choirCue(e,c.kind==="ring"?"steps":c.kind==="palms"?"ring":"lane");
       }else{
@@ -14558,7 +14777,8 @@ function choirStep(e,dt){
     const u=smooth(clamp(1-c.t/.93,0,1)),v=r.focusPad;
     b.set(c.fromX+(v.x-c.fromX)*u,q.y+(v.y-q.y)*u+1.93*sin(pi*u),
       c.fromZ+(v.z-.56-c.fromZ)*u);
-    if(c.t<=0){c.state="open";c.t=4.05;knell(110,.85,.82);}
+    if(c.t<=0){c.state="open";c.t=4.05;knell(110,.85,.82);shock=.13;
+      ring(b,0xf3b24a,3.2);}
   }else if(c.state==="open" && c.t<=0){
     c.fromX=b.x;c.fromZ=b.z;
     if(c.phase===1 && e.hp<=e.total*.5){
@@ -15039,6 +15259,25 @@ function drawRainCourt(j){
   if(!r || !c)return;
   const realm=r.realm,near=!realm.active && abs(p.z-j.court.z)<34;
   drawChoirRealm(realm);
+  const teeth=r.teeth;
+  teeth.visible=!r.answered && c.waveLine.visible;
+  if(teeth.visible){
+    const radius=c.ringRadius,step=pi*2/teeth.count;
+    teeth.position.copy(c.waveLine.position);
+    for(let i=0;i<teeth.count;i++){
+      const a=i*step,h=.39+.29*sin(i*3.27)**2;
+      transform.makeScale(min(.58,radius*.09),h,.28);
+      transform.setPosition(radius*sin(a),h*.39,radius*cos(a));
+      teeth.setMatrixAt(i,transform);
+    }
+    teeth.instanceMatrix.needsUpdate=true;
+  }
+  if(realm.active&&!calmCamera)realm.sun.rotation.z=time*.14;
+  if((near||realm.active)&&!r.answered){
+    scene.fog.density=min(scene.fog.density,realm.active?.044:.059);
+    sun.intensity=realm.active?2.45:1.96;
+    rim.intensity=realm.active?2.62:2.13;
+  }
   realm.ascent.visible=near && c.state==="break";
   if(realm.ascent.visible){
     const t=smooth(clamp(1-c.t/choirSunder,0,1));
@@ -21282,7 +21521,7 @@ function step(dt) {
   if (level === 3) { belfryStep(); vesperStalkStep(dt); }
   if (level === 9) { harborSharks(); wharfStep(); saltWallStep(); }
   if (rootSwamp) harborSharks();
-  if (jungle) {frostFloorStep(jungle,dt);jungleHazards(dt);villageDartStep(jungle,dt);sluiceStep(jungle,dt);villageSeals(jungle);choirApproachStep(jungle,dt);}
+  if (jungle) {takeSun(jungle);frostFloorStep(jungle,dt);jungleHazards(dt);villageDartStep(jungle,dt);sluiceStep(jungle,dt);villageSeals(jungle);choirApproachStep(jungle,dt);}
   if (level === 10) reliquaryStep();
   if (mode !== "play") return;
   if (
@@ -21865,6 +22104,10 @@ function display() {
     rim.color.setRGB(.48,.52,.57);
   }
   if(jungle){
+    for(const o of jungle.offerings){
+      o.a.visible=!o.taken&&!otherCourt&&rangeXZ(o.a.position)<23;
+      if(o.a.visible&&!calmCamera)o.a.rotation.z=.24*sin(time*2+o.q.z);
+    }
     drawJungleLandscape(jungle);
     if(!otherCourt)villageFires(jungle);
     drawRainCourt(jungle);
@@ -22194,6 +22437,13 @@ function display() {
 
   firelight();
   carillonLight();
+  if(jungle && !jungle.rain.answered && rangeXZ(jungle.boss.a.position)<24){
+    const e=jungle.boss,c=e.choir,b=e.a.position;
+    glow.position.set(b.x+sin(e.a.rotation.y)*4,b.y+3.1,b.z+cos(e.a.rotation.y)*4);
+    glow.distance=12;
+    glow.color.setHex(c.state==="open"?0xffcb77:c.state==="warn"?0xff3d16:0xff9358);
+    glow.intensity=c.state==="open"?36:c.state==="warn"?17+9*sin(time*14):10;
+  }
   camera.fov =
     mode === "menu" ? 48 : eyeShot ? (portrait?64:58) : min(76,55+clamp((0.94-camera.aspect)*30,0,17)+view.frog*6+view.vine*4);
   camera.updateProjectionMatrix();

@@ -311,3 +311,12 @@ score, and two telegraphed palms that strike in sequence. Cross to the
 lit side island when the mask opens. A missed jump costs two health and
 returns you to the Witness Stone without replaying the first phase.
 The original temple and its exit return after victory.
+
+Seven optional runs of three hanging sun seals lead through the Canopy and
+its six districts. Jump for a seal to recharge your dash. Collect all three
+in a run for 250 gold in total and up to two health. Watch for spring teeth
+under the last seal in each district.
+
+In the temple, step out of the marked lane once the Choir commits. Jump
+over the spreading teeth to regain your dash, then close the distance
+and strike the glowing throat between the moving jaws.

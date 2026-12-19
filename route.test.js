@@ -3683,3 +3683,32 @@ console.log('Canopy and Choir score voices/cadences',roots,crown,battle,fury);
   }
   console.log("The main Hamlet lane fires before the player crosses; jumping clears the salvo.");
 }
+
+// Both courts use the same collision simulation in WebGL and Canvas.
+{
+  start();load(12);
+  const j=jungle,e=j.boss,c=e.choir,q=j.court;
+  check(j.offerings.length===21 && plates.filter(v=>v.q.host).length===6);
+  const goldBefore=goldCount;
+  health=8;
+  for(const o of j.offerings.slice(0,3)){
+    p.copy(o.a.position);p.y=o.q.y;
+    takeSun(j);check(!o.taken);
+    p.y+=1.55;dc=1;takeSun(j);takeSun(j);
+    check(o.taken && !o.a.visible && dc===0);
+  }
+  check(goldCount===goldBefore+250 && health===10);
+  floor=q;wardens=0;immune=0;p.set(0,q.y,q.z+5);
+  c.entered=true;choirCue(e,"lane");const before=e.a.position.clone();
+  p.x=5;
+  for(let i=0;i<130;i++)choirStep(e,.01);
+  check(c.kind==="ring" && c.state==="warn" && e.a.position.z>before.z+7 &&
+    e.a.position.x===before.x && health===10);
+  p.y=q.y+1.5;dc=1;
+  for(let i=0;i<144;i++)choirStep(e,.01);
+  display();
+  check(c.vaulted && dc===0 && j.rain.teeth.visible && health===10);
+  for(let i=0;i<60;i++)choirStep(e,.01);
+  display();check(c.state==="open" && !j.rain.teeth.visible && c.throat.visible);
+  console.log("Sun seals, locked rush, vault reward and throat opening passed");
+}
