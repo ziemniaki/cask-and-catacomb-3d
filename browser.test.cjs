@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v86");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v87");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -1153,6 +1153,33 @@ async function check(webgl) {
           (!renderer.isWebGLRenderer || !renderer.getContext().getError());
       },jump),"the continuous Choir wave is framed, hits a grounded player, and clears with touch Jump");
     }
+    await page.evaluate(()=>{
+      load(12);
+      const h=jungle.loom,q=h.car;
+      floor=q;health=13;immune=9999;vx=vy=vz=hitStop=0;joyX=joyZ=0;
+      p.set(q.x,q.y,q.z-.91);resetView();
+      for(let i=0;i<226;i++)step(.01);
+      display();
+    });
+    assert.ok(await page.evaluate(()=>{
+      const h=jungle.loom;
+      const rider=p.clone().add(new T.Vector3(0,1.04,0)).project(camera);
+      const exit=new T.Vector3(h.high.x,h.high.y+.11,h.high.z).project(camera);
+      return h.state==="crest" && floor===h.car && abs(p.y-h.upper)<.06 &&
+        h.crest.visible && abs(rider.y)<.8 && abs(exit.x)<.8 && abs(exit.y)<.8 &&
+        (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }),"the rope hoist carries the rider and frames the upper landing in portrait");
+    await page.tap("#jump");
+    assert.ok(await page.evaluate(()=>{
+      const h=jungle.loom;
+      joyZ=-1;
+      for(let i=0;i<91;i++){
+        step(.01);
+        if(floor===h.high)break;
+      }
+      joyZ=0;display();
+      return floor===h.high && health===13 && mode==="play";
+    }),"touch Jump delivers the player from the hoist to the drying roofs");
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {

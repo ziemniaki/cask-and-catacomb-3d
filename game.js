@@ -4918,6 +4918,10 @@ function linkMap() {
         if(a.links?.includes(b))a.edges.push({to:b,cost:8});
         continue;
       }
+      if(a.loomCar || b.loomCar){
+        if(a.links?.includes(b)) a.edges.push({to:b,cost:8+.13*hypot(a.base-b.base,a.z-b.z)});
+        continue;
+      }
       if (a.spire || b.spire || a.harbor || b.harbor || a.swamp || b.swamp || a.jungle || b.jungle || a.reliquary || b.reliquary || a.belfryHall || b.belfryHall) {
         if (a.links?.includes(b)) a.edges.push({to:b, cost:1 + 0.13 * hypot(a.base-b.base,a.z-b.z)});
         continue;
@@ -12645,16 +12649,16 @@ function buildJungle(){
 const villageDistricts=[
   ["Ash Rope Hamlet","bark",[
     [-4,11.50,13,22,.55],[-10,10.45,17,23,1.05],[-8,9.21,12,17,2.4],
-    [-2,8.48,19,23,.7],[5,7.24,14,22,1.6],[10,6.12,19,24,.4],[5,5.02,22,22,1.35]]],
+    [-2,8.48,17.4,18.3,.7],[5,7.24,14,22,1.6],[10,6.12,19,24,.4],[5,5.02,22,22,1.35]]],
   ["The Shutter Market","temple",[
-    [1,4.4,25,24,.4],[-7,4.4,18,21,.14],[-14,3.8,18,25,.5],
+    [1,4.4,25,21,.4],[-7,4.4,18,21,.14],[-14,3.8,18,25,.5],
     [-9,3.8,27,24,.2],[-1,4.45,23,20,.75],[8,5.35,20,20,.18],[2,5.35,29,25,.12]]],
   ["Blackwater Weirs","bark",[
     [0,4.40,13,22,1.22],[-7,3.46,12,17,2.1],[-12,2.60,14,21,2.72],
     [-7,1.85,17,19,2.42],[0,2.62,14,22,2.8],[5,3.48,15,20,2.37],[1,4.52,25,23,1.45]]],
   ["The Thread Houses","loam",[
-    [-5,5.18,20,22,.32],[-12,5.78,19,24,.49],[-7,6.65,20,20,.12],
-    [1,6.95,29,24,.1],[10,7.53,22,27,.27],[15,8.41,19,19,.32],[7,9.07,29,22,.64]]],
+    [-5,5.18,20,19,.32],[-12,5.78,19,23,.49],[-7,6.65,20,20,.12],
+    [1,5.93,24,24,.1],[10,7.53,22,27,.27],[15,8.41,19,19,.32],[7,9.07,29,22,.64]]],
   ["The Roof of Teeth","bark",[
     [3,10.19,16,19,1.24],[-4,11.49,12,18,2.23],[-9,12.79,13,17,2.33],
     [-3,13.8,16,19,2.44],[3,15.10,13,19,2.65],[8,16.33,18,19,2.25],[2,17.42,25,23,.94]]],
@@ -12692,7 +12696,17 @@ function buildVillageRoute(j){
           villageLink(last,roof);last=roof;
         }
       }
-      const z=last.z-last.d*.5-(crossing?.73:rooftops?1.72:gap)-d*.5;
+      const ashStair=district.name==="Ember Steps" && k===3;
+      if(ashStair){
+        j.ashStair=[];
+        for(const [xx,yy,ww,dd,g] of [[-13,19.65,6.4,4.0,.04],[-9.2,19.96,6.5,4.0,.04],[-5.7,20.23,6.1,4.8,.14]]){
+          const z=last.z-last.d*.5-g-dd*.5;
+          const stair=villageFeature(xx,yy,z,ww,dd,"Ash Switchback "+(j.ashStair.length+1),"ashStair",district);
+          j.ashStair.push(stair);main.push(q.push(stair)-1);
+          villageLink(last,stair);last=stair;
+        }
+      }
+      const z=last.z-last.d*.5-(crossing?.73:rooftops?1.72:ashStair?.11:gap)-d*.5;
       const finish=k===0 || k===6 ? skin==="bark"?"loam":"temple" : skin;
       const a=jungleShelf(x,y,z,w,d,k===0?name:name+" "+(k+1),finish);
       a.village=district;a.villageIndex=k;
@@ -12718,6 +12732,7 @@ function buildVillageRoute(j){
     }
   }
   villageTerrain(j);
+  buildLoomRoute(j);
   const radius=18.4,z=last.z-last.d*.5-1.42-radius,y=last.y;
   const a=group(stat,0,y,z),court={a,x:0,y,z,w:radius*2,d:radius*2,base:0,bottom:y-2.9,
     villageRadius:radius,type:"jungle",skin:"temple",jungle:"The Mouth of Rain",links:[],save:true};
@@ -12749,6 +12764,19 @@ function villageFeature(x,y,z,w,d,name,kind,district){
         }
         rootBranch(a,"root",dx,.61,mid-1.41,dx,.75,mid+1.41,.114);
       }
+    }
+  }else if(kind==="ashStair"){
+    belfryPart(a,cube,"wetOnyx",0,-.61,0,w,1.21,d);
+    for(let i=0;i<4;i++){
+      const dz=(.37-i*.25)*d, yy=-.12-i*.011;
+      belfryPart(a,cube,i%2?"templeClay":"wetOnyx",0,yy,dz,w,.20,d*.248);
+      for(const side of [-1,1]){
+        belfryPart(a,cube,"templeClay",side*(w*.5-.24),.03,dz,.37,.22,d*.214);
+      }
+    }
+    for(const side of [-1,1]){
+      rootBranch(a,"root",side*w*.418,-4.7,d*.31,side*w*.39,-.74,d*.29,.49,.43);
+      rootBranch(a,"root",side*w*.403,-4.4,-d*.28,side*w*.39,-.78,-d*.27,.42,.37);
     }
   }else if(kind==="rafter"){
     belfryPart(a,cube,"palmThatch",0,-.17,0,w,.34,d);
@@ -12832,6 +12860,130 @@ function villageTerrain(j){
   place(b.x,b.y,b.z+3.4,3.8,"Blackwater Sluice · Across the bridge, or west by the stones.");
   place(r.x-r.w*.27,r.y,z+3.0,2.8,"Twisted Crown · Follow the knots into the boughs.");
 }
+function buildLoomRoute(j){
+  const district=j.districts[3],road=district.route[2],join=district.route[4],
+    z=road.z-4.9,low=road.y+.07,upper=13.80;
+  const dock=villageFeature(4.05,low,z+.36,4.1,5.2,"Loom Walk · Loading Balcony","ashStair",district);
+  const x=9.02, zz=z-1.42, a=group(world,x,low,zz);
+  const car={a,x,y:low,z:zz,w:5.09,d:4.71,base:x,type:"jungle",jungle:"Loom Walk · Counterweight",
+    links:[],bottom:low-.47,village:district,loomCar:true,prevY:low};
+  platforms.push(car);
+  belfryPart(a,cube,"grain",0,-.16,0,car.w,.30,car.d);
+  for(let i=0;i<10;i++){
+    const dz=((i+.5)/10-.5)*car.d;
+    belfryPart(a,cube,i%3?"bambooSkin":"grain",0,-.06,dz,car.w+.03,.12,car.d/10-.031);
+  }
+  for(const s of [-1,1]){
+    for(const dx of [-2.26,2.26])
+      rootBranch(a,"mirePalm",dx,-.35,s*1.98,dx,.88,s*1.98,.17,.17);
+    for(const k of [-1,1])
+      rootBranch(a,"cooper",k*2.34,.65,s*2.08,k*1.25,.65,s*2.08,.16);
+  }
+  const hitch=belfryPart(a,needleColumn,"pall",.98,.15,-1.1,.38,.32,.38);
+  hitch.rotation.y=.72;
+  batch(a);
+  const high=villageFeature(9.42,upper,z-7.5,5.43,5.16,"Loom Walk · Upper Landing","rafter",district);
+  const ridge=villageFeature(13.45,upper+.52,z-13.75,6.1,5.3,"Loom Walk · Drying Roof","rafter",district);
+  const drop=villageFeature(12.5,12.42,z-20.34,4.8,5.25,"Loom Walk · Split Rafter","rafter",district);
+  const lookout=villageFeature(13.15,10.05,z-28.78,5.32,6.12,"Loom Walk · Spool House","rafter",district);
+  const path=[road,dock,car,high,ridge,drop,lookout,join];
+  for(let i=1;i<path.length;i++)villageLink(path[i-1],path[i]);
+  j.q.push(dock,car,high,ridge,drop,lookout);
+  for(const q of [dock,high,ridge,drop,lookout])
+    jungleRouteKnot(stat,q.x,q.y+.013,q.z,.23,.91);
+  for(const q of [ridge,lookout])pickup(q,"diamond",0,0);
+  for(let i=0;i<5;i++)jungleRouteKnot(stat,road.x+1.22+i*1.60,road.y+.012,
+    road.z+1.73-i*.89,-.88,.84+i*.065);
+  place(road.x+1.75,road.y,road.z+1.2,3.8,"Loom Walk · Pale knots lead east, above the Thread Houses.");
+  place(dock.x,dock.y,dock.z+.49,2.9,"Counterweight · Stand on the platform to ride.");
+  place(high.x,high.y,high.z+.74,2.62,"Follow the drying roofs, then drop back to the road.");
+  const winch=group(stat,x,upper+3.46,zz);
+  for(const s of [-1,1]){
+    const xx=s*(car.w*.5+.51);
+    rootBranch(winch,"mirePalm",xx,-12.1,.35,xx,.37,.35,.47,.42);
+    rootBranch(winch,"mirePalm",xx,-12.1,-.79,xx,.41,-.79,.44,.47);
+    rootBranch(winch,"pall",xx,-2.86,.42,xx,-2.86,-1.3,.115);
+  }
+  rootBranch(winch,"cooper",-3.14,0,.12,3.14,0,.12,.56,.52);
+  // Split side awnings leave the carrier and its landing in the chase
+  // camera's clear column. A full roof hid the player on the upper deck.
+  for(const s of [-1,1]){
+    const hood=belfryPart(winch,villageRoof,"palmThatch",s*3.48,.88,-.99,2.23,1.46,4.27);
+    hood.rotation.z=s*.235;
+  }
+  const drum=group(world,x,upper+3.0,zz+.31);
+  belfryPart(drum,needleColumn,"wetOnyx",0,0,0,.68,.81,.68).rotation.x=pi*.50;
+  belfryPart(drum,hoop,"grain",0,0,.41,1.14,1.14,.28);
+  for(let i=0;i<6;i++)rootBranch(drum,"pall",0,0,.55,.49*sin(i*pi/3),.49*cos(i*pi/3),.55,.072);
+  batch(drum);
+  const ropeHeight=upper+2.86,ropes=[];
+  for(const s of [-1,1]){
+    const rope=belfryPart(world,needleColumn,"pall",x+s*1.65,(ropeHeight+low)*.5,zz-.31,.065,1,.065);
+    ropes.push(rope);
+  }
+  const lamp=mesh(world,gem,0xe68c47,x-.79,low+1.13,zz+.71,.14,.24,.14,false);
+  const crest=mesh(world,gem,0xe7be74,high.x+.96,upper+.91,high.z+1.11,.22,.38,.21,false);
+  const bob=belfryPart(world,needleColumn,"wetOnyx",x+4.03,upper-1.18,zz-.4,.65,1.33,.72);
+  for(const [i,q] of [high,ridge,lookout].entries()){
+    const s=i===2?1:-1;
+    for(let k=0;k<4;k++){
+      const f=-(k-1.5)*.136;
+      rootBranch(stat,k%2?"maw":"pall",q.x+s*(q.w*.5+.14),q.y-.04,q.z+f*q.d,
+        q.x+s*(q.w*.5+.20),q.y-.96-.26*sin(k*2),q.z+f*q.d-.22,.075,.059);
+    }
+  }
+  villageBrazier(j,road,road.x+3.99,road.z+.21,false);
+  villageBrazier(j,dock,dock.x+.97,dock.z+.78,false);
+  lightPool(dock.x,low+1.5,dock.z,0xba7846,6.9,6.8,false);
+  lightPool(high.x,high.y+1.35,high.z+1.1,0xc59b63,8.4,6.7,false);
+  j.loom={path,car,drum,ropes,bob,lamp,crest,ropeHeight,upper,low,high,ridge,t:0,state:"dock"};
+  loomVisual(j.loom);
+}
+function loomVisual(h){
+  const {car,upper,low,ropeHeight}=h, u=clamp((car.y-low)/(upper-low),0,1);
+  h.drum.rotation.z=u*5.36;
+  h.bob.position.y=upper-1.18-(upper-low)*u;
+  for(const r of h.ropes){
+    const len=max(.1,ropeHeight-car.y-.34);
+    r.position.y=ropeHeight-len*.5;r.scale.y=len;
+  }
+  h.lamp.position.y=car.y+1.13;
+  h.lamp.visible=h.state==="dock" || h.state==="arm";
+  h.crest.visible=h.state==="crest";
+}
+function loomStep(h,dt){
+  const q=h.car,close=abs(p.z-q.z)<32 && abs(p.x-q.x)<22;
+  for(const item of [q.a,h.drum,h.bob,...h.ropes])item.visible=close;
+  if(!close){
+    h.lamp.visible=h.crest.visible=false;
+    if(h.state!=="dock"){
+      h.state="dock";h.t=0;q.a.position.y=q.y=q.prevY=h.low;q.bottom=q.y-.47;
+    }
+    return;
+  }
+  const aboard=floor===q && inside(q,p.x,p.z,.14);
+  let y=q.y;
+  if(h.state==="dock"){
+    if(aboard){h.t=0;h.state="arm";strikeSound("iron",.74,.23);}
+  }else if(h.state==="arm"){
+    if(!aboard){h.state="dock";h.t=0;}
+    else if((h.t+=dt)>=.29){h.state="rise";h.t=0;noiseSweep(180,421,.67,.15);}
+  }else if(h.state==="rise"){
+    h.t+=dt;y=h.low+(h.upper-h.low)*smooth(clamp(h.t/1.82,0,1));
+    if(h.t>=1.82){h.state="crest";h.t=0;strikeSound("bellPlate",.70,.22);}
+  }else if(h.state==="crest"){
+    // The full grace window applies even if the player spent it lining up.
+    if((h.t+=dt)>2.35){h.state="return";h.t=0;}
+  }else{
+    h.t+=dt;y=h.upper+(h.low-h.upper)*smooth(clamp(h.t/1.54,0,1));
+    if(h.t>=1.54){h.state="dock";h.t=0;}
+  }
+  q.prevY=q.y;
+  if(aboard)p.y+=y-q.y;
+  q.y=q.a.position.y=y;q.bottom=y-.47;
+  loomVisual(h);
+}
+
 function villageBamboo(q,side,z,len,h,phase){
   const x=q.x+side*(q.w*.5-.20),a=group(stat,x,q.y,z);
   for(let i=0;i<Math.floor(len/.37);i++){
@@ -12882,7 +13034,8 @@ function villageRainforest(j){
       const ph=i*2.13+k*2.39+s*.64;
       for(let n=0;n<3;n++){
         const z=q.z+q.d*(.35-n*.34)+.69*sin(ph+n*3), xx=q.x+s*(q.w*.5+1.28+.58*cos(ph+n));
-        const routeClear=i===4 && (s<0 && k===2 || (k===3 && n===2) || (k===4 && n===0));
+        const routeClear=(i===3 && s>0 && (k>=2 && k<=4 || k===1 && n===2)) ||
+          i===4 && (s<0 && k===2 || (k===3 && n===2) || (k===4 && n===0));
         if(!routeClear)villageBush(xx,q.y-.66-.47*(n%2),z,1.42+.5*sin(ph+n)**2,ph+n*1.32);
         if(!routeClear && (i+k+n+(s>0?1:0))%3!==0)
           mirePalm(xx+s*(2.3+.59*n),q.y-(i===2?3.2:3.85),z+1.68,
@@ -12962,6 +13115,10 @@ function villageLandmarkPass(j){
     "The red thread runs into the doors. It never runs out.");
   const threshold=ember[5], r=ember[6];
   // The funeral avenue lets the split towers emerge one layer at a time.
+  for(const [k,stair] of j.ashStair.entries()){
+    jungleRouteKnot(stat,stair.x,stair.y,stair.z,-.6,.89);
+    if(k!==1)villageBrazier(j,stair,stair.x+(k===0?-1:1)*2.22,stair.z+.79,false);
+  }
   for(const [k,q] of [[0,threshold],[1,r]]){
     for(const s of [-1,1]){
       const x=q.x+s*(3.45+k*.49),z=q.z+q.d*.12;
@@ -13930,7 +14087,11 @@ function villageSetting(j){
         if(i===4)villageHut(j,a,edge+s*.9,lot,-s*.70,2+k);
         else mirePalm(edge+s*1.7,-8,a.z-3.5,1.68+.25*cos(k),k*2.7);
       }
-      if(i<=4)mirePalm(a.x-s*(a.w*.5+6.6),a.y-6.8,a.z+4.5,1.62+.48*sin(k+i)**2,k*1.79+i);
+      if(i<=4){
+        const liftView=i===3 && k===2;
+        mirePalm(a.x-s*(a.w*.5+(liftView?11.2:6.6)),a.y-6.8,a.z+(liftView?.9:4.5),
+          (liftView?1.32:1.62)+.48*sin(k+i)**2,k*1.79+i);
+      }
       if(k%2===0 || i>=4)villageBrazier(j,a,a.x+s*(a.w*.5-1.22),a.z+a.d*.21,i===5);
       if(k===1 || k===4 || (k===6 && i%3!==0))pickup(a,"heal",a.w*.21*s,1.1).reserveAtFull=true;
       if(k===3 && i!==2)crate(a,a.w*.36*s,-1.7,true);
@@ -14010,11 +14171,15 @@ function villagePopulations(j){
     const street=zone.route;
     // The local population belongs to the cursed settlement, not its roof
     // style. Fronts stay clear at the approach to a jump or checkpoint.
-    for(const k of d===0?[2,3,5]:d===4?[1,3,5]:[1,2,4,5]){
+    for(const k of d===0?[2,5]:d===3?[1,4,5]:d===4?[1,3,5]:[1,2,4,5]){
       const q=street[k],s=(d+k)%2?-1:1;
       villageFolk(q,s*(q.w*.24),-.69,s);
       if(k===2 && d!==2 || d===3 && k===4)
         villageFolk(q,-s*(q.w*.26),-q.d*.22,-s);
+    }
+    if(d===3){
+      const road=street[3];spawnThreadbound(road,3.1,-3.1);
+      const upper=j.loom.ridge;villageFolk(upper,1.37,-1.01,1);
     }
     if([1,3,5].includes(d)){
       const q=street[6],e=villageFolk(q,d===3?-2.8:2.6,-2.62,d===3?-1:1,true);
@@ -19579,6 +19744,7 @@ function step(dt) {
   buffer -= dt;
   if(rootfall && rootfallMotion(rootfall,dt))return;
   for (const q of needleMotion) moveSpire(q, time);
+  if(jungle?.loom)loomStep(jungle.loom,dt);
   for (let q of platforms)
     if (q.type === "move") {
       let x = q.base + sin(time * 1.48 + (q.drift || 0)) * 1.38;
@@ -20295,7 +20461,8 @@ function display() {
       settlement=smooth(clamp((-p.z-176)/57,0,1)),
       temple=smooth(clamp((jungle.court.z+166-p.z)/138,0,1));
     const wet=smooth(clamp(1-abs(p.z-jungle.bridge.z)/82,0,1)),
-      roofAir=smooth(clamp(1-abs(p.z-jungle.rooftops[1].z)/71,0,1));
+      loomAir=smooth(clamp(1-abs(p.z-jungle.loom.car.z+10)/36,0,1))*smooth(clamp((p.y-7.2)/5.5,0,1)),
+      roofAir=max(loomAir*.71,smooth(clamp(1-abs(p.z-jungle.rooftops[1].z)/71,0,1)));
     const r=33-5*high-7*wet+27*temple-6*roofAir,
       g=49+4*high+6*wet-15*temple+3*roofAir,b=36+17*high+16*wet-8*temple+6*roofAir;
     sun.color.setRGB(.86-.14*high+.16*temple-.12*wet,.74+.09*high-.12*temple+.037*wet,

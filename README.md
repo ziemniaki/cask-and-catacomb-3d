@@ -262,3 +262,10 @@ sends an ember wave out across the court. Jump when the wave reaches you,
 then read the answering attack. The mask halves visibly peel apart on
 offense and the lit throat gives the opening. The phase change does not add
 health, more enemies, or a full-screen flash.
+
+A route audit found too many same-width pads and interchangeable fights
+between the water and the court. The Thread Houses now fork: the lower
+workyard introduces a Threadbound, while a counterweight platform takes
+players up the Loom Walk to a higher, more exposed route over the drying
+roofs. Both ways rejoin before the district seal. Ember Steps now turns
+up a narrow stone switchback rather than joining two flat approaches.

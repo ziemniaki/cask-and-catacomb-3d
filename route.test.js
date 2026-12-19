@@ -3334,7 +3334,7 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   const j=jungle, t=time, route=j.paths[0].map(i=>j.q[i]);
   check(j.districts.length===6 && route.length>=58 && goal.villageRadius===18.4 &&
     door.position.z<-1150 && j.dartTotems.length>=18 && j.sentries.length===3 &&
-    j.huts.length>=35 && enemies.filter(v=>v.folk).length>=28 &&
+    j.huts.length>=35 && enemies.filter(v=>v.folk).length>=27 &&
     !inside(goal,goal.x+16,goal.z+16,0) && inside(goal,0,goal.z+17.9,0));
   check(enemies.filter(v=>v.mire?.kind==="bat").length===12 &&
     enemies.filter(v=>v.mire?.kind==="beetle").length===9);
@@ -3371,6 +3371,27 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   floor=null;vx=vz=hitStop=0;vy=-8;step(.02);
   check(sinking>0 && sinkHeight===j.creek.y && p.y===j.creek.y);
   sinking=0;fallFade=0;
+  const loom=j.loom;
+  check(j.ashStair.length===3 && j.ashStair.every(x=>route.includes(x)) &&
+    loom.path.every((q,i)=>!i || q.links.includes(loom.path[i-1])) &&
+    loom.upper-loom.low>=6.8 && !route.includes(loom.car));
+  const [approach,dock,car,high,ridge,drop,lookout,rejoin]=loom.path;
+  p.set(approach.x,approach.y,approach.z);floor=checkpoint=approach;
+  hitStop=0;vx=vy=vz=0;health=13;immune=9999;
+  for(const a of [dock,car]){
+    go(a,12,true);
+    if(floor!==a)console.log("Loom approach",a.jungle,p.toArray(),floor?.jungle);
+    check(floor===a);
+  }
+  advance(245,()=>loom.state==="crest");
+  check(floor===car && abs(p.y-loom.upper)<.06 && loom.crest.visible);
+  for(const a of [high,ridge,drop,lookout,rejoin]){
+    go(a,12,true);
+    if(floor!==a)console.log("Loom rooftop",a.jungle,p.toArray(),floor?.jungle);
+    check(floor===a && mode==="play");
+  }
+  p.z+=80;loomStep(loom,.01);
+  check(loom.state==="dock" && car.y===loom.low && !car.a.visible);
   const w=j.sluice;
   check(j.rooftops.length===3 && j.rooftops.every(q=>route.includes(q) &&
     q.villageFeature==="rafter" && q.links.length===2) && route.length>=61);
