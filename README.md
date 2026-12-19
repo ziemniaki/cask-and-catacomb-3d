@@ -241,3 +241,11 @@ Listen for the totem rattle and watch the marked line before its dart volley.
 The Grinfolk and their rituals are fictional. The final sanctuary's split
 gate and tiered roof silhouettes take architectural inspiration from
 [Bali’s temple architecture](https://www.indonesia.travel/us/en/travel-ideas/pilgrimage/pura-besakih).
+
+The village now sits in layered rainforest rather than above empty space.
+A plank bridge over the Blackwater Sluice has a stepping-stone alternative;
+pale knots mark a separate climb through the boughs at the Roof of Teeth.
+The front of a Grinfolk is not a safe place to spam light attacks: let it
+commit, dodge the marked bite, then attack during recovery or use a heavy.
+Marsh Razors coordinate dives; the Mire Stag's shell protects it from light
+frontal attacks until it finishes charging.

@@ -234,7 +234,7 @@ function go(dst, n, campaign = false) {
       if(n===3)evadeBelfry();
       if(n===12 && floor && jungle.dartTotems.some(t=>t.q===floor &&
         (t.state==="tell" && t.age>.39 || t.state==="fire") &&
-        abs((p.x-t.x)*t.az-(p.z-t.z)*t.ax)<1.27))action("jump");
+        abs((p.x-t.x)*t.az-(p.z-t.z)*t.ax)<1.76))action("jump");
     }
     step(0.01);
   }
@@ -3229,7 +3229,8 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   attack=0;attackQueue=.17;
   advance(21);
   check(other.hp<other.total);
-  load(12);check(!enemies.some(e=>e.mire));
+  load(12);check(!rootSwamp && local.every(e=>!enemies.includes(e)) &&
+    enemies.filter(e=>e.mire).every(e=>e.q.village));
   console.log("Witchmire hunters: pack turns, charge tell, sidestep/jump, single hit, armor, punish and cleanup passed");
 }
 
@@ -3329,6 +3330,25 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
       health=13;immune=9999;go(a,12,true);check(floor===a);
     }
   }
+  // The crossing has real support; both optional terrain routes rejoin by
+  // moving and jumping, not by an invisible collision plane.
+  check(route.includes(j.bridge) && j.bridge.links.length===2 &&
+    villageWaterHeight(j, j.bridge.x, j.bridge.z)===j.creek.y &&
+    enemies.filter(v=>v.mire?.kind==="bat").length===12 &&
+    enemies.filter(v=>v.mire?.kind==="beetle").length===9);
+  for(const path of j.paths.filter(a=>j.q[a[1]].villageFeature)){
+    const [start,...rest]=path.map(i=>j.q[i]);
+    p.set(start.x,start.y,start.z); floor=checkpoint=start;vx=vz=0;
+    for(const a of rest){
+      health=13;immune=9999;go(a,12,true);
+      if(floor!==a)console.log("New forest route",a.jungle,p.toArray(),floor?.jungle);
+      check(floor===a && mode==="play");
+    }
+  }
+  p.set(j.creek.x+23,j.creek.y+.04,j.creek.z+2);
+  floor=null;vx=vz=hitStop=0;vy=-8;step(.02);
+  check(sinking>0 && sinkHeight===j.creek.y && p.y===j.creek.y);
+  sinking=0;fallFade=0;
   const h=j.dartTotems[0];
   const arm=()=>{p.set(h.x+h.ax*3,h.q.y,h.z+h.az*3);floor=h.q;health=13;immune=dash=0;};
   arm();h.state="idle";villageDartStep(j,.01);
@@ -3366,4 +3386,63 @@ const roots=play(0,false,1),crown=play(0,true,1),battle=play(2,true,1),fury=play
 if(!(roots.seconds>crown.seconds && battle.seconds>fury.seconds && roots.slots.includes(9) && fury.slots.includes(15)))throw Error('Form');
 console.log('Canopy and Choir score voices/cadences',roots,crown,battle,fury);
 
+}
+
+{
+  start();load(12);
+  const bay=jungle.districts[0].route[1];
+  const e=villageFolk(bay,0,0,1),h=e.folk,b=e.a.position;
+  const station=(health0=13)=>{
+    health=health0;level=12;dash=immune=0;
+    b.set(bay.x,bay.y,bay.z);floor=bay;p.set(b.x,b.y,b.z+2.6);
+    e.a.rotation.y=0;h.mode="seek";h.t=.5;h.dodgeCD=0;h.frenzy=0;
+    h.charged=false;e.mark.visible=false;
+  };
+  const nudge=(n)=>{for(let i=0;i<n;i++){time+=.01;villageFolkStep(e,.01);}};
+  station();
+  check(h.frame.scale.x===1 && h.eyes.length===2 && h.jaw.rotation.x>.35 &&
+    h.legs.every(v=>v.hip.position.y<1));
+  check(!villageFolkDodge(e,{aim:0,heavy:true}) && !villageFolkDodge(e,{aim:0,dashStrike:true}));
+  check(villageFolkDodge(e,{aim:0}) && !villageFolkDodge(e,{aim:0}) && h.mode==="dodge");
+  nudge(22);
+  check(h.mode==="recover" && abs(b.x-bay.x)>1.05 && inside(bay,b.x,b.z,-.6) &&
+    h.dodgeCD>1 && !villageFolkDodge(e,{aim:0}));
+  station();e.hp=e.total*.5;h.t=0;
+  nudge(1);
+  check(h.mode==="wind" && h.frenzy===3 && e.mark.visible && h.charged);
+  let tells=1,charges=0,previous=h.mode;
+  // A leap and lateral reposition should give access to the full recovery.
+  for(let i=0;i<200 && h.mode!=="recover";i++){
+    p.set(bay.x+2.05,bay.y+1.33,bay.z+2.40);
+    nudge(1);
+    if(h.mode!==previous){
+      if(h.mode==="wind")tells++;
+      if(h.mode==="lunge")charges++;
+      previous=h.mode;
+    }
+  }
+  check(tells===3 && charges===3 && health===13 && h.mode==="recover" && h.t>1.16 &&
+    !e.mark.visible && !villageFolkDodge(e,{aim:0}));
+  station();e.hp=e.total*.5;h.t=0;nudge(1);villageFolkRecover(e);
+  check(h.mode==="recover" && h.frenzy===0 && !e.mark.visible);
+  console.log("Grinfolk: oversized jaws, limited ordinary-cut dodge, heavy punish, three independent frenzy tells and leap counterplay passed");
+}
+
+// The first visible jaw is on the compulsory hamlet road. Run the exact
+// same two jumps and approach with and without reacting to the lane.
+{
+  for(const jump of [false,true]){
+    start();load(12);
+    const t=jungle.dartTotems[0],q=jungle.districts[0].route[1],
+      previous=jungle.districts[0].route[0],after=jungle.districts[0].route[2];
+    check(t.q===q && previous.links.includes(q) && q.links.includes(after));
+    enemies.length=0; // Isolate the lane, not the general combat elsewhere.
+    health=13;immune=0;p.set(previous.x,previous.y,previous.z);floor=previous;vx=vz=0;
+    go(q,12,jump);
+    check(floor===q && t.state==="fire" && t.mark.visible &&
+      t.darts.some(d=>d.visible) && health===13 && p.z>t.z);
+    go(after,12,jump);
+    check(floor===after && health===(jump?13:12));
+  }
+  console.log("The main Hamlet lane fires before the player crosses; jumping clears the salvo.");
 }

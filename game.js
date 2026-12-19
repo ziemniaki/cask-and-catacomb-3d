@@ -2760,7 +2760,7 @@ function contact(m, base, point) {
       if (m.reflected && m.reflected !== e) continue;
       // Upright capsule with reach forgiveness at the hilt for tightly packed foes.
       let center = contactCenter.copy(b);
-      center.y += e.folk?1.48:e.widow?.61 : e.mimic ? .78 : e.tide ? (e.tide.small?.54:e.tide.role==="veil"?.79:1.23) : e.porter
+      center.y += e.folk?1.23:e.widow?.61 : e.mimic ? .78 : e.tide ? (e.tide.small?.54:e.tide.role==="veil"?.79:1.23) : e.porter
         ? 1.72
         : e.slime
           ? (e.kind === "mini" ? 0.34 : 0.61) + e.core.position.y * e.a.scale.y
@@ -2800,7 +2800,7 @@ function contact(m, base, point) {
                 ? 0.51
                 : e.slime
                   ? 0.89
-                  : e.folk ? .92 : e.widow ? 1.15 : e.mimic ? .96 : e.tide ? (e.tide.small?.59:e.tide.role==="veil"?.83:.93) : 0.72) + (hammer ? 0.39 : burst ? 0.21 : 0);
+                  : e.folk ? (e.ward?1.21:1.10) : e.widow ? 1.15 : e.mimic ? .96 : e.tide ? (e.tide.small?.59:e.tide.role==="veil"?.83:.93) : 0.72) + (hammer ? 0.39 : burst ? 0.21 : 0);
       if (
         !m.reflected &&
         !m.radial &&
@@ -2810,6 +2810,7 @@ function contact(m, base, point) {
         continue;
       m.hit.add(e);
     }
+    if(e.folk && villageFolkDodge(e,m))continue;
     if(e.choir && e.choir.state!=="open"){
       strikeSound("iron",.76,.29);
       blood(b,4,0xa28863);
@@ -6327,6 +6328,7 @@ const sinkLines = [
   "Frida has fished you out again.",
 ];
 const spray = [0xebc19c, 0xb6eb46, 0xff6d17, 0x71e5dc, 0xc79955];
+let sinkHeight = cellarY;
 let sinking = 0,
   deathLine = "",
   pitKind = 0,
@@ -6394,7 +6396,8 @@ function depths() {
     sparks.instanceMatrix.needsUpdate = true;
   });
 }
-function hitPool() {
+function hitPool(surface = pitY) {
+  sinkHeight=surface;
   const k = pitKind, abyss = level === 7 || !!(rootfall && p.z>16);
   if (crucible?.start && !crucible.paid && p.z < crucible.z)
     crucible.fell = true;
@@ -6407,7 +6410,7 @@ function hitPool() {
   fallVZ = clamp(vz, -5, 5);
   if (!abyss) {
     vx = vy = vz = 0;
-    p.y = pitY;
+    p.y = sinkHeight;
   }
   track(0.032);
   plunge = false;
@@ -6460,7 +6463,7 @@ function sinkStep(dt) {
       : k === 2 ? -0.75 * sin(t * pi) + 0.32 * t : 0.73 * t;
     hero.a.rotation.z = k === 1 ? 0.31 * sin(t * 8) * (1 - t) : k === 3 ? 0.61 * t : -0.18 * t;
     hero.model.sample(k === 2 ? "flinch" : "jump", 0.42 + 0.5 * t, min(1, dt * 22));
-    p.y = pitY + (k === 0 || k === 4 ? -0.1 * t : k === 2
+    p.y = sinkHeight + (k === 0 || k === 4 ? -0.1 * t : k === 2
       ? 0.37 * sin(2 * pi * t) - 1.35 * t * t : -1.65 * t * t);
     track(dt);
   }
@@ -9315,6 +9318,9 @@ function belfryFinish(kind) {
     vineBark:[[24,29,18],[77,86,42],[157,152,91]],
     vineLeaf:[[18,29,22],[55,76,45],[117,134,73]],
     mireHide:[[30,20,23],[74,48,42],[125,91,67]],
+    grinHide:[[24,17,20],[82,61,57],[134,101,80]],
+    grinMouth:[[20,10,14],[76,30,34],[140,67,61]],
+    grinBone:[[61,43,35],[152,119,86],[213,184,139]],
     mireShell:[[14,24,21],[48,64,43],[127,125,78]],
     mireWing:[[29,18,24],[86,48,49],[138,76,64]],
     mireVeil:[[30,35,27],[82,94,58],[148,150,95]],
@@ -9332,6 +9338,8 @@ function belfryFinish(kind) {
     wetOnyx:[[19,23,23],[52,60,55],[85,94,83]],
     palmThatch:[[18,15,16],[49,41,34],[100,77,53]],
     jungleLoam:[[29,24,17],[77,60,35],[114,101,64]],
+    bambooSkin:[[26,27,19],[72,69,39],[141,124,71]],
+    wovenPalm:[[26,22,17],[79,61,35],[137,112,65]],
     peat:[[27,29,25],[69,69,53],[110,105,78]],
     toad:[[19,23,20],[56,67,48],[117,113,77]],
     maw:[[28,12,16],[91,38,38],[148,79,63]],
@@ -9427,6 +9435,21 @@ function belfryFinish(kind) {
       }
       ox=clamp((broad*.86+speck*.44-.64)*2,0,.54);
       rustColor=leaf?[82,73,35]:[96,87,46];
+    } else if(kind==="bambooSkin" || kind==="wovenPalm"){
+      const reed=kind==="bambooSkin";
+      const U=u+.85*sin(v*.094)+(patch-.50)*1.78,V=v+.58*sin(u*.26);
+      const rib=reed?U%9.2:U%9.6,node=(V+64)%15.6;
+      shine=.18+.24*patch+.15*grit+.16*noise(U*.34,v*.075);
+      if(reed){
+        shine+=.22*clamp(1-abs(node-2.55)/1.31,0,1);
+        if(node<1.07||rib<1.18)shine*=.52;
+      }else{
+        const over=(Math.floor(U/9.6)+Math.floor(V/9.6))%2===0;
+        const line=over?(U+96)%9.6:(V+96)%9.6;
+        shine+=max(0,1-abs(line-4.1)*.25)*.21;
+        if(line<1.13)shine*=.49;
+      }
+      ox=.42*max(0,broad+speck-.84);rustColor=[48,56,31];
     } else if(kind==="cooper" || kind==="root" || kind==="mirePalm"){
       const warp=u+sin(v*.125+u*.16)*2.1+(patch-.45)*5.8;
       shine=.15+.32*patch+.15*grit+.29*noise(warp*.44,v*.042);
@@ -9462,6 +9485,20 @@ function belfryFinish(kind) {
       if(rib<1.6 || (seam<3.6 && seam>2.1 && speck>.46))shine+=.23;
       if(v>48 || rib>23)shine*=.73;
       stain=.51*clamp((patch+broad*.58-.78)*2.1,0,1);
+    } else if(kind==="grinHide" || kind==="grinMouth" || kind==="grinBone"){
+      const dent=noise(u*.181+15,v*.262),rib=(u+v*.39+6*sin(v*.093)+patch*7)%13;
+      const bone=kind==="grinBone",mouth=kind==="grinMouth";
+      shine=(bone?.42:.25)+.38*broad+.18*grit+.18*speck;
+      if(rib<.9 && dent<.61)shine*=bone?.76:.59;
+      if(!mouth && (grit>.92 || dent>.87))shine+=.18;
+      if(bone){
+        stain=.40*clamp((48-v)/22,0,1)*clamp((patch+dent-.45)*1.58,0,1);
+        bloodColor=[91,51,48];
+      }else{
+        stain=(mouth?.67:.53)*clamp((patch+dent-.61)*1.73,0,1);
+        bloodColor=broad>.42?[102,43,42]:[48,24,29];
+        if(mouth && rib>2 && rib<4)shine+=.14;
+      }
     } else if(kind==="porcelain"){
       shine=.37+.41*broad+.21*grit+.13*speck;
       const seam=abs(u-27-v*.36-3*sin(v*.20)),branch=abs(u-43+v*.54-2*cos(v*.47));
@@ -12593,7 +12630,9 @@ function buildJungle(){
   jungleBlooms(j);
   jungleEncounters(j);
   villageSetting(j);
+  villageRainforest(j);
   villagePopulations(j);
+  villageWildlife(j);
   spawnJungleChoir(j);
   return j;
 }
@@ -12631,7 +12670,14 @@ function buildVillageRoute(j){
   for(const [name,skin,rows] of villageDistricts){
     const district={name,skin,route:[],side:[]};j.districts.push(district);
     for(const [k,[x,y,w,d,gap]] of rows.entries()){
-      const z=last.z-last.d*.5-gap-d*.5;
+      const crossing=district.name==="Blackwater Weirs" && k===3;
+      if(crossing){
+        const z=last.z-last.d*.5-6.7;
+        const bridge=villageFeature(-9.45,2.24,z,5.4,11.8,"Sluice Bridge","bridge",district);
+        j.bridge=bridge;main.push(q.push(bridge)-1);
+        villageLink(last,bridge);last=bridge;
+      }
+      const z=last.z-last.d*.5-(crossing?.73:gap)-d*.5;
       const finish=k===0 || k===6 ? skin==="bark"?"loam":"temple" : skin;
       const a=jungleShelf(x,y,z,w,d,k===0?name:name+" "+(k+1),finish);
       a.village=district;a.villageIndex=k;
@@ -12645,8 +12691,9 @@ function buildVillageRoute(j){
     if([1,2,3].includes(i)){
       const path=[q.indexOf(route[1])],side=i===2?1:-1;
       for(let k=2;k<5;k++){
-        const home=route[k],a=jungleShelf(home.x+side*(home.w*.49+5.25),home.y+.34,home.z+.51,
-          11.6,home.d-.4,name+" · "+["","", "Back Lane","Lantern Yard","Storehouse"][k],k===3?"temple":"loam");
+        const home=route[k],causeway=i===2 && k<4 ? 10.1 : 0;
+        const a=jungleShelf(home.x+side*(home.w*.49+5.25),home.y+.34,home.z+.51+(k===2?-1:1)*causeway*.5,
+          11.6,home.d-.4+causeway,name+" · "+["","", "Back Lane","Lantern Yard","Storehouse"][k],k===3?"temple":"loam");
         a.village=district;
         villageLink(k===2?route[2]:district.side.at(-1),a);
         district.side.push(a);path.push(q.push(a)-1);
@@ -12655,6 +12702,7 @@ function buildVillageRoute(j){
       path[0]=q.indexOf(route[2]);path.push(q.indexOf(route[4]));j.paths.push(path);
     }
   }
+  villageTerrain(j);
   const radius=18.4,z=last.z-last.d*.5-1.42-radius,y=last.y;
   const a=group(stat,0,y,z),court={a,x:0,y,z,w:radius*2,d:radius*2,base:0,bottom:y-2.9,
     villageRadius:radius,type:"jungle",skin:"temple",jungle:"The Mouth of Rain",links:[],save:true};
@@ -12662,6 +12710,184 @@ function buildVillageRoute(j){
   belfryPart(a,villageRound,"templeClay",0,-.076,0,court.w,.152,court.d);
   platforms.push(court);main.push(q.push(court)-1);
   villageLink(last,court);j.court=court;
+}
+
+function villageFeature(x,y,z,w,d,name,kind,district){
+  const a=group(stat,x,y,z),q={a,x,y,z,w,d,base:x,type:"jungle",jungle:name,
+    links:[],bottom:y-1.6,village:district,villageFeature:kind};
+  platforms.push(q);
+  if(kind==="bridge"){
+    belfryPart(a,cube,"cooper",0,-.204,0,w,.314,d);
+    for(let i=0;i<16;i++){
+      const dz=((i+.5)/16-.5)*d;
+      belfryPart(a,cube,i%4?"grain":"pall",0,-.079,dz,w+.10,.158,d/16-.026);
+    }
+    for(const s of [-1,1]){
+      const dx=s*(w*.5-.16);
+      rootBranch(a,"root",dx,-.46,-d*.5,dx,-.46,d*.5,.34);
+      // Broken and waist-low sections keep the channel and lateral jumps visible.
+      for(const k of [-1,1]){
+        const mid=k*d*.34;
+        for(const t of [-1,1]){
+          rootBranch(a,"mirePalm",dx,-.41,mid+t*1.41,dx,.91,mid+t*1.41,.2);
+          witchStitch(a,dx,.86,mid+t*1.41,.6);
+        }
+        rootBranch(a,"root",dx,.61,mid-1.41,dx,.75,mid+1.41,.114);
+      }
+    }
+  }else if(kind==="stone"){
+    belfryPart(a,cube,"wetOnyx",0,-.10,0,w,.20,d);
+    const b=belfryPart(a,swampSkirt,"templeClay",0,-1.34,0,w*1.09,2.56,d*1.07);
+    b.rotation.y=.07*sin(z);
+    belfryPart(a,round,"peat",.14,-.024,-.33,w*.81,.05,d*.74).rotation.y=.22;
+  }else{
+    belfryPart(a,jungleGroundUV.root,"heartFibre",0,-.13,0,w,.26,d);
+    belfryPart(a,swampSkirt,"root",0,-.62,0,w*.96,1.27,d*.94);
+    for(const s of [-1,1]){
+      rootBranch(a,"mirePalm",s*.43,-4.5,.4,s*w*.42,-.22,.13,.61);
+      for(let i=0;i<3;i++)
+        belfryPart(a,mireFern,"mireFrond",s*w*.46,-.49,(i-1)*d*.30,
+          1.65,.91,1.85).rotation.y=-s*1.14+i*.34;
+    }
+  }
+  return q;
+}
+function villageWaterHeight(j,x,z){
+  const w=j.creek;
+  return !!w && abs(x-w.x)<w.w*.5 && abs(z-w.z)<w.d*.5 ? w.y : false;
+}
+function villageTerrain(j){
+  const q=j.q, weir=j.districts[2], from=weir.route[2],to=weir.route[3],b=j.bridge;
+  j.creek={x:-8,z:b.z,y:-.74,w:61,d:62};
+  const w=j.creek,mat=surfaceMaterial(vaultFlood);
+  for(let ix=0;ix<8;ix++)for(let iz=0;iz<8;iz++){
+    const a=new T.Mesh(poolPlane,mat);
+    a.position.set(w.x+(ix-3.5)*w.w/8,w.y,w.z+(iz-3.5)*w.d/8);
+    a.scale.set(w.w/8,1,w.d/8);a.rotation.y=(ix+iz)%2*pi;stat.add(a);
+  }
+  // Static jagged slivers of teal make a dark channel legible without
+  // transparency or any per-frame water simulation.
+  for(let i=0;i<80;i++){
+    const x=w.x+sin(i*2.39)*w.w*.478,z=w.z+sin(i*4.29)*w.d*.477;
+    if(abs(x-b.x)<2.95 && abs(z-b.z)<7)continue;
+    box(stat,i%6===0?0x525b47:0x313e35,x,w.y+.025,z,
+      .76+2.10*sin(i*.88)**2,.043,.08+.11*cos(i*2.1)**2).rotation.y=.075*sin(i*.35);
+  }
+  for(const s of [-1,1]){
+    for(let i=0;i<7;i++){
+      const x=w.x+s*(16+3.1*sin(i*3.1)),z=b.z+25-i*8.3;
+      swampRushes(x,w.y+.16,z,i*1.53+s,1.48);
+      belfryPart(stat,swampSkirt,"peat",x+s*4,w.y-.99,z,11,2.93,11.3).rotation.y=i*.4;
+    }
+  }
+  const route=(district,first,last,specs)=>{
+    const path=[q.indexOf(first)];let prev=first;
+    for(const [x,y,z,ww,dd,name,kind] of specs){
+      const o=villageFeature(x,y,z,ww,dd,name,kind,district);
+      villageLink(prev,o);prev=o;path.push(q.push(o)-1);
+      jungleRouteKnot(stat,x,y,z,0,.91);
+    }
+    pickup(prev,"diamond",0,0);
+    villageLink(prev,last);path.push(q.indexOf(last));j.paths.push(path);
+  };
+  route(weir,from,to,[
+    [-20.25,2.14,b.z+4.20,4.0,4.1,"Sluice Stones · First Tooth","stone"],
+    [-21.12,2.39,b.z-.91,4.25,4.1,"Sluice Stones · Split Tooth","stone"],
+    [-18.25,2.78,b.z-6.62,4.32,4.4,"Sluice Stones · Last Tooth","stone"],
+  ]);
+  const roof=j.districts[4],r=roof.route[2],t=roof.route[3];
+  const z=r.z-r.d*.5;
+  route(roof,r,t,[
+    [r.x-r.w*.5-2.95,r.y+.79,z+3.45,4.5,4.5,"Twisted Crown · Lower Bough","crown"],
+    [r.x-r.w*.5-2.76,r.y+1.69,z-2.63,4.8,4.65,"Twisted Crown · Fork","crown"],
+    [r.x-r.w*.5+2.01,r.y+2.77,z-7.64,4.7,4.7,"Twisted Crown · High Bough","crown"],
+  ]);
+  place(b.x,b.y,b.z+3.4,3.8,"Blackwater Sluice · Across the bridge, or west by the stones.");
+  place(r.x-r.w*.27,r.y,z+3.0,2.8,"Twisted Crown · Follow the knots into the boughs.");
+}
+function villageBamboo(q,side,z,len,h,phase){
+  const x=q.x+side*(q.w*.5-.20),a=group(stat,x,q.y,z);
+  for(let i=0;i<Math.floor(len/.37);i++){
+    const t=-len/2+.24+i*.37,j=.105*sin(i*4.83+phase),tall=h+.27*sin(i*2.7+phase);
+    rootBranch(a,i%5===1?"root":"bambooSkin",j,-.27,t,j+.133*cos(i),tall,t+.1*sin(i),.19+.04*sin(i)**2);
+  }
+  for(const yy of [.40,h*.65])
+    rootBranch(a,"root",-.11,yy,-len*.51,-.14,yy+.08,len*.51,.145);
+  for(const t of [-len*.30,len*.30]){
+    rootBranch(a,"pall",-.17,.13,t+.4,-.17,h*.93,t-.4,.066);
+    witchStitch(a,-.10,h*.71,t,.69);
+  }
+  if(h>1.8){
+    const panel=belfryPart(a,cube,"wovenPalm",side*.06,h*.56,-len*.24,.08,h*.61,len*.43);
+    panel.rotation.x=.021*sin(phase);
+  }
+  wharfBarrier(x,z,.56,len,q.y+h-.16);
+}
+function villageBush(x,y,z,s,phase){
+  // Wide jagged clumps break the silhouette with a dozen textured triangles per fold.
+  for(let i=0;i<6;i++){
+    const u=i*2.39+phase;
+    const leaf=belfryPart(stat,mireFern,i%4?"mireFrond":"oliveFrond",x+.37*s*cos(u),y+(i%3)*s*.23,
+      z+.35*s*sin(u),s*(1.17+.28*sin(i)**2),s*.73,s*1.17);
+    leaf.rotation.set(.16+.48*sin(u),u,.23*sin(i*2.7),"YXZ");
+  }
+}
+function villageRainforest(j){
+  for(const [i,d] of j.districts.entries())for(const [k,q] of d.route.entries()){
+    if(i!==2 && k!==6 && [1,3,5].includes(k)){
+      const s=(i+k)%2?-1:1;
+      villageBamboo(q,s, q.z+q.d*.265, min(9.4,q.d*.33),i>=4?1.52:2.17,k+3*i);
+    }
+    if(i!==2 && i!==4 && k!==6){
+      const s=(i+k)%2?-1:1, z=q.z+q.d*.12, x=q.x+s*q.w*.27;
+      villageBush(x,q.y-.19,z,.92+k%3*.15,1.8+k);
+      belfryPart(stat,swampSkirt,"peat",x,q.y+.005,z+.91,1.39,.18,2.24).rotation.y=.56*i+k;
+      if(k%2===0)villageBrazier(j,q,x-s*.64,z-3.1,false);
+      if(i===1 || i===3){
+        const g=group(stat,x+s*.23,q.y,z+1.18);
+        for(let l=0;l<3;l++){
+          const a=belfryPart(g,round,l===1?"pall":"templeClay",s*(l-1)*.57,.23,.49*cos(l*2),.42,.51+.14*l,.44);
+          a.rotation.z=.16*sin(l*3+k);
+        }
+      }
+    }
+    for(const s of [-1,1]) {
+      const ph=i*2.13+k*2.39+s*.64;
+      for(let n=0;n<3;n++){
+        const z=q.z+q.d*(.35-n*.34)+.69*sin(ph+n*3), xx=q.x+s*(q.w*.5+1.28+.58*cos(ph+n));
+        const routeClear=i===4 && s<0 && (k===2 || k===3);
+        if(!routeClear)villageBush(xx,q.y-.66-.47*(n%2),z,1.42+.5*sin(ph+n)**2,ph+n*1.32);
+        if(!routeClear && (i+k+n+(s>0?1:0))%3!==0)
+          mirePalm(xx+s*(2.3+.59*n),q.y-(i===2?3.2:3.85),z+1.68,
+            1.17+.31*sin(ph+n)**2,ph+n*2.7,n!==1);
+        const outerX=xx+s*(8.1+2.9*cos(ph+n)**2);
+        // Hillside underpainting under continuous staggered foliage. Artist
+        // strips remain scenery, never invisible barriers or fake jump slabs.
+        if(n===0 || n===2){
+          const base=i===2?-.76:q.y-7.35;
+          belfryPart(stat,swampSkirt,"forestDuft",outerX,base-1.2,z,12.7,4.90,q.d*.78).rotation.y=.10*cos(ph);
+          villageBush(outerX,base+1.2,z-3.3,4.3,ph+.57*n);
+          for(let l=0;l<3;l++){
+            const dz=(l-1)*4.7;
+            belfryPart(stat,round,l===1?"oliveFrond":"mireFrond",outerX+s*(2.6+l*.83),base+6.6+l*.83,z+dz,
+              5.85+.9*l,3.35+.56*l,7.5).rotation.y=ph+l;
+          }
+          if(n===2)swampTree(outerX+s*4,base,z,1.52+.58*sin(ph)**2,ph,n===0);
+        }
+      }
+    }
+  }
+}
+function villageWildlife(j){
+  for(const [zone,i,s] of [[0,0,1],[1,3,-1],[2,2,1],[3,2,-1],[4,2,1],[5,1,-1]]){
+    const q=j.districts[zone].route[i],pack={ready:0};
+    for(const k of [-1,1])mireHunter(q,"bat",q.x+k*q.w*.25,q.z+2.2+k*1.1,k,pack);
+    if(zone!==4)mireHunter(q,"beetle",q.x+s*q.w*.28,q.z-4.1,s);
+  }
+  for(const [zone,k] of [[0,6],[2,0],[4,5],[5,4]]){
+    const q=j.districts[zone].route[k];
+    mireHunter(q,"beetle",q.x-q.w*.23,q.z-3.2,-1);
+  }
 }
 
 function jungleBeacon(q,x,z,kind="amber"){
@@ -13472,9 +13698,11 @@ function villagePopulations(j){
       j.sentries.push(e);
       makeVillageSeal(j,q,e);
     }
-    for(const k of d===0?[4]:d===2?[1,2,3,4,5]:d===4?[1,3,4,5]:[2,4,5]){
+    for(const k of d===0?[1,4]:d===2?[1,2,3,4,5]:d===4?[1,3,4,5]:[2,4,5]){
       const q=street[k],side=(d+k)%2?-1:1;
-      villageDartTotem(j,q,side*(q.w*.5-.76),q.d*.24,side,d===0?0:(d+k)%2);
+      const tutorial=d===0 && k===1;
+      villageDartTotem(j,q,side*(tutorial?4.25:q.w*.5-.76),-q.d*.16,side,d===0?0:(d+k)%2);
+      if(tutorial)place(q.x,q.y,q.z+q.d*.25,4,"Jaw idol ahead · Jump the glowing lane");
       if(d===2 && k%2===0 || d===5 && k===4)
         villageDartTotem(j,q,-side*(q.w*.5-.76),.05,-side,1);
     }
@@ -13489,96 +13717,115 @@ function villageDartTotem(j,q,dx,dz,side,variant=0){
   const x=q.x+dx,z=q.z+dz,ax=axial?0:-sgn,az=axial?-sgn:0;
   const edge=axial?q.z-q.d*.5*sgn:q.x-q.w*.5*sgn;
   const origin=axial?z:x;
-  const span=max(.4,(edge-origin)*-sgn-.12);
+  const span=max(.4,(edge-origin)*-sgn-.16);
   const a=group(stat,x,q.y,z);
   const facing=axial?(az>0?0:pi):(ax>0?pi*.5:-pi*.5);
   a.rotation.y=facing;
+  // A pale carved jaw and tall black horns are a different silhouette from
+  // the ritual fires and lamps. Painted knots also mark both ends in shadow.
   for(let i=0;i<3;i++){
     const b=belfryPart(a,needleColumn,i===1?"pall":"wetOnyx",
-      -i*.035,.26+i*.47,.03*i,1.08-i*.18,.63,1.02-i*.14);
+      -i*.035,.28+i*.50,.03*i,1.24-i*.14,.65,1.14-i*.12);
     b.rotation.y=.27+i*.42;
   }
-  const face=belfryPart(a,needleColumn,"templeClay",0,1.34,.04,.69,.83,.68);
+  const face=belfryPart(a,needleColumn,"templeClay",0,1.56,.04,.94,1.02,.86);
   face.rotation.z=sgn*.105;
-  belfryPart(a,cube,"maw",0,1.11,.407,.47,.23,.09);
+  belfryPart(a,needleColumn,"choirIvory",0,1.48,.41,.76,.72,.24);
+  belfryPart(a,cube,"maw",0,1.12,.481,.59,.22,.11);
   for(const s of [-1,1]){
-    belfryPart(a,gem,"pall",s*.163,1.48,.384,.145,.16,.085).rotation.z=-s*.32;
-    belfryPart(a,gem,"tooth",s*.156,1.13,.442,.106,.23,.13).rotation.z=-s*.18;
-    rootBranch(a,"root",s*.40,-.11,-.39,s*.33,.79,-.08,.208,.18);
-    rootBranch(a,"pall",s*.46,.46,-.07,s*.30,1.19,.25,.076,.067);
+    belfryPart(a,gem,"pall",s*.239,1.57,.553,.20,.20,.105).rotation.z=-s*.32;
+    belfryPart(a,gem,"tooth",s*.178,1.13,.554,.14,.245,.14).rotation.z=-s*.19;
+    rootBranch(a,"root",s*.53,-.11,-.39,s*.38,.87,-.08,.208,.18);
+    rootBranch(a,"pall",s*.54,.46,-.07,s*.35,1.19,.25,.096,.067);
+    rootBranch(a,"wetOnyx",s*.33,1.86,.095,s*.58,2.38,-.16,.19,.24);
+    rootBranch(a,"tooth",s*.58,2.36,-.16,s*.50,2.66,-.20,.10,.11);
   }
-  belfryPart(a,gem,"wetOnyx",-.035,1.92,.025,.44,.61,.41).rotation.z=-sgn*.318;
-  const mark=windMesh(world,"lane",0xc38b58);
-  mark.position.set(x,q.y+.057,z);
+  const stamp=group(stat,x,q.y+.057,z);stamp.rotation.y=facing;
+  const scarG=group(stamp);
+  for(const u of [.85,span-.64])for(const s of [-1,1]){
+    const slash=belfryPart(scarG,cube,"pall",s*.55,0,u,.13,.023,.82);
+    slash.rotation.y=s*.68;
+    belfryPart(scarG,cube,"tooth",s*.65,.014,u+.14,.077,.024,.52).rotation.y=s*.68;
+  }
+  const mark=windMesh(world,"lane",0xf5b576);
+  mark.position.set(x,q.y+.104,z);
   mark.rotation.y=facing;
-  mark.scale.set(.53,1,span);
+  mark.scale.set(.66,1,span);
   mark.visible=false;
-  const mouth=mesh(world,gem,0xffbb78,x+ax*.438,q.y+1.12,z+az*.438,.16,.22,.16,false);
+  const mouth=group(world,x+ax*.52,q.y+1.12,z+az*.52);
+  mouth.rotation.y=facing;
+  mesh(mouth,gem,0xffd18e,0,0,0,.29,.26,.23,false);
+  for(const s of [-1,1])mesh(mouth,gem,0xdc7747,s*.231,.45,.04,.15,.13,.098,false);
   mouth.visible=false;
   const darts=[];
   for(let i=0;i<3;i++){
-    const a=group(world,x,q.y+1.02,z);
-    a.rotation.y=facing;
-    mesh(a,gem,0xcac1a3,0,0,.24,.093,.092,.68,false);
-    box(a,0x956044,0,0,-.17,.055,.065,.66,false);
-    mesh(a,gem,0xe29b55,0,0,-.52,.11,.08,.40,false);
-    a.visible=false;darts.push(a);
+    const dart=group(world,x,q.y+1.02,z);
+    dart.rotation.y=facing;
+    mesh(dart,gem,0xffdaae,0,0,.21,.157,.117,.86,false);
+    box(dart,0xa88462,0,0,-.22,.075,.078,.79,false);
+    mesh(dart,gem,0xdb7040,0,0,-.88,.159,.079,1.06,false);
+    dart.visible=false;darts.push(dart);
   }
-  const t={q,x,z,ax,az,span,a,mark,mouth,darts,paired,state:"idle",age:0,tagged:false};
+  const t={q,x,z,ax,az,span,a,mark,mouth,darts,paired,state:"idle",age:0,tagged:false,
+    tell:0,pace:paired?20:17,spacing:paired?.157:.125};
   (j.dartTotems??=[]).push(t);
   return t;
 }
 function villageDartStep(j,dt){
   for(const t of j.dartTotems??[]){
-    const q=t.q, relX=p.x-t.x,relZ=p.z-t.z;
-    const cross=abs(relX*t.az-relZ*t.ax), along=relX*t.ax+relZ*t.az;
-    const height=p.y-q.y;
-    const near=cross<9 && along>-2 && along<t.span+2 && abs(height)<4.4;
+    const q=t.q,relX=p.x-t.x,relZ=p.z-t.z;
+    const lateral=relX*t.az-relZ*t.ax, cross=abs(lateral),along=relX*t.ax+relZ*t.az;
+    const altitude=p.y-q.y;
+    const near=cross<18.6 && along>-3 && along<t.span+3 && altitude>-2.25 && altitude<5.35;
     if(!near && t.state!=="idle"){
       t.state="idle";t.age=0;
       t.mark.visible=t.mouth.visible=false;
       for(const dart of t.darts)dart.visible=false;
     }
     if(t.state==="idle"){
-      // Arm on approach, not at a random global time. Solid neighbouring
-      // terraces and overhead ledges do not accidentally trigger it.
-      if(cross>5.85 || along<.15 || along>t.span+.17 || abs(height)>1.24 ||
-        !inside(q,p.x,p.z,.24))continue;
+      if(!near || along<-.32 || along>t.span+.34)continue;
+      const speed=(vx*t.az-vz*t.ax)*(lateral>0?-1:1),
+        arrival=speed>2.3?cross/speed:Infinity;
+      const entering=arrival<1.78 && cross<16.6 &&
+        (inside(q,p.x,p.z,.30) || (floor && q.links.includes(floor)) ||
+          inside(q,p.x+vx*arrival,p.z+vz*arrival,.18));
+      const lingering=cross<3.12 && abs(altitude)<1.17 && inside(q,p.x,p.z,.28);
+      if(!entering && !lingering)continue;
+      // Time the first bolt for a steady approach, then commit. Speed changes,
+      // stopping, jump and dash all beat the committed crossing; no homing.
+      t.tell=entering?clamp(arrival-along/t.pace,.51,1.28):.72;
       t.state="tell";t.age=0;t.tagged=false;
       t.mark.visible=t.mouth.visible=true;
-      strikeSound("bone",1.24,.26);
-      noiseSweep(310,970,.36,.13);
+      strikeSound("bone",1.24,.33);
+      noiseSweep(310,970,.36,.175);
     }
-    const tell=t.paired?.64:.80;
-    const speed=t.paired?17.4:14.5;
-    const spacing=t.paired?.19:.14;
-    const old=t.age;
+    const tell=t.tell,old=t.age;
     t.age+=dt;
     if(t.state==="tell"){
-      const pulse=1+.39*sin(t.age*30);
-      t.mouth.scale.set(.16*pulse,.22*pulse,.16*pulse);
+      const pulse=1+.22*sin(t.age*21);
+      t.mouth.scale.setScalar(pulse);
+      t.mark.scale.x=.64+.08*sin(t.age*21);
       if(t.age<tell)continue;
       t.state="fire";
-      strikeSound("iron",1.48,.26);
+      strikeSound("iron",1.48,.29);
     }
     if(t.state==="fire"){
-      t.mark.visible=t.age<tell+.22;
-      t.mouth.visible=t.age<tell+.18;
+      t.mouth.visible=t.age<tell+.24;
       for(let i=0;i<t.darts.length;i++){
-        const dart=t.darts[i],begin=tell+i*spacing;
-        const u=(t.age-begin)*speed,prior=(old-begin)*speed;
+        const dart=t.darts[i],begin=tell+i*t.spacing;
+        const u=(t.age-begin)*t.pace,prior=(old-begin)*t.pace;
         dart.visible=u>=0 && u<=t.span;
         if(dart.visible)dart.position.set(t.x+t.ax*u,q.y+1.02,t.z+t.az*u);
         // Sweep every projectile, including the final segment at the edge,
         // and count at most one contact for this telegraphed salvo.
-        if(!t.tagged && u>=0 && prior<=t.span && cross<.47 &&
-          along>=max(0,prior)-.43 && along<=min(u,t.span)+.48 &&
-          height>=-.18 && height<.81 && inside(q,p.x,p.z,.18)){
+        if(!t.tagged && u>=0 && prior<=t.span && cross<.52 &&
+          along>=max(0,prior)-.49 && along<=min(u,t.span)+.51 &&
+          altitude>=-.18 && altitude<.81 && inside(q,p.x,p.z,.18)){
           t.tagged=true;
           hurt(t.paired?2:1);
         }
       }
-      if(t.age>=tell+2*spacing+t.span/speed+.1){
+      if(t.age>=tell+2*t.spacing+t.span/t.pace+.085){
         t.state="rest";t.age=0;t.mark.visible=t.mouth.visible=false;
         for(const a of t.darts)a.visible=false;
       }
@@ -13588,161 +13835,224 @@ function villageDartStep(j,dt){
   }
 }
 
-// The Grinfolk are fictional inhabitants pulled apart by the Choir's voice.
-// Separate teeth and hinged jaws read at a distance; all animated pieces are
-// batched by material. No actor-specific assets or frame-time allocations.
+// Grinfolk: compressed shoulders, stubby legs and an open jaw nearly as
+// wide as the torso. Lantern-burnt skin and visible uncaged eyes distinguish
+// them from the reed effigies and the ceramic masks of the court.
 function villageFolk(q,dx,dz,side=1,ward=false){
   const a=group(world,q.x+dx,q.y,q.z+dz), frame=group(a,0,0,0);
   const c=side<0?-1:1, k=ward?1.13:1;
   frame.scale.setScalar(k);
   a.name=ward?"First Mouth":"Grinfolk";
-  const trunk=group(frame,0,1.30,0), shell=group(trunk);
-  const bone=(g,...args)=>rootBranch(g,"tooth",...args);
-  const skin=(g,...args)=>rootBranch(g,"mireHide",...args);
+  const trunk=group(frame,0,.79,0), shell=group(trunk);
+  const bone=(g,...args)=>rootBranch(g,"grinBone",...args);
+  const skin=(g,...args)=>rootBranch(g,"grinHide",...args);
   const cloth=(g,...args)=>rootBranch(g,"pall",...args);
-  let ribs=belfryPart(shell,round,"mireHide",.07,.72,-.03,.82,1.21,.49);
-  ribs.rotation.z=-c*.24;
-  belfryPart(shell,gem,"pall",-.04,.32,.01,.58,.82,.59).rotation.z=c*.32;
-  skin(shell,-.25,.78,-.11,c*.32,1.26,-.04,.35,.31);
-  for(let i=0;i<4;i++){
-    const y=.42+i*.18;
-    bone(shell,-.35+.055*i,y,.03,.20+.031*i,y+.12,.29,.085,.068);
-    cloth(shell,-.27,y-.12,.20,.21,y+.085,.26,.058,.054);
+  const gut=belfryPart(shell,round,"grinHide",-.09,.52,.025,1.66,1.00,.97);
+  gut.rotation.z=c*.12;
+  belfryPart(shell,round,"mireHide",0,.23,-.074,1.35,.67,1.03);
+  for(const s of [-1,1]){
+    belfryPart(shell,round,"grinHide",s*.66,.70,-.06,.73,.60,.79).rotation.z=s*.28;
+    for(let i=0;i<3;i++){
+      const y=.20+i*.146,x=s*(.38+.10*i);
+      cloth(shell,x-s*.21,y,.43,x+s*.16,y+.10,.49,.091,.056);
+      if(i!==s+c)bone(shell,x-s*.07,y+.10,.50,x+s*.05,y+.146,.51,.049,.043);
+    }
   }
-  const knot=belfryPart(shell,gem,"choirIvory",c*.22,.91,.29,.21,.38,.16);
-  knot.rotation.z=c*.63;
+  belfryPart(shell,gem,"pall",.11,.22,.47,.47,.53,.115).rotation.z=c*.40;
   batch(shell);
 
   const legs=[],arms=[];
   for(const s of [-1,1]){
-    const hip=group(frame,s*.225,1.38,0), upper=group(hip);
-    const knee=group(hip,s*.092,-.64,.055), shin=group(knee);
-    skin(upper,0,0,.03,s*.10,-.66,.055,.23+s*.035,.282);
-    bone(upper,s*.05,-.34,.09,s*.10,-.62,.12,.10,.079);
-    skin(shin,0,0,0,-s*.079,-.55,-.075,.18,.19);
-    belfryPart(shin,gem,"mireHide",-s*.08,-.59,.094,.28,.18,.53).rotation.y=s*.18;
+    const hip=group(frame,s*.48,.86,0), upper=group(hip);
+    const knee=group(hip,s*.113,-.40,.065), shin=group(knee);
+    skin(upper,0,0,.03,s*.113,-.40,.065,.37+s*.04,.40);
+    belfryPart(upper,round,"pall",s*.08,-.28,.135,.38,.32,.28);
+    skin(shin,0,0,0,-s*.057,-.34,-.075,.28,.31);
+    belfryPart(shin,gem,"mireHide",-s*.08,-.37,.11,.44,.17,.56).rotation.y=s*.18;
     batch(upper);batch(shin);legs.push({hip,knee,s});
-    const shoulder=group(trunk,s*.39,.98+(s===c?.05:-.16),-.031);
-    const elbow=group(shoulder,s*.20,-.61,.045), upperArm=group(shoulder),lowerArm=group(elbow);
-    skin(upperArm,0,0,0,s*.19,-.61,.051,.23,.22);
-    cloth(upperArm,s*.038,-.16,.037,s*.13,-.41,.054,.25,.24);
-    skin(lowerArm,0,0,0,-s*.067,-.67,.17,.16,.19);
-    bone(lowerArm,-s*.055,-.33,.12,-s*.095,-.58,.161,.11,.081);
-    for(let i=0;i<3;i++)bone(lowerArm,(i-1)*.067,-.58,.15,(i-1)*.088-.045*s,
-      -.84+i*.035,.23,.070,.057);
+    const shoulder=group(trunk,s*.66,.69+(s===c?.05:-.16),-.04);
+    const elbow=group(shoulder,s*.244,-.34,.067), upperArm=group(shoulder),lowerArm=group(elbow);
+    skin(upperArm,0,0,0,s*.244,-.34,.067,.40,.39);
+    cloth(upperArm,s*.088,-.12,.038,s*.19,-.29,.061,.307,.36);
+    skin(lowerArm,0,0,0,-s*.041,-.34,.19,.30,.34);
+    belfryPart(lowerArm,round,"grinHide",-s*.047,-.34,.18,.39,.33,.41);
+    for(let i=0;i<3;i++)bone(lowerArm,(i-1)*.091,-.36,.21,(i-1)*.123-.049*s,
+      -.55+i*.023,.34,.079,.068);
     batch(upperArm);batch(lowerArm);arms.push({shoulder,elbow,s});
   }
 
-  const head=group(trunk,c*.18,1.29,.061), mask=group(head), jaw=group(head,0,-.055,.107);
-  belfryPart(mask,round,"mireHide",0,.25,-.056,.735,.875,.62).rotation.z=c*.16;
-  belfryPart(mask,round,"maw",0,-.037,.19,.696,.43,.475);
-  const brow=belfryPart(mask,gem,"choirIvory",-.065,.365,.261,.75,.44,.28);
-  brow.rotation.z=c*.21;
+  const head=group(trunk,c*.075,.90,.244), mask=group(head), jaw=group(head,0,-.077,.063);
+  const skull=belfryPart(mask,round,"grinHide",0,.22,-.06,1.38,.85,.77);
+  skull.rotation.z=c*.09;
+  // The cavity shows around the blades of the teeth even in firelight.
+  belfryPart(mask,round,"grinMouth",0,.015,.22,1.23,.73,.76);
+  belfryPart(mask,round,"pall",0,-.09,.543,1.09,.54,.11);
+  const eyes=[];
   for(const s of [-1,1]){
-    const socket=belfryPart(mask,round,"pall",s*.188,.287,.325,.203,.157,.13);
-    socket.rotation.z=s*.31;
-    mesh(mask,gem,0xeeab64,s*.183,.297,.392,.079,.065,.037,false);
-    skin(mask,s*.301,.069,.285,s*.260,-.14,.36,.176,.178);
-    const browSpike=belfryPart(mask,gem,"tooth",s*.29,.585,-.02,
-      .142,s===c?.64:.43,.165);
-    browSpike.rotation.z=-s*.358;
+    const ey=.417+(s===c?.084:-.052),size=s===c?.40:.32, ex=s*.315;
+    const socket=belfryPart(mask,round,"grinMouth",ex,ey,.311,size+.14,size+.060,.277);
+    socket.rotation.z=s*.26;
+    const gaze=group(head,ex,ey,.442);
+    const white=belfryPart(mask,round,"grinBone",ex,ey,.395,size,size*.90,.21);
+    white.rotation.z=-s*.18;
+    mesh(gaze,round,0xa35d42,.018*c,0,.074,size*.46,size*.52,.056,false);
+    mesh(gaze,round,0x231317,.023*c,-.004,.095,size*.194,size*.363,.02,false);
+    mesh(gaze,gem,0xffdba5,.025*c+.026,.035,.103,.044,.055,.021,false);
+    batch(gaze);eyes.push(gaze);
+    skin(mask,s*.587,.18,.225,s*.530,-.148,.429,.229,.22);
+    cloth(mask,s*.422,.60,.181,s*.31,.542,.331,.13,.081);
   }
-  belfryPart(jaw,round,"maw",0,-.176,.059,.60,.21,.53);
-  belfryPart(jaw,gem,"mireHide",.035,-.217,.107,.52,.212,.48).rotation.z=-c*.13;
-  // Irregular long incisors and tusks, each indexed as a bony wedge
-  // instead of relying on painted texture lines.
-  for(let i=0;i<6;i++){
-    const x=(i-2.5)*.117, z=.411-.10*(abs(i-2.5)/2.5)**1.5;
-    const tooth=belfryPart(mask,cone,"choirIvory",x,.015-.039*cos(i*4.2),z,
-      .147,.312+(i===0||i===5?.13:.052*cos(i*2.7)),.125);
-    tooth.rotation.set(.15,0,Math.PI+c*.04+.08*sin(i*10));
-    const lower=belfryPart(jaw,cone,"tooth",x*.96,-.065,z-.091,.134,
-      .224+.085*sin(i*2.1)**2,.123);
+  belfryPart(jaw,round,"grinMouth",0,-.248,.206,1.19,.33,.67);
+  belfryPart(jaw,round,"grinHide",.035,-.299,.181,1.23,.27,.68).rotation.z=-c*.08;
+  // Snaggle incisors use wide brick bases and convex, highly irregular
+  // points. The yawed edge pair reads as tusks rather than a zipper.
+  for(let i=0;i<7;i++){
+    const x=(i-3)*.153,z=.584-.097*(abs(i-3)/3)**1.5;
+    const outer=i===0||i===6,yi=.066+sin(i*4.2)*.048;
+    const tooth=belfryPart(mask,cone,"grinBone",x,yi,z,
+      .195,outer?.44:.345+.07*sin(i*2.7),.155);
+    tooth.rotation.set(.16,0,Math.PI+c*.04+.15*sin(i*10));
+    const lower=belfryPart(jaw,cone,"grinBone",x*.96,-.123,z-.101,.169,
+      outer?.40:.246+.099*sin(i*2.1)**2,.145);
     lower.rotation.z=c*.07-.091*sin(i*2.7);
   }
+  belfryPart(jaw,gem,"grinMouth",c*.115,-.208,.416,.39,.149,.38).rotation.y=c*.26;
   batch(mask);batch(jaw);
   const mark=windMesh(world,"lane",0xcf8768);
   mark.visible=false;
   const hp=ward?34:16;
   const e={a,q,hp,total:hp,coins:ward?115:29,ward,flash:0,mark,folk:{
-    c,frame,head,jaw,trunk,legs,arms,mode:"seek",t:.49+.14*c,
-    ax:0,az:1,ox:a.position.x,oz:a.position.z,len:0,u:0,hit:false}};
-  if(ward){wardens++;markWarden(e);e.seal.userData.baseHeight=4.05;}
+    c,frame,head,jaw,trunk,legs,arms,eyes,mode:"seek",t:.49+.14*c,
+    eyeX:c*.315,ax:0,az:1,ox:a.position.x,oz:a.position.z,len:0,u:0,hit:false,
+    dodgeCD:0,dodgeSpan:.205,dodgeX:0,dodgeZ:0,frenzy:0,charged:false,strikes:0,
+    windSpan:.64,lungeSpan:.28}};
+  a.rotation.y=Math.atan2(p.x-a.position.x,p.z-a.position.z);
+  if(ward){wardens++;markWarden(e);e.seal.userData.baseHeight=3.38;}
   enemies.push(e);
+  villageFolkPose(e);
   return e;
 }
 function villageFolkRecover(e,t=.88){
   const h=e.folk;
-  h.mode="recover";h.t=t;h.hit=true;
+  h.mode="recover";h.t=t;h.hit=true;h.frenzy=0;
   e.mark.visible=false;e.a.position.y=e.q.y;
 }
 function villageFolkPose(e){
-  const h=e.folk, s=time*(h.mode==="lunge"?22:13)+h.c*.85;
-  const walk=h.mode==="seek",wind=h.mode==="wind",lunge=h.mode==="lunge",rest=h.mode==="recover";
-  const windK=wind?clamp(1-h.t/.66,0,1):0;
-  h.trunk.rotation.set(wind?-.39*windK:lunge?.47:rest?.42:.09*sin(s),
-    h.c*(wind?.27:.08),h.c*.19+.051*sin(s*.5));
-  h.head.rotation.z=h.c*(wind?.39:lunge?.20:.13+.11*cos(s*.37));
-  h.head.rotation.x=lunge?-.25:wind?-.31*windK:rest?.29:.09*sin(s*.7);
-  h.jaw.rotation.x=(wind?.18+.72*windK:lunge?.36:rest?.30:.20)+.055*sin(s*1.25);
+  const h=e.folk,s=time*(h.mode==="lunge"?29:17)+h.c*.85;
+  const walk=h.mode==="seek",wind=h.mode==="wind",lunge=h.mode==="lunge",
+    rest=h.mode==="recover",dodge=h.mode==="dodge";
+  const windK=wind?clamp(1-h.t/h.windSpan,0,1):0;
+  const duck=dodge?sin(Math.PI*clamp(h.t/h.dodgeSpan,0,1)):0;
+  h.trunk.position.y=.79-duck*.27+(walk?.043*abs(sin(s)):.021*cos(s));
+  h.trunk.rotation.set(wind?-.27*windK:lunge?.35:rest?.34:dodge?.43*duck:.093*sin(s),
+    h.c*(wind?.19:.05),h.c*.13+.038*sin(s*.5)+duck*h.c*.28);
+  h.head.rotation.z=h.c*(wind?.23:lunge?.13:.093+.11*cos(s*.37));
+  h.head.rotation.x=lunge?-.12:wind?-.31*windK:rest?.21:.07*sin(s*.7);
+  h.jaw.rotation.x=(wind?.57+.44*windK:lunge?.32:rest?.54:.49)+.068*sin(s*1.25);
+  for(let i=0;i<h.eyes.length;i++){
+    const x=i===0?-1:1,eye=h.eyes[i],b=x*.315,k=h.mode==="wind"?.039:.023;
+    eye.position.x=b+k*sin(s*.91+i*2.68);
+    eye.position.y=.417+(x===(h.eyeX<0?-1:1)?.084:-.052)+.025*cos(s*1.25+i*2.91);
+  }
   for(const {hip,knee,s:k} of h.legs){
     const kick=sin(s+k*1.57);
-    hip.rotation.x=(walk?.46*kick:lunge?.77*k:wind?-.22:rest?.1:0);
-    hip.rotation.z=k*(.095+windK*.06);
-    knee.rotation.x=(walk?.42*max(0,kick):lunge?.28-.20*k:wind?.34:rest?.23:0);
+    hip.rotation.x=(walk?.46*kick:lunge?.62*k:wind?-.20:rest?.12:dodge?.26:0);
+    hip.rotation.z=k*(.095+windK*.06+.25*duck);
+    knee.rotation.x=(walk?.37*max(0,kick):lunge?.28-.20*k:wind?.26:dodge?.54*duck:rest?.23:0);
   }
   for(const {shoulder,elbow,s:k} of h.arms){
-    shoulder.rotation.x=walk?-.32*sin(s+k*1.57):wind?-.67*windK:lunge?-1.26:rest?-.28:0;
-    shoulder.rotation.z=k*(walk?.21:.35+windK*.32);
+    shoulder.rotation.x=walk?-.32*sin(s+k*1.57):wind?-.59*windK:lunge?-1.26:rest?-.28:dodge?-.62*duck:0;
+    shoulder.rotation.z=k*(walk?.21:.35+windK*.32+duck*.12);
     elbow.rotation.x=walk?-.20:wind?-.42*windK:lunge?-.22:rest?-.40:0;
   }
+}
+function villageFolkDodge(e,m){
+  const h=e.folk,q=e.q,b=e.a.position,d=gap(b);
+  if(h.mode!=="seek" || h.dodgeCD>0 || d<.24 || d>3.1 ||
+    m.heavy || m.special || m.counter || m.dashStrike || m.finisher ||
+    m.radial || m.reflected || m.spin || m.hammer)return false;
+  const ax=cos(m.aim),az=-sin(m.aim);
+  const n=1.48;
+  for(let i=0;i<2;i++){
+    const s=i===0?h.c:-h.c,x=b.x+ax*s*n,z=b.z+az*s*n;
+    if(!inside(q,x,z,-.75) || !clearRay(b,{x,y:b.y+.15,z}))continue;
+    h.c=s;h.ox=b.x;h.oz=b.z;h.dodgeX=x;h.dodgeZ=z;
+    h.mode="dodge";h.t=h.dodgeSpan;h.dodgeCD=e.ward?1.31:1.55;
+    strikeSound("bone",1.24,.19);
+    noiseSweep(780,440,.17,.15);
+    return true;
+  }
+  return false;
+}
+function villageFolkWind(e,follow){
+  const h=e.folk,q=e.q,a=e.a,b=a.position, d=gap(b), n=max(.001,d);
+  if(d>.14){h.ax=(p.x-b.x)/n;h.az=(p.z-b.z)/n;}
+  else {h.ax=sin(a.rotation.y);h.az=cos(a.rotation.y);}
+  h.ox=b.x;h.oz=b.z;
+  const moveX=q.w*.5-min(1.05,q.w*.18),moveZ=q.d*.5-min(1.05,q.d*.18);
+  const ex=h.ax>0?q.x+moveX-b.x:b.x-(q.x-moveX);
+  const ez=h.az>0?q.z+moveZ-b.z:b.z-(q.z-moveZ);
+  h.len=max(0,min(h.frenzy?3.77:4.50,ex/max(.0001,abs(h.ax)),ez/max(.0001,abs(h.az))));
+  h.mode="wind"; h.lungeSpan=h.frenzy?.19:.28;
+  h.windSpan=follow?.31:h.frenzy?.66:e.ward?.60:.53;h.t=h.windSpan;
+  a.rotation.y=Math.atan2(h.ax,h.az);
+  e.mark.position.set(b.x,q.y+.073,b.z);
+  e.mark.rotation.y=a.rotation.y;
+  e.mark.scale.set(h.frenzy?1.38:1.20,1,max(1.16,h.len+.88));e.mark.visible=true;
+  strikeSound("bone",follow?.99:e.ward?.71:1.04,follow?.29:.24);
+  if(!follow && h.frenzy)noiseSweep(295,695,.46,.31);
 }
 function villageFolkStep(e,dt){
   const h=e.folk,a=e.a,b=a.position,q=e.q;
   if(!inside(q,p.x,p.z,.12) || abs(p.y-q.y)>2.38){
-    if(h.mode==="wind" || h.mode==="lunge")villageFolkRecover(e,.57);
+    if(h.mode==="wind" || h.mode==="lunge" || h.mode==="dodge")villageFolkRecover(e,.57);
     return;
   }
   const d=gap(b), n=max(.001,d);
   const dx=(p.x-b.x)/n,dz=(p.z-b.z)/n;
   const moveX=q.w*.5-min(1.05,q.w*.18),moveZ=q.d*.5-min(1.05,q.d*.18);
   h.t-=dt;
-  if(h.mode==="wind"){
+  h.dodgeCD=max(0,h.dodgeCD-dt);
+  if(h.mode==="dodge"){
+    const u=smooth(clamp(1-h.t/h.dodgeSpan,0,1));
+    b.x=h.ox+(h.dodgeX-h.ox)*u;b.z=h.oz+(h.dodgeZ-h.oz)*u;
+    if(h.t<=0)villageFolkRecover(e,.42);
+  }else if(h.mode==="wind"){
     if(h.t<=0){
-      h.mode="lunge";h.t=.32;h.u=0;h.hit=false;
-      strikeSound("bone",e.ward?.57:.83,.36);
+      h.mode="lunge";h.t=h.lungeSpan;h.u=0;h.hit=false;
+      strikeSound("bone",h.frenzy?1.16:e.ward?.57:.83,.36);
     }
   }else if(h.mode==="lunge"){
-    const u=clamp(1-h.t/.32,0,1);
+    const u=clamp(1-h.t/h.lungeSpan,0,1);
     h.u=1-(1-u)*(1-u);
-    b.set(h.ox+h.ax*h.len*h.u,q.y+.32*sin(u*Math.PI),h.oz+h.az*h.len*h.u);
-    const touchDist=gap(b),foot=p.y-q.y;
-    if(!h.hit && foot>=-.16 && foot<.96 && touchDist<1.17){
-      h.hit=true;hurt(e.ward?3:2);
+    b.set(h.ox+h.ax*h.len*h.u,q.y+.24*sin(u*Math.PI),h.oz+h.az*h.len*h.u);
+    const reach=gap(b),foot=p.y-q.y;
+    if(!h.hit && foot>=-.16 && foot<.96 && reach<(h.frenzy?1.29:1.17)){
+      h.hit=true;hurt(h.frenzy?2:e.ward?3:2);
     }
-    if(h.t<=0)villageFolkRecover(e,e.ward?1.18:.91);
+    if(h.t<=0){
+      b.y=q.y;
+      if(h.frenzy>1 && d<6.0){h.frenzy--;villageFolkWind(e,true);}
+      else villageFolkRecover(e,h.frenzy?1.24:e.ward?1.04:.75);
+    }
   }else if(h.mode==="recover"){
-    if(h.t<=0){h.mode="seek";h.t=e.ward?.16:.26;h.c*=-1;}
+    if(h.t<=0){h.mode="seek";h.t=e.ward?.16:.23;h.c*=-1;}
   }else{
     a.rotation.y=Math.atan2(dx,dz);
     const speed=e.ward?5.0:5.7;
     // Lateral intent wakes the silhouette but is eased out close to the cat.
-    if(d>1.91){
-      const orbit=min(1,(d-1.91)*.48)*.62*h.c;
+    if(d>1.82){
+      const orbit=min(1,(d-1.82)*.48)*.62*h.c;
       b.x=clamp(b.x+(dx+dz*orbit)*speed*dt,q.x-moveX,q.x+moveX);
       b.z=clamp(b.z+(dz-dx*orbit)*speed*dt,q.z-moveZ,q.z+moveZ);
     }
-    if(h.t<=0 && d<4.8 && d>.02 && abs(p.y-q.y)<1.02 &&
+    if(h.t<=0 && d<4.8 && abs(p.y-q.y)<1.02 &&
       !enemies.some(k=>k!==e && k.q===q && (k.folk?.mode==="wind" || k.folk?.mode==="lunge"))){
-      h.ax=dx;h.az=dz;h.ox=b.x;h.oz=b.z;
-      const ex=dx>0?q.x+moveX-b.x:b.x-(q.x-moveX);
-      const ez=dz>0?q.z+moveZ-b.z:b.z-(q.z-moveZ);
-      h.len=max(0,min(4.50,ex/max(.0001,abs(dx)),ez/max(.0001,abs(dz))));
-      h.mode="wind";h.t=e.ward?.66:.59;
-      e.mark.position.set(b.x,q.y+.073,b.z);
-      e.mark.rotation.y=a.rotation.y;
-      e.mark.scale.set(1.19,1,max(1.16,h.len+.88));e.mark.visible=true;
-      strikeSound("bone",e.ward?.71:1.04,.24);
+      h.strikes++;
+      if(!h.charged && e.hp<=e.total*.58){
+        h.frenzy=3;h.charged=true;
+      }else if(e.ward && h.strikes%3===0)h.frenzy=3;
+      villageFolkWind(e,false);
     }
   }
   villageFolkPose(e);
@@ -19094,8 +19404,10 @@ function step(dt) {
     }
   shadow.visible = !!below;
   if (below) shadow.position.set(p.x, below.y + 0.081, p.z);
-  if (p.y <= pitY) {
-    hitPool();
+  const water=jungle && villageWaterHeight(jungle,p.x,p.z);
+  const hazardY=water===false || water==null ? pitY : water;
+  if (p.y <= hazardY) {
+    hitPool(hazardY);
     return;
   }
   if (level === 3) { belfryStep(); vesperStalkStep(dt); }
@@ -19649,11 +19961,11 @@ function display() {
     const wet=settlement*smooth(clamp((6.2-p.y)/4.3,0,1));
     const r=33-5*high-3*wet+27*temple,g=49+4*high+3*wet-15*temple,b=36+17*high+8*wet-8*temple;
     sun.color.setRGB(.86-.14*high+.16*temple,.74+.09*high-.12*temple,.59+.22*high-.17*temple);
-    sun.intensity=1.34+.20*high+.10*temple;
-    rim.intensity=1.35+.24*high;
+    sun.intensity=1.31+.15*high-.18*settlement+.24*temple;
+    rim.intensity=1.29+.17*high-.21*settlement+.26*temple;
     sky.material.uniforms.edge.value.set(.034+.024*temple,.076+.014*high,.055+.031*high);
     scene.fog.color.setHex(0x26352a);
-    scene.fog.density=.107-.026*high+.009*temple-.013*settlement;
+    scene.fog.density=.100-.024*high+.009*temple-.020*settlement;
     carillonMist.value.set(r/255,g/255,b/255,.74);
     jungle.fog[0]=darkFogRGB[0]*.26+r*.74;
     jungle.fog[1]=darkFogRGB[1]*.26+g*.74;

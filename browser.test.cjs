@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v83");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v84");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -1083,6 +1083,39 @@ async function check(webgl) {
         masonry.every(b=>b.sectors instanceof Map) &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }),"Hollow Canopy portrait framing, culled bark, charged lane and throat cue work on both renderers");
+    assert.ok(await page.evaluate(()=>{
+      const j=jungle,b=j.bridge,branch=j.q.find(q=>q.jungle==="Twisted Crown · Fork");
+      const render=(q,z)=>{floor=q;p.set(q.x,q.y,z);resetView();display();
+        return masonry.reduce((n,bin)=>n+bin.mesh.count,0);};
+      const bridgeCount=render(b,b.z+2.6), water=villageWaterHeight(j,b.x,b.z);
+      const boughCount=render(branch,branch.z+.5),
+        player=p.clone().add(new T.Vector3(0,1.05,0)).project(camera);
+      const market=j.districts[1].route[1];
+      floor=market;p.set(market.x+market.w*.32,market.y,market.z+market.d*.47);resetView();display();
+      const stalks=masonry.some(bin=>bin.mesh.material.userData.belfry==="bambooSkin" && bin.mesh.count>=8);
+      return water===j.creek.y && b.y-water>2 && bridgeCount>100 && bridgeCount<680 &&
+        boughCount>100 && boughCount<680 && abs(player.x)<.76 && abs(player.y)<.8 && stalks &&
+        enemies.some(e=>e.mire?.kind==="bat") && enemies.some(e=>e.mire?.kind==="beetle") &&
+        (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }),"the flooded sluice, climbable boughs and bamboo read in the portrait camera");
+    assert.ok(await page.evaluate(()=>{
+      load(12);
+      const t=jungle.dartTotems[0],q=t.q;
+      p.set(q.x,q.y,t.z+5.9);floor=q;vx=0;vz=-8.5;
+      for(let i=0;i<24;i++)step(.01);
+      resetView();display();
+      const f=new T.Vector3(t.x,t.q.y+1.55,t.z).project(camera);
+      const warning=t.state==="tell" && t.mark.visible && t.mouth.visible &&
+        abs(f.x)<.98 && abs(f.y)<.98;
+      p.set(q.x,q.y,t.z+2.5);
+      const nearDart=()=>t.darts.find(d=>d.visible && abs(d.position.x-p.x)<.88);
+      for(let i=0;i<200 && !nearDart();i++)step(.01);
+      resetView();display();
+      const dart=nearDart(),flight=dart?.position.clone().project(camera);
+      return warning && t.state==="fire" && t.mark.visible && flight &&
+        abs(flight.x)<.9 && abs(flight.y)<.9 &&
+        (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }),"the hamlet jaw, warning lane and dart are visible in portrait play");
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {
