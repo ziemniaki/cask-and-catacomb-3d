@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v95");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v96");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -1083,6 +1083,17 @@ async function check(webgl) {
         masonry.every(b=>b.sectors instanceof Map) &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }),"Hollow Canopy portrait framing, culled bark, charged lane and throat cue work on both renderers");
+    await page.waitForFunction(()=>rainforest[3].alphaTest>0 && rainforest[6].map.image.width===256,null,{polling:100});
+    assert.ok(await page.evaluate(()=>{
+      const q=jungle.maze.get("41");
+      p.set(q.x,q.y,q.z);floor=q;resetView();display();
+      const cutout=rainforest[3].userData.pixels;
+      let leaves=0;
+      for(let i=3;i<cutout.length;i+=4)if(cutout[i]>0)leaves++;
+      const visible=i=>masonry.some(o=>o.mesh.material===rainforest[i] && o.mesh.visible && o.mesh.count>0);
+      return leaves>2000 && leaves<128*128 && visible(0) && visible(3) && visible(6) &&
+        (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }),"The maze uses masked leaves, leaf litter and a carved guardian at the first fork");
     assert.ok(await page.evaluate(()=>{
       const j=jungle,b=j.bridge,branch=j.q.find(q=>q.jungle==="Twisted Crown · Fork");
       const render=(q,z)=>{floor=q;p.set(q.x,q.y,z);resetView();display();
@@ -1232,7 +1243,7 @@ async function check(webgl) {
       const wall=new T.Raycaster(new T.Vector3(q.x-q.w*.5-2.44,q.y-3.05,q.z),new T.Vector3(1,0,0));
       const hit=wall.intersectObjects(near,true).find(h=>h.object.geometry.userData.landscape);
       const untouchable=near.every(g=>g.children.every(o=>!landings.some(pad=>pad.a===o)));
-      return near.length<=7 && near.length>=5 && sectors.length>35 && !!hit && hit.distance<3.6 &&
+      return near.length<=7 && near.length>=5 && sectors.length>24 && !!hit && hit.distance<3.6 &&
         hit.point.y<q.y-3 && untouchable &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }),"the Ash Switchback is backed by textured rock in both renderers, not by new collision");

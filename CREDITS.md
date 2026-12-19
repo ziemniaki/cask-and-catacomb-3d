@@ -69,3 +69,8 @@ The game loads `sheet.webp`, a compressed derivative of vault, depths, chapel, d
 The Hollow Canopy uses an original AI-generated texture sheet, `votive.webp`,
 for the carved mask and court ornament. The game slices it into four
 low-resolution textures shared by WebGL and Canvas.
+
+The original AI-generated sheets `thicket.webp` and `brood.webp` supply
+forest soil, bark, foliage, carved ruins and insect textures in the Hollow
+Canopy. Each sheet loads on first entry and supplies four 128 or 256 pixel
+maps. Both renderers use the same cutout mask for the fern leaves.

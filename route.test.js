@@ -201,6 +201,10 @@ function go(dst, n, campaign = false) {
     (dst.spire || dst.spireApproach)) return spireJump(dst);
   if (n === 9 && floor?.coastZone === "cliff" && floor !== dst &&
     (dst.coastZone === "cliff" || dst.coastZone === "court")) return spireJump(dst,campaign);
+  // Run through a blade waypoint. Stopping at its centre until landing
+  // would guarantee a hit on the axle, even after a successful jump.
+  const vault=campaign && n===12 && (dst.maze || dst===jungle.q[1]) &&
+    jungle.scythes.some(w=>w.q===dst);
   let from = floor;
   let leap =
     from &&
@@ -215,7 +219,8 @@ function go(dst, n, campaign = false) {
     let xx = dst.x - p.x,
       zz = dst.z - p.z,
       dist = hypot(xx, zz);
-    if (dist < 0.54 && floor) break;
+    if (dist < 0.54 && (floor || vault)) break;
+    if(vault && floor && dist<4.56)action("jump");
     joyX = xx / max(1.75, dist);
     joyZ = zz / max(1.75, dist);
     if(villageRun && floor===from && from!==dst && !jumped){
@@ -231,6 +236,8 @@ function go(dst, n, campaign = false) {
       action("jump");
     if (campaign) {
       evadeCharge();
+      if(n===12 && floor && jungle.scythes.some(w=>w.q===floor &&
+        hypot(w.x-p.x,w.z-p.z)<w.r+.78))action("jump");
       if(n===3)evadeBelfry();
       const sluice=n===12 ? jungle?.sluice : null;
       if(sluice && floor===sluice.q && abs(p.z-sluice.z)<3.1 &&
@@ -242,6 +249,19 @@ function go(dst, n, campaign = false) {
     step(0.01);
   }
   joyX = joyZ = 0;
+}
+function duelQueen(e){
+  held=true;
+  for(let i=0;i<2400 && enemies.includes(e) && mode==="play";i++){
+    const b=e.a.position,h=e.mire,dx=b.x-p.x,dz=b.z-p.z,d=hypot(dx,dz)||1;
+    joyX=d>1.8?dx/d:0;joyZ=d>1.8?dz/d:0;
+    if(floor && (h.mode==="wind"&&h.timer<.18 ||
+       (h.brood.clutch.visible && h.brood.age>.55 && h.brood.age<.79)))action("jump");
+    if(floor && h.mode==="rest" && d<3)heavyQueue=.23;
+    step(.01);
+  }
+  joyX=joyZ=0;
+  check(!enemies.includes(e) && mode==="play");
 }
 function duelGrinfolk(e){
   held=false;
@@ -551,12 +571,13 @@ for (let n = 0; n < 14; n++) {
       // campaign pilot walk back down if it is already on the next step.
       if(n===9 && floor?.wallShelf) i=max(i,route.indexOf(floor));
     }
-    if (level === n && mode === "play" && enemy?.boss !== 2 && !enemy?.vesper && !enemy?.folk) go(target, n, true);
+    if (level === n && mode === "play" && enemy?.boss !== 2 && !enemy?.vesper && !enemy?.folk && !enemy?.mire?.brood) go(target, n, true);
     if (level === n && enemy && enemies.includes(enemy)) {
       if(enemy.vesper)duelVesper(enemy);
       else if (enemy.boss === 2) duelAsh(enemy);
       else if (enemy.maul) duelMaul(enemy);
       else if (enemy.choir) duelChoir(enemy);
+      else if (enemy.mire?.brood)duelQueen(enemy);
       else if (enemy.folk) duelGrinfolk(enemy);
       else if (enemy.boss === 4) {
         for (let t = 0; t < 4500 && level === n && mode === "play" && enemies.includes(enemy); t++) {
@@ -579,7 +600,7 @@ for (let n = 0; n < 14; n++) {
         joyX = joyZ = 0;
       } else advance(80, () => !enemies.includes(enemy), true);
     }
-    if(level===12 && enemy?.folk?.mode && enemy.ward && !enemies.includes(enemy))
+    if(level===12 && (enemy?.folk?.mode || enemy?.mire?.brood) && enemy.ward && !enemies.includes(enemy))
       advance(95,()=>jungle.sealGates.find(g=>g.guard===enemy)?.open);
     if (level === n && hitStop > 0) advance(Math.ceil(hitStop * 100) + 2);
   }
@@ -3262,7 +3283,7 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   advance(21);
   check(other.hp<other.total);
   load(12);check(!rootSwamp && local.every(e=>!enemies.includes(e)) &&
-    enemies.filter(e=>e.mire).every(e=>e.q.village));
+    enemies.filter(e=>e.mire).every(e=>e.q.village || e===jungle.queen));
   console.log("Witchmire hunters: pack turns, charge tell, sidestep/jump, single hit, armor, punish and cleanup passed");
 }
 
@@ -3295,6 +3316,7 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
 }
 
 
+// Ground joins and canopy routes.
 {
   start();load(12);
   const j=jungle;
@@ -3330,7 +3352,7 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   const j=jungle,q=j.q,e=j.boss;
   check(pathTo(p,door.position).length>=15 && q.every(b=>pathTo(p,b)) &&
     pitY===-11.2 && pitKind===1 && q.filter(b=>b.save).length>=19 && e.choir && locked());
-  for(const path of [j.paths[0].slice(0,16),[0,1,2,6,7,8,9,10,11,12,13,19,13,14,15,16,17,18]]){
+  for(const path of [j.paths[0].slice(0,15),[0,1,2,6,7,8,9,10,11,12,13,19,13,14,15,16,17]]){
     load(12);health=13;held=true;
     for(const i of path.slice(1)){
       const dest=jungle.q[i];go(dest,12);
@@ -3430,11 +3452,11 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   start();load(12);
   const j=jungle, t=time, route=j.paths[0].map(i=>j.q[i]);
   check(j.districts.length===6 && route.length>=58 && goal.villageRadius===18.4 &&
-    door.position.z<-1150 && j.dartTotems.length>=18 && j.sentries.length===3 &&
-    j.huts.length>=35 && enemies.filter(v=>v.folk).length>=27 &&
+    door.position.z>-940 && door.position.z<-850 && j.dartTotems.length>=18 && j.sentries.length===3 &&
+    j.huts.length>=20 && enemies.filter(v=>v.folk).length===19 &&
     !inside(goal,goal.x+16,goal.z+16,0) && inside(goal,0,goal.z+17.9,0));
-  check(enemies.filter(v=>v.mire?.kind==="bat").length===12 &&
-    enemies.filter(v=>v.mire?.kind==="beetle").length===9);
+  check(enemies.filter(v=>v.mire?.kind==="bat").length===4 &&
+    enemies.filter(v=>v.mire?.kind==="beetle").length===10);
   check(j.sealGates.every(g=>fixtures.includes(g.blocker) && !g.open));
   // Isolate map traversal here; low-level gate state is exercised below.
   for(const g of j.sealGates)openVillageSeal(g);
@@ -3444,7 +3466,7 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
     if(floor!==q)console.log("Village continuity",q.jungle,floor?.jungle,p.toArray());
     check(floor===q && mode==="play");
   }
-  check(time-t>=114 && time-t<170 && checkpoint===goal && locked());
+  check(time-t>=114 && time-t<145 && checkpoint===goal && locked());
   for(const zone of j.districts.filter(d=>d.side.length)){
     const q=zone.route[2];p.set(q.x,q.y,q.z);floor=checkpoint=q;vx=vz=0;
     for(const a of [...zone.side,zone.route[4]]){
@@ -3543,7 +3565,7 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   villageSeals(jungle);time+=.71;villageSeals(jungle);
   check(gate.open && !solidAt(p.x,gate.z) && !gate.gate.visible);
   load(13);check(!jungle && !enemies.some(e=>e.folk));
-  console.log("Village: 1.2 km main route, three loops, six districts, circular court and fair dart volleys passed");
+  console.log("Village: compact main route, three loops, six districts, circular court and fair dart volleys passed");
 }
 
 {
@@ -3566,6 +3588,7 @@ console.log('Canopy and Choir score voices/cadences',roots,crown,battle,fury);
 {
   start();load(12);
   const bay=jungle.districts[0].route[1];
+  time=0; // Sample the idle jaw at the same point in its breathing cycle.
   const e=villageFolk(bay,0,0,1),h=e.folk,b=e.a.position;
   const station=(health0=13)=>{
     health=health0;level=12;dash=immune=0;
@@ -3605,7 +3628,7 @@ console.log('Canopy and Choir score voices/cadences',roots,crown,battle,fury);
 
 {
   start();load(12);
-  const bugs=enemies.filter(e=>e.mire?.kind==="beetle");
+  const bugs=enemies.filter(e=>e.mire?.kind==="beetle" && !e.mire.brood);
   check(bugs.length===9 && bugs.every(e=>e.a.name==="Graveshell" && e.mire.beetle.feet.length===2));
   const e=bugs[0],h=e.mire,b=e.a.position,q=e.q;
   p.set(b.x,q.y,b.z+3.25);floor=q;
@@ -3711,4 +3734,42 @@ console.log('Canopy and Choir score voices/cadences',roots,crown,battle,fury);
   for(let i=0;i<60;i++)choirStep(e,.01);
   display();check(c.state==="open" && !j.rain.teeth.visible && c.throat.visible);
   console.log("Sun seals, locked rush, vault reward and throat opening passed");
+}
+
+// Reach both side shrines and both exits of the maze using real movement.
+{
+  start();load(12);
+  const j=jungle,e=j.queen,h=e.mire,clutch=h.brood;
+  const forks=j.paths.filter(path=>j.q[path[0]].maze);
+  check(forks.length===4 && j.maze.size>30 && j.scythes.length===16);
+  const entry=j.maze.get("41");
+  floor=entry;p.set(entry.x,entry.y,entry.z);
+  moveAlong("z",-7);
+  check(p.z>entry.z-3.5 && !solidAt(p.x,p.z));
+  for(const path of forks){
+    const first=j.q[path[0]];
+    floor=first;p.set(first.x,first.y,first.z);
+    vx=vz=vy=0;immune=9999;
+    for(const i of path.slice(1)){
+      const q=j.q[i];go(q,12);check(floor===q);
+    }
+  }
+  check(e.hp===e.total*.5 && chests.filter(c=>c.husk && c.open>0).length===2);
+  const w=j.scythes[0];
+  health=13;immune=dash=0;time=0;
+  p.set(w.x+2,w.q.y,w.z);floor=w.q;vx=vy=vz=hitStop=0;step(.01);
+  check(health===11 && w.cool>0);
+  immune=w.cool=0;p.y+=1.2;bladeStep(j,.01);
+  check(health===11 && !w.cool);
+  const q=e.q;
+  p.set(q.x,q.y,q.z+2);floor=q;vx=vz=0;
+  layClutch(e);
+  check(clutch.eggs.every(o=>o.mark.visible));
+  const target=clutch.eggs[2].mark.position.clone();
+  p.z+=4;
+  hatchStep(e,.83);
+  check(clutch.eggs[2].mark.position.equals(target) && health===11);
+  hatchStep(e,.4);check(!clutch.clutch.visible);
+  layClutch(e);hatchStep(e,.83);check(health===9);
+  console.log("Drowned Teeth forks, two stolen hearts, scythe clearance and Queen egg locks passed");
 }

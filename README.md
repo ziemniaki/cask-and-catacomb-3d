@@ -225,29 +225,29 @@ Hanging Cache is a short optional detour. The Mouth of Rain opens onto the
 Tavern once the Hollow Choir falls; its throat opens after one attack, then
 after two once it reaches half health.
 
-The ten design passes covered (1) the route graph, (2) landing spacing and
-checkpoints, (3) worn clay and vegetation, (4) fog and phone framing,
-(5) approach-triggered snapping blooms, (6) Crown Widow encounters,
-(7) the Choir, (8) the seven-beat exploration and five-beat battle scores,
-(9) complete routes and fight tests, and (10) landmark differentiation
-and culling. Both renderers use the same physics, attack footprints and
-camera. The art and score use the game's existing texture and sample pipelines.
+Beyond the Crooked Crown, the Drowned Teeth turn the trail sideways.
+Follow amber lights to the Husk Pit or look for gold trails to two hidden
+hearts. Each heart taken from a chest removes 22 of the Queen's 88 HP.
+The Queen locks her charge before moving. Jump or sidestep it and move
+off the egg marks as you attack her exposed abdomen. At half health she
+lays five eggs instead of three.
 
-The canopy is now the approach to a six-district settlement: Ash Rope Hamlet,
-the Shutter Market, Blackwater Weirs, the Thread Houses, the Roof of Teeth, and
-Ember Steps. The main route to the fire court spans roughly 1.2 km in game
-units. Three side loops offer caches; three Grinfolk wardens each seal a district exit.
+The trail then winds through Ash Rope Hamlet, the Shutter Market,
+Blackwater Weirs, the Thread Houses, the Roof of Teeth and Ember Steps.
+Three side loops offer caches. Three Grinfolk wardens each seal a district
+exit and restore two health when defeated. Watch for the ivory arcs of
+the sixteen rotating traps. Jump the blade or dash through it.
 Listen for the totem rattle and watch the marked line before its dart volley.
 The Grinfolk and their rituals are fictional. The final sanctuary's split
 gate and tiered roof silhouettes take architectural inspiration from
 [Bali’s temple architecture](https://www.indonesia.travel/us/en/travel-ideas/pilgrimage/pura-besakih).
 
-The village now sits in layered rainforest rather than above empty space.
+The village lies under the banyans at the edge of a ravine.
 A plank bridge over the Blackwater Sluice has a stepping-stone alternative;
 pale knots mark a separate climb through the boughs at the Roof of Teeth.
 The front of a Grinfolk is not a safe place to spam light attacks: let it
 commit, dodge the marked bite, then attack during recovery or use a heavy.
-Marsh Razors coordinate dives; the Mire Stag's shell protects it from light
+Marsh Razors coordinate dives; the Graveshell's shell protects it from light
 frontal attacks until it finishes charging.
 
 The follow-up village pass adds three exposed Rafter Teeth crossings with
