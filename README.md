@@ -278,3 +278,7 @@ After the Choir's ember wave, it records a new trail with the same rules.
 The positions stop tracking once marked: leave the trail, jump a beat,
 or dash through it using the ordinary controls. No extra gate or mandatory
 wait was added, and each sequence hits at most once.
+
+Walkable joins in the village now have closed thresholds or shallow stone
+treads. Their collision follows the visible tops in both directions. The
+canopy, the alternate stone ford and the Rafter Teeth still require jumps.

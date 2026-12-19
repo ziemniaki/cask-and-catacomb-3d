@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v88");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v89");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -1132,6 +1132,33 @@ async function check(webgl) {
         masonry.reduce((n,bin)=>n+bin.mesh.count,0)<680 &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }),"the moving paddle and offset roof reward are both visible in portrait play");
+    {
+      await page.evaluate(()=>{
+        load(12);
+        const j=jungle,from=j.ashStair[0],to=j.ashStair[1];
+        const gate=j.sealGates.at(-1);
+        openVillageSeal(gate);
+        const seam=j.walkJoins.find(o=>o.front===from && o.back===to);
+        floor=checkpoint=from;health=13;immune=9999;vx=vy=vz=hitStop=0;
+        p.set(seam.x,from.y,seam.near+1.68);resetView();display();
+      });
+      const stick=await page.locator("#stick").boundingBox(), cdp=await page.context().newCDPSession(page);
+      const thumb={id:1,x:Math.round(stick.x+stick.width/2),y:Math.round(stick.y+stick.height/2)};
+      await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[thumb]});
+      await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{...thumb,y:thumb.y-40}]});
+      assert.ok(await page.evaluate(()=>{
+        const to=jungle.ashStair[1];
+        if(joyZ>-.45)return false;
+        for(let i=0;i<58 && floor!==to;i++){
+          step(.01);if(!floor || jumps || sinking)return false;
+        }
+        display();
+        return floor===to && p.y===to.y &&
+          (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+      }),"portrait thumbstick walks up the original Ash Switchback seam without Jump");
+      await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+      await cdp.detach();
+    }
     for(const jump of [false,true]){
       await page.evaluate(()=>{
         load(12);

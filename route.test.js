@@ -3280,6 +3280,36 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
 
 {
   start();load(12);
+  const j=jungle;
+  for(const g of j.sealGates)openVillageSeal(g);
+  check(j.walkJoins.length>=40);
+  let crossed=0;
+  // Three lanes in both directions. No jumps, catches, or teleports after takeoff.
+  for(const {front,back,x,w,near,far} of j.walkJoins)
+    for(const [from,to,dir,edge] of [[front,back,-1,near],[back,front,1,far]])
+      for(const lane of [0,-.32,.32]){
+        health=13;immune=9999;floor=checkpoint=from;vy=vx=vz=hitStop=0;held=false;
+        p.set(x+w*lane,from.y,edge-dir*3.65);
+        joyX=0;joyZ=dir;
+        for(let i=0;i<165 && floor!==to;i++){
+          step(.01);
+          if(!floor)throw Error("Lost footing between "+from.jungle+" and "+to.jungle);
+          check(jumps===0 && mode==="play");
+        }
+        if(floor!==to)throw Error("Blocked walking from "+from.jungle+" to "+to.jungle+" at "+lane);
+        crossed++;
+      }
+  const [a,b]=j.rooftops;
+  check(!a.jungleWalk && !b.jungleWalk);
+  const x=b.x-b.w*.5+.20,edge=a.z-a.d*.5;
+  p.set(x,a.y,edge+.70);floor=checkpoint=a;vy=vx=vz=0;joyZ=-1;
+  for(let i=0;i<28;i++)step(.01);
+  joyZ=0;
+  check(!floor && p.y<a.y-.10 && jumps===0);
+  console.log("Level 12: "+crossed+" no-jump stair/threshold crossings, intended roof gap still open");
+}
+{
+  start();load(12);
   const j=jungle,q=j.q,e=j.boss;
   check(pathTo(p,door.position).length>=15 && q.every(b=>pathTo(p,b)) &&
     pitY===-11.2 && pitKind===1 && q.filter(b=>b.save).length>=19 && e.choir && locked());

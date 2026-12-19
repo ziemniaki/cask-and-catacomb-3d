@@ -4924,7 +4924,8 @@ function linkMap() {
         continue;
       }
       if (a.spire || b.spire || a.harbor || b.harbor || a.swamp || b.swamp || a.jungle || b.jungle || a.reliquary || b.reliquary || a.belfryHall || b.belfryHall) {
-        if (a.links?.includes(b)) a.edges.push({to:b, cost:1 + 0.13 * hypot(a.base-b.base,a.z-b.z)});
+        if (a.links?.includes(b) || a.jungleWalk?.includes(b))
+          a.edges.push({to:b, cost:1 + 0.13 * hypot(a.base-b.base,a.z-b.z)});
         continue;
       }
       if (b.y - a.y > 2.65) continue;
@@ -12630,6 +12631,7 @@ function buildJungle(){
   for(const i of [2,9,13,16,18])q[i].save=true;
   const j=jungle={q,start:q[0],paths,breaths:[],fog:[9,6,10]};
   buildVillageRoute(j);
+  buildJungleFootings(j);
   dressJungleTrail(j);
   jungleScenery(j);
   jungleLandmarks(j);
@@ -12742,6 +12744,75 @@ function buildVillageRoute(j){
   belfryPart(a,villageRound,"templeClay",0,-.076,0,court.w,.152,court.d);
   platforms.push(court);main.push(q.push(court)-1);
   villageLink(last,court);j.court=court;
+}
+
+// A walk join is authored separately from navigational links. Roof jumps,
+// canopy jumps and the stone ford remain open air, not invisible bridges.
+const jungleRiser=.28;
+function buildJungleFootings(j){
+  j.walkJoins=[];
+  const join=(front,back)=>{
+    if(front.z<back.z)[front,back]=[back,front];
+    const radius=back.villageRadius;
+    let left=max(front.x-front.w*.5,back.x-back.w*.5),
+      right=min(front.x+front.w*.5,back.x+back.w*.5);
+    // Keep the crossing west of the Thread Houses' raised side-yard lip.
+    if(front.village?.name==="The Thread Houses" && front.villageIndex===3 && back.villageIndex===4)
+      right=min(right,9.3);
+    if(right-left<1.6)return;
+    if(radius){left=max(left,back.x-3.1);right=min(right,back.x+3.1);}
+    const x=(left+right)*.5,w=right-left,
+      near=front.z-front.d*.5,
+      far=radius?back.z+Math.sqrt(radius**2-max(abs(left-back.x),abs(right-back.x))**2)-.075:back.z+back.d*.5,
+      separation=near-far,delta=abs(front.y-back.y);
+    const high=front.y>back.y?front:back,low=high===front?back:front;
+    const edge=high===front?near:far,sign=high===front?-1:1;
+    const chain=[high],n=max(2,Math.ceil(delta/jungleRiser)),run=max(separation+.10,(n-1)*.62);
+    const wood=front.villageFeature==="bridge" || back.villageFeature==="bridge";
+    const plinth=(y,z,d,name)=>{
+      const h=max(.44,y-low.y+.44),a=group(stat,x,y,z);
+      const q={a,x,y,z,w,d,base:x,type:"jungle",bottom:y-h,jungle:name,links:[]};
+      belfryPart(a,jungleGroundUV.loam,wood?"cooper":"wetOnyx",0,-(h+.11)*.5,0,w,h-.11,d);
+      belfryPart(a,cube,wood?"grain":"templeClay",0,-.055,0,w,.11,d);
+      platforms.push(q);chain.push(q);return q;
+    };
+    if(delta<.003){
+      if(separation>.001)plinth(high.y,(near+far)*.5,separation,"Threshold");
+    }else{
+      const tread=run/(n-1);
+      for(let i=1;i<n;i++)
+        plinth(high.y-delta*i/n,edge+sign*(i-.5)*tread,tread,"Stone tread");
+    }
+    chain.push(low);
+    for(let i=1;i<chain.length;i++){
+      const a=chain[i-1],b=chain[i];
+      (a.jungleWalk??=[]).push(b);(b.jungleWalk??=[]).push(a);
+    }
+    j.walkJoins.push({front,back,x,w,near,far,chain});
+  };
+  const path=j.paths[0].map(i=>j.q[i]);
+  for(let i=1;i<path.length;i++){
+    const a=path[i-1],b=path[i],gap=a.z-a.d*.5-(b.z+b.d*.5);
+    if(a.villageFeature==="rafter" || b.villageFeature==="rafter")continue;
+    const ground=i<=2 || (a===j.q[5] && b===j.q[9]) ||
+      a===j.q[16] || a.villageApproach || (a.village && (b.village || b.villageRadius));
+    if(ground && gap<=1.46)join(a,b);
+  }
+  for(const [a,b] of [[2,6],[6,7],[7,8]])join(j.q[a],j.q[b]);
+}
+// Only a planted foot can climb an adjacent tread. Unrelated ledges
+// still use the ordinary solid-wall sweep; airborne movement is unchanged.
+function jungleStepBody(q,y){
+  return floor?.jungleWalk?.includes(q) && dash<=0 && !plunge &&
+    abs(y-floor.y)<.003 && q.y-y<=jungleRiser+.001;
+}
+function jungleFooting(){
+  const joined=floor?.jungleWalk;
+  if(!joined || dash>0 || plunge || abs(p.y-floor.y)>.003)return;
+  let next=inside(floor,p.x,p.z,.00001)?floor:null;
+  for(const q of joined)
+    if(inside(q,p.x,p.z,.00001) && (!next || q.y>next.y))next=q;
+  if(next && next!==floor){floor=next;p.y=next.y;vy=0;}
 }
 
 function villageFeature(x,y,z,w,d,name,kind,district){
@@ -14853,7 +14924,8 @@ function buildDepth(n, duel) {
 // Sweep one component at a time. Never eject toward the interior seam
 // between adjacent blocks. Lifts use the same sweep as a dash.
 function blocksBody(q, y) {
-  return !q.belfrySlab?.down && !q.spireMotion && q.y > y + 0.06 && (q.bottom == null || q.bottom < y + 2.25);
+  return !q.belfrySlab?.down && !q.spireMotion && q.y > y + 0.06 &&
+    (q.bottom == null || q.bottom < y + 2.25) && !(jungle && jungleStepBody(q,y));
 }
 function solids(visit) {
   for (const w of fixtures) if (p.y < w.top - 0.06) visit(w, 0.19);
@@ -20026,7 +20098,9 @@ function step(dt) {
   const startX = p.x,
     startZ = p.z;
   moveAlong("x", vx * dt);
+  if(jungle)jungleFooting();
   moveAlong("z", vz * dt);
+  if(jungle)jungleFooting();
   // Bound runaway aerial dashes to the masonry enclosing the shaft.
   p.x = clamp(p.x, extent.minX - 1.25, extent.maxX + 1.25);
   p.z = clamp(p.z, extent.minZ - 2.6, extent.maxZ + 2.85);
