@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v68");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v69");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -865,6 +865,26 @@ async function check(webgl) {
       return rootfall.ride && rootfall.hop>1.0 && camera.fov>=73 &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }),"mobile jump throws the runner off the vine and into the air");
+    await page.tap("#jump");
+    assert.ok(await page.evaluate(()=>{
+      for(let i=0;i<12;i++)step(.01);
+      const r=rootfall;
+      return r.ride && r.leaps===2 && r.hop>2.3 && r.up>6;
+    }),"second tap gives the runner a real mid-air jump while riding");
+    assert.ok(await page.evaluate(()=>{
+      const r=rootfall,s=rootLoops[0].from+rootLoops[0].len*.49;
+      p.set(rootX(s),rootY(s),rootZ(s));beginRootfall(r,s);resetView();
+      for(let i=0;i<41;i++)step(.01);
+      display();
+      const f=rootFrame(r.s,{}),screen=p.clone().add(new T.Vector3(0,.66,0)).project(camera);
+      // The chase camera turns with the vine, even when it runs back toward the entrance.
+      const turn=f.tz>.66 && camera.position.z<p.z && Math.abs(screen.x)<.86 && Math.abs(screen.y)<.81;
+      const h=r.sharks[0],water=rootFloodY;
+      p.set(rootX(h.s-6),rootY(h.s-6),rootZ(h.s-6));
+      beginRootfall(r,h.s-6);r.floodTime=2.805-h.offset;rootFloodStep(r,0);resetView();display();
+      const flood=h.a.visible && h.wake.visible && h.frame.active && h.a.position.y>water+2;
+      return turn && flood && (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }),"the spiral camera turns with the runner, and flooded sharks visibly break the surface");
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {

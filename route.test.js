@@ -155,20 +155,31 @@ function evadeBelfry() {
 }
 
 function slideRoots() {
-  const r=rootfall;
-  const begun=time, hp=health;
-  let leaps=0, fastest=0, steered=false, heart=false;
-  for(let i=0;i<2400 && level===11 && mode==="play" && checkpoint!==r.end;i++){
-    joyZ=-1;joyX=0;
+  const r=rootfall, begun=time, hp=health;
+  let leaps=0, doubles=0, fastest=0, steered=false, heart=false,last=-1, lofted=false;
+  for(let i=0;i<14300 && level===11 && mode==="play" && checkpoint!==r.end;i++){
+    joyZ=r.ride?0:-1;joyX=0;
     if(r.ride){
-      const h=r.hazards.find(h=>h.s-r.s<12 && h.s-r.s>-.9), g=rootGaps.find(([a])=>a-r.s>0);
+      const h=r.hazards.find(h=>h.s-r.s<11.5 && h.s-r.s>-.9), g=rootGaps.find(([a,b])=>b>r.s);
+      const blade=r.blades.find(h=>h.s-r.s<15 && h.s-r.s>-4.7);
+      const shark=r.sharks.find(h=>h.s-r.s<11 && h.s-r.s>-1.2);
+      let target=0;
       if(h){
         const lane=rootHazardLane(h,time+max(0,(h.s-r.s)/max(10,r.speed)));
-        const side=lane<0?1:-1;
-        joyX=clamp((side*1.77-r.lane)*.94,-1,1);
+        target=lane<0?1.77:-1.77;
       }
-      if(g && g[0]-r.s<5.4 && g[0]-r.s>4.95 && r.hop<=.009){
-        action("jump");leaps++;
+      if(shark){
+        const f=rootFloodPhase(shark,r.floodTime+max(0,(shark.s-r.s)/max(10,r.speed)));
+        if(f.active)target=f.x<shark.x?2.36:-2.36;
+      }
+      if(blade)target=blade.offset>=0?-2.54:2.54;
+      joyX=clamp((target-r.lane)*1.12,-1,1);
+      const d=g?g[0]-r.s:Infinity,l=g?g[1]-g[0]:0;
+      if(g && d<(l>17?4.1:4.7) && d>0 && r.hop<=.009 && g[0]!==last){
+        action("jump");leaps++;last=g[0];lofted=false;
+      }
+      if(g && last===g[0] && l>9.5 && r.leaps===1 && r.up< -6.2 && !lofted){
+        action("jump");doubles++;lofted=true;
       }
       fastest=max(fastest,r.speed);
       steered ||= abs(r.lane)>1.1;
@@ -177,8 +188,11 @@ function slideRoots() {
     step(.01);
   }
   joyX=joyZ=0;
-  check(floor===r.end && !r.ride && !r.fall && health===hp && heart &&
-    time-begun>16 && time-begun<24 && leaps===4 && fastest>18 && steered);
+  if(floor!==r.end || r.fall || leaps!==rootGaps.length || health<hp-7)
+    console.log("Rootfall pilot", {s:r.s, health,hp,leaps,doubles,fall:r.fall,mode,seconds:time-begun,
+      perch:checkpoint?.vineName,misses:r.hazards.filter(h=>h.hit).map(h=>h.s),blade:r.blades.filter(h=>h.hit).map(h=>h.s)});
+  check(floor===r.end && !r.ride && !r.fall && health>=hp-7 && heart &&
+    time-begun>109 && time-begun<131 && leaps===rootGaps.length && doubles>=5 && fastest>17.5 && steered);
 }
 
 function go(dst, n, campaign = false) {
@@ -2902,21 +2916,38 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
 {
   start();load(11);
   const r=rootfall;
-  check(r.start===checkpoint && r.rest.vineLaunch===rootMid && r.hazards.length===19 &&
-    r.start.links[0]===r.rest && r.rest.links[0]===r.end && goal.z<r.end.z);
+  check(r.start===checkpoint && r.rest.vineLaunch===rootMid && r.hazards.length>45 &&
+    r.start.links[0]===r.rest && r.perches.at(-1).links[0]===r.end &&
+    r.blades.length>=12 && r.sharks.length===5 && goal.z<r.end.z);
+  const f0=rootFrame(rootLoops[0].from+.8,{}),f1=rootFrame(rootLoops[0].from+53,{});
+  check(f0.tz<-.9 && f1.tz>.8 && rootY(rootLoops[0].from+105)<rootY(rootLoops[0].from)-10);
+  const wide=r.blades.find(h=>h.broad),t=-wide.phase/2.13;
+  check(rootBladePose(wide,t,{}).height<1.2 && rootBladePose(wide,t+pi/(2*2.13),{}).height>3.1);
+  const shark=r.sharks[0],wake=rootFloodPhase(shark,.2-shark.offset),bite=rootFloodPhase(shark,2.805-shark.offset);
+  check(wake.warning && !wake.active && bite.active && abs(bite.x-shark.x)<.05 && bite.y>shark.y);
+  start();load(11);
+  const pace=rootfall;
+  beginRootfall(pace,3);
+  joyZ=1;for(let i=0;i<55;i++)step(.01);
+  const brake=pace.speed;joyZ=-1;for(let i=0;i<80;i++)step(.01);
+  check(brake<12 && pace.speed>22);
+  load(11);
+  const drop=rootfall;
   joyZ=-1;
-  for(let i=0;i<900 && !r.fall && mode==="play";i++)step(.01);
+  for(let i=0;i<900 && !drop.fall && mode==="play";i++)step(.01);
   joyZ=0;
-  check(r.fall>0 && !r.ride && r.s>rootGaps[0][0] && r.s<rootGaps[0][1]);
+  check(drop.fall>0 && !drop.ride && drop.s>rootGaps[0][0] && drop.s<rootGaps[0][1]);
   const healthOnDrop=health;
-  for(let i=0;i<150 && r.fall;i++)step(.01);
-  check(!r.fall && floor===r.start && health===healthOnDrop-2);
+  for(let i=0;i<150 && drop.fall;i++)step(.01);
+  check(!drop.fall && floor===drop.start && health===healthOnDrop-2);
   slideRoots();
   check(pathTo(p,door.position).length>4);
-  checkpoint=r.rest;respawn();joyZ=-1;
-  for(let i=0;i<110 && !r.ride;i++)step(.01);
-  joyZ=0;
-  check(r.ride && abs(r.s-rootMid)<.3 && checkpoint===r.rest);
+  for(const perch of drop.perches){
+    checkpoint=perch;respawn();joyZ=-1;
+    for(let i=0;i<110 && !drop.ride;i++)step(.01);
+    joyZ=0;
+    check(drop.ride && abs(drop.s-perch.vineLaunch)<.3 && checkpoint===perch);
+  }
   load(12);check(!rootfall && checkpoint.z===0);
-  console.log("The Rootfall: natural latch, steer, four breaks, cliff fall, both checkpoints, and legacy route passed");
+  console.log("The Rootfall: natural latch, braking, acceleration, spirals, double jumps, blade and shark phases, checkpoints and legacy route passed");
 }

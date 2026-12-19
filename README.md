@@ -24,7 +24,7 @@ At an unlocked portal, use **Heavy** to start the level. Some portals also offer
 
 ## The escape: Rootfall (Level 11)
 
-Walk onto the giant vine to start sliding. It carries you downhill automatically. Steer with Left/Right, A/D, or the touch stick. Jump at the amber markers before each break; steer around the hanging thorns. If you fall, you lose 2 HP and return to the last ledge. Rootheart is the halfway checkpoint. At the bottom, the original Royal Portal route continues.
+Walk onto the giant vine to start sliding. Let it carry you downhill, steer with A/D, Left/Right, or the touch stick, and use W/Up to tuck in for speed or S/Down to brake. Tap Jump again in the air for the cat’s double jump. Amber marks announce the breaks; time the low blades, skirt hanging thorns, and watch the pale wakes in the flooded stretch. At a neutral pace the ride runs about two minutes, with checkpoints along the way. A fall costs 2 HP. The original Royal Portal route continues at the bottom.
 
 ## A room for the living
 

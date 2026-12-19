@@ -10453,18 +10453,57 @@ function buildBelfryHall(edge) {
 // The Rootfall: Level 11's opening ride. Distance down the root is the
 // clock for the geometry and physics; ordinary combat resumes at the foot.
 let rootfall=null;
-const rootRun=336, rootTop=34.2, rootLip=rootRun+3.86, rootMid=165;
-const rootGaps=[[65,70.6],[151,157.5],[215,222.0],[286,293.8]], rootBarkCache=new Map();
-const rootFogRGB=[9,6,10], rootMistRGB=[45,52,48];
+const rootRun=2100, rootTop=109, rootMid=165;
+const rootLoops=[
+  {from:424,len:106,r:15.8,advance:14,side:1},
+  {from:1094,len:119,r:17.2,advance:15,side:-1},
+];
+const rootBands=[[0,rootTop],[335,90],[424,88],[530,75],[705,66],[940,56],
+  [1094,48],[1213,33],[1400,21],[1500,6.1],[1810,3.8],[1890,3.36],[2100,0]];
+const rootLip=rootRun+3.86-rootLoops.reduce((n,k)=>n+k.len-k.advance,0);
+const rootGaps=[[65,70.6],[151,157.5],[215,222],[286,293.8],[377,386],
+  [568,590.2],[674,685],[768,778],[926,949.3],[1047,1056],[1246,1262],
+  [1342,1364.4],[1460,1471],[1583,1592],[1704,1715],[1791,1801],
+  [1884,1907.1],[1962,1974],[2050,2072.6]];
+const rootBarkCache=new Map(),rootFogRGB=[9,6,10],rootMistRGB=[45,52,48];
 function rootX(s){
-  const u=clamp(s/rootRun,0,1);
-  return sin(pi*u)**2*(5.9*sin(u*5*pi)+2.25*sin(u*9*pi));
+  const u=clamp(s,0,rootRun);
+  let x=clamp(min(u,rootRun-u)/58,0,1)*(2.85*sin(u*.025)+2.02*sin(u*.052));
+  for(const k of rootLoops)if(u>k.from && u<k.from+k.len)
+    x+=k.side*k.r*(1-cos((u-k.from)/k.len*2*pi));
+  return x;
 }
 function rootY(s){
-  const u=clamp(s/rootRun,0,1);
-  return rootTop*(1-u)+2.05*sin(2*pi*u)*sin(pi*u);
+  const x=clamp(s,0,rootRun);
+  let i=1;
+  for(;i<rootBands.length-1 && x>rootBands[i][0];i++);
+  const [a,y]=rootBands[i-1],[b,v]=rootBands[i];
+  return y+(v-y)*(x-a)/(b-a);
 }
-const rootZ=s=>rootLip-s;
+function rootZ(s){
+  const u=clamp(s,-8,rootRun+3);
+  let z=rootLip-u;
+  for(const k of rootLoops){
+    const t=clamp((u-k.from)/k.len,0,1);
+    z+=(k.len-k.advance)*t-k.r*sin(t*2*pi);
+  }
+  return z;
+}
+function rootBank(s){
+  let a=.071*sin(s*.041);
+  for(const k of rootLoops){
+    const t=(s-k.from)/k.len;
+    if(t>0 && t<1)a+=k.side*.31*sin(pi*t)**.52;
+  }
+  return a*clamp(min(s,rootRun-s)/20,0,1);
+}
+const rootFrameA={},rootFrameB={};
+function rootFrame(s,f){
+  const ax=rootX(s+.35)-rootX(s-.35),az=rootZ(s+.35)-rootZ(s-.35),d=hypot(ax,az)||1;
+  f.tx=ax/d;f.tz=az/d;f.rx=-f.tz;f.rz=f.tx;
+  f.x=rootX(s);f.y=rootY(s);f.z=rootZ(s);f.bank=rootBank(s);
+  return f;
+}
 const rootGap=s=>rootGaps.find(([a,b])=>s>a && s<b);
 function rootBark(lo,hi){
   const cached=rootBarkCache.get(lo);
@@ -10474,10 +10513,11 @@ function rootBark(lo,hi){
     [2.22,-.72],[.80,-1.15],[-.82,-1.09],[-2.19,-.74],[-2.84,-.23]];
   const n=Math.ceil((hi-lo)/1.45);
   for(let j=0;j<=n;j++){
-    const s=lo+(hi-lo)*j/n,cx=rootX(s),cy=rootY(s),cz=rootZ(s);
+    const s=lo+(hi-lo)*j/n,f=rootFrame(s,rootFrameA);
     for(let i=0;i<sides.length;i++){
       const [x,y]=sides[i], edge=abs(x)/2.84;
-      xyz.push(cx+x*(1+.022*sin(s*.63)),cy+y+.038*edge*sin(s*1.77+i),cz);
+      const lane=x*(1+.022*sin(s*.63));
+      xyz.push(f.x+lane*f.rx,f.y+y+lane*f.bank+.038*edge*sin(s*1.77+i),f.z+lane*f.rz);
       uv.push(i*.24,s*.31);
       if(j && i){
         const k=xyz.length/3-1,k0=k-sides.length;
@@ -10502,10 +10542,12 @@ function rootBranch(g,finish,ax,ay,az,bx,by,bz,w,d=w){
   return a;
 }
 function rootThorns(r,s,lane,kind){
-  const x=rootX(s),y=rootY(s),z=rootZ(s), swinging=kind==="sweep";
-  const a=group(swinging?world:stat,x+(swinging?0:lane),y,z);
+  const f=rootFrame(s,{}),{x,y,z}=f,swinging=kind==="sweep";
+  const l=swinging?0:lane, yaw=Math.atan2(-f.tx,-f.tz);
+  const a=group(swinging?world:stat,x+l*f.rx,y+l*f.bank,z+l*f.rz);
+  a.rotation.order="YXZ";a.rotation.y=yaw;
   if(swinging){
-    const mount=group(stat,x,y,z);
+    const mount=group(stat,x,y,z);mount.rotation.y=yaw;
     rootBranch(mount,"root",-5.3,3.8,.46,4.9,4.1,-.60,.55,.69);
     belfryPart(mount,hoop,"verde",0,3.81,0,.61,.66,.68);
     rootBranch(a,"root",0,1.19,0,0,4.0,0,.185,.21);
@@ -10526,20 +10568,73 @@ function rootThorns(r,s,lane,kind){
       belfryPart(a,cone,"oldCut",i*.36+.028,.59+(2-edge)*.052,.04,.12,.43,.14).rotation.x=.34;
     }
   }
-  r.hazards.push({s,x,z,y,lane,kind,a,hit:false});
+  r.hazards.push({s,x,z,y,lane,kind,a,f,hit:false});
 }
+function rootBlade(r,s,offset){
+  const broad=s===635 || s===1304 || s===2018;
+  const f=rootFrame(s,{}), mount=group(stat,f.x,f.y,f.z);
+  mount.rotation.y=Math.atan2(-f.tx,-f.tz);
+  const frame=belfryPart(mount,needleColumn,"forge",0,5.6,0,.33,6.9,.38);
+  frame.rotation.z=pi/2;
+  for(const side of [-1,1]){
+    belfryPart(mount,tube,"root",side*3.47,1.22,0,.53,8.5,.58);
+    mesh(mount,gem,0xc3814c,side*2.6,1.4,.15,.13,.28,.13,false);
+  }
+  const a=group(world,f.x+f.rx*offset,f.y+5.23,f.z+f.rz*offset);
+  a.rotation.order="YXZ";a.rotation.y=mount.rotation.y;
+  belfryPart(a,cube,"forge",0,-1.92,0,.164,3.88,.18);
+  const teeth=group(a,0,-4.05,0);
+  if(broad)teeth.scale.x=1.38;
+  belfryPart(teeth,cube,"forge",0,.14,0,4.36,.34,.25);
+  for(let i=-3;i<=3;i++){
+    const cut=belfryPart(teeth,cone,"oldCut",i*.55,-.22,.04,.62,.68,.22);
+    cut.rotation.x=pi;cut.rotation.z=i*.075;
+  }
+  for(const side of [-1,1])
+    belfryPart(teeth,gem,"oldCut",side*2.13,-.032,0,.44,.47,.29).rotation.z=side*.19;
+  batch(a);
+  const warn=group(world,f.x,f.y,f.z);
+  warn.rotation.y=mount.rotation.y;
+  for(const side of [-1,1])
+    mesh(warn,gem,0xe89c61,side*2.31,.26,1.42,.34,.23,.70,false);
+  warn.visible=a.visible=false;
+  r.blades.push({s,f,a,warn,offset,broad,phase:s*.367,hit:false,clank:-1});
+}
+function rootBladePose(h,t,f){
+  const phi=t*2.13+h.phase;
+  const angle=(h.broad?1.12:.99)*sin(phi),down=cos(angle);
+  f.angle=angle;f.s=h.s+4.12*sin(angle);
+  f.height=5.23-4.12*down;
+  f.alert=abs(angle)<.84 && sin(phi)*cos(phi)<0;f.pass=Math.floor((phi+pi*.5)/pi);
+  return f;
+}
+const rootBladeFrame={};
 function buildRootfall(end){
   const start=platform(0,rootTop,rootLip+4.4,11.4,8.8,"stone",pallidStone);
   start.vineLaunch=0;
-  const rest=platform(rootX(rootMid-2.8),rootY(rootMid-2.8),rootZ(rootMid-2.8),7.6,6.2,"stone",nightstone);
-  rest.a.clear();rest.vineLaunch=rootMid;rest.save=true;
-  const r=rootfall={start,rest,end,ride:false,fall:0,s:0,lane:0,drift:0,hop:0,up:0,speed:14,settled:false,hazards:[]};
-  start.links=[rest];rest.links=[end];
+  const perches=[[165,"Rootheart"],[531,"Bellroot"],[708,"The Chain Gallery"],[1059,"The Coil Gate"],
+    [1369,"Breakwater"],[1613,"Drowned Steps"],[1835,"Dryroot"],[1996,"The Last Perch"]].map(([s,name])=>{
+    const f=rootFrame(s-2.85,{});
+    const q=platform(f.x,f.y,f.z,7.8,6.4,"stone",nightstone);
+    q.a.clear();q.vineLaunch=s;q.vineName=name;q.save=true;
+    const cradle=group(stat,f.x,f.y,f.z);
+    cradle.rotation.y=Math.atan2(-f.tx,-f.tz);
+    for(const k of [-1,1]){
+      belfryPart(cradle,cube,"granite",k*3.25,-.32,0,1.16,.64,5.8);
+      rootBranch(cradle,"root",k*4.85,-3.9,.76,k*3.26,-.32,-.57,.82,1.03);
+      lamp(cradle,k*3.71,-.86);
+    }
+    return q;
+  });
+  const r=rootfall={start,rest:perches[0],perches,end,ride:false,fall:0,s:0,lane:0,drift:0,hop:0,up:0,
+    speed:14,leaps:0,tuck:0,next:0,rewarded:new Set(),hazards:[],blades:[],sharks:[]};
+  const stops=[start,...perches,end];
+  for(let i=0;i<stops.length-1;i++)stops[i].links=[stops[i+1]];
   for(let s=0;s<rootRun;){
     const gap=rootGaps.find(([a,b])=>s>=a-.0001 && s<b);
     if(gap){s=gap[1];continue;}
     const cut=rootGaps.find(([a])=>a>s+.0001)?.[0]??rootRun;
-    const hi=min(s+13.8,cut,rootRun);
+    const hi=min(s+24,cut,rootRun);
     rootBark(s,hi);
     for(const side of [-1,1]){
       const n=Math.ceil((hi-s)/2.75);
@@ -10547,7 +10642,9 @@ function buildRootfall(end){
         const a=s+(hi-s)*j/n,b=s+(hi-s)*(j+1)/n;
         const edge=k=>side*(2.45+.18*sin(k*.65+side));
         const sag=k=>rootY(k)-.27+.105*sin(k*.92+side);
-        rootBranch(stat,"grain",rootX(a)+edge(a),sag(a),rootZ(a),rootX(b)+edge(b),sag(b),rootZ(b),.31,.41);
+        const fa=rootFrame(a,rootFrameA),fb=rootFrame(b,rootFrameB),ea=edge(a),eb=edge(b);
+        rootBranch(stat,"grain",fa.x+ea*fa.rx,sag(a)+ea*fa.bank,fa.z+ea*fa.rz,
+          fb.x+eb*fb.rx,sag(b)+eb*fb.bank,fb.z+eb*fb.rz,.31,.41);
       }
     }
     s=hi;
@@ -10560,15 +10657,11 @@ function buildRootfall(end){
     lamp(door,side*3.91,.54);
     for(let k=0;k<4;k++)
       belfryPart(door,cube,"forge",side*2.99,.018,1.38+k*.78,.14,.053,.51);
-    // The restart perch is braced around, not across, the moving root.
-    const x=rest.x+side*3.22,z=rest.z;
-    belfryPart(stat,cube,"granite",x,rest.y-.29,z,1.07,.62,5.9);
-    rootBranch(stat,"root",x+side*1.72,rest.y-3.75,z+.92,x,rest.y-.27,z-.60,.79,1.01);
-    lamp(group(stat,x,rest.y,z),0,1.75);
+
   }
   // Old arches swallowed by roots give the descent changing silhouettes.
   // Fixed three-way palette, shared meshes, and no new lights in the canyon.
-  for(let s=14,i=0;s<rootRun-9;s+=12.2,i++){
+  for(let s=14,i=0;s<rootRun-9;s+=16.3,i++){
     const x=rootX(s),y=rootY(s),z=rootZ(s), side=i%2?1:-1;
     const w=4.5+.93*sin(i*7);
     rootBranch(stat,"root",x+side*(w+3.6),y-13.5,z-3.7,x+side*w,y+2.7+.8*sin(i),z+.14,2.15,1.71);
@@ -10592,11 +10685,31 @@ function buildRootfall(end){
       const vault=arch(stat,x,y-1.42,z+5.9,6.35,7.8);
       vault.rotation.z=side*.095;
     }
-    const studs=group(stat,x,y,z);
+    const f=rootFrame(s,rootFrameA),studs=group(stat,x,y,z);
+    studs.rotation.y=Math.atan2(-f.tx,-f.tz);studs.rotation.z=f.bank;
     for(const k of [-1,1])for(let n=0;n<3;n++){
       const a=mesh(studs,gem,n===1?0xc0ad68:0x77734e,
         k*(2.33+.13*sin(i+n)),-.061,n*.24,.14,.085,.23,false);
       a.rotation.y=i*.72+n;
+    }
+  }
+  for(const k of rootLoops){
+    const x=rootX(k.from)+k.side*k.r,z=rootZ(k.from)-k.advance*.5,y=rootY(k.from);
+    const tower=group(stat,x,y-19,z);
+    for(let i=0;i<7;i++){
+      const a=belfryPart(tower,needleColumn,"granite",.38*sin(i*7),i*5.7-17,.32*cos(i*4),
+        13.3+i*.63,5.88,12.9+i*.65);
+      a.rotation.y=i*.38;
+    }
+    for(const side of [-1,1])for(let i=0;i<3;i++)
+      rootBranch(tower,"root",side*6.32,-4.7+i*8.6,2.4,side*13.4,2.8+i*8.6,-6.8,1.10,1.78);
+    for(const phase of [.14,.39,.66,.88]){
+      const f=rootFrame(k.from+k.len*phase,{});
+      lightPool(f.x-f.rx*k.side*2.7,f.y+2.25,f.z-f.rz*k.side*2.7,
+        k.side>0?0xc39465:0x9ea78f,9.3,11.8,false);
+      const lantern=group(stat,f.x-f.rx*k.side*3.1,f.y,f.z-f.rz*k.side*3.1);
+      lantern.rotation.y=Math.atan2(-f.tx,-f.tz);
+      lamp(lantern,0,0);
     }
   }
   for(const [a,b] of rootGaps){
@@ -10620,18 +10733,35 @@ function buildRootfall(end){
     }
   }
   for(const [s,x] of [[22,-1.62],[37,1.57],[52,.12],[88,-1.46],[109,1.68],
-    [137,1.54],[181,-1.67],[198,.12],[207,1.58],[232,1.48],[254,-1.65],[278,1.52],[306,-1.48],[320,.06]])
+    [137,1.54],[181,-1.67],[198,.12],[207,1.58],[232,1.48],[254,-1.65],[278,1.52],[306,-1.48],[320,.06],
+    [353,1.47],[405,-1.37],[455,.0],[482,1.65],[515,-1.62],[553,1.45],[610,-1.52],[658,1.54],[695,-1.51],
+    [743,-1.65],[789,1.42],[829,0],[852,-1.44],[897,1.59],[969,-1.61],[1004,0],[1033,1.57],
+    [1080,-1.64],[1119,.1],[1158,1.57],[1184,-1.6],[1201,1.48],[1224,0],[1290,-1.6],
+    [1322,1.45],[1382,-1.55],[1438,1.53],[1492,-1.55],[1558,-1.63],[1640,1.56],[1780,.2],
+    [1831,-1.45],[1860,.1],[1922,1.49],[1944,-1.38],[2009,1.40],[2040,-1.61],[2083,.1]])
     rootThorns(r,s,x,"thorns");
-  for(const s of [98,191,243,268,328])rootThorns(r,s,0,"sweep");
+  for(const s of [98,191,243,268,328,360,470,545,623,727,805,880,982,1074,1136,1206,1276,1414,1478,1845,1934,1983,2032])
+    rootThorns(r,s,0,"sweep");
+  r.hazards.sort((a,b)=>a.s-b.s);
+  for(const [s,side] of [[390,-.25],[635,.39],[812,-.4],[835,.4],[908,0],[999,-.36],[1038,.44],
+    [1283,.0],[1304,-.54],[1314,.31],[1448,.40],[1820,-.38],[1869,.1],[1950,.45],[1979,-.35],[2018,0],[2089,.29]])
+    rootBlade(r,s,side);
+  buildRootfallFlood(r);
   const exit=group(stat,0,0,3.2);
   arch(exit,0,0,.42,3.75,5.0);
-  for(const side of [-1,1])lamp(exit,side*3.97,.2);
+  for(const side of [-1,1]){
+    lamp(exit,side*3.97,.2);
+    pickup(end,"heal",side*2.35,1.15).reserveAtFull=true;
+  }
   return start;
 }
 function beginRootfall(r,s){
   r.ride=true;r.s=s;r.lane=clamp(p.x-rootX(s),-2.52,2.52);
-  r.drift=r.hop=r.up=0;r.speed=13.8;r.settled=false;
+  r.drift=r.hop=r.up=r.leaps=r.tuck=0;r.speed=13.8;
+  const next=r.perches.findIndex(q=>q.vineLaunch>s+.02);
+  r.next=next<0?r.perches.length:next;
   for(const h of r.hazards)if(h.s>=s)h.hit=false;
+  for(const h of r.blades)if(h.s>=s)h.hit=false;
   floor=null;pending=focus=null;attack=heavyQueue=attackQueue=plunge=dash=roll=0;
   arc.visible=false;for(const edge of trail)edge.visible=false;
   shadow.visible=false;noiseSweep(260,112,.51,.23);
@@ -10639,15 +10769,124 @@ function beginRootfall(r,s){
 function rootHazardLane(h,t){
   return h.kind==="sweep"?1.94*sin(t*2.3+h.s*.39):h.lane;
 }
+const rootFloodY=2.3;
+function rootFloodPhase(h,t,out={}) {
+  const loop=t+h.offset, cycle=Math.floor(loop/h.period), phase=loop-cycle*h.period;
+  const u=clamp((phase-2.27)/1.07,0,1), cross=2*u-1;
+  out.cycle=cycle; out.phase=phase; out.u=u;
+  out.warning=phase<2.27; out.active=u>.105&&u<.895;
+  out.x=h.x+h.sign*cross*7.9;
+  out.y=rootFloodY-.42+(h.y-rootFloodY+1.00)*sin(pi*u);
+  out.z=h.z+cross*1.50;
+  return out;
+}
+function buildRootfallFlood(r) {
+  r.floodTime=0; r.sharks=[];
+  const water=group(stat);
+  const xSamples=[];
+  for(let s=1500;s<=1810;s+=10) xSamples.push(rootX(s));
+  const l=Math.min(...xSamples)-22, rr=Math.max(...xSamples)+22;
+  const front=rootZ(1500)+6, back=rootZ(1810)-6, d=front-back;
+  const slices=Math.ceil(d/12);
+  for(let i=0;i<slices;i++){
+    const z=front-(i+.5)*d/slices;
+    box(water,0x243b39,(l+rr)/2,rootFloodY-.34,z,rr-l,.66,d/slices+.012);
+  }
+  // Long cold seams, broken pale scum; flattened scenery, never registered as support.
+  for(let i=0;i<66;i++){
+    const s=1501+(i+.5)*(308/66), x=rootX(s), z=rootZ(s);
+    for(let j=0;j<2;j++){
+      const side=j?1:-1, k=(i*41+j*7)%29, vx=x+side*(4.4+k*.53);
+      box(water,i%7===0?0x476761:i%3===0?0x2d4d4a:0x203c3b,vx,rootFloodY+.008,z,1.9+(k%7)*.64,.018,.036+(k%5)*.041).rotation.y=(k%5-2)*.10;
+    }
+  }
+  for(const [s,sign,offset,period] of [[1529,1,1.77,3.98],[1584,-1,.59,4.14],[1643,1,3.17,4.02],[1704,-1,1.58,4.28],[1770,1,.23,4.08]]){
+    const x=rootX(s), y=rootY(s), z=rootZ(s), a=group(world,x,rootFloodY,z), body=group(a);
+  ball(body,0x26373c,0,0,0,1.15,.78,2.88);
+  mesh(body,gem,0x425658,0,.12,.87,.99,.61,1.44);
+  mesh(body,gem,0x918b73,0,-.30,1.05,.86,.28,1.05);
+  box(body,0x1e1116,0,-.13,1.21,.83,.19,.63);
+  tip(body,0x3e5153,0,.52,-.29,.25,1.17,.94).rotation.x=-.44;
+  tip(body,0x354549,0,.24,-1.76,.18,1.41,.78).rotation.x=.48;
+  tip(body,0x354549,0,-.34,-1.67,.18,.90,.51).rotation.x=2.60;
+  for(const s of [-1,1]) {
+    mesh(body,gem,0x9b624c,s*.39,.16,1.31,.16,.088,.14,false);
+    tip(body,0x3e5153,s*.67,-.10,-.03,.28,1.01,.80).rotation.z=-s*1.2;
+    for(let i=0;i<3;i++) {
+      box(body,0x252327,s*(.37+i*.028),.02,.70-i*.15,.049,.35,.069).rotation.x=.42;
+      tip(body,0xc3b99a,s*(.09+i*.106),-.25,1.37-i*.058,.076,.18,.078).rotation.z=pi;
+    }
+  }
+  batch(body);
+
+    body.scale.set(1.34,1.34,1.34);
+    const wake=group(world,x-sign*7.8,rootFloodY+.048,z-1.50);
+    // An arrowhead at water level and concentric breaking foam, facing across the vine.
+    for(const [size,col] of [[2.55,0xd3ddd0],[4.05,0x668981]])
+      mesh(wake,hoop,col,0,0,0,size,size,.12,false).rotation.x=pi/2;
+    for(const side of [-1,1]){
+      box(wake,0xe5e8ce,-sign*.62,.018,side*.38,1.71,.031,.087,false).rotation.y=-sign*side*.48;
+      box(wake,0x9cae9c,-sign*1.64,.018,side*.86,1.63,.024,.054,false).rotation.y=-sign*side*.45;
+    }
+    batch(wake);
+    const at=s-3.6,f=rootFrame(at,{}),cue=group(world,f.x,f.y+.049,f.z);
+    cue.rotation.y=Math.atan2(-f.tx,-f.tz);cue.rotation.z=f.bank;
+    for(const side of [-1,1]){
+      const line=box(cue,0xbdcdb2,-sign*1.63,.02,side*.30,1.15,.036,.101,false);
+      line.rotation.y=sign*side*.54;
+    }
+    const h={s,x,y,z,sign,offset,period,a,body,wake,cue,radius:1.28,frame:{}};
+    rootFloodPhase(h,0,h.frame); a.visible=false; r.sharks.push(h);
+  }
+  rootFloodStep(r,0);
+}
+function rootFloodStep(r,dt) {
+  r.floodTime+=dt;
+  for(const h of r.sharks){
+    const f=h.frame, x=f.x,y=f.y,z=f.z,cycle=f.cycle;
+    rootFloodPhase(h,r.floodTime,f);
+    const same=cycle===f.cycle;
+    f.prevX=same?x:f.x; f.prevY=same?y:f.y; f.prevZ=same?z:f.z;
+    const near=abs(p.z-h.z)<59 && abs(p.y-h.y)<18;
+    h.a.visible=near && f.u>.035&&f.u<.965;
+    h.a.position.set(f.x,f.y,f.z);
+    const yaw=Math.atan2(h.sign*15.8,3);
+    h.a.rotation.y=yaw;
+    h.body.rotation.x=Math.atan2(-pi*(h.y-rootFloodY+1.00)*cos(pi*f.u),16.1);
+    // Long readable warning followed by a short foam trail tracking the actual breach.
+    h.wake.visible=near && f.phase<3.68;h.cue.visible=near && f.warning;
+    if(r.ride && abs(r.s-h.s)<21 && f.u>.037 && f.u<.19 && h.foamCycle!==f.cycle){
+      h.foamCycle=f.cycle;noiseSweep(1160,144,.36,.19);
+    }
+    const warn=clamp(f.phase/2.27,0,1);
+    const swell=f.warning?(.85+.28*warn+.09*sin(f.phase*(9+7*warn))):1.16;
+    h.wake.scale.set(swell,1,swell);
+    h.wake.position.x=f.warning?h.x-h.sign*(8.1-1.56*warn):f.x-h.sign*.36;
+    h.wake.position.z=f.warning?h.z-1.5:f.z;
+  }
+}
+
 function rootfallMotion(r,dt){
   for(const h of r.hazards){
     if(h.kind!=="sweep")continue;
-    const near=abs(p.z-h.z)<31;
+    const near=abs(p.z-h.z)<39 && abs(p.x-h.x)<39 && abs(p.y-h.y)<18;
     h.a.visible=near;
     if(near){
       const lane=rootHazardLane(h,time);
-      h.a.position.x=h.x+lane;
+      h.a.position.set(h.x+lane*h.f.rx,h.y+lane*h.f.bank,h.z+lane*h.f.rz);
       h.a.rotation.z=-.23*lane;
+    }
+  }
+  rootFloodStep(r,dt);
+  for(const h of r.blades){
+    const b=r.ride && abs(r.s-h.s)<43;
+    h.a.visible=!!b;h.warn.visible=false;
+    if(!b)continue;
+    const f=rootBladePose(h,time,rootBladeFrame);
+    h.a.rotation.x=f.angle;
+    h.warn.visible=f.alert || f.height<1.6;
+    if(abs(r.s-h.s)<13 && f.height<1.57 && h.clank!==f.pass){
+      h.clank=f.pass;strikeSound("iron",.69,.195);
     }
   }
   if(r.fall){
@@ -10671,16 +10910,24 @@ function rootfallMotion(r,dt){
       movementIntent().z>-.12)return false;
     beginRootfall(r,q.vineLaunch);
   }
-  const {x}=movementIntent(), from=r.s;
-  // No accelerators needed: gravity drives the whole ride. Left/right
-  // has inertia, a soft edge and a little less grip while airborne.
-  r.speed+=(16.4+3.1*sin(pi*r.s/rootRun)-r.speed)*min(1,dt*1.57);
+  const {x,z}=movementIntent(), from=r.s;
+  const lean=clamp(-z,-1,1), pedal=abs(lean)>.09?lean:0;
+  // Forward tucks in, back drags boots. Gravity never fully releases.
+  const cruising=17.2+1.6*sin(pi*r.s/rootRun);
+  const target=cruising+(pedal>0?8.7*pedal:7.8*pedal);
+  r.speed+=(target-r.speed)*min(1,dt*(pedal<0?3.5:2.05));
+  r.tuck=max(0,r.tuck-dt);
   r.drift+=(clamp(x,-1,1)*7.4-r.drift)*min(1,dt*(r.hop>.02?7.2:11));
   r.lane=clamp(r.lane+r.drift*dt,-2.54,2.54);
   if(abs(r.lane)>=2.54 && Math.sign(r.lane)===Math.sign(r.drift))r.drift=0;
-  if(buffer>0 && r.hop<=.009 && !rootGap(from)){
-    buffer=0;r.hop=.012;r.up=10.65;
-    tone(214,79,.16,"triangle",.13);
+  if(buffer>0){
+    if(r.hop<=.009 && !rootGap(from)){
+      buffer=0;r.hop=.012;r.up=10.65;r.leaps=1;
+      tone(214,79,.16,"triangle",.13);
+    } else if(r.hop>.09 && r.leaps===1){
+      buffer=0;r.up=10.35;r.leaps=2;r.tuck=.32;
+      tone(309,110,.18,"triangle",.16);
+    }
   }
   const was=r.hop;
   if(r.hop>0 || r.up>0){
@@ -10689,19 +10936,39 @@ function rootfallMotion(r,dt){
   }
   r.s=min(rootRun,from+r.speed*dt);
   const x0=p.x,y0=p.y,z0=p.z;
-  p.set(rootX(r.s)+r.lane,rootY(r.s)+r.hop,rootZ(r.s));
+  const f=rootFrame(r.s,rootFrameA);
+  p.set(f.x+r.lane*f.rx,f.y+r.hop+r.lane*f.bank,f.z+r.lane*f.rz);
   vx=(p.x-x0)/dt;vz=(p.z-z0)/dt;vy=(p.y-y0)/dt;
-  if(was>.01 && !r.hop && !rootGap(r.s))strikeSound("body",.58,.12);
+  if(was>.01 && !r.hop && !rootGap(r.s)){r.leaps=0;strikeSound("body",.58,.12);}
   for(const h of r.hazards){
     if(h.hit || abs(h.s-r.s)>(h.kind==="sweep"?.99:.67) || immune>0)continue;
-    const lane=h.kind==="sweep"?h.a.position.x-h.x:h.lane;
+    const lane=h.kind==="sweep"?rootHazardLane(h,time):h.lane;
     if(abs(r.lane-lane)>(h.kind==="sweep"?.74:.93) || r.hop>(h.kind==="sweep"?2.36:.89))continue;
     h.hit=true;r.speed*=.83;hurt(h.kind==="sweep"?2:1);
     if(mode!=="play")return true;
   }
-  if(r.s>=rootMid && !r.settled && checkpoint===r.start){
-    checkpoint=r.rest;r.settled=true;
-    say("Checkpoint · Rootheart");
+  for(const h of r.blades){
+    if(abs(h.s-r.s)>8 || h.hit)continue;
+    const blade=rootBladePose(h,time,rootBladeFrame);
+    if(immune>0 || abs(r.s-blade.s)>1.06 || abs(r.lane-h.offset)>(h.broad?3.12:2.25) ||
+      r.hop+1.31<blade.height-.47 || r.hop>blade.height+(h.broad?.85:.27))continue;
+    h.hit=true;r.speed*=.69;hurt(2);if(mode!=="play")return true;
+  }
+  for(const h of r.sharks){
+    const q=h.frame;
+    if(!q.active || abs(r.s-h.s)>8 || immune>0 || h.hitCycle===q.cycle)continue;
+    const dy=(p.y+.74-q.y)*.86;
+    if(hypot(p.x-q.x,dy,p.z-q.z)>h.radius+.27)continue;
+    h.hitCycle=q.cycle;r.speed*=.79;hurt(2);if(mode!=="play")return true;
+  }
+  const perch=r.perches[r.next];
+  if(perch && r.s>=perch.vineLaunch){
+    checkpoint=perch;r.next++;
+    if(!r.rewarded.has(perch)){
+      r.rewarded.add(perch);
+      if(health<13){health++;hud();}
+    }
+    say("Checkpoint · "+perch.vineName);
   }
   if(rootGap(r.s) && r.hop<=.009){
     r.ride=false;r.fall=1.08;vy=-3.2;noiseSweep(830,74,.86,.27);
@@ -10713,7 +10980,8 @@ function rootfallMotion(r,dt){
     return true;
   }
   hero.a.rotation.set(-.19-.11*clamp(r.up/10,-1,1),
-    Math.atan2(clamp(vx,-6,6)*.52,vz),clamp(-r.drift*.069,-.46,.46));
+    Math.atan2(f.tx+f.rx*r.drift*.032,f.tz+f.rz*r.drift*.032),clamp(f.bank*.46-r.drift*.069,-.55,.55));
+  if(r.tuck>0 && !calmCamera)hero.a.rotation.x-=2*pi*(1-r.tuck/.32);
   hero.model.sample("jump",r.hop>.02?.36+.25*clamp((10-r.up)/20,0,1):.16+.037*sin(r.s*.92),min(1,dt*28));
   hero.model.socket(hero.hand,0);hero.model.socket(hero.body,2);
   track(dt);
@@ -12211,13 +12479,16 @@ function follow() {
   }
   let gazeX=eyeX;
   if(rootfall && v.vine>.004){
-    const k=v.vine,s=rootfall.s,near=rootX(s),far=rootX(s+11.5);
-    eyeX+=(near+(p.x-near)*.60-eyeX)*k;
-    eyeY+=(p.y+5.7+thin*.95-eyeY)*k;
-    eyeZ+=(p.z+7.5+thin*1.0-eyeZ)*k;
-    gazeX=eyeX+clamp(far-eyeX,-2.55,2.55)*k*.61;
-    gazeY+=(rootY(s+7)+1.4-gazeY)*k;
-    gazeZ+=(p.z-9.15-gazeZ)*k;
+    const k=v.vine,s=rootfall.s,f=rootFrame(s,rootFrameA),far=rootFrame(s+9.6,rootFrameB);
+    const back=7.65+thin*.97, lead=rootfall.lane*.78;
+    const ex=f.x+f.rx*lead-f.tx*back,ez=f.z+f.rz*lead-f.tz*back;
+    eyeX+=(ex-eyeX)*k;
+    eyeY+=(p.y+5.8+thin*.86-eyeY)*k;
+    eyeZ+=(ez-eyeZ)*k;
+    const lx=f.x+f.tx*8.9,lz=f.z+f.tz*8.9;
+    gazeX=eyeX+(lx+(far.x-lx)*.43+f.rx*lead*.69-eyeX)*k;
+    gazeY+=(far.y+1.40-gazeY)*k;
+    gazeZ+=(lz+(far.z-lz)*.43+f.rz*lead*.69-gazeZ)*k;
   }
   camera.position.set(eyeX,eyeY,eyeZ);
   camera.lookAt(gazeX,gazeY,gazeZ);
@@ -16748,11 +17019,17 @@ function display() {
         : furthestReached ? "Level Gallery · "+furthestReached+"/13 reached in Speedrun" :
           "No levels yet · Reach level 1 in Speedrun";
     }
-    const vineHint=rootfall?.ride ? (rootGaps.some(([a])=>a>rootfall.s && a-rootfall.s<13) ?
-      "Broken vine · Jump" :
-      rootfall.hazards.some(h=>h.kind==="sweep" && h.s>rootfall.s && h.s-rootfall.s<11) ?
-      "Swinging thorns · Steer" : rootfall.s<23 || abs(rootfall.s-rootMid)<14 ? "Steer · Jump the breaks" : "") :
-      floor?.vineLaunch!=null ? (floor.vineLaunch?"Rootheart · Back onto the vine":"Rootfall · Step onto the vine") : "";
+    let vineHint="";
+    if(rootfall?.ride){
+      const r=rootfall,look=max(14,r.speed*.85);
+      const split=rootGaps.find(([a])=>a-r.s>0 && a-r.s<look);
+      const blade=r.blades.find(h=>h.s-r.s>0 && h.s-r.s<look+4);
+      const shelf=r.sharks.find(h=>h.s-r.s>0 && h.s-r.s<look+3 && h.frame.warning);
+      vineHint=split?(split[1]-split[0]>9.5?"Wide split · Double jump":"Broken vine · Jump"):
+        blade?"Blades · Brake or speed up":shelf?"Shark wake · Steer or jump":
+        r.s<27?"Steer · Forward faster · Back brakes":
+        r.hazards.some(h=>h.kind==="sweep" && h.s-r.s>0 && h.s-r.s<look)?"Swinging thorns · Steer":"";
+    } else if(floor?.vineLaunch!=null)vineHint=floor.vineLaunch?floor.vineName+" · Back onto the vine":"Rootfall · Step onto the vine";
     if(vineHint)hint=vineHint;
     else if(rootfall?.ride || rootfall?.fall)hint="";
     const pursuit=level===3 && !bossHud ? stalkHint() : "";
