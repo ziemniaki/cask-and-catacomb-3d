@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v71");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v72");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -886,10 +886,18 @@ async function check(webgl) {
       const f=rootFrame(r.s,{}),screen=p.clone().add(new T.Vector3(0,.66,0)).project(camera);
       // The chase camera turns with the vine, even when it runs back toward the entrance.
       const turn=f.tz>.66 && camera.position.z<p.z && Math.abs(screen.x)<.86 && Math.abs(screen.y)<.81;
-      const h=r.sharks[0],water=rootFloodY;
-      p.set(rootX(h.s-6),rootY(h.s-6),rootZ(h.s-6));
-      beginRootfall(r,h.s-6);r.floodTime=2.805-h.offset;rootFloodStep(r,0);resetView();display();
-      const flood=h.a.visible && h.wake.visible && h.frame.active && h.a.position.y>water+2;
+      const h=r.sharks[0],water=rootFloodY,approach=h.s-40;
+      p.set(rootX(approach),rootY(approach),rootZ(approach));
+      beginRootfall(r,approach);resetView();
+      let tell=false;
+      for(let i=0;i<350 && h.frame.u<.49;i++){
+        step(.01);
+        tell ||= h.cue.visible && h.s-r.s>21;
+      }
+      display();
+      const breach=h.a.position.clone().project(camera);
+      const flood=tell && h.a.visible && h.wake.visible && h.frame.active &&
+        h.a.position.y>water+2 && Math.abs(breach.x)<.8 && Math.abs(breach.y)<.8;
       return turn && flood && (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }),"the spiral camera turns with the runner, and flooded sharks visibly break the surface");
     assert.ok(await page.evaluate(()=>{
@@ -908,6 +916,23 @@ async function check(webgl) {
         r.carve>.28 && abs(hero.a.rotation.z)>.07 &&
         $("hint").textContent.includes("brass") && (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }),"portrait spike crossing shows the actual cage, its footprint and its predicted lane while carving");
+    assert.ok(await page.evaluate(()=>{
+      const r=rootfall,s=rootDropIn-3.4;
+      p.set(rootX(s),rootY(s),rootZ(s));beginRootfall(r,s);resetView();
+      for(let i=0;i<12;i++)step(.01);display();
+      return r.ride && $("hint").textContent.includes("drop");
+    }),"the spillway tells portrait players to jump");
+    await page.tap("#jump");
+    assert.ok(await page.evaluate(()=>{
+      const r=rootfall;
+      for(let i=0;i<140 && r.s<rootDropOut+1;i++)step(.01);
+      display();
+      const rider=p.clone().add(new T.Vector3(0,.72,0)).project(camera);
+      // The jump stays visible while still well above the lower vine.
+      return r.ride && r.drop && r.s>rootDropOut && p.y>rootY(r.s)+3 &&
+        abs(rider.x)<.8 && abs(rider.y)<.84 &&
+        (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }),"portrait touch jump clears the spill lip into a visible air drop");
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {

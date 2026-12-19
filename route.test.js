@@ -169,7 +169,7 @@ function slideRoots() {
         target=lane<0?1.77:-1.77;
       }
       if(shark){
-        const f=rootFloodPhase(shark,r.floodTime+max(0,(shark.s-r.s)/max(10,r.speed)));
+        const f=rootFloodPhase(shark,shark.elapsed+max(0,(shark.s-r.s)/max(10,r.speed)));
         if(f.active)target=f.x<shark.x?2.36:-2.36;
       }
       if(blade)target=blade.offset>=0?-2.54:2.54;
@@ -2923,7 +2923,11 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   check(f0.tz<-.9 && f1.tz>.8 && rootY(rootLoops[0].from+105)<rootY(rootLoops[0].from)-10);
   const wide=r.blades.find(h=>h.broad),t=-wide.phase/2.13;
   check(rootBladePose(wide,t,{}).height<1.2 && rootBladePose(wide,t+pi/(2*2.13),{}).height>3.1);
-  const shark=r.sharks[0],wake=rootFloodPhase(shark,.2-shark.offset),bite=rootFloodPhase(shark,2.805-shark.offset);
+  check(rootTurns.length===4 && rootRush(772)>4 && rootY(rootDropIn)-rootY(rootDropOut)>7 &&
+    r.hazards.filter(h=>h.kind==="crescent").length===4);
+  const sword=r.hazards.find(h=>h.kind==="crescent"), center= -sword.swing.phase*sword.swing.period/(2*pi);
+  check(rootSwingHits(sword,center,0,0) && !rootSwingHits(sword,center,2.2,0) && !rootSwingHits(sword,center,0,1.1));
+  const shark=r.sharks[0],wake=rootFloodPhase(shark,-.2),bite=rootFloodPhase(shark,.39);
   check(wake.warning && !wake.active && bite.active && abs(bite.x-shark.x)<.05 && bite.y>shark.y);
   start();load(11);
   const pace=rootfall;
@@ -2984,6 +2988,33 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
     inverted ||= cos(phi)<-.99;
   }
   check(inverted && hero.model.root.rotation.x===0);
+  const spill=rootDropIn-3.1;
+  p.set(rootX(spill),rootY(spill),rootZ(spill));beginRootfall(study,spill);
+  joyX=joyZ=0;action("jump");
+  let wentOver=false,crest=p.y,catchAt=0;
+  for(let i=0;i<200 && study.ride;i++){
+    const prev=p.y,up=study.up,wasAir=study.drop;
+    step(.01);
+    if(wasAir && study.drop)check(abs(p.y-prev-(up-.258)*.01)<.009);
+    crest=max(crest,p.y);wentOver ||= study.drop && study.s>rootDropOut && p.y>rootY(study.s)+3;
+    if(wasAir && !study.drop){catchAt=study.s;break;}
+  }
+  check(wentOver && study.ride && catchAt>rootDropOut && catchAt<1502 && crest>rootY(rootDropIn)+1);
+  // A normal approach, not the global clock, guarantees an in-view apex.
+  for(const pedal of [-1,0,1]){
+    const approach=shark.s-43,fish=study.sharks[0];
+    p.set(rootX(approach),rootY(approach),rootZ(approach));beginRootfall(study,approach);
+    joyX=0;joyZ=pedal;immune=4;
+    let seen=false,tell=false;
+    for(let i=0;i<430 && study.s<fish.s+4;i++){
+      step(.01);
+      tell ||= fish.cue.visible && fish.s-study.s>21;
+      seen ||= fish.a.visible && fish.frame.active && abs(fish.frame.u-.5)<.055 &&
+        fish.s-study.s>=-1 && fish.s-study.s<9 && fish.frame.y>fish.y+.9;
+    }
+    check(tell && seen);
+  }
+  joyX=joyZ=0;
   load(11);
   const drop=rootfall;
   joyZ=-1;
