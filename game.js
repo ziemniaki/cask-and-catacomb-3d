@@ -9347,6 +9347,10 @@ function belfryFinish(kind) {
     grinThroat:[[17,8,11],[47,20,25],[81,37,43]],
     grinBone:[[61,43,35],[152,119,86],[213,184,139]],
     mireShell:[[14,24,21],[48,64,43],[127,125,78]],
+    graveshellCarapace:[[19,23,20],[59,67,48],[123,113,73]],
+    graveshellHorn:[[25,17,14],[69,43,32],[130,91,61]],
+    graveshellWing:[[29,23,19],[91,56,39],[141,96,59]],
+    graveshellFlesh:[[59,24,17],[152,89,55],[211,164,103]],
     mireWing:[[29,18,24],[86,48,49],[138,76,64]],
     mireVeil:[[30,35,27],[82,94,58],[148,150,95]],
     mirePalm:[[23,22,18],[69,63,44],[121,108,74]],
@@ -9454,6 +9458,27 @@ function belfryFinish(kind) {
         else if(seam<2.5)shine+=.16;
         ox=clamp((broad*.73+speck*.52-.55)*1.99,0,.61);
         rustColor=kind==="ravineCut"?[59,56,43]:[49,74,45];
+      }
+    } else if(kind.startsWith("graveshell")){
+      shine=.21+.28*patch+.15*grit+.18*speck;
+      if(kind==="graveshellCarapace"){
+        const rib=(u+2.6*sin(v*.05)+patch*2.7+64)%11.5;
+        if(rib<1.38)shine*=.52;
+        if(rib>1.8 && rib<3.4)shine+=.24;
+        if((v<9 || u>53) && grit>.71)shine+=.19;
+        ox=clamp((broad*.75+speck*.63-.58)*1.8,0,.7);rustColor=[116,76,45];
+      }else if(kind==="graveshellWing"){
+        const vein=(v+u*.44+.73*sin(u*.17)+64)%10.7;
+        if(vein<1.43)shine*=.47;
+        else if(vein<2.8)shine+=.22;
+        if(u>48)shine*=.72;
+      }else{
+        const seam=(v+3.1*cos(u*.09)+patch*5.2+64)%13.8;
+        if(seam<1.6)shine*=.54;
+        else if(seam<2.8)shine+=.18;
+        if(kind==="graveshellFlesh"){
+          stain=.56*clamp((patch+speck*.48-.51)*2.1,0,1);bloodColor=[81,32,28];
+        }
       }
     } else if(kind==="verde"){
       const crawl=noise(u*.219,v*.163);
@@ -11382,11 +11407,131 @@ function mireBeetleModel(a,wings) {
   const belly=belfryPart(body,gem,"maw",0,.38,-.16,.41,.22,.93);
   return {body,halves,belly};
 }
+// One closed elytron, one membrane shape, and two tripod groups. Each
+// jungle beetle uses the same geometry; only its pose changes at runtime.
+const graveshellPlate=(()=>{
+  // z, outward width, crown, outer rim. The long ridge follows the
+  // animal's back rather than placing disconnected gems on top of it.
+  const sections=[
+    [.70,.27,.25,.09],[.53,.54,.39,.09],[.14,.65,.44,.03],
+    [-.28,.61,.39,-.02],[-.66,.47,.29,-.06],[-.97,.23,.15,-.075],[-1.09,.075,.062,-.045],
+  ],xyz=[],uv=[];
+  const point=(i,j,under=false)=>{
+    const [z,w,h,rim]=sections[i],t=j*.25;
+    xyz.push(.017+w*sin(t*pi*.50),under?rim-.093:rim+(h-rim)*(1-t**2.25),z-.115*t*t);
+    uv.push(t,i/(sections.length-1));
+  };
+  for(let i=0;i<sections.length-1;i++){
+    for(let k=0;k<4;k++){
+      point(i,k);point(i,k+1);point(i+1,k+1);
+      point(i,k);point(i+1,k+1);point(i+1,k);
+    }
+    point(i,4);point(i,4,true);point(i+1,4,true);
+    point(i,4);point(i+1,4,true);point(i+1,4);
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute("position",new T.Float32BufferAttribute(xyz,3));
+  g.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  g.computeVertexNormals();return g;
+})();
+const graveshellMembrane=(()=>{
+  const edge=[
+    [.05,.005,.16],[.73,.14,.08],[1.27,.065,-.20],
+    [1.32,-.035,-.44],[1.10,-.01,-.397],[1.20,-.08,-.63],
+    [.88,-.08,-.79],[.63,-.03,-.83],[.67,-.10,-.98],[.25,-.052,-1.03],[.07,-.04,-.73],
+  ],v=[],uv=[],hub=[.32,.081,-.31];
+  const add=([x,y,z])=>{v.push(x,y,z);uv.push(x/1.35,(z+1.04)/1.20);};
+  for(let i=0;i<edge.length;i++){
+    const a=edge[i],b=edge[(i+1)%edge.length];
+    add(hub);add(a);add(b);add(hub);add(b);add(a);
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute("position",new T.Float32BufferAttribute(v,3));
+  g.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  g.computeVertexNormals();return g;
+})();
+function mirroredInsectWing(src){
+  // Bake the mirrored winding, rather than passing a negative scale into
+  // an instance matrix (which doesn't flip its render faces).
+  const g=src.clone(),p=g.attributes.position,uv=g.attributes.uv;
+  for(let i=0;i<p.count;i+=3){
+    p.setX(i,-p.getX(i));
+    const x=p.getX(i+1),y=p.getY(i+1),z=p.getZ(i+1),u=uv.getX(i+1),v=uv.getY(i+1);
+    p.setXYZ(i+1,-p.getX(i+2),p.getY(i+2),p.getZ(i+2));
+    p.setXYZ(i+2,-x,y,z);
+    uv.setXY(i+1,uv.getX(i+2),uv.getY(i+2));uv.setXY(i+2,u,v);
+  }
+  g.computeVertexNormals();return g;
+}
+const gravePlateLeft=mirroredInsectWing(graveshellPlate),
+  graveWingLeft=mirroredInsectWing(graveshellMembrane);
+function jungleBeetleModel(a,wings){
+  const body=group(a,0,.49,-.05),shell=group(body,0,.12,-.07),halves=[],feet=[];
+  const carapace="graveshellHorn",underside="graveshellFlesh";
+  belfryPart(body,villageOvoid,"mireHide",0,-.024,-.24,1.10,.59,1.75);
+  const cowl=belfryPart(body,villageOvoid,carapace,0,.156,.52,1.07,.59,.79);
+  cowl.rotation.x=-.19;
+  belfryPart(body,villageOvoid,"grinMouth",0,.010,.79,.64,.31,.47);
+  for(const s of [-1,1]){
+    // Unbalanced antler jaws, dark at the roots and scratched at the tips.
+    const tip=s<0?.125:-.025,z=s<0?1.67:1.55;
+    rootBranch(body,carapace,s*.24,.09,.78,s*.435,.11,1.18,.225,.238);
+    rootBranch(body,carapace,s*.435,.11,1.18,s*.342,.177,z-.14,.158,.205);
+    rootBranch(body,"grinBone",s*.344,.177,z-.14,s*.186,tip,z,.102,.107);
+    rootBranch(body,carapace,s*.423,.16,1.244,s*.208,.244,1.30,.111,.138);
+    rootBranch(body,carapace,s*.32,.24,.68,s*.508,.44,.95,.061,.071);
+    rootBranch(body,"grinBone",s*.508,.44,.95,s*.626,.428,1.02,.054,.072);
+    belfryPart(body,round,"effigyVoid",s*.417,.180,.672,.223,.182,.241);
+    mesh(body,gem,0xae6d49,s*.477,.186,.739,.091,.080,.122,false).rotation.y=s*.44;
+  }
+  // Two batches for six legs; alternating pairs scuttle in opposite phase.
+  const legs=[group(a,0,.35,-.04),group(a,0,.35,-.04)];
+  for(const s of [-1,1])for(let i=0;i<3;i++){
+    const g=legs[(i+(s>0?1:0))%2],z=.44-i*.48,
+      knee=z+(i-1)*.15, toe=knee+(i-1)*.224;
+    rootBranch(g,carapace,s*.364,.12,z,s*(.745+.089*sin(i*1.7)),.08,knee,.127,.144);
+    rootBranch(g,carapace,s*(.745+.089*sin(i*1.7)),.08,knee,s*(.88+.08*sin(i)), -.29,toe,.102,.113);
+  }
+  for(const g of legs){batch(g);feet.push(g);}
+  batch(body);body.add(shell);
+  const belly=group(body,0,.242,-.35);
+  belfryPart(belly,villageOvoid,underside,0,.157,0,1.01,.67,1.37);
+  for(let i=0;i<4;i++){
+    const s=i%2?-1:1;
+    const lesion=belfryPart(belly,gem,"grinMouth",s*.204,.386-i*.027,.354-i*.236,.295,.088,.117);
+    lesion.rotation.y=s*.342;
+  }
+  rootBranch(belly,"grinBone",-.28,.335,.47,.273,.361,.32,.067,.053);
+  rootBranch(belly,"grinBone",0,.43,.423,.039,.41,-.49,.082,.057);
+  batch(belly);belly.visible=false;
+  for(const s of [-1,1]){
+    const hinge=group(shell,s*.027,.145,0);
+    belfryPart(hinge,s<0?gravePlateLeft:graveshellPlate,"graveshellCarapace",0,0,0);
+    const branch=(g,x,y,z,X,Y,Z,w,d)=>rootBranch(g,carapace,s*x,y,z,s*X,Y,Z,w,d);
+    // Nicked outline follows the shell, so rotation actually reveals the soft back.
+    branch(hinge,.27,.105,.615,.54,.105,.49,.078,.073);
+    branch(hinge,.54,.105,.49,.66,.054,.063,.071,.068);
+    branch(hinge,.66,.054,.063,.60,-.003,-.38,.064,.06);
+    branch(hinge,.60,-.003,-.38,.46,-.038,-.75,.056,.055);
+    branch(hinge,.46,-.038,-.75,.239,-.063,-1.02,.046,.048);
+    batch(hinge);halves.push(hinge);
+    const flight=group(a,s*.099,.79,-.08);
+    belfryPart(flight,s<0?graveWingLeft:graveshellMembrane,"graveshellWing",0,0,0);
+    branch(flight,.06,.016,.148,.71,.135,.074,.042);
+    branch(flight,.71,.135,.074,1.25,.061,-.19,.031);
+    branch(flight,.11,.022,.087,1.11,-.014,-.61,.026);
+    branch(flight,.11,.022,.087,.58,-.056,-.91,.026);
+    batch(flight);wings.push(flight);
+  }
+  return {body,halves,belly,feet,canopy:true};
+}
+
 function mireHunter(q,kind,x,z,side,pack=null) {
   const spec=mireHunts[kind],a=group(world,x,q.y+.7,z),wings=[],rig=group(a);
   a.name=kind==="bat"?"Marsh Razor":"Mire Stag";
   let beetle=null;
   if(kind==="bat")vampireBat(rig,wings,true);
+  else if(q.type==="jungle"){beetle=jungleBeetleModel(rig,wings);a.name="Graveshell";}
   else beetle=mireBeetleModel(rig,wings);
   const mark=windMesh(world,"lane",spec.tint);
   mark.visible=false;
@@ -11432,7 +11577,23 @@ function mireHunterStep(e,dt) {
   if(h.beetle){
     const show=resting && h.timer>.19;
     h.beetle.belly.visible=show;
-    for(let i=0;i<2;i++)h.beetle.halves[i].rotation.z=(i?1:-1)*(show?.81:h.mode==="wind"?.13:.028);
+    for(let i=0;i<2;i++){
+      const side=i?1:-1;
+      h.beetle.halves[i].rotation.z=side*(show?.81:h.mode==="wind"?.13:.028);
+      if(h.beetle.canopy){
+        const cap=h.beetle.halves[i],open=show?min(1,(h.timer-.19)*7.4):0;
+        cap.position.x=side*(.027+.289*open);
+        cap.rotation.y=-side*.22*open;
+        cap.rotation.z=side*(show ? .24+.52*open : h.mode==="wind"?.13:.028);
+        const beat=sin(time*(driving?31:14)+h.phase+i*pi), wing=e.wings[i],
+          spread=driving?1.06:h.mode==="wind"?.93:show?.59:.14;
+        wing.scale.setScalar(spread);
+        wing.rotation.y=side*(driving?.24:h.mode==="wind"?.43:1.04);
+        wing.rotation.z=side*(driving?beat*.67:spread*.29+beat*.12);
+        h.beetle.feet[i].rotation.x=resting?.20*(i?1:-1):beat*(driving?.23:.15);
+        h.beetle.feet[i].position.y=.35+(driving?.21:.06)*abs(beat);
+      }
+    }
   }
   if(h.mode==="wind"){
     const lift=smooth(clamp(1-h.timer/s.wind,0,1));

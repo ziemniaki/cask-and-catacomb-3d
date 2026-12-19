@@ -299,3 +299,7 @@ A Threadbound charges a visible ice needle, then commits to a line. The
 shot chills movement without doing damage; jump or dash to break the ice.
 The Grinfolk closes in on the casting beat. The older Witchmire effigies
 keep their stake attack.
+
+Level 12’s beetles are Graveshells: forked mandibles, six scuttling legs
+and chipped shell plates over folded wings. The shell opens after a
+charge to expose the soft back. The Witchmire’s Mire Stags are unchanged.

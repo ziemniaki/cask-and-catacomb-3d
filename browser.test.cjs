@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v92");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v93");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -1098,6 +1098,23 @@ async function check(webgl) {
         enemies.some(e=>e.mire?.kind==="bat") && enemies.some(e=>e.mire?.kind==="beetle") &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }),"the flooded sluice, climbable boughs and bamboo read in the portrait camera");
+    assert.ok(await page.evaluate(()=>{
+      load(12);
+      const q=jungle.districts[0].route[0], e=enemies.find(v=>v.q===q && v.mire?.kind==="beetle"),
+        h=e.mire, bug=h.beetle, b=e.a.position;
+      p.set(b.x,q.y,b.z+3.91);floor=q;resetView();
+      h.mode="patrol";h.timer=.82;mireHunterStep(e,.01);display();
+      const around=b.clone().add(new T.Vector3(0,1.03,0)).project(camera);
+      const closed=bug.halves[1].position.x-bug.halves[0].position.x;
+      let caps=0;
+      for(const wing of bug.halves)wing.traverse(o=>{
+        if(o.material?.userData.belfry==="graveshellCarapace")caps+=o.count??1;
+      });
+      if(!e.a.visible || caps!==2 || Math.abs(around.x)>.70 || Math.abs(around.y)>.82 || bug.belly.visible)return false;
+      h.mode="rest";h.timer=.91;mireHunterStep(e,.01);display();
+      return bug.belly.visible && bug.halves[1].position.x-bug.halves[0].position.x>closed+.45 &&
+        e.a.name==="Graveshell" && (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }),"the Graveshell is framed in portrait and its two armor plates peel apart on recovery");
     assert.ok(await page.evaluate(()=>{
       load(12);
       const t=jungle.dartTotems[0],q=t.q;

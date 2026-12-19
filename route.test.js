@@ -3543,6 +3543,25 @@ console.log('Canopy and Choir score voices/cadences',roots,crown,battle,fury);
   console.log("Grinfolk: oversized jaws, limited ordinary-cut dodge, heavy punish, three independent frenzy tells and leap counterplay passed");
 }
 
+{
+  start();load(12);
+  const bugs=enemies.filter(e=>e.mire?.kind==="beetle");
+  check(bugs.length===9 && bugs.every(e=>e.a.name==="Graveshell" && e.mire.beetle.feet.length===2));
+  const e=bugs[0],h=e.mire,b=e.a.position,q=e.q;
+  p.set(b.x,q.y,b.z+3.25);floor=q;
+  health=13;immune=0;h.timer=0;e.a.rotation.y=0;
+  mireHunterStep(e,.01);
+  check(h.mode==="wind" && e.mark.visible && !h.beetle.belly.visible &&
+    abs(mireHunterDamage(e,10,false,{})-4.7)<.00001);
+  p.y=q.y+2.42;
+  for(let i=0;i<101;i++){time+=.01;mireHunterStep(e,.01);}
+  check(health===13 && h.mode==="rest" && !e.mark.visible && h.beetle.belly.visible &&
+    h.beetle.halves[1].position.x>.28 && mireHunterDamage(e,10,false,{})===10);
+  load(11);
+  check(enemies.filter(e=>e.mire?.kind==="beetle").every(e=>e.a.name==="Mire Stag" && !e.mire.beetle.canopy));
+  console.log("Graveshell: nine new silhouettes, readied charge, jump counterplay, protected front and open recovery passed");
+}
+
 // Two real village encounters share an opening. The cast can miss on its
 // own, and catching it doesn't force damage from the biter.
 {
