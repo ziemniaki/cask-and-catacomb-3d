@@ -215,3 +215,20 @@ Hiding the game tab pauses the run, clears held controls and fades the score. Re
 Run `node test.cjs` for the campaign, including simultaneous kills, splitting slimes and pause checks. For an optional browser check, install Playwright in the development environment with `npm install --no-save --package-lock=false playwright` and `npx playwright install chromium`. Start the static server above and run `node browser.test.cjs http://localhost:8000/`. To use a local Chromium executable, set `CHROMIUM_PATH`. The shipped game needs none of these tools.
 
 The browser test renders all stages in Chromium with WebGL enabled and disabled, compares pixels in a frozen WebGL scene before and after adding vertex normals, and checks touch jump, plunge, simulated visibility changes and manual resume. Test real screen locking separately on mobile.
+
+### Escape II: The Hollow Canopy
+
+Level 12 begins at the Wicker Threshold. Follow the warm lanterns through the
+Ossuary for shelter and supplies, or follow the pale knots over the running
+roots. Both paths meet at the Heartroot and climb to the Crooked Crown. The
+Hanging Cache is a short optional detour. The Mouth of Rain opens onto the
+Tavern once the Hollow Choir falls; its throat opens after one attack, then
+after two once it reaches half health.
+
+The ten design passes covered (1) the route graph, (2) landing spacing and
+checkpoints, (3) worn clay and vegetation, (4) fog and phone framing,
+(5) approach-triggered snapping blooms, (6) Crown Widow encounters,
+(7) the Choir, (8) the seven-beat exploration and five-beat battle scores,
+(9) complete routes and fight tests, and (10) landmark differentiation
+and culling. Both renderers use the same physics, attack footprints and
+camera. The art and score use the game's existing texture and sample pipelines.

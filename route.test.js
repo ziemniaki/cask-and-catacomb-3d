@@ -231,6 +231,35 @@ function go(dst, n, campaign = false) {
   }
   joyX = joyZ = 0;
 }
+function duelChoir(e){
+  const c=e.choir,q=e.q,b=e.a.position;
+  held=false;attackQueue=0;
+  let opens=0,prior="";
+  for(let i=0;i<6500 && mode==="play" && enemies.includes(e);i++){
+    let x=b.x-p.x,z=b.z-p.z,d=hypot(x,z);
+    if(c.state==="open"){
+      if(prior!=="open")opens++;
+      if(d<2.78){attackQueue=.17;}
+      if(d<1.53){x=0;z=0;}
+    } else if((c.state==="warn" || c.state==="strike") && choirFootprint(c,p.x,p.z)){
+      if(c.kind==="lane"){
+        const dir=(p.x-c.aim.x)*c.az-(p.z-c.aim.z)*c.ax>=0?1:-1;
+        const sign=inside(q,p.x+c.az*dir*2.9,p.z-c.ax*dir*2.9,-.85)?dir:-dir;
+        x=c.az*sign*4;z=-c.ax*sign*4;
+        if(floor && c.t<.15)action("jump");
+      }else{
+        x=p.x-c.aim.x || 1;z=p.z-c.aim.z;
+        if(floor && c.t<.25)action("jump");
+      }
+    }
+    const l=max(1.0,hypot(x,z));
+    joyX=x/l;joyZ=z/l;
+    prior=c.state;step(.01);
+  }
+  joyX=joyZ=0;held=true;
+  if(enemies.includes(e))console.log("Choir fight",health,e.hp,p.toArray(),b.toArray(),c.state,opens);
+  check(mode==="play" && !enemies.includes(e) && opens>=2);
+}
 function duelVesper(e) {
   const b=e.a.position,v=e.vesper;
   held=false;
@@ -469,6 +498,7 @@ for (let n = 0; n < 14; n++) {
       if(enemy.vesper)duelVesper(enemy);
       else if (enemy.boss === 2) duelAsh(enemy);
       else if (enemy.maul) duelMaul(enemy);
+      else if (enemy.choir) duelChoir(enemy);
       else if (enemy.boss === 4) {
         for (let t = 0; t < 4500 && level === n && mode === "play" && enemies.includes(enemy); t++) {
           if (enemy.state === "open") {
@@ -781,7 +811,7 @@ console.log(
   "Close rear miss, sidestep, dodge, dash turn, air rebound, rush and bolt return passed",
 );
 for (let running of [false, true]) {
-  for (let n = 1; n <= 12; n++) {
+  for (let n = 1; n <= 11; n++) {
     relics = Math.floor((n - 1) / 3);
     load(n);
     let pad = platforms.find((q) => q.bell);
@@ -802,7 +832,7 @@ for (let running of [false, true]) {
     joyZ = 0;
   }
 }
-console.log("12 bell jumps from rest and at sprint speed passed");
+console.log("Bell jumps from rest and at sprint speed passed");
 load(1);
 let keg = casks[0];
 p.set(keg.position.x, keg.position.y, keg.position.z + 2);
@@ -947,7 +977,7 @@ function plotReachable(room) {
 console.log("Ledger Loft and Cooper’s Wake are reachable and the cellar has a walk-back route");
 let decks = 0,
   ledges = 0;
-for (let n = 1; n <= 12; n++) {
+for (let n = 1; n <= 11; n++) {
   load(n);
   const pad = platforms.find((q) => q.bell);
   const wing = loot.find((l) => l.kind === "wing");
@@ -1126,7 +1156,6 @@ for (const [n, k] of [
   [4, 1],
   [7, 3],
   [11, 1],
-  [12, 2],
 ]) {
   load(n);
   health = 12;
@@ -1519,6 +1548,9 @@ function measureScore(id, hpRatio, speed = 0, salt = 2, surge = false) {
   if(id===7){
     check(voices.size===2 && voices.has(0) && voices.has(1));
     check(events.length/(16*N)<3);
+  } else if(id===12){
+    check(voices.has(4) && voices.has(9) && voices.has(11) &&
+      !voices.has(10) && voices.has(13)===surge);
   } else if (id === 9 || id === 15) {
     check(voices.size === 2 && voices.has(8) && voices.has(9));
     check(events.filter(([, slot]) => slot === 9).length >
@@ -1592,7 +1624,7 @@ for (let id = 1; id <= 15; id++)
 check(peakVoices <= 36);
 console.log("Full combat orchestration peak", peakVoices);
 start();
-for (const n of [5, 8, 12]) {
+for (const n of [5, 8]) {
   load(n);
   health = 12;
   held = true;
@@ -3195,6 +3227,68 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   check(health===11 && h.mode==="rest");
   p.set(x,pad.y,z);h.mode="idle";h.t=0;duelStep(e,.01);
   check(e.mark.visible);threadboundRecover(e,.77);check(!e.mark.visible && h.mode==="rest");
-  load(12);check(!enemies.some(e=>e.threadbound) && !rootSwamp);
+  load(12);check(!rootSwamp && !enemies.includes(e) &&
+    enemies.filter(v=>v.threadbound).every(v=>v.q.jungle && !local.includes(v)));
   console.log("The Threadbound: planted lane, sequential stakes, dodge/jump, single hit, recovery and no gate lock passed");
+}
+
+
+{
+  start();load(12);
+  const j=jungle,q=j.q,e=j.boss;
+  check(pathTo(p,door.position).length>=15 && q.every(b=>pathTo(p,b)) &&
+    pitY===-11.2 && pitKind===1 && q.filter(b=>b.save).length===5 && e.choir && locked());
+  for(const path of [j.paths[0],[0,1,2,6,7,8,9,10,11,12,13,19,13,14,15,16,17,18]]){
+    load(12);health=13;held=true;
+    for(const i of path.slice(1)){
+      const dest=jungle.q[i];go(dest,12);
+      if(floor!==dest)console.log("Jungle route",i,p.toArray(),floor?.jungle,health);
+      check(mode==="play" && floor===dest);
+    }
+    check(health>=3);
+  }
+  load(12);health=13;
+  const h=jungle.breaths[0];floor=h.q;p.copy(h.a.position);immune=0;
+  jungleHazards(.01);check(h.state==="tell" && health===13 && h.mark.visible);
+  jungleHazards(.83);check(health===11 && h.state==="snap");
+  immune=0;jungleHazards(.01);check(health===11);
+  p.y+=1.2;h.state="tell";h.t=.01;h.hit=false;jungleHazards(.02);
+  check(health===11 && !h.hit);
+  p.z+=14;jungleHazards(.21);check(!h.mark.visible && h.state==="idle");
+  const w=enemies.find(v=>v.widow),home=w.a.position.clone();
+  p.set(home.x,home.y,home.z+2.6);floor=w.q;w.widow.t=0;
+  jungleWidowStep(w,.01);
+  check(w.widow.state==="wind" && w.mark.visible);
+  const axis=[w.widow.ax,w.widow.az];p.x-=2.2;
+  for(let i=0;i<96;i++)jungleWidowStep(w,.01);
+  check(w.widow.state==="recover" && w.widow.ax===axis[0] &&
+    w.widow.az===axis[1] && inside(w.q,w.a.position.x,w.a.position.z) && health===11);
+  const c=jungle.boss,b=c.a.position;floor=checkpoint=goal;
+  p.set(b.x,b.y,b.z+1.6);immune=0;health=13;held=true;
+  choirCue(c,"lane");const before=c.hp;
+  advance(21);check(c.hp===before);
+  c.choir.state="listen";c.choir.t=.14;
+  duelChoir(c);
+  check(!locked() && loot.filter(l=>l.kind==="diamond" && l.q===goal).length===3 &&
+    !loot.some(l=>l.kind==="gift") && !c.choir.sigil.parent);
+  p.set(door.position.x,goal.y,door.position.z+.3);floor=goal;
+  for(let i=0;i<15 && level===12;i++)step(.01);
+  check(level===13 && !jungle);
+  console.log("The Hollow Canopy: both branches, cache, checkpoints, blooms, committed widow lunge, Choir and finale portal passed");
+}
+{
+const play=(duel,canopy,hp)=>{
+ const s={index:0,at:0,duel,canopy},hits=[],ends=[];
+ let peak=0;
+ for(let i=0;i<140;i++)scoreTick(s,12,.45,hp,(_,at,k,r,a,len)=>{
+   if(!Number.isFinite(r*at*a*len) || r<=0 || a<=0 || len<=0 || k<0 || k>23)throw Error('Bad note');
+   hits.push(k);ends.push(at+len);peak=max(peak,ends.filter(x=>x>at).length);
+ });
+ if(peak>11 || hits.length<45)throw Error('Bad density '+[peak,hits.length]);
+ return {seconds:s.at,slots:[...new Set(hits)].sort()};
+};
+const roots=play(0,false,1),crown=play(0,true,1),battle=play(2,true,1),fury=play(2,true,.42);
+if(!(roots.seconds>crown.seconds && battle.seconds>fury.seconds && roots.slots.includes(9) && fury.slots.includes(15)))throw Error('Form');
+console.log('Canopy and Choir score voices/cadences',roots,crown,battle,fury);
+
 }
