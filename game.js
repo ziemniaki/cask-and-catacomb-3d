@@ -10917,7 +10917,7 @@ function buildRootfall(end){
 }
 function beginRootfall(r,s){
   r.ride=true;r.s=s;r.lane=clamp(p.x-rootX(s),-2.52,2.52);
-  r.drift=r.hop=r.up=r.leaps=r.flipTime=r.carve=r.lean=r.rideSettle=0;r.drop=false;r.speed=s===0?11.8:13.8;
+  r.drift=r.hop=r.up=r.leaps=r.flipTime=r.carve=r.lean=r.rideSettle=r.launchAge=0;r.drop=false;r.speed=s===0?11.8:13.8;
   rootResetFlip();
   hero.a.position.set(0,0,0);
   const next=r.perches.findIndex(q=>q.vineLaunch>s+.02);
@@ -11077,7 +11077,7 @@ function rootFloodStep(r,dt) {
 }
 
 // Rootfall uses these bind-space landmarks of the packed hero (right/left
-// arm and leg cuff centres). Bake nine weight-shift poses and two air poses
+// arm and leg cuff centres). Bake weight-shift and jump poses
 // once, then use the same compact skinning path in Canvas and WebGL.
 let rootRidePoses;
 const rootRideMix=new Float32Array(sampleWidth);
@@ -11092,9 +11092,18 @@ function bakeRootRide(){
   ];
   const rotate=(pitch,yaw,roll)=>new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw,roll,"YXZ"));
   const shifted=(a,b,q,at)=>b.clone().sub(a).applyQuaternion(q).add(at);
-  function poseRide(carve,pace,air){
+  // Ordered right/left ankle targets and elbow/wrist directions. The free
+  // arm leads the hop; the sword hand sweeps back, then settles by the hip.
+  const airShapes={
+    push:[.94,.18,.27, [[.23,.33,.32],[-.25,.13,-.30]],[[.08,.12,.19],[.04,.16,.13]],[[-.13,-.11,-.16],[-.07,-.12,-.15]]],
+    rise:[.83,.08,.42, [[.22,.58,.41],[-.24,.32,-.33]],[[.15,.10,.15],[.07,.15,.13]],[[-.12,-.08,-.17],[-.05,-.14,-.15]]],
+    reach:[.88,.02,.28,[[.25,.30,.27],[-.33,.23,-.16]],[[.17,-.04,.13],[.10,-.15,.10]],[[-.15,-.09,-.13],[-.10,-.15,-.07]]],
+    curl:[.84,.53,.06, [[.17,.54,.27],[-.19,.51,.19]],[[.10,-.16,.11],[.02,-.16,.13]],[[-.08,-.17,.10],[-.03,-.20,.06]]],
+    catch:[.63,.32,.49,[[.32,.24,.25],[-.34,.24,-.25]],[[.15,-.03,.15],[.12,.01,.17]],[[-.12,-.15,-.12],[-.08,-.17,-.12]]],
+  };
+  function poseRide(carve,pace,name){
     const sample=new Float32Array(sampleWidth),m=new T.Matrix4(),q=new T.Quaternion();
-    const tuck=max(0,pace),brake=max(0,-pace),float=air===1,tight=air===2,inAir=!!air;
+    const tuck=max(0,pace),brake=max(0,-pace),shape=airShapes[name];
     function write(i,center,rotation){
       const offset=center.clone().sub(bind[i].clone().applyQuaternion(rotation));
       m.makeRotationFromQuaternion(rotation).setPosition(offset);
@@ -11106,9 +11115,9 @@ function bakeRootRide(){
       write(i,a,q);
       return q;
     }
-    const pelvis=V(.159*carve,.747-.108*tuck+.081*brake-(tight?.075:0),-.078+.139*tuck-.115*brake);
-    const hips=rotate(.02+.14*tuck-.105*brake,.51-.18*carve,-.18*carve);
-    const rib=rotate(.36+.24*tuck-.36*brake+(tight?.25:0),-.30+.20*carve,-.18*carve);
+    const pelvis=V(.159*carve,shape?shape[0]:.747-.108*tuck+.081*brake,shape?-.025:-.078+.139*tuck-.115*brake);
+    const hips=rotate(.02+.14*tuck-.105*brake,shape?shape[2]:.51-.18*carve,-.18*carve);
+    const rib=rotate(shape?shape[1]:.36+.24*tuck-.36*brake,-.30+.20*carve,-.18*carve);
     const spine=shifted(bind[1],bind[2],hips,pelvis);
     const chest=shifted(bind[2],bind[3],rib,spine);
     const neck=shifted(bind[3],bind[14],rib,chest);
@@ -11119,10 +11128,12 @@ function bakeRootRide(){
       const shoulder=shifted(bind[3],bind[arm],rib,chest);
       // Leading empty hand is open for balance. Sword arm hangs low behind
       // the trailing hip; shoulders counter-rotate against the boardless stance.
-      const el=shoulder.clone().add(V(side*(side>0?.158:.106),side>0?-.086:-.126,
-        side>0?.084+.065*brake:-.104-.060*tuck));
-      const wrist=el.clone().add(V(side*(.058+(float?.086:0)),-.144+.067*brake+(tight?.092:0),
-        side>0?.148-.06*tuck:-.105-.044*brake+(tight?.13:0)));
+      const k=side>0?0:1;
+      const armLink=shape?V(...shape[4][k]).normalize().multiplyScalar(.184):
+        V(side*(side>0?.158:.106),side>0?-.086:-.126,side>0?.084+.065*brake:-.104-.060*tuck);
+      const handLink=shape?V(...shape[5][k]).normalize().multiplyScalar(.198):
+        V(side*.058,-.144+.067*brake,side>0?.148-.06*tuck:-.105-.044*brake);
+      const el=shoulder.clone().add(armLink), wrist=el.clone().add(handLink);
       const hand=aimed(arm+1,arm+2,el,wrist).clone();
       aimed(arm,arm+1,shoulder,el);
       write(arm+2,wrist,hand);
@@ -11131,8 +11142,7 @@ function bakeRootRide(){
       else wrist.clone().add(V(.03,-.025,.028)).toArray(sample,285);
 
       const hip=shifted(bind[1],bind[leg],hips,pelvis);
-      const ankle=V(side*(.338+.044*brake),.24+(inAir?(tight?.31:side>0?.21:.10):0),
-        side*(.252+.072*brake)+(tight?.29:0));
+      const ankle=shape?V(...shape[3][k]):V(side*(.338+.044*brake),.24,side*(.252+.072*brake));
       // Two finite-length links keep the stance low without stretched limbs.
       const ray=ankle.clone().sub(hip),d=clamp(ray.length(),.15,.653);
       ray.normalize();
@@ -11141,14 +11151,16 @@ function bakeRootRide(){
       const bend=Z.clone().addScaledVector(X,.48*side).addScaledVector(ray,-ray.dot(V(.48*side,0,1))).normalize();
       const knee=hip.clone().addScaledVector(ray,along).addScaledVector(bend,Math.sqrt(max(0,a*a-along*along)));
       aimed(leg,leg+1,hip,knee);aimed(leg+1,leg+2,knee,ankle);
-      const boot=rotate(inAir?(tight?-.18:.16):.035*side,.35*side+.10*brake,-.05*carve);
+      const boot=rotate(shape?(name==="curl"?-.18:name==="push"?.37:name==="reach"?.12:.08):.035*side,
+        (shape ? .21 : .35)*side+.10*brake,-.05*carve);
       write(leg+2,ankle,boot);write(leg+3,shifted(bind[leg+2],bind[leg+3],boot,ankle),boot);
     }
     chest.toArray(sample,279);neck.toArray(sample,282);
     return sample;
   }
-  return {ground:[-1,0,1].flatMap(lean=>[-1,0,1].map(pace=>poseRide(lean,pace,0))),
-    float:poseRide(.23,.18,1),tuck:poseRide(.08,.86,2)};
+  return {ground:[-1,0,1].flatMap(lean=>[-1,0,1].map(pace=>poseRide(lean,pace))),
+    push:poseRide(.06,.22,"push"),rise:poseRide(.13,.25,"rise"),reach:poseRide(.04,.04,"reach"),
+    curl:poseRide(.06,.50,"curl"),catch:poseRide(.04,.50,"catch")};
 }
 function rootRidePose(r,dt,pedal,flip){
   const rig=rootRidePoses??=bakeRootRide();
@@ -11156,21 +11168,35 @@ function rootRidePose(r,dt,pedal,flip){
   const settle=r.rideSettle;r.rideSettle=max(0,settle-dt*4);
   r.carve+=(want-r.carve)*min(1,dt*7.2);
   r.lean+=(pedal-r.lean)*min(1,dt*6.4);
-  const inAir=r.hop>.02,air=r.hop>0?clamp(r.hop/.66,0,1):0;
+  const inAir=r.hop>.009;
+  if(inAir)r.launchAge+=dt;
+  const air=inAir?smooth(clamp(r.launchAge/.075,0,1)):0;
+  const ascent=smooth(clamp(r.launchAge/.22,0,1));
+  const reach=smooth(clamp(-r.up/9.6,0,1));
+  // Keep the tuck on the second impulse even when reduced motion disables
+  // the spin. Unfold by the end of the flip, before reaching for the vine.
+  const spin=1-r.flipTime/rootFlipDuration;
+  const curl=r.leaps===2?smooth(clamp(spin/.18,0,1))*(1-smooth(clamp((spin-.60)/.4,0,1))):0;
+  const contact=inAir?0:smooth(settle);
   const weight=clamp(r.lean+settle*.61,-1,1);
   const ix=r.carve<0?0:1,iy=weight<0?0:1;
   const u=r.carve+1-ix,v=weight+1-iy,at=ix*3+iy;
   const g=rig.ground,a=g[at],b=g[at+1],c=g[at+3],d=g[at+4];
-  const curl=flip?.94:inAir?clamp(.24+r.up*.021,0,.49):0;
   for(let i=0;i<sampleWidth;i++){
     const near=a[i]+(b[i]-a[i])*v,far=c[i]+(d[i]-c[i])*v;
-    const ground=near+(far-near)*u,aloft=rig.float[i]+(rig.tuck[i]-rig.float[i])*curl;
-    rootRideMix[i]=ground+(aloft-ground)*air;
+    const ground=near+(far-near)*u;
+    if(air){
+      const takeoff=rig.push[i]+(rig.rise[i]-rig.push[i])*ascent;
+      const untucked=takeoff+(rig.reach[i]-takeoff)*reach;
+      const aloft=untucked+(rig.curl[i]-untucked)*curl;
+      rootRideMix[i]=ground+(aloft-ground)*air;
+    }else rootRideMix[i]=ground+(rig.catch[i]-ground)*contact;
   }
   hero.model.custom(rootRideMix,min(1,dt*(flip?30:18)));
   const blade=hero.blade;
   // Tip down and back, never upright in the camera like a combat idle.
-  blade.rotation.set(-.21+.085*r.carve,2.92-.20*r.carve,.17,"YXZ");
+  blade.rotation.set(-.21+.085*r.carve-air*(.31-.23*reach-.17*curl),
+    2.92-.20*r.carve+.25*air,.17+.30*air-.22*curl,"YXZ");
   pole.quaternion.copy(blade.quaternion);pole.position.z=0;
   glacier.quaternion.copy(blade.quaternion);
   ghost.quaternion.copy(blade.quaternion).multiply(neckOffset);
@@ -11266,7 +11292,7 @@ function rootfallMotion(r,dt){
   if(abs(r.lane)>=2.54 && Math.sign(r.lane)===Math.sign(r.drift))r.drift=0;
   if(buffer>0){
     if(r.hop<=.009 && !rootGap(from)){
-      buffer=0;r.hop=.012;r.up=10.65;r.leaps=1;
+      buffer=0;r.hop=.012;r.up=10.65;r.leaps=1;r.launchAge=r.rideSettle=0;
       tone(214,79,.16,"triangle",.13);
     } else if(r.hop>.09 && r.leaps===1){
       buffer=0;r.up=10.35;r.leaps=2;r.flipTime=rootFlipDuration;
@@ -11293,7 +11319,7 @@ function rootfallMotion(r,dt){
   const f=rootFrame(r.s,rootFrameA);
   p.set(f.x+r.lane*f.rx,f.y+r.hop+r.lane*f.bank,f.z+r.lane*f.rz);
   vx=(p.x-x0)/dt;vz=(p.z-z0)/dt;vy=(p.y-y0)/dt;
-  if(was>.01 && !r.hop && !rootGap(r.s)){r.leaps=r.flipTime=0;r.rideSettle=.63;strikeSound("body",.58,.12);}
+  if(was>.01 && !r.hop && !rootGap(r.s)){r.leaps=r.flipTime=0;r.rideSettle=1;strikeSound("body",.58,.12);}
   for(const h of r.hazards){
     if(h.hit || abs(h.s-r.s)>(h.swing?.99:.67) || immune>0 || !rootSwingHits(h,time,r.lane,r.hop))continue;
     h.hit=true;r.speed*=.83;

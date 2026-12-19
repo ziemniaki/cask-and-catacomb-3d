@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v72");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v73");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -879,6 +879,27 @@ async function check(webgl) {
         Math.abs(waist.x)<.8 && Math.abs(waist.y)<.8;
     }),"second touch jump somersaults around a visible, steady waist");
     assert.ok(await page.evaluate(()=>{
+      load(11);
+      const r=rootfall,s=6;
+      p.set(rootX(s),rootY(s),rootZ(s));beginRootfall(r,s);resetView();
+      for(let i=0;i<8;i++)step(.01);
+      const ankle=(j)=>rootRideMix[j*12+4]*.1299*(j===17?1:-1)+
+        rootRideMix[j*12+5]*.2556+rootRideMix[j*12+6]*-.0151+rootRideMix[j*12+7];
+      const riding=ankle(17);
+      buffer=.1;
+      for(let i=0;i<23;i++)step(.01);
+      const rising=ankle(17)-riding>.25 && ankle(17)-ankle(21)>.16 && r.leaps===1 &&
+        abs(r.hop-(.012+10.65*.23-25.8*.0001*23*24/2))<.002;
+      for(let i=0;i<46;i++)step(.01);
+      const reaching=ankle(17)-riding<.14 && r.up< -6 && r.hop>.8;
+      for(let i=0;i<55 && r.hop>0;i++)step(.01);
+      const caught=r.ride && r.hop===0 && r.rideSettle>.9 && abs(ankle(17)-riding)<.05;
+      for(let i=0;i<28;i++)step(.01);
+      const settled=r.rideSettle===0 && abs(ankle(17)-riding)<.003;
+      display();
+      return rising && reaching && caught && settled;
+    }),"Rootfall jumps have a lead knee, a reach and a soft catch without changing their trajectory");
+    assert.ok(await page.evaluate(()=>{
       const r=rootfall,s=rootLoops[0].from+rootLoops[0].len*.49;
       p.set(rootX(s),rootY(s),rootZ(s));beginRootfall(r,s);resetView();
       for(let i=0;i<41;i++)step(.01);
@@ -939,9 +960,35 @@ async function check(webgl) {
     await browser.close();
   }
 }
+async function checkQuietJump() {
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:["--disable-webgl"]});
+  try {
+    const page=await browser.newPage({viewport:{width:375,height:812},hasTouch:true,reducedMotion:"reduce"});
+    await page.addInitScript(()=>(window.requestAnimationFrame=()=>{}));
+    await page.goto(process.argv[2]||"http://localhost:8000/");
+    await page.waitForFunction(()=>swatches.filter(Boolean).length===56,null,{polling:100});
+    await page.evaluate(()=>{
+      start();muted=true;load(11);resize();
+      p.set(rootX(6),rootY(6),rootZ(6));beginRootfall(rootfall,6);resetView();
+    });
+    await page.tap("#jump");
+    await page.evaluate(()=>{for(let i=0;i<21;i++)step(.01);});
+    await page.tap("#jump");
+    assert.ok(await page.evaluate(()=>{
+      for(let i=0;i<14;i++)step(.01);
+      const ankle=j=>rootRideMix[j*12+4]*.1299*(j===17?1:-1)+
+        rootRideMix[j*12+5]*.2556+rootRideMix[j*12+6]*-.0151+rootRideMix[j*12+7];
+      display();
+      return calmCamera && rootfall.leaps===2 && rootfall.hop>2.7 && hero.model.root.rotation.x===0 &&
+        ankle(17)>.48 && ankle(21)>.43;
+    }),"reduced-motion second touch jump tucks both feet without rolling");
+    console.log("Reduced-motion tuck passed");
+  } finally {await browser.close();}
+}
 (async () => {
   await check(true);
   await check(false);
+  await checkQuietJump();
 })().catch((err) => {
   console.error(err);
   process.exitCode = 1;
