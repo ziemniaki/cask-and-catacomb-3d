@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v73");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v74");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -954,6 +954,40 @@ async function check(webgl) {
         abs(rider.x)<.8 && abs(rider.y)<.84 &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }),"portrait touch jump clears the spill lip into a visible air drop");
+    assert.ok(await page.evaluate(()=>{
+      load(11);
+      const r=rootfall,launch=(s,lane=0)=>{
+        if(r.fall)respawn();
+        const f=rootFrame(s,{});
+        p.set(f.x+f.rx*lane,f.y+f.bank*lane,f.z+f.rz*lane);
+        beginRootfall(r,s);resetView();
+      };
+      const to=(s)=>{for(let i=0;i<350 && r.ride && r.s<s;i++)step(.01);};
+      const count=(a,b)=>r.trail.filter(l=>l.taken && l.s>=a && l.s<=b).length;
+      launch(0);to(21);
+      const opening=count(8,21)>=4 && r.trail.filter(l=>l.a.visible).length<20 &&
+        !r.trail.at(-1).a.visible;
+      const cash=goldCount;
+      launch(0);to(21);
+      const sharedRetry=goldCount===cash;
+      launch(79);buffer=.1;to(90);
+      const firstArc=count(80,90)>=3 && r.ride;
+      const high=r.trail.find(l=>l.kind==="diamond" && l.s>290 && l.s<300);
+      launch(262,-.46);to(282);buffer=.1;to(303);
+      const short=!high.taken;
+      launch(262,-.46);to(282);buffer=.1;
+      for(let i=0;i<54;i++)step(.01);
+      buffer=.1;to(303);
+      const twice=high.taken && r.ride;
+      launch(1431);to(1457.75);buffer=.1;to(1477);
+      const spill=r.trail.some(l=>l.s>1460 && l.s<1473 && l.kind==="diamond" && l.taken) && r.ride;
+      const heal=r.trail.find(l=>l.s===1602);
+      health=13;launch(1597,-1.22);to(1605);
+      const reserved=!heal.taken && health===13;
+      health=11;launch(1597,-1.22);to(1605);display();
+      return opening && sharedRetry && firstArc && short && twice && spill &&
+        reserved && heal.taken && health===13 && !heal.a.visible;
+    }),"Rootfall trails guide real jumps; double-jump diamond, spill diamond and reserve cordial collect only once");
     assert.deepEqual(errors, []);
     console.log(webgl ? "WebGL" : "Canvas", "passed", result);
   } finally {

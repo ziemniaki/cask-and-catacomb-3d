@@ -3153,7 +3153,7 @@ function platform(x, y, z, w, d, type = "stone", finish = null) {
   }
   return q;
 }
-function pickup(q, kind = "coin", dx = 0, dz = 0) {
+function pickup(q, kind = "coin", dx = 0, dz = 0, list = loot) {
   let a = group(world, q.x + dx, q.y + 0.85, q.z + dz);
   if (kind === "diamond") {
     // The prize reads from its crown, open table, sharp pavilion and flash.
@@ -3211,8 +3211,92 @@ function pickup(q, kind = "coin", dx = 0, dz = 0) {
     }
   }
   const item = { a, q, kind, dx, dz };
-  loot.push(item);
+  list.push(item);
   return item;
+}
+function twirlPickup(l,b) {
+  l.a.rotation.y = time * 2.6;
+  if (
+    l.kind === "wing" ||
+    l.kind === "coin" ||
+    l.kind === "heal" ||
+    l.kind === "key" ||
+    l.kind === "tab"
+  )
+    l.a.rotation.y =
+      (l.kind === "coin" ? 1.17 : 0.72) * sin(time * 2.52 + b.z);
+  if (l.kind === "coin") l.a.rotation.x = -0.36 + 0.14 * sin(time * 3 + b.x);
+  if (l.kind === "diamond") {
+    l.a.rotation.x = 0.18 * sin(time * 3);
+    const flash = l.a.userData.flash;
+    if (flash) {
+      const flare = max(0, sin(time * 3.75 + b.z)) ** 7;
+      flash.visible = flare > 0.12;
+      flash.scale.setScalar(0.43 + flare * 0.71);
+    }
+  }
+}
+function awardPickup(l,b) {
+  if (l.kind === "lantern") {
+    l.a.traverse((o) => {
+      if (o.isInstancedMesh) o.dispose();
+    });
+    lantern = true;
+    dc = 0;
+    ring(b, 0xffbd56, 2);
+    say("Lantern • Double jump to relight your dash");
+    knell(330);
+  } else if (l.kind === "wing") {
+    jumps = min(jumps, 1);
+    dc = 0;
+    say("Wick’s wings • Dash and air jump restored");
+    ring(b, 0xfff3bc, 1.21);
+    tone(460, 1240, 0.32, "triangle", 0.09);
+  } else if (l.kind === "tab") {
+    world.remove(l.ring);
+    tabs |= 1 << l.id;
+    goldCount += 150;
+    story(lastWords[l.id]);
+    say(debtors[l.id] + " • " + countTabs() + " / 3");
+    knell([146.83, 220, 293.66][l.id]);
+  } else if (l.kind === "key") {
+    say("Brass key • Seal released");
+  } else if (l.kind === "glaive") {
+    l.a.traverse((o) => {
+      if (o.isInstancedMesh) o.dispose();
+    });
+    glaive = true;
+    hammer = neck = false;
+    say("Grave Glaive • Thrust, sweep, spin");
+  } else if (l.kind === "hammer") {
+    glaive = false;
+    hammer = true;
+    neck = false;
+    say("Ice Hammer • Frost on impact");
+  } else if (l.kind === "gift") {
+    health = min(12, health + 4);
+    say(gifts[relics++] + " • +4 HP");
+  } else if (l.kind === "vault") {
+    health = 13;
+    say("Reliquary stolen • Run for the Tavern!");
+  } else if (l.kind === "heal") {
+    health = min(level > 10 ? 13 : 12, health + 2);
+    say("Blood cordial • +2 HP");
+  } else if (l.kind === "neck") {
+    glaive = false;
+    neck = true;
+    hammer = false;
+    say("Ghostraffe • Mind the low ceilings.");
+  } else goldCount += (l.kind === "diamond" ? 500 : 10) * mult();
+  hud();
+  if (l.kind === "diamond" || l.kind === "gift") {
+    ring(b, 0x82eafc, 1.23);
+    knell(523.25);
+  } else if (l.kind === "heal") tone(270, 780, 0.31, "sine", 0.11);
+  else if (l.kind === "coin") {
+    ring(b, light, 0.4);
+    strikeSound("silver", l.q.bell ? 0.76 : 0.91 + 0.036 * ((goldCount / 10) % 5), l.q.bell ? 0.053 : 0.095);
+  } else tone(1250, 1190, 0.24, "sine", 0.032);
 }
 function ashKnight(e, rig) {
   const a = e.a;
@@ -10752,6 +10836,82 @@ function rootfallLesson(s){
   if(s>=1438 && s<rootDropIn)return "Spill lip · Jump into the drop";
   return "";
 }
+function buildRootfallTrails(r){
+  const put=(s,lane,height=.76,kind="coin")=>{
+    const f=rootFrame(s,rootFrameA),q={x:f.x+f.rx*lane,y:f.y+f.bank*lane,z:f.z+f.rz*lane};
+    const l=pickup(q,kind,0,0,r.trail);
+    l.s=s;l.height=height;l.a.position.y=q.y+height;l.a.visible=false;
+  };
+  // Short, hand-laid lines instead of a continuous stripe of collectibles.
+  // They teach direction changes, give the eye a rest, and cross thorns
+  // on the open side. Nothing here is an obligatory course objective.
+  for(const [start,spacing,lanes] of [
+    [9,3.8,[0,0,.25,.55,.88]], [32,4,[.96,1.28,1.55,1.55,1.3,.8,.2]],
+    [96,3.8,[-.14,-.6,-1.2,-1.48,-1.5,-1.3]],
+    [311,4.2,[1.34,1.46,1.53,1.57,1.58,1.38,.67]],
+    [430,4.7,[.10,.50,1,1.38,1.52,1.4,1.1]],
+    [596,4.1,[-.28,.27,.87,1.40,1.22,.55]],
+    [733,4.6,[1.38,1.5,1.55,1.25,.78,.28,-.35]],
+    [1062,3.4,[.34,.66,.85]], [1101,4.4,[-.39,-.85,-1.3,-1.57,-1.62,-1.4]],
+    [1221,4.1,[-1.62,-1.5,-1.18,-.67,-.23]],
+    [1439,3.5,[-1.3,-1.08,-.78,-.42,-.19]],
+    [1540,3.8,[.46,.86,1.18,1.5,1.58,1.3]],
+    [1742,4.3,[-.90,-1.25,-1.42,-1.23,-.68]],
+    [1909,3.7,[.2,.12,-.18,-.56,-.92,-1.26,-1.46]],
+    [2075,3.1,[.65,1.07,1.4,1.36]],
+  ])lanes.forEach((lane,i)=>put(start+i*spacing,lane));
+  // Height is the runner's chest along a neutral-speed ballistic jump.
+  // At the spill subtract the descending surface; the arc stays in world
+  // space just as the runner does. The split climbs again on tap two.
+  function arc(launch,speed,second,drop,points){
+    for(const [t,lane,kind] of points){
+      const s=launch+t*speed;
+      const at=Math.min(t,second||t);
+      let h=.79+at*(10.65-12.9*at);
+      if(second && t>second){const after=t-second;h+=after*(10.35-12.9*after);}
+      if(drop && s>rootDropIn)h+=rootY(rootDropIn)-rootY(s);
+      put(s,lane,h,kind);
+    }
+  }
+  arc(79,14.4,0,false,[[.14,0],[.32,.08],[.50,.12],[.68,.13]]);
+  arc(148,15.2,0,false,[[.18,-.27],[.39,-.85,"diamond"],[.63,-.50]]);
+  arc(282,18,.54,false,[[.18,-.11],[.43,-.23],[.68,-.46],[.92,-.70,"diamond"],[1.13,-.83]]);
+  arc(922,18,.53,false,[[.14,.26],[.41,.63],[.67,.87],[.93,1.16,"diamond"],[1.15,1.38]]);
+  arc(1457.75,18.75,0,true,[[.14,.03],[.39,.05],[.67,.07,"diamond"],[.88,.08],[1.04,.10]]);
+  arc(1959,20.0,0,false,[[.16,-.4],[.37,-.75,"diamond"],[.57,-1.06],[.72,-1.18]]);
+  put(699,1.18,.79,"heal");
+  put(1602,-1.21,.79,"heal");
+  r.trail.sort((a,b)=>a.s-b.s);
+  r.trailFrom=r.trailTo=0;
+}
+function resetRootfallTrails(r,s){
+  for(let i=r.trailFrom;i<r.trailTo;i++)r.trail[i].a.visible=false;
+  const i=r.trail.findIndex(l=>l.s>=s-9);
+  r.trailFrom=r.trailTo=i<0?r.trail.length:i;
+}
+function rideRootfallTrails(r,from,x0,y0,z0){
+  const trail=r.trail;
+  while(r.trailFrom<r.trailTo && trail[r.trailFrom].s<r.s-9)
+    trail[r.trailFrom++].a.visible=false;
+  while(r.trailTo<trail.length && trail[r.trailTo].s<=r.s+47)r.trailTo++;
+  const dx=p.x-x0,dy=p.y-y0,dz=p.z-z0,len=dx*dx+dy*dy+dz*dz;
+  for(let i=r.trailFrom;i<r.trailTo;i++){
+    const l=trail[i];
+    if(l.taken)continue;
+    const b=l.a.position;
+    l.a.visible=true;
+    b.y=l.q.y+l.height+.09*sin(time*4+l.s*.17);
+    twirlPickup(l,b);
+    if(l.s<from-1.6 || l.s>r.s+1.6 || l.kind==="heal" && health>=13)continue;
+    // Sweep the actual movement through the pickup's local course window;
+    // a fast pass can't tunnel through it, nor collect from another coil.
+    const x=b.x-x0,y=b.y-y0-.79,z=b.z-z0;
+    const t=len?clamp((x*dx+y*dy+z*dz)/len,0,1):0;
+    if(hypot(x-dx*t,z-dz*t)>.91 || abs(y-dy*t)>.72)continue;
+    l.taken=true;l.a.visible=false;
+    awardPickup(l,b);
+  }
+}
 const rootBladeFrame={};
 function buildRootfall(end){
   const start=platform(0,rootTop,rootLip+4.4,11.4,8.8,"stone",pallidStone);
@@ -10771,7 +10931,7 @@ function buildRootfall(end){
     return q;
   });
   const r=rootfall={start,rest:perches[0],perches,end,ride:false,fall:0,s:0,lane:0,drift:0,hop:0,up:0,
-    speed:14,leaps:0,flipTime:0,next:0,rewarded:new Set(),hazards:[],blades:[],sharks:[]};
+    speed:14,leaps:0,flipTime:0,next:0,rewarded:new Set(),hazards:[],blades:[],sharks:[],trail:[]};
   const stops=[start,...perches,end];
   for(let i=0;i<stops.length-1;i++)stops[i].links=[stops[i+1]];
   for(let s=0;s<rootRun;){
@@ -10907,6 +11067,7 @@ function buildRootfall(end){
     [1283,.0],[1304,-.54],[1314,.31],[1426,.40],[1820,-.38],[1869,.1],[1950,.45],[1979,-.35],[2018,0],[2089,.29]])
     rootBlade(r,s,side);
   buildRootfallFlood(r);
+  buildRootfallTrails(r);
   const exit=group(stat,0,0,3.2);
   arch(exit,0,0,.42,3.75,5.0);
   for(const side of [-1,1]){
@@ -10916,6 +11077,7 @@ function buildRootfall(end){
   return start;
 }
 function beginRootfall(r,s){
+  resetRootfallTrails(r,s);
   r.ride=true;r.s=s;r.lane=clamp(p.x-rootX(s),-2.52,2.52);
   r.drift=r.hop=r.up=r.leaps=r.flipTime=r.carve=r.lean=r.rideSettle=r.launchAge=0;r.drop=false;r.speed=s===0?11.8:13.8;
   rootResetFlip();
@@ -11319,6 +11481,7 @@ function rootfallMotion(r,dt){
   const f=rootFrame(r.s,rootFrameA);
   p.set(f.x+r.lane*f.rx,f.y+r.hop+r.lane*f.bank,f.z+r.lane*f.rz);
   vx=(p.x-x0)/dt;vz=(p.z-z0)/dt;vy=(p.y-y0)/dt;
+  rideRootfallTrails(r,from,x0,y0,z0);
   if(was>.01 && !r.hop && !rootGap(r.s)){r.leaps=r.flipTime=0;r.rideSettle=1;strikeSound("body",.58,.12);}
   for(const h of r.hazards){
     if(h.hit || abs(h.s-r.s)>(h.swing?.99:.67) || immune>0 || !rootSwingHits(h,time,r.lane,r.hop))continue;
@@ -11353,6 +11516,7 @@ function rootfallMotion(r,dt){
   if(rootGap(r.s) && r.hop<=.009){
     r.ride=false;r.fall=1.08;r.flipTime=0;vy=-3.2;noiseSweep(830,74,.86,.27);
   } else if(r.s>=rootRun){
+    resetRootfallTrails(r,rootRun);
     r.ride=false;floor=checkpoint=r.end;
     p.set(clamp(p.x,-2.54,2.54),r.end.y,rootZ(rootRun)-.15);
     vy=jumps=buffer=0;grace=.13;boost=.86;vz=-8.0;
@@ -12888,7 +13052,7 @@ function follow() {
 
 }
 function respawn() {
-  if(rootfall){rootfall.ride=rootfall.drop=false;rootfall.fall=rootfall.hop=rootfall.up=rootfall.flipTime=0;rootResetFlip();}
+  if(rootfall){resetRootfallTrails(rootfall,rootfall.s);rootfall.ride=rootfall.drop=false;rootfall.fall=rootfall.hop=rootfall.up=rootfall.flipTime=0;rootResetFlip();}
   clearFrog();clearVesperCurse();resetVesperStalk();
   for(const slab of belfrySlabs)resetBelfrySlab(slab);
   sinking = 0;
@@ -16699,30 +16863,11 @@ function step(dt) {
   }
   if (mode !== "play") return;
   for (let l of loot.slice()) {
-    let b = l.a.position;
+    const b = l.a.position;
     b.x = l.q.x + l.dx;
     if (l.q.spireMotion) b.z = l.q.z + l.dz;
     b.y = l.q.y + (l.lift || 0) + 0.92 + 0.14 * sin(time * 4 + b.z);
-    l.a.rotation.y = time * 2.6;
-    if (
-      l.kind === "wing" ||
-      l.kind === "coin" ||
-      l.kind === "heal" ||
-      l.kind === "key" ||
-      l.kind === "tab"
-    )
-      l.a.rotation.y =
-        (l.kind === "coin" ? 1.17 : 0.72) * sin(time * 2.52 + b.z);
-    if (l.kind === "coin") l.a.rotation.x = -0.36 + 0.14 * sin(time * 3 + b.x);
-    if (l.kind === "diamond") {
-      l.a.rotation.x = 0.18 * sin(time * 3);
-      const flash = l.a.userData.flash;
-      if (flash) {
-        const flare = max(0, sin(time * 3.75 + b.z)) ** 7;
-        flash.visible = flare > 0.12;
-        flash.scale.setScalar(0.43 + flare * 0.71);
-      }
-    }
+    twirlPickup(l,b);
     if (l.reserveAtFull && health >= 12) continue;
     if (l.kind === "vault" && (wardens || reliquaryGuarded() || loot.some((v) => v.kind === "key")))
       continue;
@@ -16730,66 +16875,7 @@ function step(dt) {
       continue;
     world.remove(l.a);
     loot.splice(loot.indexOf(l), 1);
-    if (l.kind === "lantern") {
-      l.a.traverse((o) => {
-        if (o.isInstancedMesh) o.dispose();
-      });
-      lantern = true;
-      dc = 0;
-      ring(b, 0xffbd56, 2);
-      say("Lantern • Double jump to relight your dash");
-      knell(330);
-    } else if (l.kind === "wing") {
-      jumps = min(jumps, 1);
-      dc = 0;
-      say("Wick’s wings • Dash and air jump restored");
-      ring(b, 0xfff3bc, 1.21);
-      tone(460, 1240, 0.32, "triangle", 0.09);
-    } else if (l.kind === "tab") {
-      world.remove(l.ring);
-      tabs |= 1 << l.id;
-      goldCount += 150;
-      story(lastWords[l.id]);
-      say(debtors[l.id] + " • " + countTabs() + " / 3");
-      knell([146.83, 220, 293.66][l.id]);
-    } else if (l.kind === "key") {
-      say("Brass key • Seal released");
-    } else if (l.kind === "glaive") {
-      l.a.traverse((o) => {
-        if (o.isInstancedMesh) o.dispose();
-      });
-      glaive = true;
-      hammer = neck = false;
-      say("Grave Glaive • Thrust, sweep, spin");
-    } else if (l.kind === "hammer") {
-      glaive = false;
-      hammer = true;
-      neck = false;
-      say("Ice Hammer • Frost on impact");
-    } else if (l.kind === "gift") {
-      health = min(12, health + 4);
-      say(gifts[relics++] + " • +4 HP");
-    } else if (l.kind === "vault") {
-      health = 13;
-      say("Reliquary stolen • Run for the Tavern!");
-    } else if (l.kind === "heal") {
-      health = min(level > 10 ? 13 : 12, health + 2);
-      say("Blood cordial • +2 HP");
-    } else if (l.kind === "neck") {
-      glaive = false;
-      neck = true;
-      hammer = false;
-      say("Ghostraffe • Mind the low ceilings.");
-    } else goldCount += (l.kind === "diamond" ? 500 : 10) * mult();
-    hud();
-    if (l.kind === "diamond" || l.kind === "gift") {
-      ring(b, 0x82eafc, 1.23);
-      knell(523.25);
-    } else if (l.kind === "heal") tone(270, 780, 0.31, "sine", 0.11);
-    else if (l.kind === "coin") {
-      ring(b, light, 0.4);
-      strikeSound("silver", l.q.bell ? 0.76 : 0.91 + 0.036 * ((goldCount / 10) % 5), l.q.bell ? 0.053 : 0.095);
-    } else tone(1250, 1190, 0.24, "sine", 0.032);
+    awardPickup(l,b);
   }
   remember(dt);
   if (
