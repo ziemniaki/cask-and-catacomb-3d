@@ -319,6 +319,13 @@ way to the Transcendent Court: five island platforms, a new seven-beat
 score, and two telegraphed palms that strike in sequence. Cross to the
 lit side island when the mask opens. A missed jump costs two health and
 returns you to the Witness Stone without replaying the first phase.
+In the Thousand Eyes, clearing the wave in midair buys another 1.2
+seconds to strike. At 23.5% health the Eightfold Mouth locks eight
+burning spokes onto your position. Watch the sparks converge, jump
+or step between the spokes, then move again as the second pattern
+bisects the first. Follow the horns to the exposed throat. The other
+island holds a false face that bites once per opening. Reduced motion
+keeps the normal camera angle and stills the turning galleries.
 The original temple and its exit return after victory.
 
 Seven optional runs of three hanging sun seals lead through the Canopy and

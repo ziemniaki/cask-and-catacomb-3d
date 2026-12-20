@@ -298,6 +298,8 @@ function duelChoir(e){
     } else if(c.state==="open"){
       if(d<3.12){attackQueue=.17;}
       if(d<1.53){x=0;z=0;}
+    } else if(c.state==="wheel"){
+      x=z=0;if(c.t<.44 && c.t>.18 && floor)action("jump");
     } else if(c.kind==="steps" && (c.state==="warn" || c.state==="strike")){
       const dx=p.x-q.x,dz=p.z-q.z;
       const tx=abs(dx)+abs(dz)<.1?1:dz,tz=-dx;
@@ -3439,6 +3441,23 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   step(.01);check(sinking>.90 && r.active);
   for(let i=0;i<170 && sinking;i++)step(.01);
   check(r.active && floor===r.entry && e.hp===hp && health===11 && c.state==="listen");
+  // Phase III. Each locked fan fires once. Its echo bisects the old lanes.
+  stand();c.state="open";c.t=.01;e.hp=e.total*.235;c.phase=2;
+  choirStep(e,.02);check(c.phase===3 && c.state==="split");
+  for(let i=0;i<167;i++)choirStep(e,.01);
+  const a=c.spoke;check(c.state==="wheel" && !c.echo);
+  for(let i=0;i<151;i++){immune=0;choirStep(e,.01);}
+  check(health===11 && c.echo && abs(c.spoke-a-pi/8)<.001);
+  for(let i=0;i<105;i++){immune=0;choirStep(e,.01);}
+  check(health===11 && c.state==="manifest" && r.focusPad);
+  for(let i=0;i<95;i++)choirStep(e,.01);
+  floor=r.focusPad===r.left?r.right:r.left;p.set(floor.x,floor.y,floor.z);
+  for(let i=0;i<12;i++){immune=0;choirStep(e,.01);}
+  check(health===10 && c.falseHit);
+  stand(1.2);wheelCue(e);
+  for(let i=0;i<144;i++)choirStep(e,.01);
+  check(health===13 && c.hit);
+  console.log("Eightfold Mouth: phase lock, two fixed fans, safe wedge, vault and one false-face hit passed");
   returnChoirCourt(j);
   check(!r.active && !r.a.visible && floor===j.court && p.y===j.court.y);
   const score0={index:0,at:0,duel:2,realm:true,salt:13},notes=[];

@@ -1762,28 +1762,14 @@ const sky = new T.Mesh(
       top: { value: new T.Vector3() },
       edge: { value: new T.Vector3() },
       harborMist: { value: 0 },
-      courtVision: { value: 0 },
-      courtDrift: { value: 0 },
     },
     vertexShader:
       "varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-    fragmentShader: `varying vec3 v;uniform vec3 top,edge; uniform float harborMist,courtVision,courtDrift;
+    fragmentShader: `varying vec3 v;uniform vec3 top,edge; uniform float harborMist;
  void main(){vec3 n=normalize(v);float t=n.y;
  vec3 c=mix(edge,top,smoothstep(-.56,.15,t));
  float f=sin(14.*n.x+7.*sin(n.z*11.))+sin(19.*n.z+sin(28.*n.x));
  c*=mix(.64+.11*f,1.0,harborMist);
- if(courtVision>.001){
-   vec3 a=n-vec3(.11,.06,0.);
-   float roll=atan(a.y,a.x+.001),r=length(a.xy);
-   float thread=sin(roll*3.+r*24.+sin(a.z*4.+courtDrift)*1.3);
-   float second=sin(n.x*14.+n.y*10.+2.8*sin(n.z*5.+courtDrift));
-   float silk=pow(max(0.,thread),7.)*.56+pow(max(0.,second),9.)*.33;
-   vec3 veil=mix(vec3(.33,.145,.32),vec3(.15,.43,.392),.5+.5*sin(roll*2.+r*12.));
-   float ray=clamp(.65-smoothstep(.15,.85,abs(a.y)),.11,.65);
-   vec3 cell=floor(n*330.);
-   float stars=step(.992,fract(sin(dot(cell,vec3(6.41,19.37,67.18)))*4357.51));
-   c+=courtVision*(veil*silk*ray*1.45+vec3(.32,.28,.26)*stars*.75);
- }
  gl_FragColor=vec4(c,1.);}`,
   }),
 );
@@ -2918,7 +2904,7 @@ function contact(m, base, point) {
         : dmg * (e.vesper && !m.reflected ? e.vesper.state==="open"?1.53:.46 : 1);
     e.hp -= dealt;
     if(e.choir?.phase===1)e.hp=max(e.total*.5,e.hp);
-    if(e.choir?.phase===2 && e.choir.realmOpening===1)e.hp=max(e.total*.235,e.hp);
+    if(e.choir?.phase===2)e.hp=max(e.total*.235,e.hp);
     if(e.vesper?.phase===1 && e.hp<=0){
       vesperRaise(e);
       continue;
@@ -13440,8 +13426,17 @@ function jungleAtlas(file,materials,sizes){
     c.width=c.height=n;
     const ctx=c.getContext("2d");
     ctx.translate(0,n);ctx.scale(1,-1);
-    ctx.drawImage(atlas,i%2*256+2,(i>>1)*256+2,252,252,0,0,n,n);
+    const cell=atlas.width/2;
+    ctx.drawImage(atlas,i%2*cell+2,(i>>1)*cell+2,cell-4,cell-4,0,0,n,n);
     const px=ctx.getImageData(0,0,n,n).data;
+    if(mat.userData.wrath!=null){
+      const id=mat.userData.wrath;
+      for(let k=0;k<px.length;k+=4){
+        const x=(k/4%n+.5)/n-.5,y=(Math.floor(k/4/n)+.5)/n-.5;
+        if(id===2 ? x*x+y*y>.247 : id<2 && x*x+y*y>.102 && px[k]<30 && px[k+1]<24 && px[k+2]<24)px[k+3]=0;
+      }
+      mat.alphaTest=.42;
+    }
     if(mat.userData.forest===0){
       // Reduce the leaf litter's contrast so the thief and trap tells read.
       for(let k=0;k<px.length;k+=4){
@@ -13462,7 +13457,7 @@ function jungleAtlas(file,materials,sizes){
     map.colorSpace=T.SRGBColorSpace;
     map.magFilter=T.NearestFilter;map.minFilter=T.LinearMipmapLinearFilter;
     map.generateMipmaps=map.needsUpdate=true;
-    mat.map=mat.emissiveMap=map;mat.userData.pixels=px;
+    mat.map=map;if(!mat.isMeshBasicMaterial)mat.emissiveMap=map;mat.userData.pixels=px;
     mat.needsUpdate=true;
   });
   atlas.src=file;
@@ -13560,14 +13555,10 @@ function takeSun(j){
   }
 }
 function solarCourt(j){
-  const q=j.court,r=j.rain.realm;
+  const q=j.court;
   votive(stat,votiveDisc,2,q.x,q.y+.016,q.z,19,1,19);
-  for(const pad of r.pads){
-    const d=min(pad.w,pad.d)*.79;
-    votive(r.a,votiveDisc,2,pad.x,pad.y+.014,pad.z,d,1,d);
-  }
-  const backdrop=group(r.a);
-  for(const [parent,y] of [[stat,q.y],[backdrop,r.zone.y]]){
+  {
+    const parent=stat,y=q.y;
     reliquaryGate(parent,0,y-3,q.z-18,5,11,true);
     for(let i=-6;i<=6;i++){
       const angle=i*.248,a=group(parent,19.65*sin(angle),y,q.z-19.65*cos(angle));
@@ -13578,15 +13569,11 @@ function solarCourt(j){
       if(i%2===0)votive(a,cube,0,0,h-3,.6,3.35,3.43,.57);
     }
   }
-  batch(backdrop);
   // One moving strip of teeth follows the same radius as the damaging wave.
   const teeth=new T.InstancedMesh(cone,offerings[1],64);
   teeth.frustumCulled=false;teeth.visible=false;
   teeth.instanceMatrix.setUsage(T.DynamicDrawUsage);
   world.add(teeth);j.rain.teeth=teeth;
-  const sun=group(r.a,0,r.zone.y+5,q.z-17);
-  votive(sun,votiveDisc,2,0,0,0,13,1,13).rotation.x=pi/2;
-  r.sun=sun;
 }
 
 // Fixed-period, two-ended scythes. The tip travels less than a player
@@ -15083,14 +15070,21 @@ function choirStep(e,dt){
       enterChoirRealm(e);
       choirCue(e,"ring");
     }
+  }else if(c.state==="split"){
+    const u=smooth(clamp(1-c.t/1.65,0,1));
+    b.set(c.fromX+(q.x-c.fromX)*u,q.y+2.7*sin(u*pi),c.fromZ+(q.z-c.fromZ)*u);
+    if(c.t<=0)wheelCue(e);
+  }else if(c.state==="wheel"){
+    wheelStep(e,r);
   }else if(c.state==="listen"){
-    const fury=c.phase===2;
+    const fury=c.phase>=2;
     if(d>6.2){
       const step=min(1,d/7)*dt*(fury?5.25:4.65);
       const xx=b.x+(p.x-b.x)*step/d,zz=b.z+(p.z-b.z)*step/d;
       [b.x,b.z]=r.active?jungleInside(r.heart,xx,zz,2.3):jungleInside(q,xx,zz,4.7);
     }
-    if(c.t<=0 && d<(r.active?18:12.4))choirCue(e,fury?(r.active?["palms","ring","palms"][c.count%3]:["ring","steps","bloom"][c.count%3]):
+    if(c.phase===3 && c.t<=0)wheelCue(e);
+    else if(c.t<=0 && d<(r.active?18:12.4))choirCue(e,fury?(r.active?["palms","ring","palms"][c.count%3]:["ring","steps","bloom"][c.count%3]):
        ["lane","steps","bloom"][c.count%3]);
   }else if(c.state==="warn" && c.t<=0){
     c.state="strike";c.t=c.kind==="steps"?choirPlaybackTime:c.kind==="ring"?choirWaveTime:c.kind==="palms"?choirPalmBeat:c.kind==="lane"?.21:.27;
@@ -15137,7 +15131,8 @@ function choirStep(e,dt){
     }
     if(c.kind==="ring" && !c.hit && !c.vaulted && p.y>=surface+.72 && choirFootprint(c,p.x,p.z)){
       c.vaulted=true;dc=0;knell(277,.24,.18);
-      say("Wave vaulted · Dash ready");
+      if(r.active)c.extraBeat=true;
+      say(r.active?"Wave vaulted · Longer opening":"Wave vaulted · Dash ready");
     }
     if(c.t<=0){
       c.sigil.visible=e.mark.visible=c.reedWave.visible=c.waveLine.visible=false;
@@ -15158,11 +15153,16 @@ function choirStep(e,dt){
     const u=smooth(clamp(1-c.t/.93,0,1)),v=r.focusPad;
     b.set(c.fromX+(v.x-c.fromX)*u,q.y+(v.y-q.y)*u+1.93*sin(pi*u),
       c.fromZ+(v.z-.56-c.fromZ)*u);
-    if(c.t<=0){c.state="open";c.t=4.05;knell(110,.85,.82);shock=.13;
+    if(c.t<=0){c.state="open";c.t=c.extraBeat?5.25:4.05;c.extraBeat=false;knell(110,.85,.82);shock=.13;
       ring(b,0xf3b24a,3.2);}
   }else if(c.state==="open" && c.t<=0){
     c.fromX=b.x;c.fromZ=b.z;
-    if(c.phase===1 && e.hp<=e.total*.5){
+    if(c.phase===2 && e.hp<=e.total*.235){
+      c.phase=3;c.state="split";c.t=1.65;c.echo=false;
+      r.focusPad=null;r.beacon.visible=false;
+      say("The Eightfold Mouth · Follow the horns");
+      knell(36.7,1.58,.89);strikeSound("choir",.82,.64);
+    }else if(c.phase===1 && e.hp<=e.total*.5){
       c.state="break";c.t=choirSunder;
       strikeSound("choir",.69,.55);knell(65.4);
     }else{
@@ -15177,6 +15177,12 @@ function choirStep(e,dt){
     const u=smooth(clamp(1-c.t/.66,0,1));
     b.set(c.fromX+(c.hopX-c.fromX)*u,(c.fromY??q.y)*(1-u)+q.y*u+1.97*sin(pi*u),c.fromZ+(c.hopZ-c.fromZ)*u);
     if(c.t<=0){b.y=q.y;c.state="listen";c.t=c.phase===2?.32:.49;}
+  }
+  if(c.phase===3 && c.state==="open" && !c.falseHit){
+    const falsePad=r.focusPad===r.left?r.right:r.left;
+    if(floor===falsePad && hypot(p.x-falsePad.x,p.z-falsePad.z)<3.1){
+      c.falseHit=true;hurt(1);say("False face · Find the horns");
+    }
   }
   choirMasks(c,dt);
 }
@@ -15347,26 +15353,6 @@ function choirLit(g,shape,c,x,y,z,w,h,d){
   const o=new T.Mesh(shape,choirEmberMats.get(c));
   o.position.set(x,y,z);o.scale.set(w,h,d);g.add(o);return o;
 }
-function choirGeometry(g,size,tint,alt){
-  // Sparse polytope, conventional geometry shared by WebGL and Canvas,
-  // with no transparent layers to sort and no full-screen post processing.
-  const k=.70, points=[[0,1.05,0],[0,-1.05,0],[k,0,k],[k,0,-k],[-k,0,-k],[-k,0,k]];
-  const beam=(a,b,c,w)=>{
-    const x=(a[0]+b[0])*.5*size,y=(a[1]+b[1])*.5*size,z=(a[2]+b[2])*.5*size;
-    const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];
-    const t=choirLit(g,needleColumn,c,x,y,z,w,hypot(dx,dy,dz)*size,w);
-    t.quaternion.setFromUnitVectors(rootUp,new T.Vector3(dx,dy,dz).normalize());
-  };
-  for(let i=2;i<6;i++){
-    beam(points[0],points[i],tint,.029*size);
-    beam(points[1],points[i],alt,.028*size);
-    beam(points[i],points[i===5?2:i+1],alt,.022*size);
-    const a=pi*.25+(i-2)*pi*.5,b=a+pi*.66;
-    beam([.78*cos(a),.40,.78*sin(a)],[.78*cos(b),-.36,.78*sin(b)],tint,.018*size);
-  }
-  choirLit(g,gem,alt,0,0,0,size*.38,size*.65,size*.38);
-  batch(g);
-}
 function choirRealmPlatform(group0,x,y,z,w,d,name){
   const a=group(group0,x,y,z),q={a,x,y,z,w,d,base:x,type:"jungle",jungle:name,
     bottom:y-3.1,choirIsland:true,links:[]};
@@ -15429,53 +15415,7 @@ function buildChoirRealm(j){
     shard.rotation.y=a;
   }
   batch(inlay);
-  for(let i=0;i<19;i++){
-    const a=pi*2*(i+.1)/19,r=16.8+3.1*sin(i*3.4)**2,
-      dx=x+sin(a)*r,dz=z+cos(a)*r;
-    belfryPart(g,gem,i%3?"ravineSlate":"choirVermilion",
-      dx,y-2.6-2.8*sin(i*7.9)**2,dz,.65+i%4*.29,1.02+i%3*.42,.63+i%5*.26)
-      .rotation.set(i*.75,i*.41,i*1.41);
-  }
-  const orbits=[];
-  for(const [i,[dx,dy,dz,size]] of [[-14,4,-10,2.37],[13.2,6,-13,2.77],[-7.6,8.1,-19,2.31],
-    [6.8,10.1,-21,2.02],[-16.1,1.0,2.3,1.68],[16.4,1.35,1.9,1.64],
-    [0,5.4,-22.79,4.42]].entries()){
-    const a=group(g,x+dx,y+dy,z+dz);
-    choirGeometry(a,size,[0xb78dbe,0x77bab3,0xab8588][i%3],[0xb5b39a,0x8c74a5,0xaab99b][i%3]);
-    a.rotation.set(.34+i*.52,.31+i*.67,.15+i*.83);
-    orbits.push({a,dy,i});
-  }
-  // Eye-shaped constellations sit behind the playable silhouettes.
-  for(const [i,[dx,dy,dz,w]] of [[-13,11,-22,4.8],[11,12.7,-23,5.8],[0,13.8,-25,6.6]].entries()){
-    const a=group(g,x+dx,y+dy,z+dz);
-    for(const s of [-1,1])for(let n=0;n<11;n++){
-      const u=n/11,v=(n+1)/11, y0=s*.87*sin(pi*u),y1=s*.87*sin(pi*v),
-        dx=(v-u)*w,dy=y1-y0;
-      const line=choirLit(a,needleColumn,i===1?0x956a86:0x75849b,(u+v-1)*w*.5,(y0+y1)*.5,
-        0,.048,hypot(dx,dy),.052);
-      line.rotation.z=-Math.atan2(dx,dy);
-    }
-    const eye=choirLit(a,hoop,0x9284ae,0,0,0,.74,.91,.32);
-    eye.rotation.y=.11;choirLit(a,gem,0xb6ac94,0,0,.104,.25,.58,.21);
-    batch(a);
-  }
-  // Three curving threads place the split court inside the phenomenon,
-  // not in front of a flat backdrop. The Canvas build gets the same arcs.
-  const silk=group(g,x,y+4.4,z-13.2);
-  for(let strand=0;strand<3;strand++){
-    const tint=[0xa67dab,0x68a6ab,0xb38a70][strand];
-    const sample=k=>{
-      const u=(k-13)/13,t=strand*.73;
-      return [u*20.8,1.53*sin(u*3.46+t)+strand*1.21,.85*cos(u*3.23+t)+4.2*u*u];
-    };
-    for(let i=0;i<26;i++){
-      const a=sample(i),b=sample(i+1), xx=b[0]-a[0],yy=b[1]-a[1],zz=b[2]-a[2];
-      const line=choirLit(silk,needleColumn,tint,(a[0]+b[0])*.5,(a[1]+b[1])*.5,
-        (a[2]+b[2])*.5,.035+hypot(yy,zz)*.036,hypot(xx,yy,zz)+.019,.044);
-      line.quaternion.setFromUnitVectors(rootUp,new T.Vector3(xx,yy,zz).normalize());
-    }
-  }
-  batch(silk);
+  const wrath=buildWrath(g,x,y,z,pads);
   const ascent=group(world,source.x,source.y+.08,source.z);
   for(const [i,tint] of [0xc1a06e,0x9f87b5,0x80afa5].entries()){
     const circle=choirLit(ascent,hoop,tint,0,i*.68,0,11.8-i*2.7,11.8-i*2.7,.103);
@@ -15501,12 +15441,12 @@ function buildChoirRealm(j){
   }
   batch(beacon);beacon.visible=false;
   return {a:g,source,zone:{x,y,z,villageRadius:18.4,w:36.8,d:36.8},entry,heart,left,right,
-    pads,orbits,palms,ascent,beacon,focusPad:null,active:false};
+    pads,wrath,palms,ascent,beacon,focusPad:null,active:false};
 }
 function choirUnveiling(e,r){
   const b=e.a.position,c=e.choir;
-  c.lastSide=c.lastSide?-c.lastSide:(p.x<-.5?-1:1);
-  c.realmOpening++;
+  c.lastSide=c.phase===3?(p.x>1?-1:p.x<-1?1:-c.lastSide||1):c.lastSide?-c.lastSide:(p.x<-.5?-1:1);
+  c.realmOpening++;c.falseHit=false;
   c.state="manifest";c.t=.93;c.fromX=b.x;c.fromZ=b.z;
   const pad=r.focusPad=c.lastSide<0?r.left:r.right;
   r.beacon.position.set(pad.x,pad.y+.080,pad.z);r.beacon.visible=true;
@@ -15525,6 +15465,7 @@ function enterChoirRealm(e){
     world.remove(g.a);if(g.warn)world.remove(g.warn);enemies.splice(i,1);
   }
   const r=jungle.rain.realm,c=e.choir;
+  for(const part of c.body.children)if(part!==c.throat)part.visible=false;
   r.active=true;r.a.visible=true;r.ascent.visible=false;
   floor=checkpoint=r.entry;
   p.set(r.entry.x,r.entry.y,r.entry.z+.42);
@@ -15535,7 +15476,7 @@ function enterChoirRealm(e){
   c.steps.q=r.zone;
   fallFade=.77;
   resetView();
-  say("The Transcendent Court · Jump to the gold rim");
+  say("The Thousand Eyes · Jump to the gold rim");
   knell(46.25,1.4,.91);tone(137,206,1.09,"sine",.14);
 }
 function returnChoirCourt(j){
@@ -15546,6 +15487,7 @@ function returnChoirCourt(j){
   floor=checkpoint=q;
   p.set(q.x,q.y,q.z+2.6);e.a.position.y=q.y;
   vx=vy=vz=dash=buffer=jumps=0;grace=.13;fallFade=.60;
+  for(const part of e.choir.body.children)if(part!==e.choir.throat)part.visible=true;
   e.choir.steps.q=q;
   resetView();
 }
@@ -15587,17 +15529,160 @@ function choirPalms(r,elapsed,armed){
     }
   }
 }
-function drawChoirRealm(r){
-  if(!r.active)return;
-  for(const {a,dy,i} of r.orbits){
-    a.position.y=r.zone.y+dy+(calmCamera?0:.39*sin(time*.69+i));
-    if(!calmCamera){
-      a.rotation.y=i*.67+time*(i%2?.18:-.14);
-      a.rotation.z=.15+i*.83+.16*sin(time*.57+i);
+// The same textured reliefs run through both renderers. Only the rim of
+// each mask is keyed, preserving the black features inside the face.
+let wrathPaint;
+const relief=new T.PlaneGeometry(1,1,16,16);
+{
+  const v=relief.attributes.position;
+  for(let i=0;i<v.count;i++){
+    const x=v.getX(i),y=v.getY(i);
+    v.setZ(i,.17*max(0,1-4*(x*x+y*y))+.09*Math.exp(-42*(x*x+(y+.13)**2)));
+  }
+  relief.computeVertexNormals();
+}
+const wrathPanel=new T.PlaneGeometry(1,1,8,8);
+// Set a row of eyes into each burning lane. Independent quads keep the
+// sampler clamped at the seam in the Canvas rasterizer as well as WebGL.
+const wrathFrieze=(()=>{
+  const v=[],uv=[];
+  for(let i=0;i<22;i++){
+    const z=(i-11)*1.5;
+    for(const [a,b] of [[0,0],[0,1],[1,1],[0,0],[1,1],[1,0]]){
+      v.push((a-.5)*1.46,.011,z+b*1.5);
+      uv.push(.09+.82*a,.27+.44*b);
     }
   }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute("position",new T.Float32BufferAttribute(v,3));
+  geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  geo.computeVertexNormals();geo.computeBoundingSphere();geo.userData.landscape=true;
+  return geo;
+})();
+function wrathMaterials(){
+  if(wrathPaint)return;
+  wrathPaint=[0xfff0d7,0xe7786b,0x653842,0x613451].map((color,id)=>{
+    const m=new T.MeshBasicMaterial({color,fog:false,side:T.DoubleSide});
+    m.userData.wrath=id;m.userData.patina=true;
+    return m;
+  });
+  jungleAtlas("wrath.webp",wrathPaint,[384,384,384,384]);
 }
-
+function iconAt(parent,id,x,y,z,w,h=w){
+  const o=new T.Mesh(id<2?relief:wrathPanel,wrathPaint[id]);
+  o.position.set(x,y,z);o.scale.set(w,h,w);parent.add(o);return o;
+}
+function buildWrath(g,x,y,z,pads){
+  wrathMaterials();
+  // Deep, faceted vault. A receding procession of wheels turns behind
+  // the heads, with separate parallax for the two galleries.
+  const vault=group(g,x,y,z),wheels=[],faces=[];
+  iconAt(vault,3,0,3,-34,90,54);
+  for(const s of [-1,1]){
+    iconAt(vault,3,s*24,3,-3,58,43).rotation.y=-s*pi*.5;
+    for(let i=0;i<5;i++){
+      const a=iconAt(vault,1,s*(10+2*i),6-i*1.1,-19+i*5.2,8.5-i*.84);
+      a.rotation.y=-s*.69;faces.push(a);
+    }
+  }
+  for(let i=0;i<4;i++){
+    const a=iconAt(vault,2,0,5,-30+3.4*i,45-i*10);
+    wheels.push(a);
+  }
+  const abyss=iconAt(vault,2,0,-12,0,66);
+  abyss.rotation.x=-pi/2;
+  for(const pad of pads){
+    const size=min(pad.w,pad.d)*.86;
+    iconAt(g,2,pad.x,pad.y+.019,pad.z,size).rotation.x=-pi/2;
+  }
+  const avatar=group(g),halo=iconAt(avatar,2,0,0,-1.23,9.3);
+  const horns=iconAt(avatar,0,0,0,0,6.34);
+  const court=[];
+  for(const s of [-1,1])for(let i=0;i<3;i++){
+    const head=iconAt(avatar,1,s*(2.59-i*.73),.24+i*1.53,-.42-i*.16,3.54-i*.44);
+    head.rotation.y=s*.25;court.push(head);
+  }
+  const doubles=[pads[2],pads[3]].map(pad=>{
+    const twin=group(g,pad.x,pad.y,pad.z);
+    iconAt(twin,1,0,3.74,0,5.86);
+    const seal=iconAt(twin,2,0,.071,0,6.2);seal.rotation.x=-pi/2;
+    twin.visible=false;return {pad,twin,seal};
+  });
+  const wheel=group(g,x,y+.12,z),fuses=[];
+  for(let i=0;i<4;i++){
+    const arm=group(wheel);arm.rotation.y=i*pi/4;
+    choirLit(arm,cube,0x921512,0,0,0,1.52,.012,33);
+    arm.add(new T.Mesh(wrathFrieze,wrathPaint[1]));
+    for(const s of [-1,1]){
+      choirLit(arm,cube,0xffb644,s*.755,.016,0,.065,.023,33);
+      const spark=choirLit(arm,gem,0xffef99,0,.041,0,1.51,.05,.79);
+      fuses.push({spark,s});
+    }
+  }
+  wheel.visible=false;
+  return {avatar,halo,horns,court,wheels,abyss,faces,doubles,wheel,fuses};
+}
+function drawChoirRealm(r){
+  if(!r.active)return;
+  const e=jungle.boss,c=e.choir,w=r.wrath,b=e.a.position;
+  const final=c.phase===3,t=calmCamera?0:time,open=c.split;
+  const burst=c.state==="split"?sin(pi*clamp(c.t/1.65,0,1)):0;
+  // Leave the actual throat and articulated hands exposed. The apparition
+  // hovers above the hit volume and rises clear as its mouth unlocks.
+  const lift=c.state==="wheel"?smooth(clamp((c.echo?1:1.48-c.t)*2,0,1))*smooth(clamp((c.echo?c.t:1)*3,0,1)):0;
+  w.avatar.position.set(b.x,b.y+3.64+open*1.89+.19*sin(t*2)+lift*1.4,b.z-.42-lift*2);
+  w.avatar.rotation.set(-.32,clamp((p.x-b.x)*.05,-.56,.56),.05*sin(t*1.8));
+  w.avatar.scale.setScalar((final?1.09:1)+.27*burst-.17*open);
+  w.halo.rotation.z=t*(final?-.39:-.16);
+  w.horns.rotation.x=.06*sin(t*3);
+  for(const [i,h] of w.court.entries()){
+    h.visible=final || i%3===0;
+    h.position.x=(i<3?-1:1)*(3.58-(i%3)*.84+.27*sin(t*1.6+i%3)+burst*2);
+  }
+  for(const [i,o] of w.wheels.entries()){
+    o.rotation.z=(i%2?1:-1)*t*(final?.23:.094)*(1+i*.36);
+    o.position.z=-30+i*3.4+(calmCamera?0:1.55*sin(t*1.2+i*.9));
+  }
+  w.abyss.rotation.y=.097*t;
+  for(const [i,o] of w.faces.entries())o.position.y=4-i%5*1.1+.77*sin(t*1.21+i);
+  for(const {pad,twin,seal} of w.doubles){
+    twin.visible=final && !!r.focusPad && pad!==r.focusPad;
+    seal.rotation.y=-t;
+  }
+  w.wheel.visible=c.state==="wheel";
+  w.wheel.rotation.y=c.spoke||0;
+  if(w.wheel.visible){
+    const u=clamp((c.t-.17)/(c.echo?.85:1.31),0,1);
+    for(const {spark,s} of w.fuses)spark.position.z=s*16.5*u;
+    w.wheel.scale.y=c.t<.18?12:1;
+  }
+}
+function wheelCue(e){
+  const c=e.choir,r=jungle.rain.realm;
+  clearChoirPalms(r);
+  c.state="wheel";c.kind="wheel";c.t=c.echo?1.02:1.48;c.hit=false;
+  // The angle locks on the gong. The second fan bisects the first.
+  c.spoke=c.echo?c.spoke+pi/8:Math.atan2(p.x-r.zone.x,p.z-r.zone.z);
+  knell(c.echo?146.8:73.4,.84,.72);
+}
+function wheelStep(e,r){
+  const c=e.choir;
+  if(c.t>.17)return;
+  if(!c.hit){
+    c.hit=true;
+    const dx=p.x-r.zone.x,dz=p.z-r.zone.z;
+    const off=Math.atan2(dx,dz)-c.spoke;
+    const distance=hypot(dx,dz)*abs(sin(off-Math.round(off/(pi/4))*pi/4));
+    if(distance<.76 && p.y<choirPalmPad(r,p.x,p.z).y+.81 && p.y>r.zone.y-.48)hurt(2);
+    else {dc=0;knell(293.66,.25,.23);}
+    strikeSound("iron",.69,.55);
+  }
+  if(c.t<=0){
+    c.echo=!c.echo;
+    if(c.echo)wheelCue(e);
+    else choirUnveiling(e,r);
+  }
+}
 function buildRainCourt(j){
   const q=j.court,approach=j.districts[5].route[6];
   const rain=j.rain={lanterns:[],answered:false,realm:null};
@@ -15657,7 +15742,7 @@ function drawRainCourt(j){
     }
     teeth.instanceMatrix.needsUpdate=true;
   }
-  if(realm.active&&!calmCamera)realm.sun.rotation.z=time*.14;
+
   if((near||realm.active)&&!r.answered){
     scene.fog.density=min(scene.fog.density,realm.active?.044:.059);
     sun.intensity=realm.active?2.45:1.96;
@@ -17467,7 +17552,7 @@ function load(n, lobby = false) {
   }
   finishPhrase();
   stopHarborSurf(true);
-  fallFade = 0;sky.material.uniforms.courtVision.value=0;
+  fallFade = 0;
   needleMouth = null;
   needleMotion.length = harborTeeth.length = saltWallTraps.length = 0;
   wharfBattle = null;
@@ -17788,6 +17873,7 @@ const view = {
   frog:0,
   rainReveal:0,
   rainWave:0,
+  overhead:0,
   rainFrame:0,
   rainAimX:0,
   peekX: 0,
@@ -17820,7 +17906,7 @@ function resetView() {
   const climb=climbFraming(floor);
   const shot=vesperFraming();
   Object.assign(view, {
-    vesper:shot.stage, crane:shot.crane, sightX:shot.x,frog:0,vine:0,rainReveal:0,rainWave:0,rainFrame:0,rainAimX:0,
+    vesper:shot.stage, crane:shot.crane, sightX:shot.x,frog:0,vine:0,rainReveal:0,rainWave:0,rainFrame:0,rainAimX:0,overhead:0,
     x: p.x,
     z: p.z,
     ground: p.y,
@@ -17845,7 +17931,8 @@ function track(dt) {
   const smooth = (x, y, k) => x + (y - x) * (1 - Math.exp(-k * dt));
   v.vine=smooth(v.vine,rootfall && (rootfall.ride || rootfall.fall)?1:0,5.2);
   const choir=jungle && (floor===jungle.court || jungle.rain.realm.active) && !jungle.rain.answered ? jungle.boss.choir : null;
-  const reveal=!calmCamera && (choir?.state==="wake" || choir?.state==="break");
+  v.overhead=smooth(v.overhead,choir?.state==="wheel"&&!calmCamera?1:0,4.4);
+  const reveal=!calmCamera && (choir?.state==="split" || choir?.state==="wake" || choir?.state==="break");
   v.rainFrame=smooth(v.rainFrame,choir?(jungle.rain.realm.active?1:.73):0,4.7);
   const realm=jungle?.rain?.realm,focus=realm?.active && realm.focusPad;
   // On the far wing the next landing is the centre, not the mask.
@@ -17994,6 +18081,10 @@ function follow() {
   eyeY+=.30*v.rainWave-.92*v.rainReveal;
   gazeY+=.54*v.rainReveal+v.rainFrame*1.63;
   gazeZ-=v.rainFrame*2.17;
+  if(v.overhead){
+    eyeY+=v.overhead*5.7;eyeZ-=v.overhead*4.8;
+    gazeY-=v.overhead*2.7;gazeZ+=v.overhead*3.47;
+  }
   let gazeX=eyeX;
   if(jungle?.boss && v.rainFrame>.01){
     const focusWeight=clamp(abs(v.rainAimX)*.35,0,1);
@@ -18073,7 +18164,7 @@ function respawn() {
   if(jungle?.rain?.realm.active){
     const j=jungle,c=j.boss.choir;
     checkpoint=j.rain.realm.entry;
-    c.state="listen";c.t=1.36;c.echo=false;
+    c.state="listen";c.t=1.36;c.echo=false;c.extraBeat=false;
     c.sigil.visible=j.boss.mark.visible=c.reedWave.visible=c.waveLine.visible=false;
     parkChoirEcho(c.steps);clearChoirPalms(j.rain.realm);
     j.rain.realm.focusPad=null;j.rain.realm.beacon.visible=false;
@@ -18990,7 +19081,9 @@ function firelight() {
     (lantern ? 7.5 : 0) +
     sin(time * 17) * 0.56 +
     sin(time * 9) * 0.81;
-  if(jungle && !jungle.rain.realm.active){
+  if(jungle?.rain.realm.active){
+    torch.color.setHex(0xffdf99);torch.intensity*=1.68;
+  }else if(jungle){
     torch.color.setHex(0xff892e);
     torch.intensity*=.82;
   }
@@ -20898,11 +20991,13 @@ function harborMusic(m, id, bar, t, seed, fury, attack, note) {
   }
 }
 function choirBeyondScore(s,play){
-  const n=s.index++,k=n%14,bar=Math.floor(n/14),at=s.at,dt=.229,
+  const final=jungle?.rain?.realm.active && jungle.boss.choir.phase===3;
+  const n=s.index++,k=n%14,bar=Math.floor(n/14),at=s.at,dt=final?.174:.229,
     bass=[37,36,39,34,37,42][bar%6];
   s.at+=dt;
   const note=(slot,midi,amp,len,late=0)=>play(s,at+dt*late,slot,
     tuning[slot]?(440*2**((midi-69)/12))/tuning[slot]:midi,amp,len*dt);
+  if(final && k%2)note(20,bass+[31,30,27,19,18,24,25][k>>1],.097,1.88);
   // A seven-beat procession; the second voice sings the first back in
   // contrary motion above a horn pedal. Keep the impact tells in front.
   if(k===0){
@@ -22595,12 +22690,10 @@ function display() {
   }
   const otherCourt=jungle?.rain?.realm.active;
   stat.visible=!otherCourt;
-  sky.material.uniforms.courtVision.value=otherCourt?.95:0;
   if(otherCourt){
-    sky.material.uniforms.top.value.set(.126,.078,.202);
-    sky.material.uniforms.edge.value.set(.112,.144,.204);
-    sky.material.uniforms.courtDrift.value=calmCamera?0:time*.29;
-    scene.fog.color.setHex(0x44385b).lerp(voidBlack,fallFade);
+    sky.material.uniforms.top.value.set(.017,.002,.013);
+    sky.material.uniforms.edge.value.set(.036,.004,.009);
+    scene.fog.color.setHex(0x260912).lerp(voidBlack,fallFade);
     scene.fog.density=.056+.18*fallFade;
     carillonMist.value.set(.178,.152,.246,.61*(1-fallFade));
     sun.color.setRGB(.99,.78,.74);
@@ -22709,7 +22802,10 @@ function display() {
               hex:e.vesper.hexIntro?"Opening hex":"Hex · Leave the circle",
               malice:e.vesper.curseKind==="slow"?"Lead Feet · Leave the ring":"Crooked Compass · Leave the ring",curtain:"Follow her",awaitReprise:"Enter the Carillon"
             }[e.vesper.state] || "Bell Thief"))
-            : e.choir ? "Hollow Choir · "+(e.choir.state==="open"?"Strike the throat":
+            : e.choir ? (e.choir.phase===3?"III · Eightfold Mouth · ":e.choir.phase===2?"II · Thousand Eyes · ":"Hollow Choir · ")+(
+              e.choir.state==="wheel"?(e.choir.echo?"Shift or jump again":"Leave the spokes"):
+              e.choir.state==="split"?"Watch the wheel":
+              e.choir.state==="open"?"Strike the throat":
               e.choir.state==="break"?"The court unmoors":
               e.choir.state==="manifest"?(e.choir.lastSide<0?"Throat opens west":"Throat opens east"):
               e.choir.state==="wake"?"The court answers":
@@ -23307,9 +23403,10 @@ function createRenderer() {
         }
         let dz1 = (z1 - z) / area,
           dz2 = (z2 - z) / area;
-        const pr = pigment ? pigment[u] / 255 : 1,
-          pg = pigment ? pigment[u + 1] / 255 : 1,
-          pb = pigment ? pigment[u + 2] / 255 : 1;
+        const dyed=mat.userData.wrath!=null;
+        const pr = dyed?color.r/255:pigment ? pigment[u] / 255 : 1,
+          pg = dyed?color.g/255:pigment ? pigment[u + 1] / 255 : 1,
+          pb = dyed?color.b/255:pigment ? pigment[u + 2] / 255 : 1;
         for (let row = top; row <= bottom; row++) {
           let t = (row - y) * cx - (left - x) * cy,
             s = (left - x) * by - (row - y) * bx;
