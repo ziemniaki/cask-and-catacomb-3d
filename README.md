@@ -18,7 +18,7 @@ Use your shadow to judge landings. Red floors mark incoming attacks. Jump clear 
 ## Choose a mode in the Tavern
 
 - **Speedrun:** Take the main crypt gate for the full timed campaign. The clock starts when you enter Level 1. Your best time and haul are kept in this browser.
-- **Casual:** Follow the lit right-hand stairs to the big cask. Press **Heavy** on mobile (or **L** on keyboard) to enter the Level Gallery and replay a level untimed. Each level unlocks when you first reach it in Speedrun. Casual sessions do not affect unlocks, Speedrun records, or your Tavern inventory.
+- **Casual:** Follow the lit right-hand stairs to the big cask. Press **Heavy** on mobile (or **L** on keyboard) to enter the Level Gallery and replay a level untimed. Each level unlocks when you first reach it in Speedrun. At a portal with a boss shortcut, choose **Start boss fight** (or press **J**); Level 12 starts at the first act of the Hollow Choir and skips the village seals. Casual sessions do not affect unlocks, Speedrun records, or your Tavern inventory.
 
 At an unlocked portal, use **Heavy** to start the level. Some portals also offer **Slash** to jump directly to a boss or a platforming section. Pause to return to the Level Gallery or the Tavern.
 

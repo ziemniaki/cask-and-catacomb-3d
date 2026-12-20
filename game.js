@@ -17367,7 +17367,7 @@ function rememberReached(n) {
 const casualAvailable=n=>Number.isInteger(n) && n>=1 && n<=furthestReached;
 furthestReached=loadReached();
 const cooperLatch = {x: 19.65, y: -1.38, z: 1.78};
-const labBoss = (n) => n === 3 || n === 4 || n === 6 || n === 9;
+const labBoss = (n) => n === 3 || n === 4 || n === 6 || n === 9 || n === 12;
 const labShortcut = (n) => n === 7 || labBoss(n);
 function labLabel(n) {
   return n === 13 ? "13 · The Tavern (finale)" : n + " · " + names[n];
@@ -17457,7 +17457,11 @@ function labResetInput() {
   resetGameplayTouches();
   frozenFrame = null;
 }
+function labBossGate(gate = nearLabGate()) {
+  return mode === "play" && gate && casualAvailable(gate.n) && labBoss(gate.n) ? gate : null;
+}
 function labButtons() {
+  $("labBossStart").hidden = !labBossGate();
   $("labBack").hidden = !labSession || labHall;
   $("labLeave").hidden = !labSession;
   $("casualExit").hidden = !labHall;
@@ -17504,6 +17508,19 @@ function launchLab(n, boss = false) {
   splitText = "";
   load(n);
   if (boss) {
+    if (n === 12) {
+      // The practice portal skips the Queen and village seals, not any act of the Choir.
+      for (let i=enemies.length-1;i>=0;i--) {
+        const e=enemies[i];
+        if (!e.ward || e.boss) continue;
+        world.remove(e.a);
+        if (e.mark) world.remove(e.mark);
+        if (e.mire?.brood) world.remove(e.mire.brood.clutch);
+        enemies.splice(i,1);
+        wardens--;
+      }
+      for (const seal of jungle.sealGates) openVillageSeal(seal);
+    }
     checkpoint = n === 7 ? needleMouth : n === 3 ? belfryHall.stage : goal;
     respawn();
   }
@@ -22342,7 +22359,8 @@ function menu(state) {
     ? (furthestReached?"Choose a portal for a level you’ve reached.":"Reach level 1 in Speedrun to unlock its portal.")
     : pause ? "Untimed replay. Speedrun records and unlocks are unchanged."
       : deathLine || "Retry this level, or choose another in the Level Gallery.";
-  $("go").textContent = pause ? "Resume" : labSession ? "Retry level" : "New Speedrun";
+  $("go").textContent = pause ? "Resume" :
+    labSession ? (labSession.boss && labBoss(labSession.n) ? "Retry boss" : "Retry level") : "New Speedrun";
 }
 function openAudio() {
   if (!audio && window.AudioContext) {
@@ -22397,6 +22415,10 @@ $("labBack").onclick = () => {
 };
 $("labLeave").onclick = leaveLab;
 $("casualExit").onclick = leaveLab;
+$("labBossStart").onclick = () => {
+  const gate = labBossGate();
+  if (gate) launchLab(gate.n, true);
+};
 $("recover").onclick = () => {
   if (mode !== "pause" || sinking) return;
   respawn();
@@ -22913,6 +22935,7 @@ function display() {
     }
     const caskActive=atCasualCask();
     const gate=labHall?nearLabGate():null;
+    $("labBossStart").hidden = !labBossGate(gate);
     const enterPrompt=caskActive || (gate && casualAvailable(gate.n));
     const heavyLabel=enterPrompt?"ENTER":"HEAVY";
     if($("heavy").textContent!==heavyLabel)$("heavy").textContent=heavyLabel;
@@ -22923,7 +22946,7 @@ function display() {
     if (labHall) {
       hint=gate ? labLabel(gate.n)+(casualAvailable(gate.n) ?
         (gate.n===7 ? " · Heavy: start / Slash: maze" :
-         labBoss(gate.n) ? " · Heavy: start / Slash: boss" : " · Heavy to enter") :
+         labBoss(gate.n) ? (touch ? " · Enter: full level" : " · L: full level / J: boss") : " · Heavy to enter") :
         " · Locked: reach in Speedrun")
         : furthestReached ? "Level Gallery · "+furthestReached+"/13 reached in Speedrun" :
           "No levels yet · Reach level 1 in Speedrun";

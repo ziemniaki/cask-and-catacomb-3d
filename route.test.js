@@ -2564,6 +2564,27 @@ for (const n of [3,4,6,9]) {
 }
 openLab();
 floor = goal;
+const twelve = labGates[11];
+p.set(twelve.x,twelve.y,twelve.z);
+check(labBossGate()===twelve);
+$("labBossStart").onclick();
+const atChoirStart=()=> level===12 && labSession.boss && checkpoint===jungle.court && floor===checkpoint &&
+  wardens===0 && jungle.sealGates.every(g=>g.open) && jungle.boss.choir.phase===1 &&
+  !jungle.rain.realm.active && jungle.boss.hp===jungle.boss.total;
+check(atChoirStart() && $("labBossStart").hidden && locked() && !solidAt(p.x,p.z));
+menu("lost");
+check($("go").textContent==="Retry boss");
+start();
+check(atChoirStart() && health===13);
+const practiceChoir=jungle.boss;
+duelChoir(practiceChoir);
+check(practiceChoir.choir.phase===3 && !locked());
+p.set(door.position.x,goal.y,door.position.z+.41);
+floor=goal;
+advance(40,()=>labHall);
+check(labHall && furthestReached===13);
+openLab();
+floor = goal;
 const seven = labGates[6];
 p.set(seven.x, seven.y, seven.z);
 action("hit");
@@ -2585,7 +2606,7 @@ $("labLeave").onclick();
 check(!labSession && !labHall && !labGates.length && platforms.length === regularFloors &&
   goldCount === 57 && pet === 2 && pour === 1 && health === 9 &&
   loot.length === savedLootList.size && loot.every(l => savedLootList.has(labLootKey(l))));
-console.log("All thirteen reached portals, four boss shortcuts, retry, finish and Tavern restoration passed");
+console.log("All thirteen reached portals, five boss shortcuts including a full Hollow Choir clear, retry, finish and Tavern restoration passed");
 
 // Isolate the atrium and force the main path, including every moving deck,
 // plus both optional branches. Freeze nothing and use real input for the jumps.

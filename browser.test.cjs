@@ -1464,8 +1464,38 @@ async function checkFallenTouch() {
     await page.keyboard.press("Enter");
     assert.ok(await page.evaluate(() => mode === "play" && labHall),
       "Enter activates the focused menu button instead of Retry");
+    await page.setViewportSize({ width: 375, height: 812 });
+    const approachChoirPortal = () => page.evaluate(() => {
+      const gate=labGates[11];
+      floor=goal;
+      p.set(gate.x,gate.y,gate.z);
+      display();
+    });
+    const bossButton=page.getByRole("button",{name:"Start boss fight",exact:true});
+    await approachChoirPortal();
+    assert.equal(await bossButton.count(),0,"Level 12 boss shortcut stays locked");
+    await page.evaluate(() => {
+      localStorage.setItem(reachedKey,"12");furthestReached=loadReached();
+      openLab();
+    });
+    await approachChoirPortal();
+    assert.ok(await bossButton.isVisible());
+    await page.tap("#heavy");
+    assert.ok(await page.evaluate(() => level===12 && !labSession.boss &&
+      checkpoint===jungle.start && wardens>0 && $("labBossStart").hidden));
+    await page.tap("#pause");
+    await page.tap("#labBack");
+    await approachChoirPortal();
+    await bossButton.tap();
+    assert.ok(await page.evaluate(() => level===12 && labSession.boss && floor===jungle.court &&
+      checkpoint===floor && !wardens && jungle.boss.choir.phase===1 && $("labBossStart").hidden));
+    assert.ok(await lose());
+    assert.match(await page.locator("#go").textContent(),/Retry boss/);
+    await page.tap("#go");
+    assert.ok(await page.evaluate(() => mode==="play" && labSession.boss &&
+      floor===jungle.court && health===13 && jungle.boss.hp===jungle.boss.total));
     assert.deepEqual(errors, []);
-    console.log("Casual defeat: two-thumb Retry, Level Gallery, and Back to Tavern passed");
+    console.log("Casual defeat and Hollow Choir shortcut: portrait tap, lockout, full level, and boss retry passed");
   } finally { await browser.close(); }
 }
 (async () => {
