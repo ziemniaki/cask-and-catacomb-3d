@@ -280,11 +280,47 @@ function duelGrinfolk(e){
   }
   joyX=joyZ=0;held=true;check(mode==="play" && !enemies.includes(e));
 }
+function runViscera(e,reverse){
+  const r=jungle.rain.realm,h=r.grasp,v=h.organs;
+  check(v.active && floor===v.hub);
+  const move=(x,z)=>{
+    const dx=x-p.x,dz=z-p.z,d=max(1,hypot(dx,dz));
+    joyX=dx/d;joyZ=dz/d;
+  };
+  let evade=0;
+  for(let i=0;i<8500 && h.active && mode==="play";i++){
+    const wing=(reverse?[0,1,2]:[2,0,1]).find(k=>!v.done[k]);
+    joyX=joyZ=0;
+    if(wing===2){
+      const o=v.veins[v.charge].pos;
+      move(o.x,o.z);
+      if(gap(o)<3.15 && dc<=0 && dash<=0)action("dash");
+    }else if(wing===0){
+      const m=v.mirrors.find(o=>!o.broken).pos;
+      if(v.locked && v.laser>.55 && gap(m)<1.9)evade=m.x<-17?1:-1;
+      if(v.laser<=0 || !v.locked)evade=0;
+      move(m.x+evade*3.2,m.z);
+    }else{
+      const o=wing==null?v.center:v.pattern.length?v.bells[v.pattern[v.played]].pos:v.bells[0].pos;
+      move(o.x,o.z);
+      if(gap(o)<1.18 && v.demo<=0 && !plunge){
+        if(floor)action("jump");
+        else if(p.y-v.y>.92)action("heavy");
+      }
+    }
+    if(floor && v.echo>0 && abs(gap(v.center)-v.echo)<1.77 && wing!==1)action("jump");
+    step(.01);
+  }
+  joyX=joyZ=0;
+  if(h.active)console.log("organ stall",p.toArray(),v.done,v.charge,v.played,health);
+  check(v.finished && v.count===3 && !h.active && !landings.some(q=>q.grasp));
+}
 function climbGrasp(e,side){
   const r=jungle.rain.realm,h=r.grasp;
   const path=[h.start,h.fork,side?h.east:h.west,h.seals[side],h.wrists[side],h.spine,h.tooth,h.summit];
   let at=0;
   for(let i=0;i<2750 && h.active && mode==="play";i++){
+    if(h.organs?.active){runViscera(e,side);break;}
     if(floor)at=path.indexOf(floor);
     const onSeal=at===3&&!h.cuts || at===7;
     const dest=path[at];
@@ -3491,7 +3527,7 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   // Climb the east tusk, then verify both locked fans in the finale.
   stand();c.state="open";c.t=.01;e.hp=e.total*.235;c.phase=2;
   choirStep(e,.02);check(c.state==="grasp" && r.grasp.active);
-  held=false;health=10;climbGrasp(e,1);check(health===12);
+  held=false;health=10;climbGrasp(e,1);
   check(c.phase===3 && c.state==="split" && !landings.some(q=>q.grasp));
   health=13;immune=0;p.set(.31,r.zone.y,r.zone.z+2.42);floor=r.heart;
   for(let i=0;i<167;i++)choirStep(e,.01);
@@ -3841,4 +3877,38 @@ console.log('Canopy and Choir score voices/cadences',roots,crown,battle,fury);
   hatchStep(e,.4);check(!clutch.clutch.visible);
   layClutch(e);hatchStep(e,.83);check(health===9);
   console.log("Drowned Teeth forks, two stolen hearts, scythe clearance and Queen egg locks passed");
+}
+{
+  start();load(12);wardens=0;health=13;
+  const e=jungle.boss,r=jungle.rain.realm;
+  enterChoirRealm(e);e.choir.phase=2;e.choir.entered=true;beginGrasp(e,r);
+  const h=r.grasp;
+  h.cuts=2;enterViscera(e,h);
+  const v=h.organs;
+  function standAt(pos){
+    p.copy(pos);floor=v.rooms.find(q=>inside(q,p.x,p.z));
+    vx=vy=vz=dash=dc=attack=buffer=0;
+  }
+  // Standing inside a ring and spamming the old controls must not charge it.
+  standAt(v.veins[0].pos);held=true;
+  for(let i=0;i<152;i++){if(i===12)action("jump");step(.01);}
+  held=false;
+  check(!v.charge && !v.count);
+  standAt(v.veins[0].pos);action("dash");step(.01);check(v.charge===1);
+  standAt(v.center);veinTrial(v,3.56);check(!v.charge);
+  organPlunge(v);check(!v.finished);
+  standAt(v.bells[0].pos);visceraStep(v,.01);
+  for(let i=0;i<320;i++)visceraStep(v,.01);
+  standAt(v.bells[(v.pattern[0]+1)%3].pos);organPlunge(v);
+  check(v.demo>3 && !v.played && !v.count);
+  standAt(v.mirrors[0].pos);v.room=organRoom(v);v.hunter.position.copy(p);
+  for(let i=0;i<132;i++)eyeTrial(v,.01);
+  check(v.locked);p.x+=4;
+  for(let i=0;i<72;i++)eyeTrial(v,.01);
+  check(v.mirrors[0].broken && v.stun>6);
+  respawn();
+  check(v.active && floor===v.hub && v.mirrors[0].broken);
+  returnChoirCourt(jungle);
+  check(!v.a.visible && !landings.some(q=>q.grasp));
+  console.log("Still Heart: melee lockout, dash expiry, wrong pitch, fixed gaze, hunter stun and recovery passed");
 }

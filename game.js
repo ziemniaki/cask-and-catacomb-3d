@@ -2696,6 +2696,19 @@ function contact(m, base, point) {
   }
   const shaft = strikeLine.set(base, point),
     nearest = nearestContact;
+  const organs=jungle?.rain?.realm.grasp?.organs;
+  if(organs?.active && !organs.done[2] && !m.reflected && !m.hit.has(organs.hunter)){
+    const b=contactCenter.copy(organs.hunter.position);b.y+=1.29;
+    if(m.radial ? gap(b)<3.58 && abs(b.y-p.y)<1.9 :
+      shaft.closestPointToPoint(b,true,nearest).distanceTo(b)<1.32){
+      m.hit.add(organs.hunter);
+      organs.stun=m.heavy?2.36:1.04;
+      const d=max(.01,gap(b)),push=m.heavy?4.6:2.55;
+      organs.hunter.position.x=clamp(b.x+push*(b.x-p.x)/d,-24,24);
+      organs.hunter.position.z=clamp(b.z+push*(b.z-p.z)/d,organs.z-32,organs.z+7);
+      strikeSound("iron",.82,.4);ring(b,0xf5c969,1.3);
+    }
+  }
   if (!m.reflected)
     for (let i = 0; i < casks.length; i++) {
       const a = casks[i];
@@ -15362,6 +15375,7 @@ function choirRealmPlatform(group0,x,y,z,w,d,name,register=true){
   belfryPart(a,swampSkirt,"ravineAshlar",0,-.384,0,w,1.24,d);
   const skirt=belfryPart(a,gem,"choirLacquer",0,-1.27,0,w*.96,3.8,d*.96);
   skirt.rotation.y=.013*sin(z);
+  if(!register)skirt.position.y=-2.14;
   const cols=Math.ceil(w/2.5), rows=Math.ceil(d/2.2);
   for(let i=0;i<cols;i++)for(let k=0;k<rows;k++){
     const dx=((i+.5)/cols-.5)*w,dz=((k+.5)/rows-.5)*d;
@@ -15707,6 +15721,7 @@ function leaveGrasp(r){
   const h=r.grasp;
   if(!h?.active)return;
   h.active=h.a.visible=false;
+  if(h.organs)h.organs.a.visible=h.organs.active=false;
   for(const list of [platforms,landings])for(let i=list.length-1;i>=0;i--)
     if(list[i].grasp)list.splice(i,1);
   r.a.visible=true;
@@ -15735,10 +15750,328 @@ function graspBreak(e){
     say("The hands are gone · The mouth remains");
   }
 }
+// The three organs share one continuous floor. All coordinates, including
+// the attack traces and the in-world instructions, use the same local origin.
+function buildViscera(h){
+  const a=group(world),z=h.z+46,y=h.y+4,stone=group(a);
+  const point=(x,d)=>new T.Vector3(x,y,z+d);
+  const rooms=[];
+  function room(x,d,w,l,name){
+    const q=choirRealmPlatform(a,x,y,z+d,w,l,name,false);
+    q.edges=[];q.grasp=true;rooms.push(q);return q;
+  }
+  const hub=room(0,0,18,16,"The Still Heart");
+  room(-17,-6,16,28,"The Blinding Eye");
+  room(17,-6,16,28,"The Burning Veins");
+  room(0,-14,18,12,"The Windpipe");
+  room(0,-28,24,16,"The Bone Choir");
+  for(const s of [-1,1])room(s*18.5,-24,13,8,"The Return");
+  // The ribbed nave has open cross passages behind both side chapels.
+  const hoops=[];
+  for(const s of [-1,1]){
+    iconAt(a,3,s*27, y+5,z-12,65,41).rotation.y=-s*pi*.5;
+    for(let i=0;i<7;i++){
+      const d=z+6-i*5.7,x=s*25;
+      rootBranch(stone,"choirLacquer",x,y-4,d,x+s,y+5,d,2.1);
+      rootBranch(stone,"choirGold",x+s,y+5,d,x-s*4,y+12,d-2,1.18);
+      iconAt(stone,s<0?0:1,x,y+3.1,d,4.8).rotation.y=-s*1.17;
+    }
+    for(let i=0;i<4;i++){
+      const d=z-9-i*3;
+      rootBranch(stone,"choirIvory",s*8.6,y-.5,d,s*9.4,y+4.4,d,1.13);
+      rootBranch(stone,"choirVermilion",s*9.4,y+4.4,d,s*7.3,y+7.7,d,.87);
+    }
+    hoops.push(graspWheel(a,s*18,y+6,z-32,15,12));
+  }
+  iconAt(a,3,0,y+6,z-41,74,45);
+  iconAt(a,2,0,y-9,z-15,74).rotation.x=-pi/2;
+  const idol=group(a,0,y+6,z-37);
+  wrathSkull(idol);iconAt(idol,0,0,0,.17,6.45);idol.scale.setScalar(1.63);
+  hoops.push(graspWheel(a,0,y+7,z-39,24,20));
+  // Three processional inlays meet at the heart. The veins branch into
+  // a thin gold filament leading from one dash gate to the next.
+  for(const s of [-1,1]){
+    for(let i=0;i<8;i++){
+      const x=s*(4+i*1.6);
+      for(const k of [-1,1]){
+        const bone=belfryPart(stone,gem,s<0?"choirIvory":"choirVermilion",
+          x,y+.022,z+k*2.9,1.84,.052,.59);
+        bone.rotation.y=s*k*.38;
+      }
+    }
+    for(let i=0;i<11;i++){
+      belfryPart(stone,gem,"choirGold",s*3,y+.026,z-4-i*1.86,.78,.052,1.97);
+    }
+    for(let i=0;i<6;i++){
+      const d=z+7.86-i*6.6;
+      belfryPart(stone,needleColumn,"choirGold",s*24.4,y+1,d,.75,2,.75);
+      choirLit(stone,gem,0xff8634,s*24.4,y+2.42,d,.52,1.33,.56);
+    }
+  }
+  const heart=group(a,0,y+.06,z);
+  iconAt(heart,2,0,0,0,7).rotation.x=-pi/2;
+  const core=belfryPart(heart,villageOvoid,"choirVermilion",0,1.3,0,1.72,2.12,1.69);
+  const sockets=[];
+  for(let i=0;i<3;i++){
+    const angle=(i-1)*pi*.5;
+    const g=group(heart,2.88*sin(angle),.27,-2.88*cos(angle));
+    belfryPart(g,hoop,"choirGold",0,0,0,1.6,1.6,1.6).rotation.x=pi*.5;
+    sockets.push(choirLit(g,gem,[0xffb343,0x95ffe4,0xff4332][i],0,.31,0,.7,1.37,.7));
+  }
+  // Eye. A line through the player remains fixed after the lock sound.
+  const source=point(-17,-19),watch=group(a,source.x,y+3.2,source.z);
+  belfryPart(watch,villageOvoid,"choirIvory",0,0,0,5.1,3.8,3.8);
+  const pupil=belfryPart(watch,villageOvoid,"choirLacquer",0,0,1.69,1.84,2.33,1.4);
+  choirLit(watch,gem,0xff531e,0,0,2.38,.67,1.45,.31);
+  const mirrors=[point(-21,-10),point(-13,-6),point(-19,2)].map(pos=>{
+    const g=group(a,pos.x,y,pos.z);
+    choirLit(g,choirWaveLine,0xffcb53,0,.075,0,1.76,1,1.76);
+    const mask=iconAt(g,1,0,1.6,0,2.65);
+    const rim=belfryPart(g,hoop,"choirGold",0,1.56,0,3.12,3.12,2.2);
+    return {pos,g,mask,rim,broken:false};
+  });
+  const ray=group(a,source.x,y+.12,source.z);
+  const shaft=choirLit(ray,cube,0xff531e,0,0,.5,1.54,.032,1);
+  const thread=choirLit(ray,cube,0xffe6a8,0,.045,.5,.13,.084,1);
+  const flame=group(a);
+  for(const s of [-1,1])rootBranch(flame,"choirGold",s*.2,0,0,s*.14,1.87,0,.29);
+  choirLit(flame,gem,0xff6312,0,2,0,.7,1.18,.7);
+  // Veins. A moving hunter cuts diagonally across the winding route.
+  const veins=[[13,3],[21,-2],[13,-9],[21,-16],[14,-22]].map(([x,d],i)=>{
+    const g=group(a,x,y,z+d);
+    const hoop0=belfryPart(g,hoop,"choirVermilion",0,1.68,0,3.78,3.78,3.1);
+    const seed=choirLit(g,gem,0xff3c19,0,1.36,0,.85,1.75,.85);
+    const lit=choirLit(g,choirWaveLine,0xffce62,0,.086,0,2.04,1,2.04);
+    return {g,hoop:hoop0,seed,lit,pos:point(x,d)};
+  });
+  for(let i=1;i<veins.length;i++){
+    const u=veins[i-1].pos,w=veins[i].pos;
+    for(const k of [-1,1]){
+      const thread=belfryPart(stone,cube,"choirVermilion",(u.x+w.x)*.5+k*.25,y+.031,
+        (u.z+w.z)*.5,.18,.044,u.distanceTo(w));
+      thread.rotation.y=Math.atan2(w.x-u.x,w.z-u.z);
+    }
+  }
+  const hunter=group(a,18,y,z-15);
+  iconAt(hunter,1,0,1.66,0,3.12);
+  for(const s of [-1,1]){
+    rootBranch(hunter,"choirIvory",s*.74,1.4,0,s*1.45,.26,.4,.36);
+    rootBranch(hunter,"choirGold",s*1.45,.26,.4,s*.71,.17,1.2,.23);
+  }
+  choirLit(hunter,choirWaveLine,0xdb4025,0,.087,0,1.29,1,1.29);
+  // Bone Choir. Tallies and pitches carry the same information as colour.
+  const bells=[[-6,-27],[0,-32],[6,-27]].map(([x,d],i)=>{
+    const g=group(a,x,y,z+d);
+    iconAt(g,2,0,.048,0,4.94).rotation.x=-pi/2;
+    choirLit(g,choirWaveLine,0x9db49b,0,.077,0,2.4,1,2.4);
+    for(let k=0;k<=i;k++)
+      choirLit(g,cube,0xffe2a1,(k-i*.5)*.64,.104,0,.26,.044,2.04);
+    const glow=choirLit(g,choirWaveLine,0x73ffec,0,.13,0,2.15,1,2.15);
+    const hit=choirLit(g,gem,0xa6fff6,0,1.3,0,.79,1.98,.79);
+    return {pos:point(x,d),glow,hit};
+  });
+  const wave=choirLit(a,choirWaveLine,0xff7240,0,y+.2,z,1,1,1);
+  batch(stone);
+  return {a,z,y,pan:0,lift:0,rooms,hub,heart,core,sockets,hoops,idol,source,watch,pupil,mirrors,ray,shaft,thread,flame,
+    veins,hunter,stun:0,bells,wave,center:point(0,0),done:[false,false,false],count:0,active:false,
+    aim:point(0,0),laser:0,locked:false,charge:0,clock:0,pattern:[],played:0,demo:0,
+    flash:-1,light:0,period:0,echo:0,hit:false,room:-1};
+}
+function enterViscera(e,h){
+  const v=h.organs=buildViscera(h);
+  for(const list of [platforms,landings])for(let i=list.length-1;i>=0;i--)
+    if(list[i].grasp)list.splice(i,1);
+  h.a.visible=false;v.active=true;
+  for(const q of v.rooms){platforms.push(q);landings.push(q);}
+  graspPlace(e,h,v.hub);p.z+=4.68;resetView();h.beat="organs";
+  fallFade=.52;knell(41.2,1.33,.79);
+}
+function organRoom(v){
+  const d=p.z-v.z;
+  return d<-20 && abs(p.x)<=12?1:p.x<-9?0:p.x>9?2:-1;
+}
+function severOrgan(v,i,pos){
+  v.count++;v.done[i]=true;dc=0;
+  health=min(13,health+1);hud();
+  ring(pos,0xffbe55,4);shock=.12;
+  knell([82.4,110,146.8][i],1.04,.71);strikeSound("choir",.73,.45);
+  if(i===1)v.echo=0;
+  if(i===0)v.laser=0;
+  if(i===2)v.clock=0;
+}
+function choirLesson(v){
+  v.played=0;v.demo=3.12;v.flash=-1;v.light=0;
+  // The opening choice and the order of the other rites change the phrase.
+  const first=(v.count+(jungle.rain.realm.grasp.side<0?0:1))%3;
+  const next=(first+(v.done[0]?2:1))%3;
+  v.pattern=[first,next,3-first-next,first];
+}
+function boneNote(v,n){
+  v.flash=n;v.light=.43;knell([110,146.83,164.81][n],.61,.62);
+}
+function organPlunge(v){
+  if(v.count===3 && gap(v.center)<3.35){
+    v.finished=true;ring(p,0xf5c969,6);knell(41,1.3,.83);return;
+  }
+  if(v.done[1] || v.room!==1 || v.demo>0)return;
+  const n=v.bells.findIndex(o=>gap(o.pos)<2.42);
+  if(n<0)return;
+  if(v.pattern[v.played]!==n){
+    strikeSound("iron",.5,.57);choirLesson(v);return;
+  }
+  boneNote(v,n);
+  if(++v.played===4)severOrgan(v,1,v.bells[n].pos);
+}
+function eyeTrial(v,dt){
+  // Each lock commits both the warning and collision to a single ground ray.
+  if(v.laser<=0){
+    if(v.room!==0)return;
+    v.laser=2.52;v.locked=false;
+  }
+  const prior=v.laser;
+  v.laser-=dt;
+  if(!v.locked){
+    v.aim.set(p.x,v.y,p.z);
+    if(v.laser<=1.24){v.locked=true;knell(220,.45,.5);}
+  }
+  if(prior>.55 && v.laser<=.55){
+    const x=v.aim.x-v.source.x,z=v.aim.z-v.source.z,len=max(.001,hypot(x,z));
+    const onLine=(b,w)=>{
+      const dx=b.x-v.source.x,dz=b.z-v.source.z;
+      return dx*x+dz*z>=0 && abs(dx*z-dz*x)<w*len;
+    };
+    const m=v.mirrors.find(o=>!o.broken && onLine(o.pos,1.76));
+    if(m){
+      m.broken=true;ring(m.pos,0xfebe55,2.3);knell(65,.61,.52);
+      if(v.mirrors.every(o=>o.broken))severOrgan(v,0,m.pos);
+    }
+    if(!v.done[2] && v.hunter.position.x<-9 && onLine(v.hunter.position,1.4)){
+      v.stun=6.4;ring(v.hunter.position,0xff7722,3);
+    }
+    if(v.room===0 && onLine(p,.83) && p.y<v.y+1.18)hurt(1);
+    strikeSound("iron",.97,.41);
+  }
+}
+function veinTrial(v,dt){
+  if(v.clock>0 && (v.clock-=dt)<=0){v.charge=0;v.clock=0;knell(49,.56,.52);}
+  if(v.room===2 && dash>0 && gap(v.veins[v.charge].pos)<2.04){
+    const o=v.veins[v.charge++];
+    dc=0;ring(o.pos,0xff531e,2.06);knell(110*2**(v.charge/6),.42,.51);
+    v.clock=3.55;
+    if(v.charge===v.veins.length){severOrgan(v,2,o.pos);return;}
+  }
+  if(v.stun>0){v.stun-=dt;return;}
+  const b=v.hunter.position,d=max(.01,gap(b)),speed=dt*(v.charge?5.7:3.85);
+  b.x+=(p.x-b.x)*min(1,speed/d);b.z+=(p.z-b.z)*min(1,speed/d);
+  if(d<1.29 && p.y<v.y+1.45 && dash<=0 && immune<=0){
+    hurt(1);b.set(18,v.y,v.z-14);
+  }
+}
+function visceraStep(v,dt){
+  const room=organRoom(v);
+  if(room!==v.room){
+    v.room=room;
+    if(room===1 && !v.done[1] && !v.played)choirLesson(v);
+  }
+  if(!v.done[0])eyeTrial(v,dt);
+  if(!v.done[2])veinTrial(v,dt);
+  if(!v.done[1]){
+    v.light-=dt;
+    if(v.demo>0){
+      const n=4-Math.ceil(v.demo/.78);
+      if(v.light<=0 && v.demo<=(4-n)*.78 && v.demo>(4-n)*.78-.12)boneNote(v,v.pattern[n]);
+      v.demo-=dt;
+    }
+    // A pulse expands from the heart until the bells have been answered.
+    v.period+=dt;
+    if(v.period>8.6){v.period=0;v.echo=.1;v.hit=false;knell(73,.48,.45);}
+    if(v.echo>0){
+      v.echo+=dt*6.45;
+      if(!v.hit && abs(gap(v.center)-v.echo)<.44){
+        v.hit=true;if(p.y<v.y+.71)hurt(1);
+      }
+      if(v.echo>39)v.echo=0;
+    }
+  }
+}
+function organHint(v){
+  if(v.count===3)return gap(v.center)<3.35?"Jump + Heavy on heart":"Return to the heart";
+  if(v.room<0 || v.done[v.room])return "Heart · "+v.count+" / 3 organs";
+  if(v.room===0)return v.locked && v.laser>.55?"Locked · Evade!":"Eye · "+v.mirrors.filter(o=>o.broken).length+" / 3 masks";
+  if(v.room===2)return "Veins · "+v.charge+" / 5"+(v.clock>0?" · "+v.clock.toFixed(1)+"s":"");
+  return v.demo>0?"Choir · Listen":"Choir · "+v.played+" / 4";
+}
+function organGuide(v){
+  if(v.count===3)return [v.center,"Break the heart · Jump then Heavy"];
+  const i=v.room;
+  if(i===0 && !v.done[0])return [v.mirrors.find(o=>!o.broken).pos,"Aim its gaze through a mask · Move at the chime"];
+  if(i===2 && !v.done[2])return [v.veins[v.charge].pos,"Dash through the lit ring · Dash refills"];
+  if(i===1 && !v.done[1]){
+    const phrase=v.pattern.map((n,k)=>k<v.played?"✓":v.demo>0 && k>4-Math.ceil(v.demo/.78)?"·":n+1).join(" ");
+    return [v.bells[v.flash<0?1:v.flash].pos,(v.demo>0?"Watch":"Jump + Heavy")+"  "+phrase];
+  }
+  const options=[];
+  if(!v.done[0])options.push("← Eye");
+  if(!v.done[1])options.push("↑ Choir");
+  if(!v.done[2])options.push("Veins →");
+  const targets=[v.mirrors[2].pos,v.bells[1].pos,v.veins[0].pos];
+  return [targets.filter((q,k)=>!v.done[k]).sort((a,b)=>gap(a)-gap(b))[0],options.join("   ")];
+}
+function drawViscera(v){
+  const t=calmCamera?0:time;
+  v.hoops.forEach((g,i)=>g.rotation.z=(i%2?1:-1)*t*.26);
+  v.sockets.forEach((o,i)=>o.visible=v.done[i]);
+  v.core.scale.setScalar(gap(v.center)<1.94?.36:(v.count===3?2.16:1.32)+.25*sin(t*5));
+  v.idol.rotation.y=clamp(p.x*.028,-.52,.52);
+  v.watch.visible=!v.done[0];
+  v.pupil.position.x=clamp((p.x+17)*.2,-1,1);
+  v.ray.visible=v.laser>0;
+  if(v.ray.visible){
+    const dx=v.aim.x-v.source.x,dz=v.aim.z-v.source.z;
+    v.ray.rotation.y=Math.atan2(dx,dz);
+    v.ray.scale.z=min(34,hypot(dx,dz)*min(8/max(.001,abs(dx)),(dz<0?8:27)/max(.001,abs(dz))));
+    v.shaft.scale.x=v.locked?1.66:.23;
+    v.shaft.scale.y=v.laser<=.55?1.69:.044;
+    v.thread.scale.x=v.locked?.3:.095;
+  }
+  v.flame.visible=v.ray.visible && v.locked;
+  if(v.flame.visible)v.flame.position.copy(v.aim);
+  for(const o of v.mirrors){
+    o.g.visible=!o.broken;
+    o.mask.rotation.x=-.57;
+    o.g.position.y=v.y+(gap(o.pos)<1.43?-.97:0);
+    o.mask.rotation.y=.37*sin(t*1.6+o.pos.z);
+    o.rim.rotation.x=.21*cos(t+o.pos.z);
+  }
+  v.hunter.visible=!v.done[2];
+  v.hunter.scale.y=v.stun>0?.31:1;
+  v.hunter.rotation.y=Math.atan2(p.x-v.hunter.position.x,p.z-v.hunter.position.z);
+  for(const [i,o] of v.veins.entries()){
+    o.g.visible=i>=v.charge;
+    o.seed.visible=o.lit.visible=i===v.charge;
+    o.hoop.rotation.y=.38*sin(t*2.7+i);
+    o.hoop.rotation.x=-.27;
+    o.lit.scale.setScalar(1.93+.18*cos(t*5));
+  }
+  for(const [i,b] of v.bells.entries()){
+    b.hit.visible=b.glow.visible=!v.done[1] && v.flash===i && v.light>0;
+    b.hit.position.y=1.44+v.light;
+  }
+  v.wave.visible=v.echo>0;
+  if(v.wave.visible)v.wave.scale.set(v.echo,1,v.echo);
+}
+
 function graspStep(e,r,h,dt){
   const b=e.a.position;
+  if(h.organs?.active){
+    visceraStep(h.organs,dt);
+    if(!h.organs.finished)return;
+    h.organs.active=h.organs.a.visible=false;
+    h.beat="release";h.wait=0;
+  }
   h.wait-=dt;
   if(h.beat==="release"){
+    if(!h.organs && h.wait<=0){enterViscera(e,h);return;}
     if(h.wait>0)return;
     leaveGrasp(r);
     const c=e.choir;
@@ -15776,6 +16109,7 @@ function graspStep(e,r,h,dt){
   }
 }
 function graspHint(h){
+  if(h.organs?.active)return organHint(h.organs);
   if(h.beat==="release")return "The stair folds";
   if(h.beat==="pinned")return "Strike the palm";
   if(h.beat==="tell")return h.lock?(h.wait>.54?"Seal lit · Hold":"Jump now!"):"Dodge the fist";
@@ -15785,6 +16119,7 @@ function graspJawHeight(h){
   return h.y+2.74+clamp((h.z+40-h.jawZ)/29,0,1)*4.01;
 }
 function drawGrasp(h){
+  if(h.organs?.active){drawViscera(h.organs);return;}
   const t=calmCamera?0:time,hit=h.beat==="tell",idle=h.beat==="hunt";
   const lift=hit?smooth(clamp(h.wait/.34,0,1)):idle?1:0;
   const x=idle?p.x:h.x,z=idle?p.z-4:h.zHit,y=idle?p.y:h.surface;
@@ -18210,6 +18545,11 @@ function track(dt) {
   // Lead toward the next jump while keeping the player in view.
   if(realm?.grasp?.active){
     const h=realm.grasp;
+    if(h.organs?.active){
+      const o=h.organs;
+      o.pan=smooth(o.pan||0,clamp(p.x/18,-1,1),3);
+      o.lift=smooth(o.lift||0,o.room===0 || o.room===1?1:0,3.8);
+    }
     h.frame=smooth(h.frame||0,!calmCamera && (h.beat==="tell" || h.beat==="pinned")?1:0,4);
   }
   const courtBridge=focus && (p.x*focus.x<-51?realm.heart:focus);
@@ -18401,7 +18741,16 @@ function follow() {
     gazeZ+=(p.z-3.6-gazeZ)*close;
   }
   const grasp=jungle?.rain?.realm.grasp;
-  if(grasp?.active){
+  if(grasp?.organs?.active){
+    const v=grasp.organs;
+    eyeX=x;eyeZ=z+9.3+thin*3.1;
+    eyeY=camY+10.2+thin*4.4;
+    gazeX=p.x+view.lead*.6;gazeZ=p.z-2.9;gazeY=camY+.87;
+    if(!calmCamera){
+      eyeX+=v.pan*2.4;eyeY+=v.lift*3;
+      eyeZ-=v.lift*2.7;gazeZ+=v.lift;
+    }
+  }else if(grasp?.active){
     const k=grasp.frame||0;
     eyeX=x+(calmCamera?0:3.3*sin(p.z*.12)*k);
     eyeY=camY+6.6+thin*3.2+4.4*k;
@@ -18447,7 +18796,10 @@ function respawn() {
   if(jungle?.rain?.realm.grasp?.active){
     const h=jungle.rain.realm.grasp;
     graspPlace(jungle.boss,h,h.saved);
-    if(h.cuts===2){h.beat="release";h.wait=.18;}
+    if(h.organs?.active){
+      h.beat="organs";h.organs.laser=0;
+      h.organs.hunter.position.set(18,h.organs.y,h.organs.z-14);
+    }else if(h.cuts===2){h.beat="release";h.wait=.18;}
   }else if(jungle?.rain?.realm.active){
     const j=jungle,c=j.boss.choir;
     checkpoint=j.rain.realm.entry;
@@ -22359,6 +22711,8 @@ function step(dt) {
         if (plunge) {
           plunge = false;
           slam(q);
+          const v=jungle?.rain?.realm.grasp?.organs;
+          if(v?.active)organPlunge(v);
         }
         p.y = q.y;
         vy = 0;
@@ -23097,8 +23451,8 @@ function display() {
               hex:e.vesper.hexIntro?"Opening hex":"Hex · Leave the circle",
               malice:e.vesper.curseKind==="slow"?"Lead Feet · Leave the ring":"Crooked Compass · Leave the ring",curtain:"Follow her",awaitReprise:"Enter the Carillon"
             }[e.vesper.state] || "Bell Thief"))
-            : e.choir?.state==="grasp" ? "III · Grasp · "+graspHint(jungle.rain.realm.grasp)
-            : e.choir ? (e.choir.phase===3?"IV · Eightfold Mouth · ":e.choir.phase===2?"II · Thousand Eyes · ":"Hollow Choir · ")+(
+            : e.choir?.state==="grasp" ? (jungle.rain.realm.grasp.organs?.active?"IV · ":"III · Grasp · ")+graspHint(jungle.rain.realm.grasp)
+            : e.choir ? (e.choir.phase===3?"V · Eightfold Mouth · ":e.choir.phase===2?"II · Thousand Eyes · ":"Hollow Choir · ")+(
               e.choir.state==="wheel"?(e.choir.echo?"Shift or jump again":"Leave the spokes"):
               e.choir.state==="split"?"Watch the wheel":
               e.choir.state==="open"?"Strike the throat":
@@ -23132,7 +23486,9 @@ function display() {
       (compact && levelBanner > 1.2);
     let [target, task] = objective();
     const trial=jungle?.rain?.realm.grasp;
-    if(trial?.active){
+    if(trial?.organs?.active){
+      [target,task]=organGuide(trial.organs);
+    }else if(trial?.active){
       target=trial.lock || (!trial.cuts?trial.seals[p.x>0?1:0]:
         p.z>trial.z+36?trial.wrists[trial.side<0?0:1]:p.z>trial.z+30?trial.spine:
         p.z>trial.z+22?trial.tooth:trial.summit);
@@ -23351,6 +23707,12 @@ function display() {
     glow.distance=12;
     glow.color.setHex(c.state==="open"?0xffcb77:c.state==="warn"?0xff3d16:0xff9358);
     glow.intensity=c.state==="open"?36:c.state==="warn"?17+9*sin(time*14):10;
+  }
+  if(jungle?.rain.realm.grasp?.organs?.active){
+    const v=jungle.rain.realm.grasp.organs;
+    glow.position.set(p.x,v.y+3,p.z+.9);
+    glow.color.setHex(v.room===1?0x83ffdc:v.room===0?0xffbf55:0xff7034);
+    glow.intensity=19;glow.distance=8;
   }
   camera.fov =
     mode === "menu" ? 48 : eyeShot ? (portrait?64:58) : min(76,55+clamp((0.94-camera.aspect)*30,0,17)+view.frog*6+view.vine*4);

@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v99");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v100");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -1315,6 +1315,30 @@ async function check(webgl) {
         !landings.includes(h.wrists[1]) && $("boss").textContent.includes("Grasp") &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }),"The Grasp locks the seal, exposes one wrist and keeps it after a fall");
+    await page.evaluate(()=>{
+      const e=jungle.boss,h=jungle.rain.realm.grasp;
+      h.cuts=2;enterViscera(e,h);fallFade=0;
+    });
+    for(const i of [0,1,2]){
+      assert.ok(await page.evaluate(i=>{
+        const h=jungle.rain.realm.grasp,v=h.organs;
+        const goal=[v.mirrors[1].pos,v.bells[0].pos,v.veins[0].pos][i];
+        p.copy(goal);floor=v.rooms.find(q=>inside(q,p.x,p.z));
+        resetView();
+        for(let n=0;n<63;n++){visceraStep(v,.01);track(.01);}
+        display();
+        const body=p.clone().project(camera);
+        return abs(body.x)<.85 && abs(body.y)<.8 && v.room===i &&
+          $("boss").textContent.includes(["Eye","Choir","Veins"][i]) &&
+          (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+      },i),"Organ wing frames the player and shows its instruction");
+    }
+    await page.tap("#dash");
+    assert.ok(await page.evaluate(()=>{
+      step(.01);display();
+      const v=jungle.rain.realm.grasp.organs;
+      return v.charge===1 && !v.veins[0].g.visible && v.veins[1].lit.visible;
+    }),"Touch dash activates the vein and lights the next gate");
     for(const jump of [false,true]){
       await page.evaluate(()=>{
         load(12);

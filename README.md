@@ -330,7 +330,29 @@ the recoil to reach the wrist, outrun the teeth and pin the second
 hand at the summit. Gravity is weaker here and an air dash gives lift.
 The severed wrist and upper landings serve as checkpoints.
 
-Back on the five islands, the Eightfold Mouth locks eight
+### The Still Heart
+
+The second hand opens a sanctuary with three connected wings. Choose
+their order. Each organ you silence restores one health and disables
+its attack. Completed organs survive a fall. The Casual boss shortcut
+starts at the temple and includes all five acts.
+
+- **Eye, west.** Line the gaze up with a mask. Move sideways at the
+  lock chime. The beam can also stun the hunter for six seconds.
+- **Veins, east.** Dash through the five lit gates in sequence. Each
+  gate refills Dash and gives you 3.55 seconds to reach the next.
+  A sword hit repels the hunter. A heavy hit keeps it down longer.
+  Finishing this wing banishes it from the entire sanctuary.
+- **Choir, north.** Read the tally marks or listen to the four notes.
+  Jump and use Heavy in midair to play each floor bell. A wrong note
+  replays the phrase. The order depends on your earlier choices.
+  Answering the phrase stops the waves from the central heart.
+
+Plunge onto the exposed heart to return to the five islands.
+
+### The Eightfold Mouth
+
+The Eightfold Mouth locks eight
 burning spokes onto your position. Watch the sparks converge, jump
 or step between the spokes, then move again as the second pattern
 bisects the first. Follow the horns to the exposed throat. The other
