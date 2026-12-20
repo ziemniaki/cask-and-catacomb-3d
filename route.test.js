@@ -3704,7 +3704,7 @@ console.log('Canopy and Choir score voices/cadences',roots,crown,battle,fury);
   const nudge=(n)=>{for(let i=0;i<n;i++){time+=.01;villageFolkStep(e,.01);}};
   station();
   check(h.frame.scale.x===1 && h.eyes.length===2 && h.jaw.rotation.x>.35 &&
-    h.legs.every(v=>v.hip.position.y<1));
+    !h.legs && !h.arms);
   check(!villageFolkDodge(e,{aim:0,heavy:true}) && !villageFolkDodge(e,{aim:0,dashStrike:true}));
   check(villageFolkDodge(e,{aim:0}) && !villageFolkDodge(e,{aim:0}) && h.mode==="dodge");
   nudge(22);
@@ -3911,4 +3911,53 @@ console.log('Canopy and Choir score voices/cadences',roots,crown,battle,fury);
   returnChoirCourt(jungle);
   check(!v.a.visible && !landings.some(q=>q.grasp));
   console.log("Still Heart: melee lockout, dash expiry, wrong pitch, fixed gaze, hunter stun and recovery passed");
+}
+{
+  start();load(12);
+  const plants=enemies.filter(e=>e.plant),e=plants[0],h=e.plant;
+  check(plants.length===6 && plants.filter(e=>e.q.maze).length===2);
+  floor=e.q;p.copy(h.root);p.z+=2;vx=vz=immune=dash=0;health=12;
+  pitcherStep(e,.01);
+  check(h.state==="rear" && e.mark.visible);
+  const aim=h.tip.clone();
+  p.x-=3;
+  for(let i=0;i<60;i++)pitcherStep(e,.01);
+  check(health===12 && h.state==="rest" && aim.equals(h.tip));
+  p.copy(aim);
+  for(let i=0;i<210 && !jungle.caught;i++)pitcherStep(e,.01);
+  check(jungle.caught===e && health===11 && h.state==="chew");
+  pitcherStep(e,.05);check(h.chews===1 && h.jaws[0].rotation.x>0);
+  dash=.1;pitcherStep(e,.01);
+  check(!jungle.caught && h.state==="rest" && health===11);
+  dash=0;
+  const foe=villageFolk(floor,-5,0,1),f=foe.folk;
+  p.set(floor.x+5,floor.y,floor.z);
+  let span=1,airborne=false;
+  for(let i=0;i<90 && f.leaps<4;i++){
+    const n=f.leaps;
+    villageFolkStep(foe,.01);
+    if(f.leaps>n){check(f.span<span);span=f.span;}
+    airborne ||= foe.a.position.y>floor.y+.15;
+  }
+  check(airborne && f.leaps===4);
+  console.log("Pitchers commit, miss, chew once and release on dash. Grinfolk hops accelerate.");
+}
+{
+  const v={room:0,done:[],pattern:[2,1,0,2]},s={index:0,at:0,out:{gain:{setTargetAtTime(){}}}};
+  const notes=[],hits=[],play=(_,at,id,rate)=>notes.push([id,rate]),metal=(_,at,id)=>hits.push(id);
+  let previous=0;
+  for(let stage=1;stage<=5;stage++){
+    notes.length=hits.length=0;
+    for(let i=0;i<128;i++)ritualTick(s,stage,v,play,metal);
+    check(s.bpm>previous && hits.includes(0) && hits.includes(3));
+    previous=s.bpm;
+    const ids=notes.map(n=>n[0]);
+    check(ids.includes(9)===(stage>=2) && ids.includes(20)===(stage>=4) && ids.includes(16)===(stage===5));
+  }
+  const bass=notes.filter(n=>n[0]===16);
+  check(v.pattern.every((pitch,i)=>abs(bass[i][1]*110-bonePitches[pitch])<.001));
+  v.room=1;notes.length=hits.length=0;
+  for(let i=0;i<16;i++)ritualTick(s,4,v,play,metal);
+  check(s.hushed && !notes.length && hits.length && hits.every(id=>id===3));
+  console.log("Five Choir tempos, orchestration, silent bell backing and final pitch recall passed");
 }

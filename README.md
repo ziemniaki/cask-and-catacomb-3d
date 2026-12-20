@@ -283,13 +283,20 @@ Walkable joins in the village now have closed thresholds or shallow stone
 treads. Their collision follows the visible tops in both directions. The
 root ascent and stone ford have walkable connections too. The Rafter
 Teeth keep their jumps. Outside the Choir encounter a fall returns you
-to your last safe footing. The maze brings the camera over your shoulder
-and pulls it inward at walls.
+to your last safe footing. The maze lifts the camera above the trail. Foreground
+branches lower as you pass. Watch the red circle under a Widow Pitcher.
+Step away before the jaws close, or jump, dash or slash to escape.
 
 The Canopy adds a 64-bar cycle of synthesized bronze, gongs, low drums,
 insect calls and sampled flute. Choose Gamelan · All depths in the pause
 menu to layer the percussion into other dungeon scores. The setting
 persists across visits.
+
+The jungle soundscape falls away at the Choir. One continuous pulse
+accelerates through the court, ascent, Grasp, Still Heart and Eightfold
+Mouth (80, 94, 109, 122 and 146 BPM). The Bone Choir leaves only a quiet
+drum beneath the playable bells. Their four-note sequence returns in the
+final bass line. Calm Camera skips the low-angle reveal.
 
 The Hollow Canopy's surroundings now use continuous banks and terraced
 ravine rock beneath the route. Stone footings, traceable roots and a
@@ -297,7 +304,7 @@ layered canopy replace the disconnected scenery pads. Only nearby 32 m
 sections are rendered; the scenery adds no walls, platforms or pickups.
 
 Level 12's two villager silhouettes are deliberately different: the
-low-running Grinfolk is a knot of eyes around a broad, hinged bite, and
+limbless, hopping Grinfolk is a knot of eyes around a broad, hinged bite, and
 the local Threadbound wears a hollow carved mask, dry rushes and a skull
 staff. Witchmire
 still has the older reed effigies.

@@ -549,9 +549,14 @@ function drawScenery(sight) {
       dirty = false;
     const collect = (parts) => { for (const part of parts) {
       const { matrix, bounds, pier } = part;
+      let squash=1;
       if (jungle && mesh.material.userData.forest!=null){
         const {x,z}=bounds.center, dz=z-p.z;
         if(abs(dz)>23 || abs(x-p.x)>24)continue;
+        if(p.z<=-153 && p.z>=-221 && dz>0 && mesh.material.userData.forest){
+          const near=clamp(1-(abs(x-p.x)-2.5)/4,0,1);
+          squash-=.76*near*smooth(clamp(dz/2,0,1))*smooth(clamp((11-dz)/5,0,1));
+        }
         // The camera is always south of the runner. Cut away foreground
         // trees, never the walkable floor or walls ahead.
         if((p.z>-153 || p.z<-221) && mesh.material.userData.forest && dz>.10 && dz<16 &&
@@ -563,15 +568,19 @@ function drawScenery(sight) {
         !field.intersectsSphere(bounds)
       )
         continue;
-      const height = pier?.a.scale.y;
+      const height = pier?.a.scale.y ?? squash;
       // Only upload if a piece entered the view or the cutaway changed.
       if (slots[n] !== part || heights[n] !== height) {
         slots[n] = part;
         heights[n] = height;
-        mesh.setMatrixAt(
-          n,
-          pier ? transform.multiplyMatrices(pier.a.matrix, matrix) : matrix,
-        );
+        let draw=matrix;
+        if(pier)draw=transform.multiplyMatrices(pier.a.matrix,matrix);
+        else if(squash<1){
+          draw=transform.copy(matrix);
+          const m=draw.elements,y=jungle.q[17].y;
+          m[1]*=squash;m[5]*=squash;m[9]*=squash;m[13]=y+(m[13]-y)*squash;
+        }
+        mesh.setMatrixAt(n,draw);
         dirty = true;
       }
       n++;
@@ -2782,7 +2791,7 @@ function contact(m, base, point) {
       if (m.reflected && m.reflected !== e) continue;
       // Upright capsule with reach forgiveness at the hilt for tightly packed foes.
       let center = contactCenter.copy(b);
-      center.y += e.choir?1.51:e.folk?1.23:e.widow?.61 : e.mimic ? .78 : e.tide ? (e.tide.small?.54:e.tide.role==="veil"?.79:1.23) : e.porter
+      center.y += e.choir?1.51:e.folk?.98:e.plant?1.04:e.widow?.61 : e.mimic ? .78 : e.tide ? (e.tide.small?.54:e.tide.role==="veil"?.79:1.23) : e.porter
         ? 1.72
         : e.slime
           ? (e.kind === "mini" ? 0.34 : 0.61) + e.core.position.y * e.a.scale.y
@@ -2822,7 +2831,7 @@ function contact(m, base, point) {
                 ? 0.51
                 : e.slime
                   ? 0.89
-                  : e.folk ? (e.ward?1.21:1.10) : e.widow ? 1.15 : e.mimic ? .96 : e.tide ? (e.tide.small?.59:e.tide.role==="veil"?.83:.93) : 0.72) + (hammer ? 0.39 : burst ? 0.21 : 0);
+                  : e.folk ? (e.ward?1.21:1.10) : e.plant ? 1.07 : e.widow ? 1.15 : e.mimic ? .96 : e.tide ? (e.tide.small?.59:e.tide.role==="veil"?.83:.93) : 0.72) + (hammer ? 0.39 : burst ? 0.21 : 0);
       if (
         !m.reflected &&
         !m.radial &&
@@ -2983,6 +2992,7 @@ function contact(m, base, point) {
       }
     }
     const kill = e.hp <= 0;
+    if(e.plant)plantRelease(e);
     if(e.folk && !kill && (heavy || burst || m.counter || hammer) && e.folk.mode!=="recover")villageFolkRecover(e);
     if(e.widow && !kill && (heavy || burst || m.counter || hammer))widowRecover(e);
     if(e.threadbound && !kill && (heavy || burst || m.counter || hammer))threadboundRecover(e,.77);
@@ -12280,7 +12290,8 @@ function threadFrostCue(e){
   if(stalkObstruction(frostStaffTip(e),f.aim)<=1)return false;
   h.mode="frost";h.t=frostTell;
   f.glint.position.copy(f.tip);f.glint.visible=true;
-  strikeSound("bone",.85,.23);tone(402,650,.31,"sine",.11);
+  if(level===12)jungleCall("thread",.42,.79);
+  else{strikeSound("bone",.85,.23);tone(402,650,.31,"sine",.11);}
   return true;
 }
 function threadFrostWind(e){
@@ -13346,6 +13357,15 @@ function wildBanks(j){
 
 // The Drowned Teeth. Cells are actual footing, walls are solid banyan
 // islands. Each route is a walk through the grid, not a waypoint teleport.
+const thicketRelief=new T.PlaneGeometry(1,1,7,5);
+{
+  const a=thicketRelief.attributes.position;
+  for(let i=0;i<a.count;i++){
+    const x=a.getX(i),y=a.getY(i);
+    a.setXYZ(i,x,y+(y+.5)*.136*sin(i*3.79),.47*sin(i*2.7)-.93*(y+.5));
+  }
+  thicketRelief.computeVertexNormals();
+}
 function rootLabyrinth(j){
   const q=j.q, start=q[17], cells=new Map(),step=7;
   const routes=[
@@ -13390,7 +13410,9 @@ function rootLabyrinth(j){
       blocked=true;
       const idol=["42","14","64","46"].includes(key)&&v===-1;
       const yaw=Math.atan2(u,-v);
-      understory(frondCard,idol?6:2,x+u*3.48,y+2.88,z-v*3.48,7.2,7.2,1,yaw);
+      understory(thicketRelief,2,x+u*3.53,y+1.62,z-v*3.53,7.24,4.35,1,yaw);
+      if(idol)understory(cube,6,x+u*3.21,y+2.02,z-v*3.21,3.98,4.25,.84,yaw);
+      else fernFan(x+u*3.46,y+.89,z-v*3.46,2.7,ph);
       for(const s of [-1,1]){
         const xx=x+u*3.4+s*v*2.38,zz=z-v*3.4+s*u*2.38;
         fernFan(xx+u*.44,y-.22,zz-v*.44,2.7+.61*sin(ph+s),ph+s);
@@ -13401,7 +13423,8 @@ function rootLabyrinth(j){
       wharfBarrier(x,z,7,7,y+8.2);
       understory(cube,0,x,y+.31,z,6.99,1.04,6.99);
       for(const s of [-1,1]){
-        fernFan(x+s*1.6,y+.68,z+sin(ph+s),4.6,ph+s);
+        understory(villageOvoid,2,x+s*1.24,y+1.32,z+sin(ph+s),4.41,4.75+sin(ph+s),5.31,ph);
+        fernFan(x+s*1.6,y+1.56,z+sin(ph+s),4.6,ph+s);
       }
     }
   }
@@ -13685,6 +13708,9 @@ function buildJungle(){
   jungleOssuary(j);
   jungleAirLandmarks(j);
   jungleBlooms(j);
+  pitcher(q[2],4.6,-1.7);pitcher(q[7],3.23,-1.54);
+  pitcher(q[10],-2.85,.54);pitcher(q[13],2.96,-2.36);
+  pitcher(j.maze.get("23"),1.97,-1.91);pitcher(j.maze.get("63"),-2,1.81);
   jungleEncounters(j);
   villageSetting(j);
   villageRainforest(j);wildBanks(j);
@@ -14647,6 +14673,88 @@ function drawJungleLandscape(j){
   for(const [i,piece] of land.sectors)piece.visible=abs(i-n)<=3;
 }
 
+// The bud stays rooted. The moving head is the enemy's combat capsule.
+function pitcher(q,dx,dz){
+  const root=new T.Vector3(q.x+dx,q.y,q.z+dz),base=group(stat,root.x,q.y,root.z);
+  const a=group(world,root.x,q.y,root.z),mouth=group(a,0,1.08,0),jaws=[];
+  for(let i=0;i<8;i++){
+    const leaf=belfryPart(base,rootLeaf,i%2?"oliveFrond":"bloomPetal",0,.08,0,.91,.85,1.44);
+    leaf.rotation.set(.19,i*pi/4,.16,"YXZ");
+  }
+  for(const s of [-1,1]){
+    const hinge=group(mouth,0,0,-.41);jaws.push(hinge);
+    belfryPart(hinge,villageOvoid,"mireHide",0,s*.14,.55,1.54,.56,1.94);
+    belfryPart(hinge,villageOvoid,"grinGum",0,-s*.07,.57,1.45,.22,1.85);
+    belfryPart(hinge,villageOvoid,"grinThroat",0,-s*.12,.56,1.16,.19,1.6);
+    for(let i=0;i<11;i++){
+      const t=(i-5)*.37+s*.07;
+      const fang=belfryPart(hinge,cone,"choirIvory",.64*sin(t),-s*.24,.51+.83*cos(t),.133,.51+.14*cos(i*4),.15);
+      fang.rotation.z=(s>0?pi:0)+s*.23*sin(t);
+    }
+    for(let i=-1;i<=1;i++){
+      const l=belfryPart(hinge,rootLeaf,"bloomPetal",i*.32,s*.18,.26,.84,1.36,1.24);
+      l.rotation.set(s*.64,-i*.58,.07);
+    }
+    batch(hinge);
+  }
+  const stalk=belfryPart(a,needleColumn,"root",0,0,0,.32,1,.32);
+  const mark=windMesh(world,"circle",0xee6139);
+  mark.visible=false;mark.scale.set(1.24,1,1.24);
+  enemies.push({a,q,hp:10,total:10,flash:0,coins:21,mark,
+    plant:{root,mouth,jaws,stalk,tip:root.clone(),state:"bud",t:0,chews:0}});
+  a.name="Widow Pitcher";
+}
+function plantRelease(e){
+  const h=e.plant;
+  if(jungle.caught===e)jungle.caught=null;
+  h.state="rest";h.t=1.48;e.mark.visible=false;
+}
+function pitcherStep(e,dt){
+  const h=e.plant,b=e.a.position,o=h.root,d=gap(o),foot=p.y-o.y;
+  if(d>11 || abs(foot)>5){
+    if(h.state!=="bud"){plantRelease(e);h.state="bud";b.copy(o);}
+    return;
+  }
+  h.t-=dt;
+  if(h.state==="bud" && d<4.64 && floor===e.q && !jungle.caught){
+    h.state="rear";h.t=.39;
+    const lead=.17;
+    h.tip.set(clamp(p.x+vx*lead,e.q.x-e.q.w*.5+.4,e.q.x+e.q.w*.5-.4),o.y,
+      clamp(p.z+vz*lead,e.q.z-e.q.d*.5+.4,e.q.z+e.q.d*.5-.4));
+    e.a.rotation.y=Math.atan2(h.tip.x-o.x,h.tip.z-o.z);
+    e.mark.visible=true;e.mark.position.copy(h.tip);e.mark.position.y+=.078;
+    jungleCall("pitcher",.24);
+  }else if(h.state==="rear" && h.t<=0){
+    h.state="snap";h.t=.155;
+  }else if(h.state==="snap"){
+    b.lerpVectors(o,h.tip,smooth(clamp(1-h.t/.155,0,1)));
+    if(h.t<=0){
+      if(gap(b)<1.24 && floor===e.q && immune<=0 && dash<=0 && !jungle.caught){
+        hurt(1);jungle.caught=e;h.state="chew";h.t=.55;h.chews=0;
+        e.mark.visible=false;dc=0;
+      }else plantRelease(e);
+    }
+  }else if(h.state==="chew"){
+    if(h.t<=0 || dash>0 || !floor || floor!==e.q || gap(b)>1.65)plantRelease(e);
+    else{
+      b.lerp(p,1-Math.exp(-dt*20));
+      const beat=Math.floor((.55-h.t)*6);
+      if(beat>=h.chews){h.chews++;strikeSound("gurgle",1.24-.12*beat,.22);shock=.047;}
+    }
+  }else if(h.state==="rest"){
+    b.lerp(o,1-Math.exp(-dt*7));
+    if(h.t<=0){b.copy(o);h.state="bud";}
+  }
+  const chew=h.state==="chew";
+  const gape=chew?.57+.39*cos(h.t*38):h.state==="rear"?1.14:h.state==="snap"?.95*h.t/.155:h.state==="rest"?.25:.46+.11*sin(time*4);
+  h.mouth.position.y=chew?.91+.14*sin(h.t*38):h.state==="rear"?1.51:1.04+.08*sin(time*4);
+  h.mouth.rotation.z=chew?.21*sin(h.t*30):.14*sin(time*2);
+  h.jaws[0].rotation.x=gape;h.jaws[1].rotation.x=-gape;
+  const length=hypot(b.x-o.x,b.z-o.z),rise=h.mouth.position.y;
+  h.stalk.position.set(0,rise*.5,-length*.5);h.stalk.rotation.x=Math.atan2(length,rise);
+  h.stalk.scale.y=hypot(length,rise);
+}
+
 function jungleBloom(j,q,dx,dz,bite){
   const a=group(world,q.x+dx,q.y,q.z+dz),petals=[];
   belfryPart(a,round,"mireHide",0,.13,0,1.08,.72,1.08);
@@ -14794,7 +14902,7 @@ function jungleWidowStep(e,dt){
       w.state="wind";w.t=.56;w.ax=sin(angle);w.az=cos(angle);
       w.mark.position.set(b.x,q.y+.057,b.z);w.mark.rotation.y=angle;
       w.mark.scale.set(1.35,1,5.25);
-      w.mark.visible=true;strikeSound("bone",1.20,.22);
+      w.mark.visible=true;jungleCall("widow",.32,1.16);
     }
   }
   const moving=w.state==="prowl" || w.state==="lunge";
@@ -15907,7 +16015,7 @@ function choirLesson(v){
   v.pattern=[first,next,3-first-next,first];
 }
 function boneNote(v,n){
-  v.flash=n;v.light=.43;knell([110,146.83,164.81][n],.61,.62);
+  v.flash=n;v.light=.43;knell(bonePitches[n],.61,.62);
 }
 function organPlunge(v){
   if(v.count===3 && gap(v.center)<3.35){
@@ -16217,7 +16325,7 @@ function drawChoirRealm(r){
   const lift=c.state==="wheel"?smooth(clamp((c.echo?1:1.48-c.t)*2,0,1))*smooth(clamp((c.echo?c.t:1)*3,0,1)):0;
   w.avatar.position.set(b.x,b.y+3.64+open*1.89+.19*sin(t*2)+lift*1.4,b.z-.42-lift*2);
   w.avatar.rotation.set(-.32,clamp((p.x-b.x)*.05,-.56,.56),.05*sin(t*1.8));
-  w.avatar.scale.setScalar((final?1.09:1)+.27*burst-.17*open);
+  w.avatar.scale.setScalar((final?1.09:1)+.65*burst-.17*open);
   for(const [i,g] of w.gyres.entries()){
     g.rotation.z=t*(i?1:-1)*(final?.47:.18);
     g.rotation.x=.39*sin(t*.71+i);
@@ -16913,7 +17021,7 @@ function villageFolk(q,dx,dz,side=1,ward=false){
   a.name=ward?"First Mouth":"Grinfolk";
   const trunk=group(frame,0,.79,0), shell=group(trunk);
   const bone=(g,...args)=>rootBranch(g,"grinBone",...args);
-  const skin=(g,...args)=>rootBranch(g,"grinHide",...args);
+
   const cloth=(g,...args)=>rootBranch(g,"pall",...args);
   const gut=belfryPart(shell,villageOvoid,"grinHide",-.09,.43,-.10,1.81,.94,1.10);
   gut.rotation.z=c*.12;
@@ -16928,26 +17036,6 @@ function villageFolk(q,dx,dz,side=1,ward=false){
   }
   belfryPart(shell,gem,"pall",.11,.22,.47,.47,.53,.115).rotation.z=c*.40;
   batch(shell);
-
-  const legs=[],arms=[];
-  for(const s of [-1,1]){
-    const hip=group(frame,s*.48,.86,0), upper=group(hip);
-    const knee=group(hip,s*.113,-.40,.065), shin=group(knee);
-    skin(upper,0,0,.03,s*.113,-.40,.065,.37+s*.04,.40);
-    belfryPart(upper,round,"pall",s*.08,-.28,.135,.38,.32,.28);
-    skin(shin,0,0,0,-s*.057,-.34,-.075,.28,.31);
-    belfryPart(shin,gem,"mireHide",-s*.08,-.37,.11,.44,.17,.56).rotation.y=s*.18;
-    batch(upper);batch(shin);legs.push({hip,knee,s});
-    const shoulder=group(trunk,s*.66,.69+(s===c?.05:-.16),-.04);
-    const elbow=group(shoulder,s*.244,-.34,.067), upperArm=group(shoulder),lowerArm=group(elbow);
-    skin(upperArm,0,0,0,s*.244,-.34,.067,.40,.39);
-    cloth(upperArm,s*.088,-.12,.038,s*.19,-.29,.061,.307,.36);
-    skin(lowerArm,0,0,0,-s*.041,-.34,.19,.30,.34);
-    belfryPart(lowerArm,round,"grinHide",-s*.047,-.34,.18,.39,.33,.41);
-    for(let i=0;i<3;i++)bone(lowerArm,(i-1)*.091,-.36,.21,(i-1)*.123-.049*s,
-      -.55+i*.023,.34,.079,.068);
-    batch(upperArm);batch(lowerArm);arms.push({shoulder,elbow,s});
-  }
 
   // Almost all of the silhouette is face. The two forward eyes borrow
   // the lopsided glare of an old game sprite; the other eyes creep around
@@ -17008,7 +17096,7 @@ function villageFolk(q,dx,dz,side=1,ward=false){
   mark.visible=false;
   const hp=ward?34:16;
   const e={a,q,hp,total:hp,coins:ward?115:29,ward,flash:0,mark,folk:{
-    c,frame,head,jaw,trunk,legs,arms,eyes,mode:"seek",t:.49+.14*c,
+    c,frame,head,jaw,trunk,eyes,hop:0,leaps:0,mode:"seek",t:.49+.14*c,
     ax:0,az:1,ox:a.position.x,oz:a.position.z,len:0,u:0,hit:false,
     dodgeCD:0,dodgeSpan:.205,dodgeX:0,dodgeZ:0,frenzy:0,charged:false,strikes:0,
     windSpan:.64,lungeSpan:.28,pounceBeat:0}};
@@ -17020,7 +17108,7 @@ function villageFolk(q,dx,dz,side=1,ward=false){
 }
 function villageFolkRecover(e,t=.88){
   const h=e.folk;
-  h.mode="recover";h.t=t;h.hit=true;h.frenzy=0;
+  h.mode="recover";h.t=t;h.hit=true;h.frenzy=0;h.hop=h.leaps=0;
   e.mark.visible=false;e.a.position.y=e.q.y;
 }
 function villageFolkPose(e){
@@ -17029,7 +17117,9 @@ function villageFolkPose(e){
     rest=h.mode==="recover",dodge=h.mode==="dodge";
   const windK=wind?clamp(1-h.t/h.windSpan,0,1):0;
   const duck=dodge?sin(Math.PI*clamp(h.t/h.dodgeSpan,0,1)):0;
-  h.trunk.position.y=.79-duck*.27+(walk?.043*abs(sin(s)):.021*cos(s));
+  const spring=walk && h.hop>0?sin(pi*h.hop/h.span):0;
+  h.trunk.position.y=.21+duck*.38+(walk?.06*spring:.022*cos(s));
+  h.trunk.scale.set(1+.19*windK-.09*spring,.95-.24*windK+.16*spring,1+.12*windK);
   h.trunk.rotation.set(wind?-.27*windK:lunge?.35:rest?.34:dodge?.43*duck:.093*sin(s),
     h.c*(wind?.19:.05),h.c*.13+.038*sin(s*.5)+duck*h.c*.28);
   h.head.rotation.z=h.c*(wind?.23:lunge?.13:.093+.11*cos(s*.37));
@@ -17039,17 +17129,6 @@ function villageFolkPose(e){
     const {pupil,x,y}=h.eyes[i],glare=wind?.036:.016;
     pupil.position.x=x+glare*sin(s*.91+i*2.68);
     pupil.position.y=y+.013*cos(s*1.25+i*2.91);
-  }
-  for(const {hip,knee,s:k} of h.legs){
-    const kick=sin(s+k*1.57);
-    hip.rotation.x=(walk?.46*kick:lunge?.62*k:wind?-.20:rest?.12:dodge?.26:0);
-    hip.rotation.z=k*(.095+windK*.06+.25*duck);
-    knee.rotation.x=(walk?.37*max(0,kick):lunge?.28-.20*k:wind?.26:dodge?.54*duck:rest?.23:0);
-  }
-  for(const {shoulder,elbow,s:k} of h.arms){
-    shoulder.rotation.x=walk?-.32*sin(s+k*1.57):wind?-.59*windK:lunge?-1.26:rest?-.28:dodge?-.62*duck:0;
-    shoulder.rotation.z=k*(walk?.21:.35+windK*.32+duck*.12);
-    elbow.rotation.x=walk?-.20:wind?-.42*windK:lunge?-.22:rest?-.40:0;
   }
 }
 function villageFolkDodge(e,m){
@@ -17062,7 +17141,7 @@ function villageFolkDodge(e,m){
   for(let i=0;i<2;i++){
     const s=i===0?h.c:-h.c,x=b.x+ax*s*n,z=b.z+az*s*n;
     if(!inside(q,x,z,-.75) || !clearRay(b,{x,y:b.y+.15,z}))continue;
-    h.c=s;h.ox=b.x;h.oz=b.z;h.dodgeX=x;h.dodgeZ=z;
+    h.hop=0;h.c=s;h.ox=b.x;h.oz=b.z;h.dodgeX=x;h.dodgeZ=z;
     h.mode="dodge";h.t=h.dodgeSpan;h.dodgeCD=e.ward?1.31:1.55;
     strikeSound("bone",1.24,.19);
     noiseSweep(780,440,.17,.15);
@@ -17074,7 +17153,7 @@ function villageFolkWind(e,follow){
   const h=e.folk,q=e.q,a=e.a,b=a.position, d=gap(b), n=max(.001,d);
   if(d>.14){h.ax=(p.x-b.x)/n;h.az=(p.z-b.z)/n;}
   else {h.ax=sin(a.rotation.y);h.az=cos(a.rotation.y);}
-  h.ox=b.x;h.oz=b.z;
+  h.hop=0;b.y=q.y;h.ox=b.x;h.oz=b.z;
   const moveX=q.w*.5-min(1.05,q.w*.18),moveZ=q.d*.5-min(1.05,q.d*.18);
   const ex=h.ax>0?q.x+moveX-b.x:b.x-(q.x-moveX);
   const ez=h.az>0?q.z+moveZ-b.z:b.z-(q.z-moveZ);
@@ -17085,13 +17164,13 @@ function villageFolkWind(e,follow){
   e.mark.position.set(b.x,q.y+.073,b.z);
   e.mark.rotation.y=a.rotation.y;
   e.mark.scale.set(h.frenzy?1.38:1.20,1,max(1.16,h.len+.88));e.mark.visible=true;
-  strikeSound("bone",follow?.99:e.ward?.71:1.04,follow?.29:.24);
+  jungleCall("grinfolk",follow?.22:.29,e.ward?.75:1);
   if(!follow && h.frenzy)noiseSweep(295,695,.46,.31);
 }
 function villageFolkStep(e,dt){
   const h=e.folk,a=e.a,b=a.position,q=e.q;
   if(!inside(q,p.x,p.z,.12) || abs(p.y-q.y)>2.38){
-    if(h.mode==="wind" || h.mode==="lunge" || h.mode==="dodge")villageFolkRecover(e,.57);
+    if(h.hop>0 || h.mode==="wind" || h.mode==="lunge" || h.mode==="dodge")villageFolkRecover(e,.57);
     return;
   }
   const d=gap(b), n=max(.001,d);
@@ -17102,7 +17181,7 @@ function villageFolkStep(e,dt){
   h.pounceBeat=max(0,h.pounceBeat-dt);
   if(h.mode==="dodge"){
     const u=smooth(clamp(1-h.t/h.dodgeSpan,0,1));
-    b.x=h.ox+(h.dodgeX-h.ox)*u;b.z=h.oz+(h.dodgeZ-h.oz)*u;
+    b.x=h.ox+(h.dodgeX-h.ox)*u;b.z=h.oz+(h.dodgeZ-h.oz)*u;b.y=q.y+.46*sin(pi*u);
     if(h.t<=0)villageFolkRecover(e,.42);
   }else if(h.mode==="wind"){
     if(h.t<=0){
@@ -17112,7 +17191,7 @@ function villageFolkStep(e,dt){
   }else if(h.mode==="lunge"){
     const u=clamp(1-h.t/h.lungeSpan,0,1);
     h.u=1-(1-u)*(1-u);
-    b.set(h.ox+h.ax*h.len*h.u,q.y+.24*sin(u*Math.PI),h.oz+h.az*h.len*h.u);
+    b.set(h.ox+h.ax*h.len*h.u,q.y+.87*sin(u*Math.PI),h.oz+h.az*h.len*h.u);
     const reach=gap(b),foot=p.y-q.y;
     if(!h.hit && foot>=-.16 && foot<.96 && reach<(h.frenzy?1.29:1.17)){
       h.hit=true;hurt(h.frenzy?2:e.ward?3:2);
@@ -17126,21 +17205,32 @@ function villageFolkStep(e,dt){
     if(h.t<=0){h.mode="seek";h.t=e.ward?.16:.23;h.c*=-1;}
   }else{
     a.rotation.y=Math.atan2(dx,dz);
-    const speed=e.ward?5.0:h.pounceBeat>0?7.2:6.25;
-    // Lateral intent wakes the silhouette but is eased out close to the cat.
-    if(d>1.82){
-      const orbit=min(1,(d-1.82)*.48)*.62*h.c;
-      b.x=clamp(b.x+(dx+dz*orbit)*speed*dt,q.x-moveX,q.x+moveX);
-      b.z=clamp(b.z+(dz-dx*orbit)*speed*dt,q.z-moveZ,q.z+moveZ);
+    if(h.hop>0){
+      h.hop=max(0,h.hop-dt);
+      const u=1-h.hop/h.span;
+      b.set(h.ox+(h.ex-h.ox)*u,q.y+h.apex*4*u*(1-u),h.oz+(h.ez-h.oz)*u);
+      if(!h.hop){
+        b.y=q.y;
+        strikeSound("body",1.29+.09*(h.leaps%4),.084);
+      }
     }
     const staffRaised=h.partner?.hp>0 && h.partner.threadbound.mode==="frost";
-    if(!staffRaised && h.t<=0 && d<4.8 && abs(p.y-q.y)<1.02 &&
+    if(!h.hop && !staffRaised && h.t<=0 && d<4.8 && abs(p.y-q.y)<1.02 &&
       !enemies.some(k=>k!==e && k.q===q && (k.folk?.mode==="wind" || k.folk?.mode==="lunge"))){
       h.strikes++;
       if(!h.charged && e.hp<=e.total*.58){
         h.frenzy=3;h.charged=true;
       }else if(e.ward && h.strikes%3===0)h.frenzy=3;
       villageFolkWind(e,false);
+    }else if(!h.hop){
+      // A landing commits the next hop, including the lateral mistake.
+      const k=++h.leaps,wobble=sin(k*4.37+h.c*1.9+q.z*.29);
+      h.span=h.pounceBeat>0?.127:max(.116,.264-k*.033);
+      h.apex=.26+.22*abs(wobble);
+      const run=clamp(d-1.6,-.36,1.33),veer=.81*wobble+h.c*.21;
+      h.ox=b.x;h.oz=b.z;h.hop=h.span;
+      h.ex=clamp(b.x+dx*run+dz*veer,q.x-moveX,q.x+moveX);
+      h.ez=clamp(b.z+dz*run-dx*veer,q.z-moveZ,q.z+moveZ);
     }
   }
   villageFolkPose(e);
@@ -18725,20 +18815,12 @@ function follow() {
     gazeZ+=(lz+(far.z-lz)*.43+f.rz*lead*.69-gazeZ)*k;
   }
   if(maze){
-    // Slide into a shoulder view. Along the back wall bring the eye over
-    // the runner's head, keeping the view axis aligned with the thumbstick.
-    const close=maze*(calmCamera?.58:1);
-    let boom=portrait?4.7:3.75;
-    for(const w of fixtures){
-      if(abs(w.x-p.x)>w.w*.5+.64 || w.top<p.y+2 || w.z<=p.z)continue;
-      boom=min(boom,max(.15,w.z-w.d*.5-p.z-.42));
-    }
-    eyeX+=(p.x+v.lead*.14-eyeX)*close;
-    eyeY+=(max(camY+3.05,p.y+2.42)+thin*.55-eyeY)*close;
-    eyeZ+=(p.z+boom-eyeZ)*close;
-    gazeX+=(p.x+v.lead*.8-gazeX)*close;
-    gazeY+=(camY+1.01-gazeY)*close;
-    gazeZ+=(p.z-3.6-gazeZ)*close;
+    eyeX+=(p.x+v.lead*.36-eyeX)*maze;
+    eyeY+=(camY+12.85+thin*5-eyeY)*maze;
+    eyeZ+=(p.z+7.25+thin*2-eyeZ)*maze;
+    gazeX+=(p.x+v.lead*.76-gazeX)*maze;
+    gazeY+=(camY+.45-gazeY)*maze;
+    gazeZ+=(p.z-2.03-gazeZ)*maze;
   }
   const grasp=jungle?.rain?.realm.grasp;
   if(grasp?.organs?.active){
@@ -18757,6 +18839,17 @@ function follow() {
     eyeZ=z+9.2+thin*4.6-.9*k;
     gazeX=p.x*.91;gazeY=camY+2.18-k;gazeZ=p.z-4.1+2.9*k;
   }
+  // Sink beside the thief as the last mask unfolds. Return to the
+  // gameplay axis before the first damaging wheel can begin.
+  if(!calmCamera && jungle?.boss?.choir.state==="split"){
+    const e=jungle.boss,b=e.a.position,k=sin(pi*clamp(e.choir.t/1.65,0,1))**2;
+    eyeX+=(p.x-1.42-eyeX)*k;
+    eyeY+=(p.y+1.07-eyeY)*k;
+    eyeZ+=(p.z+3.91+thin*1.49-eyeZ)*k;
+    gazeX+=(b.x*.78+p.x*.22-gazeX)*k;
+    gazeY+=(b.y+3.58-gazeY)*k;
+    gazeZ+=(b.z-gazeZ)*k;
+  }
   camera.position.set(eyeX,eyeY,eyeZ);
   camera.lookAt(gazeX,gazeY,gazeZ);
   const tremor=shock*r*(1-f*.63);
@@ -18768,6 +18861,7 @@ function respawn() {
   if(rootfall){resetRootfallTrails(rootfall,rootfall.s);rootfall.ride=rootfall.drop=false;rootfall.fall=rootfall.hop=rootfall.up=rootfall.flipTime=0;rootResetFlip();}
   clearFrog();clearVesperCurse();resetVesperStalk();clearJungleChill();
   if(jungle){
+    if(jungle.caught)plantRelease(jungle.caught);
     jungle.chill.lockout=0;
     jungle.bank=checkpoint;jungle.safe.set(checkpoint.x,checkpoint.y,checkpoint.z);
     for(const e of enemies)if(e.threadbound?.frost){
@@ -21039,6 +21133,45 @@ function monsterSample(id, death) {
   monsterBank.set(key, buffer);
   return buffer;
 }
+// Short, cached mono calls. The longer forest loop runs on the exploration
+// transport so the temple threshold, pause and restart all silence it.
+const wildBank=new Map();
+function jungleClip(id,death=false){
+  const key=id+Number(death);
+  if(wildBank.has(key))return wildBank.get(key);
+  const air=id==="forest",sr=16000,n=Math.floor(sr*(air?13:death?.89:.48));
+  const buf=audio.createBuffer(1,n,sr),a=buf.getChannelData(0),tau=2*pi;
+  let seed=7281,low=0,mid=0,phase=0;
+  const f=({pitcher:88,grinfolk:127,thread:441,widow:181,choir:53,stag:79,razor:690,tick:532,wraith:257,bat:912})[id]||111;
+  for(let i=0;i<n;i++){
+    const t=i/sr,u=i/n;
+    seed=Math.imul(seed,1664525)+1013904223|0;
+    const noise=seed/2147483648;
+    low+=.032*(noise-low);mid+=.37*(noise-mid);
+    if(air){
+      const frog=max(0,cos(t*2.9+sin(t*1.6)))**16;
+      a[i]=(.29*low+.044*mid+.069*frog*sin(901*t+3*sin(124*t))+
+        .045*sin(t*20317+3*sin(t*71))*max(0,sin(t*4.2))**3*sin(t*37)**6+
+        .034*sin(t*25508+6*sin(47*t))*max(0,cos(2*t))**2*sin(t*58)**8+
+        .055*sin(2360*t+18*sin(t*11))*max(0,sin(t*1.35))**34)*min(1,t*3,(n-i)/sr*3);
+      continue;
+    }
+    const rush=id==="thread"||id==="wraith",teeth=id==="pitcher"||id==="grinfolk";
+    phase+=tau*f/sr*(death?1.31-.95*u:rush?.65+u*u:1.04+.22*sin(t*25)+.12*sin(69*t));
+    const env=min(1,t*110)*(1-u)**.68;
+    const v=rush?(.66*(mid-low)+.25*sin(phase)+.16*sin(phase*1.034))*sin(pi*u)**2:
+      teeth?(.52*sin(phase+2*sin(phase*.47))+.32*mid)*(.6+.4*sin(89*t))+.48*noise*max(0,cos(t*64))**12:
+      (.43*sin(phase+1.7*sin(phase*1.47))+.26*sin(phase*.51)+.38*low)*(.68+.32*cos(t*(f>400?145:34)));
+    a[i]=env*v+(i>2053?.21*a[i-2053]:0);
+  }
+  wildBank.set(key,buf);return buf;
+}
+function jungleCall(id,amp,rate=1){
+  if(!audio||muted)return;
+  const src=audio.createBufferSource(),g=audio.createGain();
+  src.buffer=jungleClip(id);src.playbackRate.value=rate;g.gain.value=amp;
+  src.connect(g).connect(master);src.start();
+}
 function monsterCry(e, death, heavy) {
   if (!audio || muted) return;
   if (monsterChannels.size >= 5) {
@@ -21048,7 +21181,7 @@ function monsterCry(e, death, heavy) {
     oldest.stop();
   }
   const id = monsterVoice(e), src = audio.createBufferSource(), gain = audio.createGain();
-  src.buffer = monsterSample(id, death);
+  src.buffer = level===12 && (e.plant || ["grinfolk","thread","widow","choir","stag","razor","bat","tick","wraith"].includes(id)) ? jungleClip(e.plant?"pitcher":id,death) : monsterSample(id, death);
   // Audio variation doesn't touch deterministic combat RNG.
   src.playbackRate.value = (e.tide?.small ? 1.17 : 1) *
     ((heavy && !death ? 0.935 : 1) + (Math.random() - 0.5) * (death ? 0.09 : 0.20));
@@ -21951,14 +22084,64 @@ function nightPulse(s,at,dt,n){
     soundNote(s,at,9,414*bronzeScale[degree]/523.25,.126,dt*11);
 }
 
+// One transport throughout the ascent. Each bell is a structural tone,
+// with F and C as neighbours. The final cycle quotes the player's lesson.
+const bonePitches=[110,146.83,164.81];
+function ritualTick(s,stage,v,play=soundNote,metal=bronzeVoice){
+  const i=s.index++,k=i%16,bar=(i>>4)%8,at=s.at;
+  const target=[0,80,94,109,122,146][stage];
+  s.bpm=(s.bpm??target)+clamp(target-(s.bpm??target),-1,1);
+  const dt=15/s.bpm;
+  s.at+=dt;
+  const hushed=stage===4 && v.room===1 && !v.done[1];
+  if(s.hushed!==hushed){
+    s.hushed=hushed;
+    s.out.gain.setTargetAtTime((hushed?.14:.74)*musicGain,at,.065);
+  }
+  const phrase=stage===5 && v?.pattern?.length?v.pattern:[0,1,2,0];
+  const degree=phrase[(bar+(k>>2))%4],root=bonePitches[phrase[bar%4]];
+  const hz=bonePitches[degree],pass=bar%2?174.61:130.81;
+  const note=(id,f,amp,span)=>play(s,at,id,tuning[id]?f/tuning[id]:f,amp,span*dt);
+  if(!k || k===9 || stage>=2 && k===6 || stage>=3 && k===14)
+    metal(s,at,3,k?1.28:.89,k?.137:.24);
+  if(hushed)return;
+  if(!k && !(bar%2))metal(s,at,0,root/136,.234);
+  if(!k)note(4,root,.124,15);
+  if(k%4===0 || stage>=2 && k%4===2 && (bar%4!==3 || k<10)){
+    const f=k%4 && k===10?pass:hz;
+    metal(s,at,1,f*4/414,.12);
+    if(!(k%8))metal(s,at+.008,2,f*4/414,.062);
+  }
+  if(stage>=2 && (k===1 || k===11 && bar%2) && bar%4!==3)
+    note(9,(k===1?hz:pass)*4,.105,k===1?8:4);
+  if(stage>=3 && k%2 && (stage>=4 || k%4===3) && !(bar===7 && k>11))
+    metal(s,at,2,(k===15?root:k%4===1?pass:hz)*4/414,.078);
+  if(stage>=4 && (k===3 || k===7 || k===12))note(20,hz*2,.115,3);
+  if(stage===5){
+    if(!(k%4)){note(16,hz/2,.165,3.8);note(15,.93,.124,2);}
+    if(k===6 || k===10 || k===13 || bar%2 && k===15)note(7,root/2,.116,1.8);
+  }
+}
 function scheduleScore(duel, speed, surge, hpRatio) {
   const realm=level===12 && !!jungle?.rain?.realm.active && !!duel;
-  if (!score || duel !== score.duel || realm !== !!score.realm) {
+  if (!score || duel !== score.duel) {
     newScore(duel);
-    score.realm=realm;
   }
+  score.realm=realm;
   const now = audio.currentTime;
   if (score.at < now) score.at = now + 0.007;
+  if(level===12 && duel){
+    const h=jungle?.rain?.realm.grasp,v=h?.organs;
+    const stage=!realm?1:h?.active?(v?.active?4:3):jungle.boss.choir.phase===3?5:2;
+    while(score.at<now+.119)ritualTick(score,stage,v);
+    return;
+  }
+  if(level===12 && !score.forest && !jungle?.rain?.answered){
+    const src=audio.createBufferSource(),g=audio.createGain();
+    src.buffer=jungleClip("forest");src.loop=true;src.stopAt=Infinity;
+    g.gain.value=.56;src.connect(g).connect(score.out);src.start(now);
+    score.active.add(src);score.forest=src;
+  }
   if(level===12 || nightEverywhere){
     score.bronzeAt=max(score.bronzeAt??score.at,now+.004);
     score.pulse??=0;
@@ -22452,6 +22635,7 @@ function ashStep(e, dt) {
 }
 function duelStep(e, dt) {
   if(e.courtGuard && (jungle.boss.choir.phase===2 || !jungle.boss.choir.entered || jungle.rain.answered))return;
+  if(e.plant)return pitcherStep(e,dt);
   if(e.folk)return villageFolkStep(e,dt);
   if(e.choir)return choirStep(e,dt);
   if(e.widow)return jungleWidowStep(e,dt);
@@ -22608,6 +22792,7 @@ function step(dt) {
   boost = clamp(boost + dt * (len > 0.84 ? 0.78 : -3.7), 0, 1);
   let speed =
     (8.35 + boost * 2.15) * (relics ? 1.08 : 1) * (relics === 3 ? 1.04 : 1) * (frogTime>0?.90:1) * (vesperCurse.kind==="slow"?.60:1) * (jungle?.chill.time>0?.19:1);
+  if(jungle?.caught && floor)speed*=.32;
   if (plunge) {
     vy = -22;
     vx *= 0.86;
