@@ -3108,6 +3108,493 @@ const tavernCats = [
   { name: "Zuza", side: 1, words: "Zuza purrs like she did by your old hearth. She casts no shadow in this one." },
 ];
 let levelBanner = 0, lastMobileHint = "", mobileHintAge = 0;
+// The Unseeing King. An interlude between the theft and Rootfall. Keep
+// its internal ID outside the original campaign so old gallery keys survive.
+let tribunal=null, royalStone, sovereignSkin, sovereignRelief, lancetSkin;
+function royalMaterials(){
+  if(royalStone)return;
+  royalStone=[0x383335,0x64543d,0x303236,0x685542].map(c=>
+    new T.MeshPhongMaterial({color:c,flatShading:true,shininess:6}));
+  jungleAtlas("tribunal.webp",royalStone,[192,192,128,128]);
+  for(const [i,mat] of royalStone.entries()){
+    mat.userData.apseGlow=[0x665954,0x89715f,0x414044,0x796c59][i];
+  }
+  sovereignSkin=new T.MeshBasicMaterial({fog:false,color:0x06080c});
+  lancetSkin=new T.MeshBasicMaterial({fog:false,color:0x06080c});
+  if(typeof Image!=="undefined"){
+    const windowPane=new Image();
+    windowPane.onload=()=>{
+      const c=document.createElement("canvas");
+      c.width=c.height=windowPane.width;
+      const ctx=c.getContext("2d");ctx.drawImage(windowPane,0,0);
+      lancetSkin.userData.pixels=ctx.getImageData(0,0,c.width,c.height).data;
+      const map=new T.CanvasTexture(c);
+      map.colorSpace=T.SRGBColorSpace;map.magFilter=T.NearestFilter;
+      lancetSkin.map=map;lancetSkin.color.setHex(0x909db7);lancetSkin.needsUpdate=true;
+    };
+    windowPane.src="casement.webp";
+    const img=new Image();
+    img.onload=()=>{
+      const c=document.createElement("canvas"),n=img.width;
+      c.width=c.height=n;
+      const ctx=c.getContext("2d");
+      ctx.drawImage(img,0,0);
+      // Feather the nave into darkness outside the arms. The same texels
+      // feed Canvas and WebGL, including the near-black edge of the vault.
+      const bytes=ctx.getImageData(0,0,n,n),px=bytes.data;
+      for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+        const edge=min(x,n-1-x,y*2,n-1-y);
+        if(edge>=n*.12)continue;
+        const k=smooth(edge/(n*.12)),j=(y*n+x)*4;
+        for(let l=0;l<3;l++)px[j+l]=px[j+l]*k+(4+2*l)*(1-k);
+      }
+      ctx.putImageData(bytes,0,0);
+      const map=new T.CanvasTexture(c);
+      map.colorSpace=T.SRGBColorSpace;map.magFilter=T.NearestFilter;
+      sovereignSkin.map=map;sovereignSkin.userData.pixels=px;
+      sovereignSkin.color.setHex(0xffffff);sovereignSkin.needsUpdate=true;
+    };
+    img.src="sovereign.webp";
+  }
+  // The head, hands, knees and ribcage stand proud of a recessed apse.
+  // Cancel the baseline perspective expansion at the reference viewpoint.
+  const g=sovereignRelief=new T.PlaneGeometry(1,1,64,60);
+  const a=g.attributes.position;
+  for(let i=0;i<a.count;i++){
+    const x=a.getX(i),y=a.getY(i);
+    const dome=(u,v,w,h)=>max(0,1-((u-abs(x))/w)**2-((v-y)/h)**2)**1.55;
+    const z=.075*dome(0,.224,.103,.155)+.058*dome(0,-.021,.28,.31)+
+      .14*dome(.388,-.088,.129,.19)+.144*dome(.268,-.33,.16,.22)-.068*x*x;
+    a.setXYZ(i,x*(1-z),y*(1-z),z);
+  }
+  g.computeVertexNormals();
+}
+function masonryPart(a,i,x,y,z,w,h,d){
+  const m=new T.Mesh(cube,royalStone[i]);
+  a.add(m);m.position.set(x,y,z);m.scale.set(w,h,d);return m;
+}
+function royalRail(x,y,w,upper=false,thick=.54){
+  const a=group(stat,x,y,0);
+  const q={x,z:0,base:x,y,w,d:3.6,a,type:"tribunal",bottom:y-thick,upper};
+  platforms.push(q);
+  const n=Math.ceil(w/3.15),s=w/n;
+  for(let i=0;i<n;i++){
+    const xx=s*(i+.5)-w*.5;
+    masonryPart(a,3,xx,-.17,0,s,.34,3.6);
+    masonryPart(a,2,xx,-.34-(thick-.34)/2,0,s,thick-.34,3.48);
+    if(!upper){
+      masonryPart(a,2,xx,-thick-2.8,0,s,5.6,3.24);
+      masonryPart(a,2,xx,-thick-11,0,s,11,3.14);
+      if(i%2===0)masonryPart(a,0,xx,-thick-1.6,1.66,.47,3.18,.27);
+    }
+  }
+  box(a,0x8b643b,0,-.06,1.81,w,.054,.04,false);
+  return q;
+}
+function royalFangs(a,w){
+  const count=Math.floor(w/.5);
+  for(let i=0;i<count;i++){
+    const x=w*((i+.5)/count-.5),len=.73+.13*sin(i*16);
+    const fang=belfryPart(a,cone,"fang",x,-len*.44,0,.39,len,.39);
+    fang.rotation.z=pi;
+    belfryPart(a,cone,"oldCut",x,-len*.8,0,.22,len*.66,.23).rotation.z=pi;
+  }
+}
+function royalPress(x,w,period,offset,y=0,kind="stamp"){
+  const low=kind==="piston",rise=kind==="teeth",run=kind==="fall";
+  const a=group(world,x,y,0),core=group(a),h=low?2.54:rise?1.09:2.24;
+  const half=w*.5;
+  masonryPart(core,0,0,h*.5,0,w,h,low?2.15:2.34);
+  for(const s of [-1,1]){
+    relicPart(core,cube,"iron",0,h*.5+s*(h*.5-.13),0,w+.12,.26,2.52);
+    for(const sy of [.33,h-.33])relicPart(core,gem,"nick",s*(half-.24),sy,1.24,.23,.23,.19);
+    if(!rise&&!low){
+      // A chain well behind the lintel keeps the king's silhouette open.
+      const rail=group(stat,x+s*(half-.16),y,-1.34);
+      relicPart(rail,cube,"iron",0,3.46,0,.17,7.58,.22);
+      for(let j=0;j<12;j++)box(rail,0x62584a,0,.28+j*.61,0,.28,.105,.31);
+    }
+  }
+  if(!rise){
+    masonryPart(core,1,0,h*.52,1.21,min(w*.68,1.98),h*.78,.16);
+    for(const s of [-1,1]){
+      const row=group(core,0,.04,s*.86);
+      royalFangs(row,w-.08);
+    }
+  }else{
+    const row=group(core,0,h,0);
+    row.rotation.z=pi;royalFangs(row,w);
+  }
+  if(low){
+    // A transverse wall punches out of the relief above the footpath.
+    core.position.y=.12;
+    for(const s of [-1,1]){
+      for(let i=0;i<4;i++)belfryPart(core,cone,"oldCut",s*(half-.26),.34+i*.62,1.57,.34,.92,.35).rotation.x=pi/2;
+    }
+  }
+  batch(core);
+  const tell=group(world,x,y+.035,0);
+  for(const s of [-1,1]){
+    box(tell,0xff481c,0,0,s*1.41,w,.058,.098,false);
+    box(tell,0xff8e37,s*(half-.075),0,0,.092,.057,2.8,false);
+  }
+  batch(tell);
+  const light=box(world,0xff6123,x,y-.18,1.845,w,.14,.08,false);
+  const press={x,w,y,a,tell,light,offset,period,low,rise,run};
+  tribunal.presses.push(press);
+  return press;
+}
+function royalCandle(x,y){
+  const a=group(stat,x,y,-1.48);
+  masonryPart(a,0,0,.59,0,.51,1.18,.62);
+  relicPart(a,tube,"iron",0,1.21,0,.92,.22,.92);
+  for(const s of [-1,0,1]){
+    cyl(a,0xb7a078,s*.22,1.48,0,.123,.39+.12*s);
+    mesh(a,gem,0xffdf8b,s*.22,1.78+.06*s,0,.102,.23,.1,false);
+  }
+  haze(x,y+1.79,-1.42,0xff7626,3.66);
+}
+function royalRam(dir,y,start,end){
+  const a=group(world,start,y,-6);
+  masonryPart(a,0,-dir*1.65,1.64,0,3.3,3.28,3.05);
+  masonryPart(a,1,-dir*1.65,1.64,1.55,2.52,2.9,.18);
+  for(const z of [-1.22,0,1.22]){
+    const face=group(a,0,1.65,z);face.rotation.z=dir*pi/2;
+    royalFangs(face,3.2);
+  }
+  for(const s of [-1,1])relicPart(a,cube,"iron",-dir*1.63,1.65+s*1.53,0,3.57,.23,3.23);
+  batch(a);
+  return {a,dir,y,start,end,elapsed:-1};
+}
+function wakeRam(h,dt){
+  const high=h.dir<0;
+  if(h.elapsed<0 && (high ? floor===tribunal.loft : p.x>=220 && p.x<240)){
+    h.elapsed=0;knell(high?61.74:41.2,.72,1.2);
+  }
+  const old=h.elapsed;
+  if(old>=0)h.elapsed+=dt;
+  const u=max(0,h.elapsed-.53);
+  h.a.position.set(h.start+h.dir*min(abs(h.start-h.end),u*9.44),h.y,
+    -6*(1-smooth(clamp(h.elapsed/.49,0,1))));
+  h.a.visible=abs(h.a.position.x-p.x)<30;
+  if(old<.49 && h.elapsed>=.49)strikeSound("iron",.44,.55);
+  if(u>0 && abs(h.a.position.x-h.end)>.02 && Math.floor(u*6)!==Math.floor((u-dt)*6))
+    strikeSound("body",.51,.19);
+}
+function royalVault(t){
+  // The return course is folded back over the first pursuit. Each
+  // end of the dogleg is just deep enough to shelter from the ram.
+  t.loft=royalRail(228.5,3.95,21,true);
+  const stair=royalRail(242.93,1.58,3.61,true,1.69);
+  const second=royalRail(221.6,5.51,3.25,true);
+  const roof=royalRail(236,7.9,20,true);
+  royalRail(251.5,7.9,11,true,8.05);
+  pickup(stair,"coin");pickup(second,"diamond");
+  for(const x of [236,233,230])pickup(t.loft,"coin",x-t.loft.x);
+  for(const x of [227,230,233])pickup(roof,"coin",x-roof.x);
+  t.rams=[royalRam(1,0,215,239),royalRam(-1,3.95,241,224.9)];
+  royalPress(238,3.1,3.48,.63,7.9,"teeth");
+  royalPress(251,5.3,3.63,2.37,7.9);
+  royalPress(270,5.21,3.28,1.02);
+}
+function royalHall(){
+  royalMaterials();
+  const t=tribunal={presses:[],clock:0,failed:0,flight:-1,cam:0,lead:0,jolt:0};
+  t.king=new T.Mesh(sovereignRelief,sovereignSkin);
+  world.add(t.king);
+  t.wings=group(world);
+  for(const s of [-1,1]){
+    const pane=new T.Mesh(frondCard,lancetSkin);
+    pane.position.x=s*.95;t.wings.add(pane);
+  }
+  t.chips=new T.InstancedMesh(gem,surfaceMaterial(0xb5906b,false),36);
+  t.chips.frustumCulled=false;t.chips.count=0;world.add(t.chips);
+  t.matrix=new T.Matrix4();
+  // Static embers recessed into the sockets. He never tracks the thief.
+  t.eyes=[];
+  for(const side of [-1,1]){
+    const eye=mesh(t.king,gem,0xff7832,side*.023,.211,.085,.0062,.0038,.003,false);
+    eye.material=new T.MeshBasicMaterial({fog:false,color:0xff5d20});
+    eye.userData.wind=true;
+    t.eyes.push(eye);
+  }
+  // A second, slower row of ruined buttresses goes by behind the press.
+  for(let i=-3;i<=38;i++){
+    const x=i*10.2,y=sin(i*13.7)*1.67-1.6;
+    const g=group(stat,x,y,-8.6);
+    masonryPart(g,2,0,-2.36,0,2.34,8.84,2.2);
+    for(const s of [-1,1]){
+      const strut=masonryPart(g,2,s*2.35,-1.51,0,1.23,6.12,1.95);
+      strut.rotation.z=-s*.91;
+      if(i%3===0)tip(g,0x252327,s*.93,3.64,0,.56,4.24);
+    }
+    masonryPart(g,3,0,1.84,0,2.72,.41,2.56);
+    tip(g,0x292a2b,0,3.55,0,2.2,3.12);
+    masonryPart(g,1,0,.39,1.14,1.89,2.24,.19);
+    for(const s of [-1,1]){
+      const buttress=masonryPart(g,2,s*3.65,-1.34,0,1.22,5.83,1.74);
+      buttress.rotation.z=s*.62;
+      tip(g,0x161b22,s*.85,2.98,0,.42,2.1);
+    }
+    if(i%2===0)royalCandle(x+4,-.23);
+    if(i%4===0){
+      const cross=group(stat,x+3.1,-3.69,3.44);
+      box(cross,ink,0,0,0,.26,5.33,.29);
+      box(cross,ink,0,1.88,0,1.69,.25,.25);
+    }
+  }
+  // Two ranks of receding ironwork frame the throne. The long cables
+  // hang behind the rail, so the hero is never behind a foreground post.
+  for(let i=-1;i<=27;i++){
+    const x=i*13.47+3;
+    const s=i%2?1:-1;
+    const a=group(stat,x,3.1,-5.7);
+    a.rotation.z=s*.21;
+    for(let n=0;n<12;n++){
+      const link=mesh(a,hoop,0x443b32,0,-5.5+n*.68,0,.49,.93,.49);
+      link.rotation.y=n%2?.99:-.44;
+    }
+    const hook=group(stat,x-1.42*s,1.36,-4.46);
+    if(i%3===0){
+      for(const k of [-1,0,1]){
+        const end=1.6+.41*sin(4*i+k);
+        box(hook,0x510c14,k*.49,end*.5,0,.493,end,.09);
+        tip(hook,0x510c14,k*.49,-.41,0,.51,.89).rotation.z=pi;
+      }
+      relicPart(hook,cube,"iron",0,2.13,0,2.24,.146,.15);
+    }
+  }
+  // Candle banks are safe ground and the only respawn locations.
+  const safe=[0,48,98,153,214,282,342];
+  for(let k=0;k<safe.length;k++){
+    const x=safe[k],q=royalRail(x,0,8);
+    q.save=true;
+    if(!k)t.start=q;
+    if(k===safe.length-1)t.end=q;
+    for(const s of [-1,1])royalCandle(x+s*2.84,0);
+    if(k && k<safe.length-1){
+      pickup(q,"heal",0,0);loot.at(-1).reserveAtFull=true;
+    }
+    if(k)royalRail((x+safe[k-1])/2,0,x-safe[k-1]-8);
+  }
+  // The toll. Single impact, low teeth and a paired syncopation.
+  royalPress(11,4,4.1,1.6);
+  royalPress(20,2.5,3.1,.7,0,"teeth");
+  royalPress(29,4.6,3.65,0);royalPress(38,4.6,3.65,1.32);
+  // The ribs. A high route trades the pair of piston doors for a spike bed.
+  royalPress(61,5,3.35,.4,0,"piston");
+  royalPress(72,5,3.35,2.15,0,"piston");
+  royalRail(54,1.39,2.6,true,1.52);
+  const ribs=royalRail(66.5,3.12,20,true);
+  royalPress(66,3.5,3.9,.26,3.12,"teeth");
+  pickup(ribs,"diamond",6.9);
+  royalPress(85.5,6.2,3.16,1.71);
+  // The crooked stair. Ride the moving coffin, vault back to the left
+  // then cross right above it. A direct double jump falls short.
+  royalPress(106.5,4.9,3.13,1.31);
+  royalPress(115,3.2,3.4,2.17,0,"teeth");
+  const lift=group(world,127,0,0);
+  masonryPart(lift,1,0,-.36,0,4,.72,3.38);
+  for(const s of [-1,1]){
+    relicPart(lift,cube,"nick",0,-.16,s*1.7,4.08,.14,.06);
+    relicPart(stat,cube,"iron",127+s*1.81,1.92,-1.8,.14,5.65,.18);
+  }
+  t.lift={x:127,z:0,y:0,w:4,d:3.4,base:127,type:"bier",a:lift,upper:true,bottom:-.72};
+  platforms.push(t.lift);
+  const shelf=royalRail(120.9,5.69,6.6,true);
+  pickup(shelf,"coin",-1.32);pickup(shelf,"coin",.22);
+  const crown=royalRail(137,7.96,12,true,8.12);
+  for(const x of [133,135,137])pickup(crown,"coin",x-137);
+  royalPress(139.9,3.2,3.34,.88,7.96,"teeth");
+  // The two mouths. Take a chance on the upper press for the jewel,
+  // or thread the low arch, then beat two successive slabs at the exit.
+  royalPress(162.6,5.2,3.43,1.4);
+  royalRail(168,1.39,2.6,true,1.52);
+  const jaw=royalRail(181,3.04,21,true);
+  royalPress(176,4.5,3.33,.64,0,"piston");
+  royalPress(186.4,5.1,3.33,2.04,0,"piston");
+  royalPress(181,5.1,3.25,.04,3.04);
+  pickup(jaw,"diamond",7.25);
+  royalPress(197.7,4.3,3.1,.45);royalPress(205.9,4.6,3.1,1.64);
+  royalVault(t);
+  // The edict. A single cascade follows the runner across three hurdles.
+  for(let i=0;i<10;i++)royalPress(290.5+i*4.92,4.86,0,1.27+i*.47,0,"fall");
+  for(const x of [299,318,331]){
+    const q=royalRail(x,1.29,1.85,true,1.44);
+    pickup(q,"coin");
+  }
+  portal(t.end);door.position.z=0;
+  pitY=-8;pitKind=0;
+  sun.color.setHex(0xa6c2d6);sun.intensity=1.09;
+  vaultLight.color.setHex(0x929eaf);vaultLight.groundColor.setHex(0x3e1a15);vaultLight.intensity=.7;
+  rim.color.setHex(0xcadfe5);rim.intensity=2.2;
+  torch.color.setHex(0xffae68);
+  scene.fog.color.setHex(0x070b0f);
+  return t.start;
+}
+function royalClock(dt){
+  const t=tribunal;
+  t.clock+=dt;
+  if(t.flight<0 && p.x>=285.5){t.flight=0;knell(32.7,.76,1.62);}
+  if(t.flight>=0)t.flight+=dt;
+  for(const ram of t.rams)wakeRam(ram,dt);
+  t.chips.count=0;
+  const lift=t.lift;
+  lift.prevY=lift.y;
+  lift.y=lift.a.position.y=3.38*smooth(clamp(.5-.78*cos(t.clock*1.72),0,1));
+  lift.bottom=lift.y-.72;
+  if(floor===lift)p.y+=lift.y-lift.prevY;
+  for(const h of t.presses){
+    const dist=abs(h.x-p.x);
+    h.a.visible=dist<38;
+    // Impact is phase zero. A slow draw, ratchet, fast drop, then a
+    // fixed dwell before hoisting. All nearby presses share the clock.
+    let phase=h.run?(t.flight<0?-10:t.flight-h.offset):((t.clock+h.offset+1)%h.period)-1;
+    const warning=phase<0 && phase>-.84;
+    const u=phase<0?.075*smooth(clamp((phase+.84)/.57,0,1))+
+      .925*clamp((phase+.27)/.27,0,1)**2:
+      h.run?1:1-smooth(clamp((phase-.68)/.86,0,1));
+    const hit=phase>=0 && h.phase<0;
+    if(dist<15 && dt>0){
+      const gain=1-dist/15;
+      if(warning && !h.warn)strikeSound("iron",.78,.26*gain);
+      if(hit){
+        strikeSound("body",.51,.64*gain);
+        strikeSound("iron",.32,.37*gain);
+        tone(74,27,.31,"triangle",.34*gain);
+        t.jolt=max(t.jolt,gain*.18);
+      }
+    }
+    if(dist<15 && phase>=0 && phase<.37 && !h.rise){
+      for(let i=0;i<12 && t.chips.count<36;i++){
+        const s=i%2?1:-1,k=(.37-phase)*(.23+.094*sin(i*7.1));
+        const x=h.x+s*(h.w*.41+phase*(3+1.93*sin(2*i)));
+        const y=h.y+.16+phase*(4.2+1.18*cos(i*3.1)-12*phase);
+        t.matrix.makeScale(k,k*2,k).setPosition(x,y,1.44+cos(i)*phase);
+        t.chips.setMatrixAt(t.chips.count++,t.matrix);
+      }
+    }
+    h.phase=phase;h.warn=warning;h.u=u;
+    h.tell.visible=dist<28 && warning;
+    h.light.visible=dist<28 && (warning || u>.35);
+    h.light.scale.x=warning?h.w*clamp((phase+.84)/.64,0,1):h.w;
+    if(h.low)h.a.position.z=-5.4+5.4*u;
+    else if(h.rise)h.a.position.y=h.y-2.1+1.66*u;
+    else h.a.position.y=h.y+.59+(h.run?5.19:3.74)*(1-u);
+  }
+  if(t.chips.count)t.chips.instanceMatrix.needsUpdate=true;
+  t.jolt=max(0,t.jolt-dt);
+}
+function royalCollision(oldX){
+  const t=tribunal;
+  for(const h of t.presses){
+    const r=h.w*.5+.22;
+    if(abs(p.x-h.x)>=r)continue;
+    const height=p.y-h.y;
+    if(height<-.5)continue;
+    if(h.rise){
+      if(height>h.a.position.y-h.y+1.81 || h.u<.23)continue;
+    }else{
+      if(h.low ? h.a.position.z< -2.29 || height>=2.91 :
+        p.y+1.84<h.a.position.y-.78)continue;
+      // A closed press is a barrier. A closing press catches anyone
+      // already within its footprint, even during a dash.
+      if(abs(oldX-h.x)>=r && !h.run){
+        p.x=h.x+Math.sign(oldX-h.x)*(r+.001);vx=0;dash=0;
+        continue;
+      }
+    }
+    return royalCrush(t);
+  }
+  for(const h of t.rams){
+    if(h.elapsed<.34 || p.y<h.y-.42 || p.y>=h.y+3.46)continue;
+    const distance=(p.x-h.a.position.x)*h.dir;
+    if(distance<.96 && distance> -3.58)return royalCrush(t);
+  }
+  return false;
+}
+function royalCrush(t){
+  t.failed=.49;t.jolt=.25;
+  health=max(0,health-2);hud();
+  blood(p,18);strikeSound("body",.6,.79);strikeSound("bone",.48,.5);
+  stagger=.33;dash=attack=0;pending=null;
+  return true;
+}
+function royalHint(){
+  const x=p.x;
+  if(tribunal.failed)return "The stones remember.";
+  if(x<7)return "Run right →   ·   Red warns of impact";
+  if(x<23)return "Jump the rising teeth";
+  if(x>48 && x<58 || x>165 && x<172)return "Double jump above or dash below";
+  if(x>116 && x<131){
+    if(floor===tribunal.lift)return "At the top, double jump left ←";
+    if(p.y>4.9 && x<125)return "Double jump right →   ·   Air dash";
+    if(p.y>3)return "";
+    return "Ride the coffin ↑";
+  }
+  if(x>=211 && x<246 && p.y<7.8){
+    if(x>239)return "Climb left ←   ·   Double jump";
+    if(p.y>3.7)return x<226?"Up and right →":"← Run";
+    return "Outrun the wall →";
+  }
+  if(x>=277 && x<286)return "Beyond the candles, never stop";
+  if(x>=286 && x<338)return "Run →";
+  return "";
+}
+function royalView(){
+  const t=tribunal,thin=clamp((1-camera.aspect)/.55,0,1);
+  // A tracked proscenium. Isolate the walk cycle and all ordinary
+  // jumps from the frame, crane up over the switchback, pull back at
+  // the edict. The apse moves far more slowly than the near masonry.
+  const stair=smooth(clamp((21-abs(p.x-132))/9,0,1));
+  const edict=smooth(clamp((p.x-278)/14,0,1));
+  const reveal=calmCamera?0:smooth(clamp(1-t.clock/3.8,0,1));
+  const dolly=calmCamera?0:.74*cos(p.x*.054);
+  const vault=smooth(clamp((30-abs(p.x-238))/12,0,1));
+  const height=16.48+vault*5.7+thin*11.1+stair*5.5+edict*3.7+dolly+reveal*3;
+  const range=height/(2*Math.tan(49*pi/360));
+  const shake=calmCamera?0:t.jolt*t.jolt*3.1;
+  const x=p.x+t.lead+shake*sin(time*113),y=t.cam+height*(.343-.08*thin)+shake*cos(time*89);
+  camera.position.set(x,y,range);
+  camera.lookAt(x,y-range*.092,0);
+  const apse=t.king,D=range+56;
+  const approach=.5+.5*cos((p.x-166)*.022);
+  const size=D*(1.42+.26*approach-.23*thin-.32*reveal);
+  const gallery=max(0,1-abs(p.x-181)/18);
+  const face=.13+.028*edict+.059*gallery+.071*vault-.065*reveal;
+  apse.scale.set(size,size,size);
+  const bank=1.02*(D+8);
+  t.wings.scale.set(bank,bank,1);
+  apse.position.set(x+(.5-p.x/342)*D*(.39-.3*thin),y+face*D-.201*size,-56);
+  t.wings.position.set(apse.position.x,y-3,-64);
+  for(const [i,pane] of t.wings.children.entries())
+    pane.position.x=(i?1:-1)*(.49+.49*size/D);
+  for(const eye of t.eyes){
+    const glow=.73+.14*sin(time*2.7)+.09*sin(time*5.2);
+    eye.material.color.setRGB(glow,.035,.005);
+  }
+}
+function royalScore(){
+  if(!audio || muted)return;
+  if(!score)newScore(0);
+  const t=tribunal,now=audio.currentTime;
+  if(score.at<now)score.at=now+.008;
+  // A low processional with long silences. The press ratchets supply
+  // the percussion. The last corridor contracts to the falling stones.
+  while(score.at<now+.119){
+    const i=score.index++,k=i%16,at=score.at,fast=t.flight>=0;
+    const root=[36.71,36.71,38.89,32.7][(i>>4)%4];
+    if(k===0)bronzeVoice(score,at,0,root/68,.18);
+    if(orchestra){
+      if(!k || k===9)soundNote(score,at,1,root/tuning[1],.27,3.8);
+      if(k===3 || k===12)soundNote(score,at,4,root*(k===3?3:4)/tuning[4],.135,2.7);
+      if(k===14)soundNote(score,at,19,.78,.073,1.9);
+      if(fast || k%4===0)soundNote(score,at,16,root/tuning[16],fast?.22:.13,.49);
+    }
+    score.at+=fast?.47:.79;
+  }
+}
+
 const names = [
   "The Tavern",
   "The Ossuary",
@@ -3123,6 +3610,7 @@ const names = [
   "Rootfall · The Witchmire",
   "The Hollow Canopy",
   "The Tavern",
+  "The Unseeing King",
 ];
 const fights = [
   "Dame Vesper",
@@ -3871,6 +4359,10 @@ function movementIntent(){
     Number(keys.has("KeyA")||keys.has("ArrowLeft"));
   const z=joyZ+Number(keys.has("KeyS")||keys.has("ArrowDown"))-
     Number(keys.has("KeyW")||keys.has("ArrowUp"));
+  if(tribunal){
+    moveIntent.x=abs(x)>.16?clamp(x*1.24,-1,1):0;moveIntent.z=0;
+    return moveIntent;
+  }
   const a=vesperCurse.turn;
   moveIntent.x=a?x*cos(a)-z*sin(a):x;
   moveIntent.z=a?x*sin(a)+z*cos(a):z;
@@ -13497,6 +13989,7 @@ function jungleAtlas(file,materials,sizes){
     map.magFilter=T.NearestFilter;map.minFilter=T.LinearMipmapLinearFilter;
     map.generateMipmaps=map.needsUpdate=true;
     mat.map=map;if(!mat.isMeshBasicMaterial)mat.emissiveMap=map;mat.userData.pixels=px;
+    if(mat.userData.apseGlow){mat.color.setHex(0xffffff);mat.emissive.setHex(mat.userData.apseGlow);}
     mat.needsUpdate=true;
   });
   atlas.src=file;
@@ -17377,6 +17870,7 @@ function buildDepth(n, duel) {
 // Sweep one component at a time. Never eject toward the interior seam
 // between adjacent blocks. Lifts use the same sweep as a dash.
 function blocksBody(q, y) {
+  if(q.type==="bier")return false;
   return (!q.choirIsland || jungle?.rain?.realm.active) && !q.belfrySlab?.down && !q.spireMotion && q.y > y + 0.06 &&
     (q.bottom == null || q.bottom < y + 2.25) && !(jungle && jungleStepBody(q,y));
 }
@@ -18037,18 +18531,28 @@ function loadReached() {
   return valid;
 }
 
+let royalReached=readRoyalUnlock();
+function readRoyalUnlock(){
+  try{return localStorage.getItem("cask-royal")==="1";}catch{return false;}
+}
 function rememberReached(n) {
+  if(!labSession && n===14 && !royalReached){
+    royalReached=true;
+    try{localStorage.setItem("cask-royal","1");}catch{}
+    return true;
+  }
   if(labSession || !Number.isInteger(n) || n<=furthestReached || n>13)return false;
   furthestReached=n;
   try { localStorage.setItem(reachedKey,String(n)); } catch {}
   return true;
 }
-const casualAvailable=n=>Number.isInteger(n) && n>=1 && n<=furthestReached;
+const casualAvailable=n=>n===14 ? royalReached || furthestReached>=11 : Number.isInteger(n) && n>=1 && n<=furthestReached;
 furthestReached=loadReached();
 const cooperLatch = {x: 19.65, y: -1.38, z: 1.78};
 const labBoss = (n) => n === 3 || n === 4 || n === 6 || n === 9 || n === 12;
 const labShortcut = (n) => n === 7 || labBoss(n);
 function labLabel(n) {
+  if(n===14)return "10B · "+names[n];
   return n === 13 ? "13 · The Tavern (finale)" : n + " · " + names[n];
 }
 function labNumber(parent, n) {
@@ -18085,7 +18589,7 @@ function buildLab() {
   keepClear(0, -19.86, 14.02, 0.32, 3.6);
   box(stat, 0x343032, 0, 1.8, 12.35, 3.6, 3.6, 0.29);
   keepClear(0, 12.35, 3.58, 0.29, 3.6);
-  for (let n = 1; n <= 13; n++) {
+  for (let n = 1; n <= 14; n++) {
     const side = n <= 7 ? -1 : 1, row = n <= 7 ? n - 1 : n - 8;
     const z = 2.9 - row * 3.48, a = group(stat, side * 6.46, 0, z);
     a.rotation.y = -side * pi / 2;
@@ -18104,7 +18608,11 @@ function buildLab() {
       mesh(a,hoop,0x927057,0,1.19,.281,.26,.30,.15,false);
       box(a,0x735748,0,1.03,.282,.31,.25,.105);
     }
-    labNumber(a,n);
+    labNumber(a,n===14?10:n);
+    if(n===14){
+      // A small crown marks the separate post-Reliquary gate.
+      for(let i=-1;i<=1;i++)tip(a,0xffcf83,i*.14,2.95,.35,.17,i?.26:.44,false);
+    }
     // Flat engraved step, not a blocking or damaging portal.
     box(a,available?brass:0x514c4c,0,.024,.68,1.14,.041,.56);
     labGates.push({n,available,x:side*5.74,y:0,z});
@@ -18238,6 +18746,7 @@ function finishLabMenu() {
   hud();
 }
 function load(n, lobby = false) {
+  tribunal=null;
   clearFrog();clearVesperCurse();
   carillonAir.fog=carillonAir.light=carillonAir.alarm=carillonAir.stage=0;
   carillonMist.value.w=0;
@@ -18318,9 +18827,11 @@ function load(n, lobby = false) {
 
   const hub = n === 0 || n === 13;
   let duel = [3, 6, 9].includes(n),
-    start = labHall ? buildLab() : n === 9 ? coastStone(0,6.18,114.5,15.1,21,"Salt Keep","gate")
+    start = labHall ? buildLab() : n===14 ? royalHall() : n === 9 ? coastStone(0,6.18,114.5,15.1,21,"Salt Keep","gate")
       : n === 11 ? buildRootSwamp().landing : n === 12 ? buildJungle().start : platform(0, 0, 0, hub ? 24 : 10, hub ? 14 : 8);
-  if (labHall) {
+  if(tribunal){
+    sky.material.uniforms.edge.value.set(.0013,.0024,.0039);
+  } else if (labHall) {
     sun.color.setHex(0xe4c69e);
     sun.intensity = 1.45;
     vaultLight.color.setHex(0xb9a382);
@@ -18460,7 +18971,7 @@ function load(n, lobby = false) {
       if (q) crate(q, Math.sign(q.x) * 1.24, -1.1, true);
     }
   }
-  if (!labHall && n !== 9 && n !== 11 && n !== 12) {
+  if (!labHall && !tribunal && n !== 9 && n !== 11 && n !== 12) {
     crossingBeasts(n);
     decorateRoom();
     dressRelics(n);
@@ -18472,7 +18983,7 @@ function load(n, lobby = false) {
   extent = measureLevel();
   navigationAt = -1;
   linkMap();
-  if (!labHall) {
+  if (!labHall && !tribunal) {
     if (n !== 9 && n !== 11 && n !== 12) { nave(); scenery(); }
     depths();
     illumination(n);
@@ -18488,8 +18999,8 @@ function load(n, lobby = false) {
     "<small>" +
     (n === 0
       ? "SAFE HUB"
-      : n > 10
-        ? "ESCAPE  •  " + (n - 10) + " / 3"
+      : n===14 ? "ESCAPE  •  1 / 4" : n > 10
+        ? "ESCAPE  •  " + (n - 9) + " / 4"
         : "DEPTH  −" + n) +
     "</small>" +
     names[n];
@@ -18623,6 +19134,16 @@ function resetView() {
   camY = p.y;
 }
 function track(dt) {
+  if(tribunal){
+    const t=tribunal;
+    const rise=clamp((p.x-111)/13,0,1)*clamp((151-p.x)/9,0,1);
+    const target=max(rise*1.75, floor?p.y*.79:max(0,p.y-2.2));
+    t.cam+=(target-t.cam)*(1-Math.exp(-dt*5.7));
+    t.cam=min(p.y+.86,t.cam);
+    const lead=clamp(camera.aspect*2.7,1.52,4.2)*(p.x>220 && p.x<246 && p.y>1.45 && p.y<5.4?-.83:p.x>121 && p.x<131 && p.y<4.2?-.22:vx<-.7?-.65:1);
+    t.lead+=(lead-t.lead)*(1-Math.exp(-dt*3.9));
+    return;
+  }
   const v = view;
   const smooth = (x, y, k) => x + (y - x) * (1 - Math.exp(-k * dt));
   v.vine=smooth(v.vine,rootfall && (rootfall.ride || rootfall.fall)?1:0,5.2);
@@ -18751,6 +19272,7 @@ function frogFraming(v,thin) {
   return frogEye;
 }
 function follow() {
+  if(tribunal){royalView();return;}
   const v = view,
     thin = clamp((0.9 - camera.aspect) / 0.46, 0, 1);
   const maze=jungle?smooth(clamp((35-abs(p.z+187))/7,0,1)):0;
@@ -18907,15 +19429,21 @@ function respawn() {
   p.set(
     floor.x,
     floor.y,
-    floor.z + (floor===belfryHall?.stage?6.9:floor === goal ? (level === 4 ? 9.2 : level===3?9.5:4.9) : 0),
+    floor.z + (tribunal?0:floor===belfryHall?.stage?6.9:floor === goal ? (level === 4 ? 9.2 : level===3?9.5:4.9) : 0),
   );
-  hero.a.rotation.y = pi;
+  hero.a.rotation.y = tribunal?pi/2:pi;
   vx = vz = vy = dash = dashWindow = dc = attack = buffer = jumps = 0;
   grace = 0.12;
   immune = 1;
+  if(tribunal){
+    tribunal.failed=tribunal.cam=tribunal.jolt=0;
+    tribunal.flight=-1;tribunal.lead=0;
+    for(const ram of tribunal.rams)ram.elapsed=-1;
+    royalClock(0);
+  }
   resetView();
-  lastX = 0;
-  lastZ = -1;
+  lastX = tribunal?1:0;
+  lastZ = tribunal?0:-1;
 }
 function hud() {
   $("life").max = level > 10 ? 13 : 12;
@@ -19228,7 +19756,7 @@ let roll = 0,
   splits = [],
   splitText = "";
 try {
-  let saved = JSON.parse(localStorage.getItem("astral-clock-v10"));
+  let saved = JSON.parse(localStorage.getItem("astral-clock-v11"));
   if (saved) {
     best = saved.best;
     recordSplits = saved.recordSplits;
@@ -22169,6 +22697,7 @@ function scoreTone(f, to, d, type, v) {
   tone(f, to, d, type, v * musicGain);
 }
 function music() {
+  if(tribunal){royalScore();return;}
   if (level === 9) updateHarborSurf();
   if (level > 0 && level < 13) {
     if (muted) return;
@@ -22702,6 +23231,17 @@ function locked() {
   );
 }
 function step(dt) {
+  if(tribunal?.failed){
+    const t=tribunal;
+    t.failed=max(0,t.failed-dt);t.jolt=max(0,t.jolt-dt);
+    stagger=max(0,stagger-dt);fallFade=.6*(1-t.failed/.49);
+    effects(dt);
+    if(!t.failed){
+      if(!health){deathLine="He never looked down.";menu("lost");}
+      else respawn();
+    }
+    return;
+  }
   levelBanner -= dt;
   mobileHintAge += dt;
   if (sinking) {
@@ -22744,6 +23284,7 @@ function step(dt) {
   dashWindow = dash > 0 ? max(dashWindow, 0.45) : max(0, dashWindow - dt);
   grace -= dt;
   buffer -= dt;
+  if(tribunal)royalClock(dt);
   if(rootfall && rootfallMotion(rootfall,dt))return;
   for (const q of needleMotion) moveSpire(q, time);
   if(jungle?.loom)loomStep(jungle.loom,dt);
@@ -22871,17 +23412,27 @@ function step(dt) {
   // Bound runaway aerial dashes to the masonry enclosing the shaft.
   p.x = clamp(p.x, extent.minX - 1.25, extent.maxX + 1.25);
   p.z = clamp(p.z, extent.minZ - 2.6, extent.maxZ + 2.85);
-  catchLip(x, z);
+  if(tribunal){
+    p.x=clamp(p.x,-2.8,343);p.z=vz=0;
+  }else catchLip(x, z);
   let old = p.y;
   vy -= (jungle?.rain?.realm.grasp?.active?22:26) * dt;
   p.y += vy * dt;
+  if(tribunal && vy>0){
+    for(const q of platforms){
+      if(!q.upper || q===tribunal.lift || !inside(q,p.x,p.z,.115))continue;
+      if(old+2.25<=q.bottom && p.y+2.25>q.bottom){
+        p.y=q.bottom-2.251;vy=0;
+      }
+    }
+  }
   floor = null;
   let below = null;
   for (let q of landings)
     if (
       (!q.choirIsland || jungle?.rain?.realm.active) &&
       (!belfryHall || belfrySupport(q,p.x,p.z,.109)) && inside(q, p.x, p.z, 0.109) &&
-      old >= (q.spireMotion ? min(q.prevY, q.y) : q.y) - 0.002 &&
+      old >= (q.spireMotion || q.type==="bier" ? min(q.prevY, q.y) : q.y) - 0.002 &&
       (!floor || q.y > floor.y)
     ) {
       if (vy <= 0 && p.y <= q.y) {
@@ -22913,6 +23464,7 @@ function step(dt) {
       }
       if (!below || q.y > below.y) below = q;
     }
+  if(tribunal && royalCollision(startX))return;
   shadow.visible = !!below;
   if (below) shadow.position.set(p.x, below.y + 0.081, p.z);
   // Remember a planted foot with room to stand. Missed jumps outside the
@@ -23000,7 +23552,7 @@ function step(dt) {
     if (l.q.spireMotion) b.z = l.q.z + l.dz;
     b.y = l.q.y + (l.lift || 0) + 0.92 + 0.14 * sin(time * 4 + b.z);
     twirlPickup(l,b);
-    if (l.reserveAtFull && health >= (jungle?13:12)) continue;
+    if (l.reserveAtFull && health >= (level>10?13:12)) continue;
     if (l.kind === "vault" && (wardens || reliquaryGuarded() || loot.some((v) => v.kind === "key")))
       continue;
     if (gap(b) > 0.94 || p.y < l.q.y - 0.18 || abs(p.y + 0.79 - b.y) > 1.58)
@@ -23051,7 +23603,7 @@ function step(dt) {
     } else {
       let old = level;
       if (old) split(old);
-      const entered=level+1;
+      const entered=level===10?14:level===14?11:level+1;
       load(entered);
       const unlocked=rememberReached(entered);
       if (!old) {
@@ -23124,7 +23676,7 @@ function menu(state) {
     recordSplits = splits.slice();
     try {
       localStorage.setItem(
-        "astral-clock-v10",
+        "astral-clock-v11",
         JSON.stringify({ best, recordSplits }),
       );
     } catch {}
@@ -23279,6 +23831,7 @@ function pauseIfPlaying() {
 }
 onblur = pauseIfPlaying;
 function action(k) {
+  if(tribunal?.failed)return;
   if (sinking) return;
   if (mode !== "play") return;
   if(rootfall?.fall)return true;
@@ -23290,7 +23843,7 @@ function action(k) {
   if (k === "heavy" && useCooperDoor()) return true;
   if (labHall && (k === "heavy" || k === "hit")) {
     const gate = nearLabGate();
-    if(gate && !casualAvailable(gate.n))say("Locked • First reach level "+gate.n+" in Speedrun");
+    if(gate && !casualAvailable(gate.n))say("Locked • First reach "+names[gate.n]+" in Speedrun");
     else if(gate && (k === "heavy" || labShortcut(gate.n)))launchLab(gate.n,k==="hit");
     return true;
   }
@@ -23453,6 +24006,8 @@ function vesperEye(e){
   return true;
 }
 function display() {
+  const audience=tribunal?"yes":"no";
+  if($("pad").dataset.audience!==audience)$("pad").dataset.audience=audience;
   const vine=rootfall?.ride?"yes":"no";
   if($("pad").dataset.vine!==vine)$("pad").dataset.vine=vine;
   const frog=frogTime>0 && mode!=="menu" && !!frogForm;
@@ -23471,6 +24026,7 @@ function display() {
   if (level === 7) scene.fog.color.setHex(0x26161f).lerp(voidBlack, fallFade);
   scene.fog.density =
     level === 0 || level === 13 ? 0.062 : level === 2 ? 0.086 : level === 9 ? 0.101 : needleMouth && p.z < needleMouth.z + 3 ? 0.076 + 0.10 * fallFade : 0.098 + 0.10 * fallFade;
+  if(tribunal)scene.fog.density=.064;
   if (level === 9) seaGateView();
   const mazeMist=rootSwamp?mireMazeFog(p.z):0;
   if(rootfall && p.z>4.1){
@@ -23682,7 +24238,7 @@ function display() {
         trial.lock?"Bait the hand · Strike when pinned":"Left · Longer opening   /   Right · Heal 2";
     }else if(rootfall?.ride){
       const s=rootfall.s+15;target={x:rootX(s),y:rootY(s),z:rootZ(s)};
-    } else if (!labHall && mazeMist<.2) target = guide(target);
+    } else if (!labHall && !tribunal && mazeMist<.2) target = guide(target);
     let hint =
       poison > 0
         ? "Poison • Jump clear"
@@ -23771,7 +24327,7 @@ function display() {
         (gate.n===7 ? " · Heavy: start / Slash: maze" :
          labBoss(gate.n) ? (touch ? " · Enter: full level" : " · L: full level / J: boss") : " · Heavy to enter") :
         " · Locked: reach in Speedrun")
-        : furthestReached ? "Level Gallery · "+furthestReached+"/13 reached in Speedrun" :
+        : furthestReached ? "Level Gallery · "+(furthestReached+Number(casualAvailable(14)))+"/14 reached in Speedrun" :
           "No levels yet · Reach level 1 in Speedrun";
     }
     let vineHint="";
@@ -23791,12 +24347,13 @@ function display() {
     const pursuit=level===3 && !bossHud ? stalkHint() : "";
     if(pursuit)hint=pursuit;
     if (sinking) hint = level === 7 ? "" : level === 9 ? "Drowned docks" : sinkNames[pitKind];
+    if(tribunal)hint=royalHint();
     if (hint !== lastMobileHint) {
       lastMobileHint = hint;
       mobileHintAge = 0;
     }
     if (compact) {
-      const urgent = !!vineHint || !!pursuit || sinking || poison > 0 || riposte > 0 || !!hunter ||
+      const urgent = !!(tribunal && p.x>116) || !!vineHint || !!pursuit || sinking || poison > 0 || riposte > 0 || !!hunter ||
         foe?.state === "lower" || foe?.state === "stunned" ||
         foe?.state === "forming" || !!(crucible?.start && !crucible.paid && p.z < crucible.z + 1);
       const memory = $("memory"), toast = $("toast");
@@ -23832,7 +24389,7 @@ function display() {
   if (!banner.hidden) banner.style.opacity = clamp(titleTime / 0.28, 0, 1);
   const voidScreen = (level === 7 || otherCourt || (rootfall && p.z>5)) && (sinking || rootfall?.fall || fallFade > 0.2);
   $("ui").style.opacity = voidScreen ? "0" : "";
-  $("bearing").hidden = voidScreen || mazeMist>.2 || !!rootfall?.ride || labHall || (!banner.hidden && compactHud()) ||
+  $("bearing").hidden = !!tribunal || voidScreen || mazeMist>.2 || !!rootfall?.ride || labHall || (!banner.hidden && compactHud()) ||
     (level===9 && !$("boss").hidden && $("boss").dataset.brine==="yes");
   for (const q of lofts) {
     // Cut away overhead decking as the camera passes underneath.
@@ -23885,6 +24442,11 @@ function display() {
   }
 
   firelight();
+  if(tribunal){
+    torch.intensity=25;torch.distance=8.1;
+    glow.position.set(p.x+1.4,p.y+2.6,-1.3);
+    glow.distance=6.8;glow.intensity=29;glow.color.setHex(0xa6cdeb);
+  }
   carillonLight();
   if(jungle && !jungle.rain.answered && rangeXZ(jungle.boss.a.position)<24){
     const e=jungle.boss,c=e.choir,b=e.a.position;
@@ -23900,7 +24462,7 @@ function display() {
     glow.intensity=19;glow.distance=8;
   }
   camera.fov =
-    mode === "menu" ? 48 : eyeShot ? (portrait?64:58) : min(76,55+clamp((0.94-camera.aspect)*30,0,17)+view.frog*6+view.vine*4);
+    mode === "menu" ? 48 : tribunal?49: eyeShot ? (portrait?64:58) : min(76,55+clamp((0.94-camera.aspect)*30,0,17)+view.frog*6+view.vine*4);
   camera.updateProjectionMatrix();
   if(!otherCourt)drawScenery(sight);
   showWarden();
@@ -24325,7 +24887,7 @@ function createRenderer() {
           edge = sky.material.uniforms.edge.value;
         for (let i = 0; i < h; i++) {
           let t = min(1, (i / h) * 1.8),
-            r = level===9 ? 0 : max(0, i / h - 0.55);
+            r = level===9 || tribunal ? 0 : max(0, i / h - 0.55);
           pixels.fill(
             pack(
               255 * (top.x * (1 - t) + edge.x * t) - r * 36,

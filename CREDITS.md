@@ -74,3 +74,10 @@ The original AI-generated sheets `thicket.webp` and `brood.webp` supply
 forest soil, bark, foliage, carved ruins and insect textures in the Hollow
 Canopy. Each sheet loads on first entry and supplies four 128 or 256 pixel
 maps. Both renderers use the same cutout mask for the fern leaves.
+
+### The Unseeing King
+
+Original AI-generated artwork for the throne room includes the king and
+apse (`sovereign.webp`), the side windows (`casement.webp`) and the
+masonry, iron and bloodied mechanism textures (`tribunal.webp`).
+The king is mapped onto a sculpted relief shared by both renderers.

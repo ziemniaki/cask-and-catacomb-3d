@@ -593,6 +593,62 @@ function fightMedusa(q) {
   joyX=joyZ=0;held=prior;
   check(mode==="play" && !enemies.some(e=>e.tide?.small && e.q===q));
 }
+// Real inputs for the escape interlude, including the return gallery.
+function runTribunal(){
+  const t=tribunal;
+  held=false;joyX=joyZ=0;
+  let stage=0,air=0,vault=0;
+  for(let i=0;i<9000 && level===14 && mode==="play";i++){
+    joyX=1;
+    if(t.failed)throw Error("Crush at "+p.toArray()+" t="+t.clock+" phase "+t.flight);
+    if(p.x<278){
+      for(const h of t.presses){
+        const d=h.x-h.w*.5-p.x;
+        if(h.run || h.y!==0 && !(p.x>230 && p.y>=7.8 && h.y===7.9) || d<.25 || d>1.3)continue;
+        if(h.rise){
+          if(d>.88 && floor && !h.warn && h.u<.1)continue;
+          if(h.u>.02 || h.warn)joyX=0;
+        }else if(h.u>.2 || h.phase<0 || h.phase>h.period-1.09){
+          joyX=0;
+        }else if(dc<=0 && h.w>4)action("dash");
+      }
+    }
+    if((p.x>49.8 && p.x<51 || p.x>164.3 && p.x<165.6) && floor)action("jump");
+    if(!stage && p.x>=126.65)stage=1;
+    if(stage===1){
+      joyX=0;
+      if(floor===t.lift && p.y>3.18){stage=2;action("jump");air=i;}
+    }
+    if(stage===2){
+      joyX=p.x>122.22?-1:0;
+      if(i-air===34)action("jump");
+      if(floor?.y===5.69)stage=3;
+    }
+    if(stage===3 && p.x>123.1){
+      stage=4;action("jump");air=i;
+    }
+    if(stage===4){
+      if(i-air===33)action("jump");
+      if(i-air===45)action("dash");
+      if(floor?.y===7.96)stage=5;
+    }
+    if(stage===5 && p.x>135 && p.x<136 && floor)action("jump");
+    if(stage===5 && p.x>138 && p.x<139 && jumps===1)action("jump");
+    if(stage===5 && p.x>238.4){action("jump");stage=51;}
+    if(stage===51 && p.x>243) {joyX=0;if(floor){stage=52;air=i;action("jump");}}
+    if(stage===52){joyX=-1;if(i===air+32)action("jump");if(floor===t.loft)stage=53;}
+    if(stage===53){joyX=-1;if(p.x<225.8){action("jump");stage=54;}}
+    if(stage===54){joyX=p.x>221.5?-1:0;if(floor?.y===5.51){action("jump");stage=55;air=i;}}
+    if(stage===55){if(i===air+32)action("jump");if(floor?.y===7.9)stage=56;}
+    if(stage===56 && p.x>284){stage=6;action("dash");}
+    if(stage===6 && floor && p.x>[296,315,328][vault]){action("jump");vault++;}
+
+    step(.01);
+  }
+  joyX=joyZ=0;
+  check(level===11 && !tribunal && stage===6 && vault===3);
+  console.log("The Unseeing King: lower passages, lift reversal, both pursuing walls and full falling corridor passed");
+}
 for (let n = 0; n < 14; n++) {
   check(level === n);
   // Only the Broodmother's deeper arena needs the new portal inset.
@@ -624,6 +680,11 @@ for (let n = 0; n < 14; n++) {
     for (let i=0;i<route.length;i++) {
       if (level !== n || mode !== "play") break;
       go(route[i], n, true);
+      // Spend the extra detour for a visible cordial before the village duels.
+      if(n===12 && level===n && floor?.village && health<=10){
+        const tonic=loot.find(l=>l.kind==="heal" && l.q===floor);
+        if(tonic)go(tonic.a.position,n,true);
+      }
       if(n===10 && floor===reliquaryWing.gallery && !reliquaryWing.gate.open) {
         fightBlackwatch(floor,reliquaryWing.officers);
         advance(110,()=>reliquaryWing.gate.open);
@@ -669,6 +730,7 @@ for (let n = 0; n < 14; n++) {
     if (level === n && hitStop > 0) advance(Math.ceil(hitStop * 100) + 2);
   }
   console.log(n, health, mode, relics, p.toArray());
+  if(n===10){check(level===14 && !locked() && !enemies.length);runTribunal();}
   check(level === n + 1 || mode === "won");
 }
 check(mode === "won");
@@ -2597,7 +2659,7 @@ attack = attackQueue = heavyQueue = 0;
 advance(18);
 check(!labSession && floor === cellarLab);
 action("heavy");
-check(labSession && labHall && labGates.length === 13 && goldCount === 0 && health === 12);
+check(labSession && labHall && labGates.length === 14 && goldCount === 0 && health === 12);
 check(!loot.length && !enemies.length);
 const portalOne = labGates[0];
 go(goal, 0);
@@ -2605,7 +2667,7 @@ go(portalOne, 0);
 check(nearLabGate()?.n === 1 && labHall);
 action("heavy");
 check(level === 1 && !labHall && floor === checkpoint && checkpoint !== goal);
-for (let n=2; n<=13; n++) {
+for (let n=2; n<=14; n++) {
   openLab();
   floor = goal;
   const gate = labGates[n - 1];
@@ -2657,7 +2719,7 @@ start();
 check(level === 9 && labSession.boss && checkpoint === goal);
 menu("pause");
 $("labBack").onclick();
-check(labHall && labGates.length === 13);
+check(labHall && labGates.length === 14);
 launchLab(13);
 p.set(door.position.x, goal.y, door.position.z + 0.4);
 floor = goal;
@@ -2668,7 +2730,7 @@ $("labLeave").onclick();
 check(!labSession && !labHall && !labGates.length && platforms.length === regularFloors &&
   goldCount === 57 && pet === 2 && pour === 1 && health === 9 &&
   loot.length === savedLootList.size && loot.every(l => savedLootList.has(labLootKey(l))));
-console.log("All thirteen reached portals, five boss shortcuts including a full Hollow Choir clear, retry, finish and Tavern restoration passed");
+console.log("All fourteen reached portals, five boss shortcuts including a full Hollow Choir clear, retry, finish and Tavern restoration passed");
 
 // Isolate the atrium and force the main path, including every moving deck,
 // plus both optional branches. Freeze nothing and use real input for the jumps.
@@ -3048,7 +3110,7 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
 {
   // A fresh device does not get the old public developer shortcuts.
   load(0);
-  furthestReached=0;
+  furthestReached=0;royalReached=false;
   floor=platforms.find(q=>q.hubRoom==="Cooper’s Wake");
   p.set(cooperLatch.x-.8,floor.y,cooperLatch.z);
   check(atCasualCask() && !casualAvailable(1));
@@ -3960,4 +4022,33 @@ console.log('Canopy and Choir score voices/cadences',roots,crown,battle,fury);
   for(let i=0;i<16;i++)ritualTick(s,4,v,play,metal);
   check(s.hushed && !notes.length && hits.length && hits.every(id=>id===3));
   console.log("Five Choir tempos, orchestration, silent bell backing and final pitch recall passed");
+}
+{
+  start();load(14);
+  const t=tribunal,gate=t.presses[0];
+  check(t.presses.length===30 && t.rams.length===2 && !enemies.length);
+  p.x=gate.x;t.clock=gate.period-gate.offset-.07;
+  health=13;immune=4;
+  action("dash");step(.01);
+  check(t.failed && health===11);
+  for(let i=0;i<55;i++)step(.01);
+  check(!t.failed && floor===t.start && health===11 && dash<=0);
+  t.clock=gate.period-gate.offset;
+  p.x=gate.x-gate.w*.5-.25;joyX=1;action("dash");
+  for(let i=0;i<17;i++)step(.01);
+  check(p.x<gate.x-gate.w*.5 && health===11 && !t.failed);
+  joyX=0;checkpoint=platforms.find(q=>q.save && q.x===214);respawn();
+  p.x=221;
+  for(let i=0;i<160 && !t.failed;i++)step(.01);
+  check(t.failed && health===9);
+  for(let i=0;i<60;i++)step(.01);
+  check(p.x===214 && t.rams.every(r=>r.elapsed<0));
+  checkpoint=platforms.find(q=>q.save && q.x===282);respawn();
+  const beforeFall=health;p.x=291;
+  for(let i=0;i<180 && !t.failed;i++)step(.01);
+  check(t.failed && health===beforeFall-2);
+  for(let i=0;i<60;i++)step(.01);
+  check(p.x===282 && t.flight<0);
+  load(0);check(!tribunal);
+  console.log("The Unseeing King: dash cannot phase through stone, crush, ram, avalanche reset and cleanup passed");
 }
