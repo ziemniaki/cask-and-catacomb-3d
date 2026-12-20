@@ -280,12 +280,38 @@ function duelGrinfolk(e){
   }
   joyX=joyZ=0;held=true;check(mode==="play" && !enemies.includes(e));
 }
+function climbGrasp(e,side){
+  const r=jungle.rain.realm,h=r.grasp;
+  const path=[h.start,h.fork,side?h.east:h.west,h.seals[side],h.wrists[side],h.spine,h.tooth,h.summit];
+  let at=0;
+  for(let i=0;i<2750 && h.active && mode==="play";i++){
+    if(floor)at=path.indexOf(floor);
+    const onSeal=at===3&&!h.cuts || at===7;
+    const dest=path[at];
+    if(!dest)throw Error("off route");
+    const near=gap(dest)<1.25;
+    if(floor && !onSeal && near && hypot(vx,vz)<4.4)action("jump");
+    const target=(!floor || buffer>0) && !onSeal?path[at+1]:dest;
+    const x=target.x-p.x,z=target.z-p.z,d=max(1,hypot(x,z));
+    joyX=x/d;joyZ=z/d;
+    if(onSeal){
+      if(floor && h.beat==="tell" && h.wait<.31)action("jump");
+      if(h.beat==="pinned")attackQueue=.17;
+    }
+    if(floor && !onSeal && h.beat==="tell" && h.wait<.24 && hypot(p.x-h.x,p.z-h.z)<2.3)action("jump");
+    step(.01);
+  }
+  joyX=joyZ=0;
+  if(h.active)console.log("stuck",at,h.wait,h.beat,p.toArray(),h.cuts,health);
+  check(!h.active && h.cuts===2 && floor===r.entry && e.choir.state==="split");
+}
 function duelChoir(e){
   const c=e.choir,q=e.q,b=e.a.position,r=jungle.rain.realm;
   held=false;attackQueue=0;
   let opens=0,prior="",crossTo=null;
   for(let i=0;i<9500 && mode==="play" && enemies.includes(e);i++){
     let x=b.x-p.x,z=b.z-p.z,d=hypot(x,z);
+    if(r.grasp?.active){climbGrasp(e,0);check(c.extraBeat);prior="grasp";continue;}
     if(c.state==="open" && prior!=="open")opens++;
     const wants=r.focusPad && (c.state==="manifest" || c.state==="open") ? r.focusPad:r.heart;
     if(floor)crossTo=null;
@@ -3462,9 +3488,12 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   step(.01);check(sinking>.90 && r.active);
   for(let i=0;i<170 && sinking;i++)step(.01);
   check(r.active && floor===r.entry && e.hp===hp && health===11 && c.state==="listen");
-  // Phase III. Each locked fan fires once. Its echo bisects the old lanes.
+  // Climb the east tusk, then verify both locked fans in the finale.
   stand();c.state="open";c.t=.01;e.hp=e.total*.235;c.phase=2;
-  choirStep(e,.02);check(c.phase===3 && c.state==="split");
+  choirStep(e,.02);check(c.state==="grasp" && r.grasp.active);
+  held=false;health=10;climbGrasp(e,1);check(health===12);
+  check(c.phase===3 && c.state==="split" && !landings.some(q=>q.grasp));
+  health=13;immune=0;p.set(.31,r.zone.y,r.zone.z+2.42);floor=r.heart;
   for(let i=0;i<167;i++)choirStep(e,.01);
   const a=c.spoke;check(c.state==="wheel" && !c.echo);
   for(let i=0;i<151;i++){immune=0;choirStep(e,.01);}

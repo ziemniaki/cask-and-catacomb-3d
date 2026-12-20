@@ -320,7 +320,17 @@ score, and two telegraphed palms that strike in sequence. Cross to the
 lit side island when the mask opens. A missed jump costs two health and
 returns you to the Witness Stone without replaying the first phase.
 In the Thousand Eyes, clearing the wave in midair buys another 1.2
-seconds to strike. At 23.5% health the Eightfold Mouth locks eight
+seconds to strike.
+
+At 23.5% health the Choir raises **The Grasp**. Climb either tusk and
+stand inside a seal. Jump or dash clear when the ring contracts, then
+strike the trapped hand. The ivory seal on your left extends your first
+final opening by 1.2 seconds. The red one restores two health. Use
+the recoil to reach the wrist, outrun the teeth and pin the second
+hand at the summit. Gravity is weaker here and an air dash gives lift.
+The severed wrist and upper landings serve as checkpoints.
+
+Back on the five islands, the Eightfold Mouth locks eight
 burning spokes onto your position. Watch the sparks converge, jump
 or step between the spokes, then move again as the second pattern
 bisects the first. Follow the horns to the exposed throat. The other

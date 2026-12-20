@@ -2820,6 +2820,9 @@ function contact(m, base, point) {
       m.hit.add(e);
     }
     if(e.folk && villageFolkDodge(e,m))continue;
+    if(e.choir?.state==="grasp"){
+      graspBreak(e);continue;
+    }
     if(e.choir && e.choir.state!=="open"){
       strikeSound("iron",.76,.29);
       blood(b,4,0xa28863);
@@ -15045,6 +15048,7 @@ function choirMasks(c,dt){
 }
 function choirStep(e,dt){
   const c=e.choir,q=choirGround(e),b=e.a.position,d=gap(b),r=jungle.rain.realm;
+  if(r.grasp?.active){graspStep(e,r,r.grasp,dt);return;}
   if(!inside(q,p.x,p.z,.92) || p.y<q.y-(r.active?3.9:.08)){
     c.state="listen";c.t=.93;c.echo=false;
     b.y=q.y;c.sigil.visible=e.mark.visible=c.throat.visible=c.reedWave.visible=c.waveLine.visible=false;
@@ -15158,10 +15162,7 @@ function choirStep(e,dt){
   }else if(c.state==="open" && c.t<=0){
     c.fromX=b.x;c.fromZ=b.z;
     if(c.phase===2 && e.hp<=e.total*.235){
-      c.phase=3;c.state="split";c.t=1.65;c.echo=false;
-      r.focusPad=null;r.beacon.visible=false;
-      say("The Eightfold Mouth · Follow the horns");
-      knell(36.7,1.58,.89);strikeSound("choir",.82,.64);
+      beginGrasp(e,r);
     }else if(c.phase===1 && e.hp<=e.total*.5){
       c.state="break";c.t=choirSunder;
       strikeSound("choir",.69,.55);knell(65.4);
@@ -15353,7 +15354,7 @@ function choirLit(g,shape,c,x,y,z,w,h,d){
   const o=new T.Mesh(shape,choirEmberMats.get(c));
   o.position.set(x,y,z);o.scale.set(w,h,d);g.add(o);return o;
 }
-function choirRealmPlatform(group0,x,y,z,w,d,name){
+function choirRealmPlatform(group0,x,y,z,w,d,name,register=true){
   const a=group(group0,x,y,z),q={a,x,y,z,w,d,base:x,type:"jungle",jungle:name,
     bottom:y-3.1,choirIsland:true,links:[]};
   // Every top sits exactly on its collision plane; no decorative fake lip.
@@ -15370,7 +15371,7 @@ function choirRealmPlatform(group0,x,y,z,w,d,name){
     belfryPart(a,cube,"choirGold",s*(w*.5-.43),.022,0,.084,.043,d-.67);
     belfryPart(a,cube,"choirGold",0,.022,s*(d*.5-.43),w-.83,.043,.084);
   }
-  batch(a);platforms.push(q);
+  batch(a);if(register)platforms.push(q);
   return q;
 }
 function choirShrine(g,x,y,z,sign,scale,taper=false){
@@ -15482,6 +15483,7 @@ function enterChoirRealm(e){
 function returnChoirCourt(j){
   const r=j?.rain?.realm;
   if(!r?.active)return;
+  leaveGrasp(r);
   r.active=false;r.a.visible=false;r.focusPad=null;r.beacon.visible=false;clearChoirPalms(r);
   const q=r.source,e=j.boss;
   floor=checkpoint=q;
@@ -15572,6 +15574,248 @@ function iconAt(parent,id,x,y,z,w,h=w){
   const o=new T.Mesh(id<2?relief:wrathPanel,wrathPaint[id]);
   o.position.set(x,y,z);o.scale.set(w,h,w);parent.add(o);return o;
 }
+// The Grasp is a folded stair above the five islands. Only the current
+// route belongs to the collision lists. A retry reuses its geometry.
+function graspWheel(parent,x,y,z,size,n){
+  const g=group(parent,x,y,z);
+  for(const s of [-1,1]){
+    const rim=belfryPart(g,hoop,s>0?"choirGold":"choirVermilion",0,0,s*.32,size,size,4);
+    rim.rotation.y=s*.11;
+  }
+  for(let i=0;i<n;i++){
+    const t=i*pi*2/n,b=group(g);
+    b.rotation.z=t;
+    belfryPart(b,gem,"choirGold",0,size*.51,0,1.3,3.8,1.1);
+    belfryPart(b,villageOvoid,"choirLacquer",0,size*.46,.5,2.1,1.58,1.26);
+    belfryPart(b,villageOvoid,"choirIvory",0,size*.46,1,1.43,.89,.73);
+    choirLit(b,gem,0xe03012,0,size*.46,1.44,.52,.73,.32);
+    if(!(i%2)){
+      const orbit=belfryPart(b,hoop,"choirGold",0,size*.52,0,4.2,4.2,3);
+      orbit.rotation.x=.59;
+    }
+  }
+  batch(g);return g;
+}
+function wrathSkull(parent){
+  const g=group(parent);
+  belfryPart(g,villageOvoid,"choirLacquer",0,.1,-.82,5.46,5.85,3.45);
+  for(const s of [-1,1]){
+    const path=[[1.66,1.1,0],[3.17,1.53,.39],[3.98,2.87,.56],[3.79,4.22,.93],[2.98,5.08,1.36]];
+    for(let i=1;i<path.length;i++){
+      const [x,y,z]=path[i-1],[u,v,w]=path[i];
+      rootBranch(g,i===4?"choirIvory":"choirLacquer",s*x,y,z,s*u,v,w,1.18-i*.232);
+      belfryPart(g,villageOvoid,"choirGold",s*x,y,z,1.46-i*.28,.51,1.46-i*.28);
+    }
+    for(let i=0;i<3;i++){
+      const fang=belfryPart(g,cone,"choirIvory",s*(1.15+.38*i),-1.83,.87,.38,1.24-i*.26,.4);
+      fang.rotation.z=pi+s*.21;
+    }
+  }
+  batch(g);return g;
+}
+function buildGrasp(r){
+  const a=group(world),y=r.zone.y+34,z=r.zone.z,pads=[];
+  function tread(x,h,d,w,l,name){
+    const q=choirRealmPlatform(a,x,y+h,z+d,w,l,name,false);
+    pads.push(q);q.grasp=true;q.edges=[];return q;
+  }
+  const start=tread(0,0,62,11,8,"The Tongue"),
+    fork=tread(0,.84,54,9,6.6,"The Fork"),
+    west=tread(-6,1.91,48,7.4,6.6,"Left Tusk"),
+    east=tread(6,1.91,48,7.4,6.6,"Right Tusk"),
+    seals=[tread(-9,2.74,40,9,8,"Seal of Bone"),tread(9,2.74,40,9,8,"Seal of Blood")],
+    wrists=[-1,1].map(s=>tread(s*6,3.74,32,7.5,6.5,"Severed Wrist")),
+    spine=tread(0,4.58,26,10,7,"The Spine"),
+    tooth=tread(5,5.7,19,7.6,6,"The High Tooth"),
+    summit=tread(0,6.75,11,12,9,"Seal of the Eye");
+  // A pair of linked forearm bones is the actual bridge the player earns.
+  for(const q of wrists){
+    for(const s of [-1,1]){
+      rootBranch(q.a,"choirIvory",s*3,-.23,-3,s*3,-.23,3,.62);
+      for(const d of [-3,3])belfryPart(q.a,villageOvoid,"choirGold",s*3,-.16,d,1,.87,.96);
+    }
+  }
+  const jaws=group(a);
+  for(let i=-14;i<=14;i++){
+    const x=i*.89;
+    belfryPart(jaws,cone,"choirIvory",x,.32,0,.8,1.3+.38*cos(i*3),.87);
+    belfryPart(jaws,gem,"choirVermilion",x,0,0,1.5,.6,1.1);
+  }
+  choirLit(jaws,cube,0xff5418,0,.13,.43,26,.14,.12);
+  batch(jaws);
+  const sealsAll=[...seals,summit];
+  const eyes=sealsAll.map(q=>{
+    const disk=group(a,q.x,q.y+.075,q.z);
+    iconAt(disk,2,0,0,0,5.2).rotation.x=-pi/2;
+    choirLit(disk,choirWaveLine,q===seals[0]?0xfff1cc:q===seals[1]?0xff4130:0xffd26b,0,.03,0,2.58,1,2.58);
+    return disk;
+  });
+  const gates=[52,32,11].map((d,i)=>graspWheel(a,0,y+6+i*2,z+d,32-i*2,16));
+  const ribs=group(a);
+  for(let i=0;i<9;i++)for(const s of [-1,1]){
+    const x=s*(16+sin(i*2)),h=y+i*.78,d=z+62-i*7;
+    rootBranch(ribs,"choirLacquer",x,h-12,d,x*1.16,h+5,d-1,2.6);
+    rootBranch(ribs,"choirGold",x*1.16,h+5,d-1,x*.63,h+16,d-3,1.17);
+    belfryPart(ribs,gem,"choirVermilion",x,h+3,d,3.88,7,3.8);
+    iconAt(ribs,1,x,h+3,d+1.5,4.8).rotation.y=-s*.91;
+  }
+  batch(ribs);
+  for(const s of [-1,1])iconAt(a,3,s*22,y+3,z+30,94,58).rotation.y=-s*pi/2;
+  iconAt(a,3,0,y+8,z-13,74,55);
+  for(const d of [14,48])iconAt(a,2,0,y-9,z+d,45).rotation.x=-pi/2;
+  const god=group(a);
+  wrathSkull(god);iconAt(god,0,0,0,.17,6.45);
+  const crown=graspWheel(god,0,0,-2.36,12,12);
+  for(const s of [-1,1])for(let i=0;i<2;i++){
+    const palm=choirHand(god,s);
+    palm.position.set(s*(4.4+i*1.5),-.7+i*2.7,.5-i);
+    palm.rotation.z=-s*(.87-i*.53);
+  }
+  const hand=choirHand(a,1);
+  hand.scale.setScalar(1.86);hand.rotation.x=-pi*.5;
+  const bones=[0,1].map(i=>belfryPart(a,needleColumn,i?"choirVermilion":"choirGold",0,0,0,2,1,2));
+  const target=windMesh(a,"circle",0xff401c);
+  const edge=choirLit(a,choirWaveLine,0xffba57,0,0,0,2.38,1,2.38);
+  const pulse=choirLit(a,choirWaveLine,0xffdc89,0,0,0,1,1,1);
+  return {a,jaws,pads,start,fork,west,east,seals,wrists,spine,tooth,summit,eyes,gates,god,crown,hand,bones,
+    target,edge,pulse,elbow:new T.Vector3(),shoulder:new T.Vector3(),y,z,active:false};
+}
+function graspPlace(e,h,q){
+  floor=checkpoint=q;p.set(q.x,q.y,q.z);
+  vx=vy=vz=dash=dc=jumps=buffer=attack=boost=dashWindow=0;grace=.13;
+  focus=pending=null;arc.visible=plunge=false;
+  h.beat="hunt";h.wait=1.22;h.saved=q;h.lock=null;h.jawZ=q.z+8;h.frame=0;
+  e.a.position.set(q.x,q.y+8,q.z-6);
+  resetView();
+}
+function beginGrasp(e,r){
+  const h=r.grasp??=buildGrasp(r);
+  e.choir.extraBeat=false;
+  h.active=h.a.visible=true;r.a.visible=r.beacon.visible=false;r.focusPad=null;
+  h.cuts=0;h.side=-1;
+  for(const q of h.pads){
+    q.a.visible=!h.wrists.includes(q);
+    if(q.a.visible){platforms.push(q);landings.push(q);}
+  }
+  e.choir.state="grasp";e.choir.echo=false;
+  e.choir.throat.visible=false;
+  graspPlace(e,h,h.start);
+  fallFade=.55;knell(36.7,1.58,.89);
+  say("The Grasp · Bait the fist onto either seal");
+}
+function leaveGrasp(r){
+  const h=r.grasp;
+  if(!h?.active)return;
+  h.active=h.a.visible=false;
+  for(const list of [platforms,landings])for(let i=list.length-1;i>=0;i--)
+    if(list[i].grasp)list.splice(i,1);
+  r.a.visible=true;
+}
+function graspBreak(e){
+  const r=jungle.rain.realm,h=r.grasp,c=e.choir;
+  if(h.beat!=="pinned")return;
+  strikeSound("iron",.55,.72);knell(55,1,.77);shock=.18;dc=0;
+  ring(e.a.position,0xffad39,4.5);
+  h.cuts++;
+  if(h.cuts===1){
+    // Rebound from the palm even if the sword connected on the way down.
+    vy=10.6;floor=null;grace=buffer=0;jumps=1;
+    h.jawZ=h.lock.z+8;
+    h.side=h.lock.x<0?-1:1;
+    // A single choice survives the climb. Ivory prolongs the first final
+    // opening. Vermilion restores two hearts immediately.
+    if(h.side<0)c.extraBeat=true;
+    else {health=min(13,health+2);hud();}
+    const wrist=h.wrists[h.side<0?0:1];
+    wrist.a.visible=true;platforms.push(wrist);landings.push(wrist);
+    h.saved=checkpoint=h.lock;h.beat="hunt";h.wait=2.3;h.lock=null;
+    say("Wrist severed · Climb its bones to the last seal");
+  }else{
+    h.beat="release";h.wait=1.15;
+    say("The hands are gone · The mouth remains");
+  }
+}
+function graspStep(e,r,h,dt){
+  const b=e.a.position;
+  h.wait-=dt;
+  if(h.beat==="release"){
+    if(h.wait>0)return;
+    leaveGrasp(r);
+    const c=e.choir;
+    graspPlace(e,h,r.entry);
+    b.set(0,r.zone.y,r.zone.z);
+    c.phase=3;c.state="split";c.t=1.65;c.fromX=0;c.fromZ=b.z;
+    fallFade=.46;knell(36.7,1.55,.83);
+    return;
+  }
+  if(h.cuts && floor?.grasp && floor.z<h.saved.z && (floor===h.spine || floor===h.summit))h.saved=checkpoint=floor;
+  // Teeth sweep uphill from behind, then dive under the last seal.
+  if(h.cuts && h.jawZ>h.summit.z+4.5){
+    const was=h.jawZ;
+    h.jawZ-=dt*5.9;
+    if(was>=p.z && h.jawZ<p.z && dash<=0 && p.y<graspJawHeight(h)+.98)hurt(1);
+    if(was>p.z+5 && h.jawZ<=p.z+5)knell(123,.63,.54);
+  }
+  if(h.beat==="hunt"){
+    b.set(p.x,p.y+8,p.z-5);
+    const under=floor && (h.cuts?floor===h.summit:h.seals.includes(floor)) && gap(floor)<=2.58 ? floor:null;
+    if(h.wait>0 && !under)return;
+    h.lock=under||null;
+    h.x=under?under.x:p.x;h.zHit=under?under.z:p.z;h.surface=under?.y??floor?.y??p.y;
+    h.beat="tell";h.wait=1.16;knell(87,.7,.51);
+  }else if(h.beat==="tell"){
+    if(h.wait<=0){
+      h.beat=h.lock?"pinned":"recover";h.wait=h.lock?4.6:.83;
+      b.set(h.x,h.surface,h.zHit);
+      if(gap(b)<2.38 && abs(p.y-b.y)<.98 && dash<=0)hurt(2);
+      ring(b,0xf34015,3.46);shock=.18;strikeSound("iron",.48,.65);
+      if(h.lock)say("Hand pinned · Strike the palm");
+    }
+  }else if(h.wait<=0){
+    h.lock=null;h.beat="hunt";h.wait=.85;
+  }
+}
+function graspHint(h){
+  if(h.beat==="release")return "The stair folds";
+  if(h.beat==="pinned")return "Strike the palm";
+  if(h.beat==="tell")return h.lock?(h.wait>.54?"Seal lit · Hold":"Jump now!"):"Dodge the fist";
+  return h.cuts?"Climb to the last seal":"Stand on either seal";
+}
+function graspJawHeight(h){
+  return h.y+2.74+clamp((h.z+40-h.jawZ)/29,0,1)*4.01;
+}
+function drawGrasp(h){
+  const t=calmCamera?0:time,hit=h.beat==="tell",idle=h.beat==="hunt";
+  const lift=hit?smooth(clamp(h.wait/.34,0,1)):idle?1:0;
+  const x=idle?p.x:h.x,z=idle?p.z-4:h.zHit,y=idle?p.y:h.surface;
+  const side=h.cuts?-h.side:x>0?-1:1;
+  h.jaws.visible=h.cuts===1 && h.jawZ>h.summit.z+4.5;
+  h.jaws.position.set(0,graspJawHeight(h),h.jawZ);
+  const collapse=h.beat==="release"?smooth(1-h.wait/1.15):0;
+  h.god.position.set(.33*p.x,h.saved.y+6.1+.52*sin(t*1.3),p.z-17+collapse*12);
+  h.god.rotation.y=.04*p.x;h.god.scale.setScalar(1.65+(h.beat==="release"?1.15-h.wait:0));
+  h.crown.rotation.z=t*.32;
+  for(const [i,g] of h.gates.entries()){
+    g.rotation.z=(i%2?1:-1)*(t*.25+(calmCamera?0:collapse*1.7));
+    g.scale.setScalar(1-collapse*.81);
+  }
+  h.eyes.forEach((disk,i)=>{disk.visible=h.cuts?i===2:i!==2;disk.rotation.y=t;});
+  h.target.visible=h.edge.visible=h.pulse.visible=hit;
+  if(hit){
+    h.target.position.set(x,y+.13,z);h.target.scale.set(2.38,1,2.38);
+    h.edge.position.copy(h.target.position);h.pulse.position.set(x,y+.15,z);
+    h.pulse.scale.set(2.38*h.wait/1.16,1,2.38*h.wait/1.16);
+  }
+  h.hand.position.set(x+side*lift*3.4,y+.78+lift*3.48,z-lift*.69);
+  h.shoulder.copy(h.god.position);h.shoulder.x+=side*5;
+  h.elbow.set(x+side*(5+lift),y+5.6+lift*3,z-5.8);
+  for(let i=0;i<2;i++){
+    const bone=h.bones[i],a=i?h.elbow:h.shoulder,b=i?h.hand.position:h.elbow;
+    rootVector.subVectors(b,a);bone.position.lerpVectors(a,b,.5);
+    bone.scale.y=rootVector.length();bone.quaternion.setFromUnitVectors(rootUp,rootVector.normalize());
+  }
+}
+
 function buildWrath(g,x,y,z,pads){
   wrathMaterials();
   // Deep, faceted vault. A receding procession of wheels turns behind
@@ -15596,7 +15840,12 @@ function buildWrath(g,x,y,z,pads){
     iconAt(g,2,pad.x,pad.y+.019,pad.z,size).rotation.x=-pi/2;
   }
   const avatar=group(g),halo=iconAt(avatar,2,0,0,-1.23,9.3);
-  const horns=iconAt(avatar,0,0,0,0,6.34);
+  wrathSkull(avatar);
+  const horns=iconAt(avatar,0,0,0,.17,6.34);
+  const gyres=[-1,1].map(s=>{
+    const wheel=graspWheel(vault,s*12,4,-13,15,12);
+    wheel.rotation.y=-s*.69;return wheel;
+  });
   const court=[];
   for(const s of [-1,1])for(let i=0;i<3;i++){
     const head=iconAt(avatar,1,s*(2.59-i*.73),.24+i*1.53,-.42-i*.16,3.54-i*.44);
@@ -15620,10 +15869,11 @@ function buildWrath(g,x,y,z,pads){
     }
   }
   wheel.visible=false;
-  return {avatar,halo,horns,court,wheels,abyss,faces,doubles,wheel,fuses};
+  return {avatar,halo,horns,court,gyres,wheels,abyss,faces,doubles,wheel,fuses};
 }
 function drawChoirRealm(r){
   if(!r.active)return;
+  if(r.grasp?.active){drawGrasp(r.grasp);return;}
   const e=jungle.boss,c=e.choir,w=r.wrath,b=e.a.position;
   const final=c.phase===3,t=calmCamera?0:time,open=c.split;
   const burst=c.state==="split"?sin(pi*clamp(c.t/1.65,0,1)):0;
@@ -15633,6 +15883,10 @@ function drawChoirRealm(r){
   w.avatar.position.set(b.x,b.y+3.64+open*1.89+.19*sin(t*2)+lift*1.4,b.z-.42-lift*2);
   w.avatar.rotation.set(-.32,clamp((p.x-b.x)*.05,-.56,.56),.05*sin(t*1.8));
   w.avatar.scale.setScalar((final?1.09:1)+.27*burst-.17*open);
+  for(const [i,g] of w.gyres.entries()){
+    g.rotation.z=t*(i?1:-1)*(final?.47:.18);
+    g.rotation.x=.39*sin(t*.71+i);
+  }
   w.halo.rotation.z=t*(final?-.39:-.16);
   w.horns.rotation.x=.06*sin(t*3);
   for(const [i,h] of w.court.entries()){
@@ -17954,6 +18208,10 @@ function track(dt) {
   const realm=jungle?.rain?.realm,focus=realm?.active && realm.focusPad;
   // On the far wing the next landing is the centre, not the mask.
   // Lead toward the next jump while keeping the player in view.
+  if(realm?.grasp?.active){
+    const h=realm.grasp;
+    h.frame=smooth(h.frame||0,!calmCamera && (h.beat==="tell" || h.beat==="pinned")?1:0,4);
+  }
   const courtBridge=focus && (p.x*focus.x<-51?realm.heart:focus);
   const aimX=courtBridge?clamp((courtBridge.x-p.x)*.71,-8.4,8.4):0;
   v.rainAimX=smooth(v.rainAimX,aimX,calmCamera?3.5:5.3);
@@ -18142,6 +18400,14 @@ function follow() {
     gazeY+=(camY+1.01-gazeY)*close;
     gazeZ+=(p.z-3.6-gazeZ)*close;
   }
+  const grasp=jungle?.rain?.realm.grasp;
+  if(grasp?.active){
+    const k=grasp.frame||0;
+    eyeX=x+(calmCamera?0:3.3*sin(p.z*.12)*k);
+    eyeY=camY+6.6+thin*3.2+4.4*k;
+    eyeZ=z+9.2+thin*4.6-.9*k;
+    gazeX=p.x*.91;gazeY=camY+2.18-k;gazeZ=p.z-4.1+2.9*k;
+  }
   camera.position.set(eyeX,eyeY,eyeZ);
   camera.lookAt(gazeX,gazeY,gazeZ);
   const tremor=shock*r*(1-f*.63);
@@ -18178,7 +18444,11 @@ function respawn() {
   for (let edge of trail) edge.visible = false;
   poison = 0;
   arc.visible = false;
-  if(jungle?.rain?.realm.active){
+  if(jungle?.rain?.realm.grasp?.active){
+    const h=jungle.rain.realm.grasp;
+    graspPlace(jungle.boss,h,h.saved);
+    if(h.cuts===2){h.beat="release";h.wait=.18;}
+  }else if(jungle?.rain?.realm.active){
     const j=jungle,c=j.boss.choir;
     checkpoint=j.rain.realm.entry;
     c.state="listen";c.t=1.36;c.echo=false;c.extraBeat=false;
@@ -21246,7 +21516,7 @@ function scoreTick(s, depth, speed, healthRatio, play) {
 function conduct() {
   const boss = enemies.find((e) => e.boss);
   const duel =
-    boss && inside(goal, p.x, p.z, 0.25)
+    boss && (jungle?.rain?.realm.active || inside(goal, p.x, p.z, 0.25))
       ? (boss.boss === 4 || boss.choir)
         ? 2
         : boss.boss
@@ -22066,7 +22336,7 @@ function step(dt) {
   p.z = clamp(p.z, extent.minZ - 2.6, extent.maxZ + 2.85);
   catchLip(x, z);
   let old = p.y;
-  vy -= 26 * dt;
+  vy -= (jungle?.rain?.realm.grasp?.active?22:26) * dt;
   p.y += vy * dt;
   floor = null;
   let below = null;
@@ -22123,7 +22393,7 @@ function step(dt) {
   }
   const water=jungle && villageWaterHeight(jungle,p.x,p.z);
   const realm=jungle?.rain?.realm;
-  const hazardY=realm?.active ? realm.zone.y-4.35 : water===false || water==null ? pitY : water;
+  const hazardY=realm?.grasp?.active?realm.grasp.y-3:realm?.active ? realm.zone.y-4.35 : water===false || water==null ? pitY : water;
   if (p.y <= hazardY) {
     hitPool(hazardY);
     return;
@@ -22505,6 +22775,9 @@ function action(k) {
     plunge = false;
     dx = lastX * speed;
     dz = lastZ * speed;
+    if(jungle?.rain?.realm.grasp?.active && !floor){
+      vy=max(vy,4.2);ring(p,0xffcb61,1.8);
+    }
     dash = 0.154;
     dashWindow = 0.45;
     boost = 1;
@@ -22734,7 +23007,7 @@ function display() {
     if(!otherCourt)villageFires(jungle);
     drawRainCourt(jungle);
     for(const e of enemies)
-      e.a.visible=rangeXZ(e.a.position)<(e.choir?32:25) && abs(p.y-e.a.position.y)<16;
+      e.a.visible=!(e.choir && jungle.rain.realm.grasp?.active) && rangeXZ(e.a.position)<(e.choir?32:25) && abs(p.y-e.a.position.y)<16;
     for(const h of jungle.breaths)
       h.a.visible=rangeXZ(h.a.position)<23 && abs(p.y-h.q.y)<8.8;
   }
@@ -22774,7 +23047,7 @@ function display() {
     follow();
     eyeShot=vesperEye(bossEye);
     let e = enemies.find((v) => v.boss);
-    $("boss").hidden = !e || !inside(e.vesper?vesperZone(e):goal, p.x, p.z, 0.25);
+    $("boss").hidden = !e || (!otherCourt && !inside(e.vesper?vesperZone(e):goal, p.x, p.z, 0.25));
     $("boss").dataset.frog = frog?"yes":"no";
     $("boss").dataset.hex = vesperCurse.kind;
     // Coarse UI updates; the in-world lamp remains continuously eased.
@@ -22824,7 +23097,8 @@ function display() {
               hex:e.vesper.hexIntro?"Opening hex":"Hex · Leave the circle",
               malice:e.vesper.curseKind==="slow"?"Lead Feet · Leave the ring":"Crooked Compass · Leave the ring",curtain:"Follow her",awaitReprise:"Enter the Carillon"
             }[e.vesper.state] || "Bell Thief"))
-            : e.choir ? (e.choir.phase===3?"III · Eightfold Mouth · ":e.choir.phase===2?"II · Thousand Eyes · ":"Hollow Choir · ")+(
+            : e.choir?.state==="grasp" ? "III · Grasp · "+graspHint(jungle.rain.realm.grasp)
+            : e.choir ? (e.choir.phase===3?"IV · Eightfold Mouth · ":e.choir.phase===2?"II · Thousand Eyes · ":"Hollow Choir · ")+(
               e.choir.state==="wheel"?(e.choir.echo?"Shift or jump again":"Leave the spokes"):
               e.choir.state==="split"?"Watch the wheel":
               e.choir.state==="open"?"Strike the throat":
@@ -22857,7 +23131,15 @@ function display() {
     $("toast").hidden = notice <= (compact ? 0.45 : 0) || bossHud ||
       (compact && levelBanner > 1.2);
     let [target, task] = objective();
-    if(rootfall?.ride){
+    const trial=jungle?.rain?.realm.grasp;
+    if(trial?.active){
+      target=trial.lock || (!trial.cuts?trial.seals[p.x>0?1:0]:
+        p.z>trial.z+36?trial.wrists[trial.side<0?0:1]:p.z>trial.z+30?trial.spine:
+        p.z>trial.z+22?trial.tooth:trial.summit);
+      task=trial.cuts===1 && trial.jawZ>p.z && trial.jawZ-p.z<6?"Teeth behind · Jump or dash":
+        trial.cuts?"Climb the wrist · Air dash lifts":
+        trial.lock?"Bait the hand · Strike when pinned":"Left · Longer opening   /   Right · Heal 2";
+    }else if(rootfall?.ride){
       const s=rootfall.s+15;target={x:rootX(s),y:rootY(s),z:rootZ(s)};
     } else if (!labHall && mazeMist<.2) target = guide(target);
     let hint =

@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v98");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v99");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -1294,6 +1294,27 @@ async function check(webgl) {
           Math.abs(face.x)<.8 && Math.abs(runner.x)<.88 && Math.abs(face.y)<.8;
       }),"portrait side-opening camera keeps the mask, the player and the next landing in view");
     }
+    await page.waitForFunction(()=>wrathPaint[0].map?.image.width===384,null,{polling:100});
+    assert.ok(await page.evaluate(()=>{
+      const e=jungle.boss,r=jungle.rain.realm;
+      e.choir.state="open";e.choir.t=.001;e.hp=e.total*.235;
+      choirStep(e,.01);
+      const h=r.grasp;
+      if(!h?.active || r.a.visible || !h.a.visible || !floor.grasp)return false;
+      const seal=h.seals[0];
+      p.set(seal.x,seal.y,seal.z);floor=seal;resetView();
+      for(let n=0;n<65;n++){choirStep(e,.01);track(.01);}
+      display();
+      const rider=p.clone().project(camera);
+      if(h.lock!==seal || !h.edge.visible || abs(rider.y)>.9)return false;
+      p.x+=3.1;
+      for(let n=0;n<55;n++)choirStep(e,.01);
+      if(h.beat!=="pinned" || e.a.position.x!==seal.x)return false;
+      graspBreak(e);respawn();display();
+      return floor===seal && h.cuts===1 && landings.includes(h.wrists[0]) &&
+        !landings.includes(h.wrists[1]) && $("boss").textContent.includes("Grasp") &&
+        (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }),"The Grasp locks the seal, exposes one wrist and keeps it after a fall");
     for(const jump of [false,true]){
       await page.evaluate(()=>{
         load(12);
