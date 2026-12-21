@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v102");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v103");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -383,13 +383,13 @@ async function check(webgl) {
     await page.tap("#pause");
     await page.tap("#labBack");
     assert.ok(await page.evaluate(() => {
-      const current = [localStorage.getItem("astral-clock-v11"), localStorage.getItem("astral-best-v9"), best, recordSplits];
+      const current = [localStorage.getItem("astral-clock-v10"), localStorage.getItem("astral-best-v9"), best, recordSplits];
       launchLab(13);
       goldCount = 10000000;
       p.set(door.position.x, goal.y, door.position.z + 0.4);
       floor = goal;
       step(0.01);
-      return labHall && current[0] === localStorage.getItem("astral-clock-v11") &&
+      return labHall && current[0] === localStorage.getItem("astral-clock-v10") &&
         current[1] === localStorage.getItem("astral-best-v9") && current[2] === best && current[3] === recordSplits;
     }), "Casual finishes cannot overwrite Speedrun records");
     await page.tap("#pause");

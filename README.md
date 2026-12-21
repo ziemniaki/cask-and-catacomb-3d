@@ -2,7 +2,7 @@
 
 [Play in your browser](https://ziemniaki.github.io/cask-and-catacomb-3d/)
 
-A single-player, third-person platform adventure. Start at the Tavern, greet Frida and Zuza, then follow the compass across ten depths. Steal the Clockwork Astral Reliquary and escape past the Unseeing King, down Rootfall and through the Hollow Canopy. Bring it back to the Tavern for 5,000 gold.
+A single-player, third-person platform adventure. Start at the Tavern, greet Frida and Zuza, then follow the compass across ten depths. Steal the Clockwork Astral Reliquary and escape down Rootfall and through the Hollow Canopy. Bring it back to the Tavern for 5,000 gold.
 
 | Action | Keyboard | Touch |
 | --- | --- | --- |
@@ -18,11 +18,11 @@ Use your shadow to judge landings. Red floors mark incoming attacks. Jump clear 
 ## Choose a mode in the Tavern
 
 - **Speedrun:** Take the main crypt gate for the full timed campaign. The clock starts when you enter Level 1. Your best time and haul are kept in this browser.
-- **Casual:** Follow the lit right-hand stairs to the big cask. Press **Heavy** on mobile (or **L** on keyboard) to enter the Level Gallery and replay a level untimed. Each level unlocks when you first reach it in Speedrun. At a portal with a boss shortcut, choose **Start boss fight** (or press **J**); Level 12 starts at the first act of the Hollow Choir and skips the village seals. Casual sessions do not affect unlocks, Speedrun records, or your Tavern inventory.
+- **Casual:** Follow the lit right-hand stairs to the big cask. Press **Heavy** on mobile (or **L** on keyboard) to enter the Level Gallery and replay a level untimed. Each main level unlocks when you first reach it in Speedrun. At a portal with a boss shortcut, choose **Start boss fight** (or press **J**); Level 12 starts at the first act of the Hollow Choir and skips the village seals. Casual preserves your campaign progress, Speedrun records and Tavern inventory. Bonus coins count in both modes.
 
 At an unlocked portal, use **Heavy** to start the level. Some portals also offer **Slash** to jump directly to a boss or a platforming section. Pause to return to the Level Gallery or the Tavern.
 
-## Escape I · The Unseeing King (10B)
+## Bonus 1 · The Unseeing King
 
 You took his Reliquary. He never looks down.
 
@@ -30,9 +30,9 @@ Move left and right with A/D, the arrow keys or the touch stick. Watch the red m
 
 Take the upper ledges for diamonds or slip beneath the rams. Ride the coffin, then double jump back to the left. In the three-storey passage, reverse direction each time you climb. Beyond the last candles the roof comes down behind you.
 
-In Casual, look for the crowned 10 at the far end of the right wall. It unlocks on reaching this room. Saves that already reached Rootfall or beyond have it unlocked too. Version 102 keeps times for the longer Speedrun route separately from earlier records.
+Find the crowned bonus coin hidden in Level 2, the Smuggler’s Vault. Collecting it unlocks the crowned 1 at the far end of the right wall in the Casual Gallery. Clear the bonus to return to the Gallery. The main route goes directly from the Reliquary to Rootfall and uses the pre-v102 timing records again.
 
-## Escape II · Rootfall (Level 11)
+## Escape I · Rootfall (Level 11)
 
 Walk onto the giant vine to start sliding. Let it carry you downhill, steer with A/D, Left/Right, or the touch stick, and use W/Up to tuck in for speed or S/Down to brake. Tap Jump again in the air for a forward somersault. The opening teaches one hazard at a time: steer past the first briars, jump at the amber markers, then learn to brake for the first blade before the long double-jump breaks. Bank through the S-bends and jump off the marked Spill Lip onto the lower vine. Watch the pale wakes in the flooded stretch: sharks breach as you approach, not on a background timer. The Belfry’s crescent blades return between the spike cages. The red footprint tracks the swinging spike cage, and brass brackets predict the lane it will cross when you reach it at your current speed. At a neutral pace the ride runs about two minutes, with checkpoints along the way. A fall costs 2 HP. The original Royal Portal route continues at the bottom.
 
@@ -226,7 +226,7 @@ Run `node test.cjs` for the campaign, including simultaneous kills, splitting sl
 
 The browser test renders all stages in Chromium with WebGL enabled and disabled, compares pixels in a frozen WebGL scene before and after adding vertex normals, and checks touch jump, plunge, simulated visibility changes and manual resume. Test real screen locking separately on mobile.
 
-### Escape III · The Hollow Canopy
+### Escape II · The Hollow Canopy
 
 Level 12 begins at the Wicker Threshold. Follow the warm lanterns through the
 Ossuary for shelter and supplies, or follow the pale knots over the running

@@ -646,7 +646,7 @@ function runTribunal(){
     step(.01);
   }
   joyX=joyZ=0;
-  check(level===11 && !tribunal && stage===6 && vault===3);
+  check(labHall && !tribunal && stage===6 && vault===3);
   console.log("The Unseeing King: lower passages, lift reversal, both pursuing walls and full falling corridor passed");
 }
 for (let n = 0; n < 14; n++) {
@@ -730,7 +730,7 @@ for (let n = 0; n < 14; n++) {
     if (level === n && hitStop > 0) advance(Math.ceil(hitStop * 100) + 2);
   }
   console.log(n, health, mode, relics, p.toArray());
-  if(n===10){check(level===14 && !locked() && !enemies.length);runTribunal();}
+  if(n===10)check(level===11 && !tribunal);
   check(level === n + 1 || mode === "won");
 }
 check(mode === "won");
@@ -2667,6 +2667,7 @@ go(portalOne, 0);
 check(nearLabGate()?.n === 1 && labHall);
 action("heavy");
 check(level === 1 && !labHall && floor === checkpoint && checkpoint !== goal);
+check(!casualAvailable(14) && !launchLab(14));
 for (let n=2; n<=14; n++) {
   openLab();
   floor = goal;
@@ -2675,6 +2676,18 @@ for (let n=2; n<=14; n++) {
   action("heavy");
   check(level === n && labSession.n === n && floor === checkpoint && checkpoint !== goal);
   check(relics === Math.min(3, Math.floor((n - 1) / 3)) && health === (n > 10 ? 13 : 12));
+  if(n===2){
+    const coin=loot.find(l=>l.kind==="bonus"), pad=coin.q, cash=goldCount;
+    floor=pad;p.set(pad.x,pad.y,pad.z);joyX=1;joyZ=-1;
+    action("jump");advance(56);
+    check(!casualAvailable(14));
+    action("jump");advance(58);
+    joyX=joyZ=0;
+    check(level===2 && !loot.includes(coin) && casualAvailable(14) && goldCount===cash);
+    load(2);
+    check(!loot.some(l=>l.kind==="bonus"));
+  }
+  if(n===14)runTribunal();
 }
 for (const n of [3,4,6,9]) {
   openLab();
@@ -3110,7 +3123,7 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
 {
   // A fresh device does not get the old public developer shortcuts.
   load(0);
-  furthestReached=0;royalReached=false;
+  furthestReached=0;bonusFor(14).found=false;
   floor=platforms.find(q=>q.hubRoom==="Cooper’s Wake");
   p.set(cooperLatch.x-.8,floor.y,cooperLatch.z);
   check(atCasualCask() && !casualAvailable(1));

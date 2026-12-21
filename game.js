@@ -3108,7 +3108,7 @@ const tavernCats = [
   { name: "Zuza", side: 1, words: "Zuza purrs like she did by your old hearth. She casts no shadow in this one." },
 ];
 let levelBanner = 0, lastMobileHint = "", mobileHintAge = 0;
-// The Unseeing King. An interlude between the theft and Rootfall. Keep
+// The Unseeing King. Optional throne room behind the first bonus coin. Keep
 // its internal ID outside the original campaign so old gallery keys survive.
 let tribunal=null, royalStone, sovereignSkin, sovereignRelief, lancetSkin;
 function royalMaterials(){
@@ -3748,6 +3748,14 @@ function pickup(q, kind = "coin", dx = 0, dz = 0, list = loot) {
     mesh(flash, gem, 0xe9f9ff, 0, 0, 0, 0.032, 0.39, 0.03, false);
     mesh(flash, gem, 0x9fe5ff, 0, 0, 0.004, 0.26, 0.029, 0.03, false);
     flash.scale.setScalar(0.52);
+  } else if (kind === "bonus") {
+    cyl(a,crown,0,0,0,1.04,.14,1.04).rotation.x=pi/2;
+    mesh(a,hoop,0xe9b657,0,0,0,1.15,1.15,.72,false);
+    for(const k of [-1,0,1]){
+      tip(a,0xffcf83,k*.26,.58,0,.24,k?.37:.64,false);
+      mesh(a,gem,0xae1821,k*.26,k?.76:.9,0,.105,.17,.1,false);
+    }
+    mesh(a,gem,0xff471e,0,0,.11,.21,.39,.09,false);
   } else if (kind === "coin") {
     cyl(a, crown, 0, 0, 0, 0.71, 0.084, 0.71).rotation.x = pi / 2;
   } else if (kind === "wing") {
@@ -3810,6 +3818,7 @@ function twirlPickup(l,b) {
   )
     l.a.rotation.y =
       (l.kind === "coin" ? 1.17 : 0.72) * sin(time * 2.52 + b.z);
+  if (l.kind === "bonus") l.a.rotation.y=.78*sin(time*2.7);
   if (l.kind === "coin") l.a.rotation.x = -0.36 + 0.14 * sin(time * 3 + b.x);
   if (l.kind === "diamond") {
     l.a.rotation.x = 0.18 * sin(time * 3);
@@ -3822,6 +3831,15 @@ function twirlPickup(l,b) {
   }
 }
 function awardPickup(l,b) {
+  if(l.kind==="bonus"){
+    const prize=l.bonus;
+    prize.found=true;
+    try { localStorage.setItem(prize.key,"1"); } catch {}
+    ring(b,0xffbf55,1.8);
+    knell(261.63);
+    say("Bonus coin • "+names[prize.level]+" unlocked in Casual");
+    return;
+  }
   if (l.kind === "lantern") {
     l.a.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
@@ -18531,28 +18549,39 @@ function loadReached() {
   return valid;
 }
 
-let royalReached=readRoyalUnlock();
-function readRoyalUnlock(){
-  try{return localStorage.getItem("cask-royal")==="1";}catch{return false;}
+// Bonus coins are shared across modes. Keep these keys independent of
+// campaign progress and of the old mandatory throne room visit.
+const bonuses = [
+  {level:14, source:2, key:"cask-bonus-king", dx:6.35, dz:-6.35, lift:5.62},
+];
+const bonusFor = n => bonuses.find(b=>b.level===n);
+for(const b of bonuses){
+  b.found=false;
+  try { b.found=localStorage.getItem(b.key)==="1"; } catch {}
+}
+function placeBonusCoins(n){
+  for(const b of bonuses){
+    if(b.source!==n || b.found)continue;
+    const pad=platforms.find(q=>q.bell);
+    const l=pickup(pad,"bonus",b.dx,b.dz);
+    l.lift=b.lift;
+    l.bonus=b;
+    l.a.position.y+=b.lift;
+  }
 }
 function rememberReached(n) {
-  if(!labSession && n===14 && !royalReached){
-    royalReached=true;
-    try{localStorage.setItem("cask-royal","1");}catch{}
-    return true;
-  }
   if(labSession || !Number.isInteger(n) || n<=furthestReached || n>13)return false;
   furthestReached=n;
   try { localStorage.setItem(reachedKey,String(n)); } catch {}
   return true;
 }
-const casualAvailable=n=>n===14 ? royalReached || furthestReached>=11 : Number.isInteger(n) && n>=1 && n<=furthestReached;
+const casualAvailable=n=>bonusFor(n)?.found ?? (Number.isInteger(n) && n>=1 && n<=furthestReached);
 furthestReached=loadReached();
 const cooperLatch = {x: 19.65, y: -1.38, z: 1.78};
 const labBoss = (n) => n === 3 || n === 4 || n === 6 || n === 9 || n === 12;
 const labShortcut = (n) => n === 7 || labBoss(n);
 function labLabel(n) {
-  if(n===14)return "10B · "+names[n];
+  if(bonusFor(n))return "Bonus "+(bonuses.indexOf(bonusFor(n))+1)+" · "+names[n];
   return n === 13 ? "13 · The Tavern (finale)" : n + " · " + names[n];
 }
 function labNumber(parent, n) {
@@ -18608,9 +18637,10 @@ function buildLab() {
       mesh(a,hoop,0x927057,0,1.19,.281,.26,.30,.15,false);
       box(a,0x735748,0,1.03,.282,.31,.25,.105);
     }
-    labNumber(a,n===14?10:n);
-    if(n===14){
-      // A small crown marks the separate post-Reliquary gate.
+    const bonus=bonusFor(n);
+    labNumber(a,bonus ? bonuses.indexOf(bonus)+1 : n);
+    if(bonus){
+      // Match the crown on the hidden coin.
       for(let i=-1;i<=1;i++)tip(a,0xffcf83,i*.14,2.95,.35,.17,i?.26:.44,false);
     }
     // Flat engraved step, not a blocking or damaging portal.
@@ -18976,6 +19006,7 @@ function load(n, lobby = false) {
     decorateRoom();
     dressRelics(n);
     rafters(n);
+    placeBonusCoins(n);
     if (n === 3) belfrySpire();
   }
   landings = [...fixtures.filter(q=>!q.belfryShutter), ...lofts, ...platforms, ...nets,
@@ -18999,8 +19030,8 @@ function load(n, lobby = false) {
     "<small>" +
     (n === 0
       ? "SAFE HUB"
-      : n===14 ? "ESCAPE  •  1 / 4" : n > 10
-        ? "ESCAPE  •  " + (n - 9) + " / 4"
+      : bonusFor(n) ? "BONUS LEVEL" : n > 10
+        ? "ESCAPE  •  " + (n - 10) + " / 3"
         : "DEPTH  −" + n) +
     "</small>" +
     names[n];
@@ -19756,7 +19787,7 @@ let roll = 0,
   splits = [],
   splitText = "";
 try {
-  let saved = JSON.parse(localStorage.getItem("astral-clock-v11"));
+  let saved = JSON.parse(localStorage.getItem("astral-clock-v10"));
   if (saved) {
     best = saved.best;
     recordSplits = saved.recordSplits;
@@ -23555,6 +23586,7 @@ function step(dt) {
     if (l.reserveAtFull && health >= (level>10?13:12)) continue;
     if (l.kind === "vault" && (wardens || reliquaryGuarded() || loot.some((v) => v.kind === "key")))
       continue;
+    if (l.kind==="bonus" && abs(p.y+.79-b.y)>1.02) continue;
     if (gap(b) > 0.94 || p.y < l.q.y - 0.18 || abs(p.y + 0.79 - b.y) > 1.58)
       continue;
     world.remove(l.a);
@@ -23603,7 +23635,7 @@ function step(dt) {
     } else {
       let old = level;
       if (old) split(old);
-      const entered=level===10?14:level===14?11:level+1;
+      const entered=level+1;
       load(entered);
       const unlocked=rememberReached(entered);
       if (!old) {
@@ -23676,7 +23708,7 @@ function menu(state) {
     recordSplits = splits.slice();
     try {
       localStorage.setItem(
-        "astral-clock-v11",
+        "astral-clock-v10",
         JSON.stringify({ best, recordSplits }),
       );
     } catch {}
@@ -23843,7 +23875,7 @@ function action(k) {
   if (k === "heavy" && useCooperDoor()) return true;
   if (labHall && (k === "heavy" || k === "hit")) {
     const gate = nearLabGate();
-    if(gate && !casualAvailable(gate.n))say("Locked • First reach "+names[gate.n]+" in Speedrun");
+    if(gate && !casualAvailable(gate.n))say(bonusFor(gate.n) ? "Find the crowned coin in "+names[bonusFor(gate.n).source] : "Locked • First reach "+names[gate.n]+" in Speedrun");
     else if(gate && (k === "heavy" || labShortcut(gate.n)))launchLab(gate.n,k==="hit");
     return true;
   }
@@ -24326,8 +24358,8 @@ function display() {
       hint=gate ? labLabel(gate.n)+(casualAvailable(gate.n) ?
         (gate.n===7 ? " · Heavy: start / Slash: maze" :
          labBoss(gate.n) ? (touch ? " · Enter: full level" : " · L: full level / J: boss") : " · Heavy to enter") :
-        " · Locked: reach in Speedrun")
-        : furthestReached ? "Level Gallery · "+(furthestReached+Number(casualAvailable(14)))+"/14 reached in Speedrun" :
+        bonusFor(gate.n) ? " · Find the crowned coin in Level "+bonusFor(gate.n).source : " · Locked: reach in Speedrun")
+        : furthestReached ? "Level Gallery · "+furthestReached+"/13 · Bonus "+bonuses.filter(b=>b.found).length+"/"+bonuses.length :
           "No levels yet · Reach level 1 in Speedrun";
     }
     let vineHint="";
