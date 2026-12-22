@@ -550,6 +550,15 @@ function drawScenery(sight) {
     const collect = (parts) => { for (const part of parts) {
       const { matrix, bounds, pier } = part;
       let squash=1;
+      if(court){
+        const dz=bounds.center.z-p.z;
+        if(dz< -20 || dz>11 || rangeXZ(bounds.center)>26)continue;
+        if(bounds.center.y>.12){
+          // Lower the near parapet as a unit, including its ornaments.
+          const cellZ=courtPitch*Math.round(bounds.center.z/courtPitch)-p.z;
+          squash=1-.93*smooth(clamp((cellZ-.18)/2.53,0,1));
+        }
+      }
       if (jungle && mesh.material.userData.forest!=null){
         const {x,z}=bounds.center, dz=z-p.z;
         if(abs(dz)>23 || abs(x-p.x)>24)continue;
@@ -577,7 +586,7 @@ function drawScenery(sight) {
         if(pier)draw=transform.multiplyMatrices(pier.a.matrix,matrix);
         else if(squash<1){
           draw=transform.copy(matrix);
-          const m=draw.elements,y=jungle.q[17].y;
+          const m=draw.elements,y=court?0:jungle.q[17].y;
           m[1]*=squash;m[5]*=squash;m[9]*=squash;m[13]=y+(m[13]-y)*squash;
         }
         mesh.setMatrixAt(n,draw);
@@ -3595,6 +3604,533 @@ function royalScore(){
   }
 }
 
+// The Court of Teeth. The throne, the vault and the maze share world space.
+// The galleries skirt a deep well. The seated king's eyes are level with
+// the far parapet, with his arms and lap extending down into the shaft.
+let court=null, regalia, mortuary, lichSkull;
+const courtPitch=5.1;
+function courtMaterials(){
+  if(regalia)return;
+  regalia=[0xfff0df,0xffde9d,0xb491ac,0xe8c5a3].map((c,i)=>{
+    const m=new T.MeshPhongMaterial({color:c,emissive:[0x786362,0x695057,0x58272e,0x4b3636][i],
+      shininess:10,flatShading:true,fog:false});
+    m.userData.crypt=true;
+    return m;
+  });
+  jungleAtlas("regalia.webp",regalia,[256,192,192,128]);
+  mortuary=[0xc4bdb9,0xead6b9,0x958987,0xb6aca6].map(c=>{
+    const m=new T.MeshPhongMaterial({color:c,emissive:0x302935,flatShading:true,shininess:4});
+    m.userData.crypt=true;
+    return m;
+  });
+  const stain=mortuary.blood=new T.MeshPhongMaterial({map:belfryFinish("oldCut").map,
+    color:0xff4431,emissive:0x610607,emissiveMap:belfryFinish("oldCut").map,flatShading:true});
+  stain.userData.crypt=true;stain.userData.pixels=belfryFinish("oldCut").userData.pixels;
+  jungleAtlas("tribunal.webp",mortuary,[128,128,128,128]);
+  // The vault is behind the throne, well beyond local maze fog.
+  const glass=regalia.glass=new T.MeshBasicMaterial({color:0x9e8897,fog:false});
+  glass.userData.crypt=true;
+  if(typeof Image!=="undefined")loadCourtGlass(glass);
+  // One continuous cheek-to-cheek surface. Recess the orbits and nasal
+  // cavity behind the cheekbones. The occiput and mandible are separate.
+  const xyz=[],uv=[],faces=[],cols=28;
+  const rows=[[8.2,6,3],[6.3,7.6,6.1],[4,8.35,7.3],[2.25,8.4,8.2],[1,8.5,7.7],
+    [-.4,8.9,7.35],[-1.95,9,7.35],[-3.4,8.7,7.9],[-4.5,7.7,7.8],[-5.4,5.25,8.1],
+    [-6.6,4.72,8.9],[-8.3,4.12,8.9],[-9.15,3.8,8.66]];
+  for(let i=0;i<rows.length;i++){
+    const [y,w,d]=rows[i];
+    for(let k=0;k<=cols;k++){
+      const u=k*2/cols-1,a=abs(u),eye=max(0,1-((a-.55)/.43)**2-((y-.45)/2.86)**2);
+      const nose=max(0,1-(a/.25)**2-((y+3.45)/2.59)**2);
+      const z=d*(1-.44*a*a-.19*a**8)-3.36*eye-2.2*nose;
+      xyz.push(w*u,y,z);
+      uv.push(.5+.492*u*(i>=9?.55:1),.027+.96*(y+9.15)/17.35);
+      if(i && k){
+        const j=i*(cols+1)+k;
+        faces.push(j-cols-2,j-1,j,j-cols-2,j,j-cols-1);
+      }
+    }
+  }
+  lichSkull=new T.BufferGeometry();
+  lichSkull.setAttribute("position",new T.Float32BufferAttribute(xyz,3));
+  lichSkull.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  lichSkull.setIndex(faces);lichSkull.computeVertexNormals();
+}
+function loadCourtGlass(glass){
+  const windows=new Image();
+  windows.onload=()=>{
+    const tile=document.createElement("canvas");
+    tile.width=tile.height=windows.width;
+    const ctx=tile.getContext("2d");
+    ctx.translate(0,tile.height);ctx.scale(1,-1);ctx.drawImage(windows,0,0);
+    const px=ctx.getImageData(0,0,tile.width,tile.height).data;
+    const map=new T.DataTexture(px,tile.width,tile.height);
+    map.colorSpace=T.SRGBColorSpace;map.magFilter=T.NearestFilter;
+    map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;map.needsUpdate=true;
+    glass.userData.pixels=px;glass.map=map;glass.needsUpdate=true;
+  };
+  windows.src="casement.webp";
+}
+function effigy(g,geo,mat,x,y,z,w=1,h=w,d=w){
+  const o=new T.Mesh(geo,mat);g.add(o);o.position.set(x,y,z);o.scale.set(w,h,d);return o;
+}
+function sinew(g,mat,a,b,width,taper=false){
+  const d=new T.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]);
+  const m=effigy(g,taper?cone:tube,mat,a[0]+d.x*.5,a[1]+d.y*.5,a[2]+d.z*.5,width,d.length(),width);
+  m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return m;
+}
+function enthrone(c){
+  const [face,gilt,velvet,bone]=regalia;
+  const base=c.throne=group(world,0,6.6,-176),seat=group(base);
+  const enamel=(color)=>new T.MeshBasicMaterial({color,fog:false});
+  // Solid colours for voids and distant silhouettes, shared across visits.
+  const [hollow,skyline,redGlass,ember,fire]=regalia.trim??=
+    [0x080508,0x191521,0x982510,0xeb4212,0xffd791].map(enamel);
+  const block=(parent,mat,...args)=>effigy(parent,cube,mat,...args);
+  const orb=(parent,mat,...args)=>effigy(parent,round,mat,...args);
+  const spike=(parent,mat,...args)=>effigy(parent,cone,mat,...args);
+  // A blood moon seen through an iron monstrance, teeth pointed inwards.
+  orb(seat,redGlass,0,-6,-43,86,86,7);
+  for(const r of [45,62,81])
+    effigy(seat,hoop,gilt,0,-6,-36,r,r,2.4);
+  for(let k=0;k<37;k++){
+    const a=2*pi*k/37,x=sin(a),y=cos(a);
+    sinew(seat,hollow,[x*44,y*44-6,-37],[x*23,y*23-6,-31],4,true);
+    sinew(seat,gilt,[x*38,y*38-6,-33],[x*54,y*54-6,-35],2.7,true);
+  }
+  block(seat,velvet,0,-28,-23,54,76,8);
+  block(seat,gilt,0,-61,1,78,12,52);
+  for(const s of [-1,1]){
+    for(let k=0;k<5;k++){
+      const x=s*(76+k*100);
+      block(seat,regalia.glass,x,-14,-56,101,110,4);
+      block(seat,hollow,x-s*50,-17,-52,5,116,7);
+      // The iron rood recedes in front of the windows.
+      for(let j=0;j<3;j++){
+        const px=x+s*(j-1)*32;
+        spike(seat,gilt,px,-31,-48,5,67,6);
+        sinew(seat,skyline,[px,-14,-48],[px+s*19,27,-46],2.7);
+      }
+    }
+    block(seat,gilt,s*30,-27,-14,8,83,10);
+    for(let k=-1;k<=1;k++){
+      const x=s*(30+k*4);
+      spike(seat,gilt,x,15,-14,5,27-abs(k)*14,6);
+    }
+    block(seat,gilt,s*36,-44,8,13,28,53);
+    orb(seat,velvet,s*25,-53,25,25,25,33);
+    orb(seat,gilt,s*24,-49,36,18,18,17);
+    sinew(seat,gilt,[s*24,-51,37],[s*28,-85,41],12);
+    orb(seat,gilt,s*28,-85,48,16,11,30);
+  }
+  // Tiny votive kings hang by their wrists in the nave. The articulated
+  // figure at the centre dwarfs them, even as the side aisles pass close.
+  for(const s of [-1,1])for(let i=0;i<8;i++){
+    const x=s*(44+i*9.7),z=18+14*sin(i*3.86),y=-10+14*sin(i*14.2+s);
+    const doll=group(seat,x,y,z);
+    doll.rotation.y=-s*.32+.31*sin(i);
+    sinew(doll,gilt,[0,3,0],[0,71,0],.46);
+    effigy(doll,hoop,gilt,0,3,0,2.1,2.6,3);
+    orb(doll,bone,0,0,-.52,2.85,3.2,2.47);
+    effigy(doll,lichSkull,face,0,0,0,.172).rotation.x=.29;
+    effigy(doll,knightCuirass,velvet,0,-4,0,6.1,7.4,4);
+    for(const k of [-1,1]){
+      sinew(doll,bone,[k*1.6,-2,0],[k*.55,3,0],.54);
+      sinew(doll,bone,[k*1.02,-6,0],[k*1.34,-10+k,1],.72);
+      sinew(doll,bone,[k*1.34,-10+k,1],[k,-14+k,-1],.57);
+      spike(doll,gilt,k*.66,1.52,0,.91,2.5,1.13);
+    }
+  }
+  batch(seat);
+
+  const body=c.body=group(base,0,-38,-6);
+  const robe=group(body);
+  effigy(robe,knightCuirass,velvet,0,3,0,70,56,35);
+  orb(robe,hollow,0,21,4,16,18,11);
+  for(let i=0;i<7;i++)orb(robe,bone,0,21+i*1.94,9-i*.83,9.3-i*.28,2.61,8);
+  for(const s of [-1,1]){
+    orb(robe,velvet,s*23,8,-2,31,43,32);
+    sinew(robe,gilt,[s*20,24,0],[s*37,2,7],15);
+    // Overlapping scalloped pauldrons and a fan of rib spurs.
+    for(let k=0;k<3;k++){
+      orb(robe,gilt,s*(23+k*3),22-k*3,3,22-k,14,24-k).rotation.z=-s*.32;
+      sinew(robe,gilt,[s*(21+k*4),25-k*3,4],[s*(24+k*9),40-k*6,1],4.6,true);
+    }
+    for(let i=0;i<6;i++){
+      const h=21-i*3.48,w=16-i*.6;
+      sinew(robe,bone,[s*2,h,15],[s*w*.61,h+3.03,14.4],1.69);
+      sinew(robe,bone,[s*w*.61,h+3.03,14.4],[s*w,h+4,10],1.78);
+      sinew(robe,bone,[s*w,h+4,10],[s*(w+4),h-4,2],2.14,true);
+    }
+    sinew(robe,gilt,[s*15,29,4],[s*4,17,15],4.6);
+    // The left hand clasps a sceptre. The other reaches over the rail.
+    sinew(robe,gilt,[s*36,3,5],[s*34,s<0?17:9,34],11);
+    orb(robe,gilt,s*34,s<0?17:9,32,14,13,9);
+  }
+  for(let k=-4;k<=4;k++){
+    const u=k/4;
+    effigy(robe,hoop,gilt,u*14,16+6*u*u,16-4*u*u,5.1,3.8,4).rotation.x=.64*(k%2);
+    effigy(robe,lichSkull,face,u*14,13+6*u*u,16-4*u*u,.165);
+  }
+  effigy(robe,gem,gilt,0,16,16,9,16,6);
+  effigy(robe,gem,redGlass,0,16,19,4,8,2);
+  batch(robe);
+  const crook=group(base,-34,-6,34);
+  effigy(crook,tube,gilt,0,-23,0,2.25,75,2.25);
+  effigy(crook,hoop,gilt,0,7,0,12,14,15);
+  for(let k=-2;k<=2;k++)
+    spike(crook,gilt,k*2.65,14-abs(k)*1.5,0,2.9,15-abs(k)*3,2.9);
+  orb(crook,bone,0,6,-.61,6.6,6.6,5.9);
+  effigy(crook,lichSkull,face,0,6,0,.43);
+  batch(crook);
+  c.hands=[];
+  for(const s of [-1,1]){
+    const hand=group(body,34*s,s<0?17:9,35);
+    c.hands.push(hand);
+    orb(hand,bone,0,0,0,10,9,7);
+    for(let i=0;i<4;i++){
+      const x=s*(i-1.6)*2.21,y=1.5-abs(i-1)*.75;
+      const a=s<0?[3,y-i*1.8+2,1]:[x,y,1];
+      const b=s<0?[-1,a[1],4]:[x*1.23,y-2,8-i*.8];
+      const d=s<0?[-5,a[1]-1,1]:[x*1.34,y-8,10-i*.8];
+      sinew(hand,bone,a,b,1.83);orb(hand,bone,...b,2.14);
+      sinew(hand,bone,b,d,1.53);
+      sinew(hand,gilt,d,[d[0]-1,d[1]-4,d[2]-2],1.73,true);
+    }
+    sinew(hand,bone,[s*-3,2,0],[s*-8,-1,5],2.47);
+    batch(hand);
+  }
+  const neck=c.neck=group(body,0,38,6),head=group(neck);
+  neck.scale.setScalar(1.09);
+  orb(head,bone,0,1,-2.33,16.9,17.4,14.4);
+  orb(head,hollow,0,-7.3,1.3,10.5,9,10.65);
+  effigy(head,lichSkull,face,0,0,0);
+  // Broken gilt crown, two ossified antlers and chains through the temples.
+  effigy(head,tube,gilt,0,7.18,-.34,19,4.55,18);
+  for(let k=0;k<13;k++){
+    const a=k*2*pi/13,w=sin(a),z=cos(a),h=10+(k%2?1:6)+4*cos(a*3);
+    sinew(head,gilt,[w*8,7,z*8],[w*11,h+5,z*10],4.86,true);
+    orb(head,redGlass,w*9,8,z*9,1.41,2.59,1.4);
+  }
+  for(const s of [-1,1]){
+    sinew(head,gilt,[s*7,4,0],[s*14,9,0],4.9);
+    sinew(head,gilt,[s*14,9,0],[s*16,17,-4],3.7,true);
+    sinew(head,gilt,[s*12,8,0],[s*18,10,0],2.3,true);
+    for(let i=0;i<7;i++){
+      effigy(head,hoop,gilt,s*8.46,-3-i*1.56,2,1.8,2.65,2.2).rotation.y=(i%2)*1.05;
+    }
+    effigy(head,gem,gilt,s*8.46,-15,2,2.2,5.7,2);
+    orb(head,hollow,s*4.44,.28,4.87,5.56,4.12,3.9);
+    orb(head,ember,s*4.38,.26,6.9,1.09,1.23,.86);
+    orb(head,fire,s*4.38,.28,7.24,.46,.88,.52);
+  }
+  for(const s of [-1,1]){
+    for(let k=0;k<4;k++){
+      const x=s*(6.4+k*.55),z=5-k;
+      sinew(head,gilt,[x,1,z],[x+s*(1+k*.4),-12-k*1.63,z],1.3,true);
+    }
+  }
+  batch(head);
+  const jaw=c.jaw=group(neck,0,-4,1);
+  for(const s of [-1,1])sinew(jaw,bone,[s*6,1,-1],[s*3,-7,7],2.03);
+  orb(jaw,bone,0,-7.51,6.17,8.43,3.35,4.6);
+  for(let k=-3;k<=3;k++)spike(jaw,bone,k,-5.7,7.63-.1*k*k,.97,2.25+.41*cos(k*7),1);
+  batch(jaw);
+}
+
+function courtStone(g,i,...args){return effigy(g,cube,mortuary[i],...args);}
+function ironJaw(g,width){
+  // Local +Z points into the passage. Even when open the stained tips
+  // are visible in their slots. The solid core extends into the socket.
+  const a=group(g);
+  courtStone(a,0,0,2.1,-1.91,width,4.2,3.82);
+  courtStone(a,1,0,2.26,.04,1.52,1.62,.21);
+  for(const s of [-1,1]){
+    courtStone(a,2,s*(width*.5-.19),2,.05,.32,4,.26);
+    courtStone(a,2,0,2+s*1.72,.1,width,.27,.25);
+  }
+  for(let i=0;i<6;i++)for(let j=0;j<4;j++){
+    if(i>1 && i<4 && j>0 && j<3)continue;
+    const x=(i-2.5)*width/6,y=.64+j*.91;
+    const spike=belfryPart(a,cone,"fang",x,y,.42,.49,.93,.49);
+    spike.rotation.x=pi*.5;
+    effigy(a,cone,mortuary.blood,x,y,.81,.29,.64,.29).rotation.x=pi*.5;
+  }
+  batch(a);
+  return a;
+}
+function courtTrap(c,i,j,cross,kind,period,offset){
+  const q=c.tile(i,j),a=group(world,q.x,0,q.z);
+  a.rotation.y=cross?pi/2:0;
+  const h={q,kind,cross,a,period,offset,phase:0,warn:false,u:0};
+  c.traps.push(h);
+  if(kind==="roller"){
+    const axle=h.axle=group(a);
+    effigy(axle,tube,mortuary[2],0,0,0,.72,5,.72).rotation.x=pi/2;
+    for(let i=-3;i<=3;i++)for(let k=0;k<5;k++){
+      const r=group(axle,0,0,i*.7);r.rotation.z=k*pi*.4+i*.22;
+      belfryPart(r,cone,"fang",0,.49,0,.3,.64,.31);
+      effigy(r,cone,mortuary.blood,0,.75,0,.21,.42,.21);
+    }
+    batch(axle);
+    for(const s of [-1,1])
+      box(stat,0xffb949,q.x+(cross?1.38*s:0),.035,q.z+(cross?0:1.38*s),cross?.11:4.9,.04,cross?4.9:.11,false);
+  }else{
+    h.lips=[ironJaw(a,3.98),ironJaw(a,3.98)];
+    h.lips[1].rotation.y=pi;
+    const tell=h.tell=group(a);
+    for(const s of [-1,1]){
+      const x=s*2.08;
+      courtStone(a,2,x,.023,0,.29,.046,5.08);
+      box(tell,0xff340d,x,.059,0,.13,.024,5,false);
+      box(tell,0xe03109,0,.045,2.25*s,4.17,.032,.14,false);
+    }
+    h.fill=box(a,0xff9434,0,.065,0,.12,.02,4.8,false);
+  }
+}
+function buildCourt(){
+  courtMaterials();
+  const S=courtPitch, cells=new Map();
+  const c=court={cells,tile:(x,z)=>cells.get(x+","+z),traps:[],clock:0,jolt:0,failed:0,run:-1,passed:false};
+  enthrone(c);
+  function carve(i,j){
+    if(c.tile(i,j))return;
+    const x=i*S,z=-j*S,a=group(stat,x,0,z);
+    const q={x,y:0,z,base:x,w:S,d:S,a,type:"court",i,j};
+    cells.set(i+","+j,q);platforms.push(q);
+    courtStone(a,3,0,-.25,0,S,.5,S).rotation.y=(abs(i+j)%4)*pi/2;
+    // A thread in brass runs along the edges of the worn flagstones.
+    for(const s of [-1,1]){
+      if(!c.tile(i+s,j))courtStone(a,2,s*2.43,.012,0,.22,.025,S);
+    }
+  }
+  function way(i,j,...points){
+    carve(i,j);
+    for(let k=0;k<points.length;k+=2){
+      const x=points[k],y=points[k+1];
+      if(i!==x && j!==y)throw Error("Diagonal gallery");
+      while(i!==x || j!==y){i+=Math.sign(x-i);j+=Math.sign(y-j);carve(i,j);}
+    }
+  }
+  // The split, the reliquary bypass, the long race under his hand and
+  // the last set of interlocking dies. Coordinates increase northward.
+  way(0,0,0,3,-5,3,-5,6,4,6,4,3,0,3);
+  way(4,3,4,1,6,1,6,6,4,6);
+  way(-2,6,-2,9,6,9,6,12,3,12,3,14,-5,14,-5,19,0,19,0,23);
+  way(-2,9,-6,9,-6,11,1,11,1,9);
+  way(-1,14,-1,16,-5,16);
+  way(-5,17,-7,17,-7,20,-5,20,-5,19);
+  way(0,19,3,19,3,21,0,21);
+  const seen=new Set();
+  for(const q of cells.values())for(let x=q.i-1;x<=q.i+1;x++)for(let j=q.j-1;j<=q.j+1;j++){
+    const key=x+","+j;
+    if(c.tile(x,j)||seen.has(key))continue;
+    seen.add(key);
+    const a=group(stat,x*S,0,-j*S);
+    // Keep a full-height collision boundary even where foreground
+    // battlements are cut down for visibility.
+    fixtures.push({x:x*S,z:-j*S,w:S,d:S,top:5,y:5,curtain:true});
+    const h=3.38+.35*cos(x*8+j*36);
+    courtStone(a,0,0,h/2,0,S-.016,h,S-.016);
+    courtStone(a,2,0,h+.14,0,S,.28,S);
+    if((x-j)%3===0){
+      courtStone(a,1,0,h+.32,0,2.6,.15,2.6);
+      for(const s of [-1,1])effigy(a,cone,mortuary[2],1.67*s,h+.74,0,.64,1.34,.66);
+    }
+    if(c.tile(x,j-1)){
+      for(const s of [-1,1])courtStone(a,2,2.13*s,h*.5,2.56,.31,h,.16);
+      if((j+x)%2===0)courtStone(a,1,0,h*.51,2.56,2.28,2.21,.17);
+    }
+  }
+  // North-south and east-west doors use the same local coordinates.
+  // The fork shutters run half a cycle apart.
+  const doorAt=(i,j,north,offset,period=3.16,kind="bite")=>courtTrap(c,i,j,north,kind,period,offset);
+  const wheel=(i,j,north)=>courtTrap(c,i,j,north,"roller",0,.6*i+j);
+  doorAt(0,2,true,.25,3.86);
+  doorAt(-2,3,false,0,5,"lock");doorAt(2,3,false,2.5,5,"lock");
+  wheel(-5,4,true);doorAt(-4,6,false,1.22);
+  doorAt(4,5,true,1.17,3.74);wheel(6,3,true);wheel(2,6,false);
+  doorAt(0,6,false,.34);doorAt(-2,8,true,.1,3.55);
+  doorAt(-4,9,false,.27);wheel(-3,11,false);
+  doorAt(-1,9,false,1.25,3.61);doorAt(0,9,false,.61,3.61);
+  wheel(2,9,false);doorAt(4,9,false,.1,3.4);doorAt(5,9,false,2.89,3.4);
+  wheel(6,11,true);doorAt(5,12,false,.3);
+  wheel(1,14,false);wheel(-3,14,false);
+  doorAt(-3,16,false,1.1);doorAt(-5,18,true,1.63,3.39);wheel(-7,19,true);
+  wheel(-3,19,false);doorAt(-1,19,false,.53);
+  doorAt(0,20,true,.22,4,"lock");doorAt(2,19,false,2.22,4,"lock");
+  wheel(3,20,true);doorAt(0,22,true,2.8,3.05);
+  const ram=c.ram=ironJaw(world,4.96);
+  ram.rotation.y=-pi/2;
+  for(const [x,j] of [[0,0],[0,3],[-2,6],[1,9],[3,12],[-5,16],[0,19]]){
+    const q=c.tile(x,j);q.save=true;
+    if(j)pickup(q,"heal",1.24,1.28).reserveAtFull=true;
+    for(const s of [-1,1]){
+      const v=group(stat,q.x+s*2.08,0,q.z-2.13);
+      for(let i=0;i<3;i++){
+        const h=.84-i*.17;
+        cyl(v,0xc18951,i*.22,h/2,0,.155,h);
+        mesh(v,gem,0xffbd54,i*.22,h+.16,0,.13,.36,.13,false);
+      }
+    }
+    lightPool(q.x,1.64,q.z-1.6,0xff8726,12,6,false);
+  }
+  // Remnants of previous crossings. Embedded, non-interactive.
+  for(const [i,j] of [[0,3],[-5,6],[4,6],[-6,11],[6,12],[-5,16],[-5,19],[3,21]]){
+    const bone=belfryFinish("fang");
+    const q=c.tile(i,j);
+    const a=group(stat,q.x-1.42,.09,q.z-1.49);
+    a.rotation.y=1.2*sin(i*2+j*8);
+    effigy(a,round,mortuary.blood,0,-.082,.39,1.76,.11,2.06);
+    for(let k=-1;k<=1;k++){
+      sinew(a,bone,[k*.36,0,.52],[k*.16+.32,.1,1.24+.16*k],.104);
+      sinew(a,bone,[k*.14,0,.34],[k*.46,.1,.51],.11);
+    }
+    const skull=effigy(a,round,mortuary[1],0,.23,0,.66,.58,.54);
+    skull.rotation.x=-.59;
+  }
+  for(const [x,j] of [[6,1],[-6,11],[-1,16],[-7,20],[3,21]])pickup(c.tile(x,j),"diamond");
+  for(const [x,j] of [[0,1],[-3,3],[3,3],[-5,5],[1,6],[-2,7],[3,9],[6,10],[3,13],[2,14],[0,14],[-2,14],[-4,14],[-5,17],[-2,19],[0,21]])
+    pickup(c.tile(x,j));
+  // Shallow gilded chevrons at turns. These never enter the collision mesh.
+  for(const [x,j,r] of [[-5,3,0],[4,3,0],[-2,6,0],[-2,9,1],[1,9,1],[6,9,0],[6,12,-1],[3,12,0],[3,14,-1],[-5,14,0],[-5,16,0],[-5,19,1],[0,19,0],[0,21,0]]){
+    const a=group(stat,x*S,.046,-j*S);a.rotation.y=-r*pi/2;
+    for(const s of [-1,1])box(a,0xda9949,s*.36,0,0,.137,.04,1.26,false).rotation.y=s*.69;
+  }
+  portal(c.tile(0,23));pitY=-7;pitKind=0;
+  sun.color.setHex(0xc3caec);sun.intensity=1.35;
+  rim.color.setHex(0xf53c1a);rim.intensity=2.41;
+  vaultLight.color.setHex(0x9b9aba);vaultLight.groundColor.setHex(0x53304a);vaultLight.intensity=.7;
+  torch.color.setHex(0xffaf63);scene.fog.color.setHex(0x100c16);
+  return c.tile(0,0);
+}
+function courtImpact(power){
+  court.jolt=max(court.jolt,power);
+  strikeSound("iron",.44,power*.66);
+  tone(81,22,.36,"triangle",.4*power);
+}
+function windCourt(dt){
+  const c=court,S=courtPitch;
+  c.clock+=dt;c.jolt=max(0,c.jolt-3.5*dt);
+  for(const h of c.traps){
+    const r=rangeXZ(h.q);
+    h.a.visible=r<19;
+    if(!h.axle){
+      // The teeth on the camera side sink out of the sight line while
+      // their floor rails continue to show the full crushing footprint.
+      h.lips[1].scale.y=h.cross?1:1-.77*smooth(clamp((h.q.z-p.z+2.34)/2.9,0,1));
+      h.lips[0].scale.y=h.cross?1:1-.77*smooth(clamp((h.q.z-p.z-2.6)/2.9,0,1));
+    }
+    if(h.axle){
+      h.axle.position.set(.66*sin(h.offset+c.clock*3.1),.54,0);
+      h.axle.rotation.z=c.clock*4+h.offset;continue;
+    }
+    const phase=(c.clock+h.offset+.91)%h.period-.91,hold=h.kind==="lock"?h.period*.41:.54;
+    const u=smooth(clamp((phase+.39)/.39,0,1))*smooth(clamp((hold+.63-phase)/.63,0,1));
+    const warn=phase<0 && phase>-.89;
+    if(dt && r<13){
+      const gain=1-r/15;
+      if(warn && !h.warn)strikeSound("iron",1.46,gain*.48);
+      if(h.phase<0 && phase>=0)courtImpact(gain);
+    }
+    h.u=u;h.phase=phase;h.warn=warn;
+    h.tell.visible=warn;
+    h.fill.visible=warn;h.fill.scale.z=clamp((phase+.89)/.65,.025,1);
+    // A long piston on the fork doors sweeps most of the lane from
+    // one side. Ordinary jaws meet at the centre.
+    const span=3.13-2.24*u;
+    h.shift=h.kind==="lock"?(h.cross?-1:1)*1.25*u:0;
+    h.lips[0].position.z=h.shift-span;h.lips[1].position.z=h.shift+span;
+  }
+  // Start the westward piston only after the player rounds the corner.
+  // A refuge to the north lets the player break out of the race early.
+  if(!c.passed && c.run<0 && abs(p.z+14*S)<2.1 && p.x<3*S+.6 && p.x>2*S){
+    c.run=0;knell(49,.85);courtImpact(.75);
+  }
+  if(c.run>=0)c.run+=dt;
+  c.ram.position.set(3.82*S-10.36*max(0,c.run-.41),0,-14*S);
+  if(c.run>=0 && c.ram.position.x<=-4.11*S && !c.passed){
+    c.passed=true;courtImpact(1);
+  }
+  if(c.run>=0 && !c.passed && Math.floor(c.run*4)>Math.floor((c.run-dt)*4)){
+    strikeSound("iron",.56+.03*cos(c.run*32),.25);c.jolt=max(c.jolt,.29);
+  }
+  c.ram.visible=c.run>=0 && !c.passed && rangeXZ(c.ram.position)<20;
+}
+function courtHit(oldX,oldZ){
+  const c=court,S=courtPitch;
+  if(c.ram.visible && abs(p.z+14*S)<2.76 && p.x>c.ram.position.x-1.23 && p.x<c.ram.position.x+4)return true;
+  for(const h of c.traps){
+    const dx=p.x-h.q.x,dz=p.z-h.q.z;
+    const along=h.cross?dz:dx,lateral=h.cross?dx:dz;
+    if(abs(lateral)>S/2+.1)continue;
+    if(h.axle){
+      if(p.y<1.17 && abs(along-h.axle.position.x)<.92)return true;
+    }else if(abs(along)<2.12 && h.u>.02 && abs(lateral-h.shift)>2.01-2.24*h.u){
+      const from=h.cross?oldZ-h.q.z:oldX-h.q.x;
+      // Trying to enter a shut passage stops movement. Only players
+      // already in the jaws when they close should lose a life.
+      if(abs(from)>=2.12){
+        if(h.cross){p.z=h.q.z+Math.sign(from)*2.121;vz=0;}
+        else {p.x=h.q.x+Math.sign(from)*2.121;vx=0;}
+        dash=0;
+      }else return true;
+    }
+  }
+  return false;
+}
+function courtHint(){
+  if(court.failed)return "The stones drank.";
+  if(court.run>=0&&!court.passed && abs(p.z+14*courtPitch)<2.9)return "← Run. Jump the rollers.";
+  if(p.z>-9)return "Cross after the jaws withdraw";
+  if(abs(p.z+3*courtPitch)<3&&abs(p.x)<4)return "One mouth opens as the other closes";
+  if(p.z<-59 && p.z>-68 && abs(p.x-3*courtPitch)<4)return "Take the next left at speed";
+  return "";
+}
+function courtCamera(){
+  const c=court,t=c.clock,thin=clamp((1-camera.aspect)/.55,0,1);
+  // Pivot behind the runner. On a narrow display most of the yaw is
+  // needed to retain the face. The throne itself never follows the camera.
+  const approach=smooth(clamp((-p.z-52)/64,0,1));
+  const yaw=Math.atan2(p.x,176+p.z)*(.32+.62*thin);
+  const pitch=.372-.079*approach+.077*thin;
+  const swing=calmCamera?0:smooth(clamp(1-t/3,0,1))*2;
+  const d=12.4+4.4*thin+swing;
+  const h=d*Math.tan(pitch+.305+.02*thin);
+  const tremor=calmCamera?0:c.jolt*.125;
+  camera.position.set(p.x+d*sin(yaw)+c.lead+tremor*cos(112*t),h+tremor*sin(126*t),p.z+d*cos(yaw)+c.ahead);
+  camera.rotation.set(-pitch,yaw,0,"YXZ");
+  const wake=smooth(clamp((t%17-10)/3,0,1))*smooth(clamp((17-t%17)/4,0,1));
+  c.body.rotation.x=.021*sin(.78*t)+.07*wake+.026*approach;
+  c.neck.rotation.set(.053+.073*sin(t*.4)+wake*.091,-.17+.12*sin(t*.26),-.085+.046*cos(.47*t));
+  c.jaw.rotation.x=.056+.072*sin(t*.92)+wake*.34;
+  c.hands[1].rotation.x=.12+.21*sin(.89*t)+wake*.28;
+  c.hands[0].rotation.z=.15*cos(.82*t);
+}
+function courtScore(){
+  if(!audio||muted)return;
+  if(!score)newScore(0);
+  const now=audio.currentTime,run=court.run>=0&&!court.passed;
+  if(score.at<now)score.at=now+.018;
+  // A funeral ground in groups of 3+3+2 against the unsynchronised
+  // mechanism. The high voice enters after the second crossing.
+  while(score.at<now+.116){
+    const index=score.index++,at=score.at,k=index%16;
+    const root=[32.7,34.65,32.7,30.87,32.7,38.89,34.65,30.87][(index>>4)%8];
+    if(k===0)bronzeVoice(score,at,0,root/79,.26);
+    if(orchestra){
+      const voice=(i,hz,vol,len)=>soundNote(score,at,i,hz/tuning[i],vol,len);
+      if(!k||k===8)voice(1,root,.31,4.2);
+      if(k===3||k===11)voice(4,root*(k===3?3:2.99),.128,3.8);
+      if(k===0||k===6||k===12||run && k%2===0)voice(16,root,run?.27:.16,.46);
+      if(p.z<-39 && (k===5||k===9||k===15))
+        voice(0,root*(k===9?4.24:k===5?4:3.56),.117,2.4);
+      if(p.z<-87 && k===1)voice(21,root*6,.108,3.2);
+    }
+    score.at+=run?.153:.395;
+  }
+}
+
 const names = [
   "The Tavern",
   "The Ossuary",
@@ -3611,6 +4147,7 @@ const names = [
   "The Hollow Canopy",
   "The Tavern",
   "The Unseeing King",
+  "The Court of Teeth",
 ];
 const fights = [
   "Dame Vesper",
@@ -18569,18 +19106,26 @@ function placeBonusCoins(n){
     l.a.position.y+=b.lift;
   }
 }
+let courtReached=false;
+try{courtReached=localStorage.getItem("cask-court")==="1";}catch{}
 function rememberReached(n) {
+  if(!labSession && n===15 && !courtReached){
+    courtReached=true;
+    try{localStorage.setItem("cask-court","1");}catch{}
+    return true;
+  }
   if(labSession || !Number.isInteger(n) || n<=furthestReached || n>13)return false;
   furthestReached=n;
   try { localStorage.setItem(reachedKey,String(n)); } catch {}
   return true;
 }
-const casualAvailable=n=>bonusFor(n)?.found ?? (Number.isInteger(n) && n>=1 && n<=furthestReached);
+const casualAvailable=n=>n===15 ? courtReached || furthestReached>=11 : bonusFor(n)?.found ?? (Number.isInteger(n) && n>=1 && n<=furthestReached);
 furthestReached=loadReached();
 const cooperLatch = {x: 19.65, y: -1.38, z: 1.78};
 const labBoss = (n) => n === 3 || n === 4 || n === 6 || n === 9 || n === 12;
 const labShortcut = (n) => n === 7 || labBoss(n);
 function labLabel(n) {
+  if(n===15)return "10A · "+names[n];
   if(bonusFor(n))return "Bonus "+(bonuses.indexOf(bonusFor(n))+1)+" · "+names[n];
   return n === 13 ? "13 · The Tavern (finale)" : n + " · " + names[n];
 }
@@ -18648,13 +19193,30 @@ function buildLab() {
     labGates.push({n,available,x:side*5.74,y:0,z});
     if (row % 2 === 0) lightPool(side * 5.43, 1.55, z + 1.48, 0xcb9266, 7, 5.15);
   }
+  // The door straight ahead starts the escape. The side walls keep
+  // their old numbers, including the crowned bonus coin door.
+  const escape=group(stat,0,0,-19.5),lit=casualAvailable(15);
+  arch(escape,0,.01,0,1.24,2.32);
+  box(escape,ink,0,1.32,.08,2.37,2.58,.14);
+  labNumber(escape,10);
+  // A separate A beside the existing seven-segment numerals.
+  for(const s of [-1,1]){
+    box(escape,0xd8bc8d,.51+s*.088,2.45,.34,.031,.40,.03,false);
+    box(escape,0xd8bc8d,.51,2.45+(s+1)*.095,.34,.18,.031,.03,false);
+  }
+  for(const s of [-1,1]){
+    mesh(escape,gem,lit?0xff5422:0x43383c,s*.35,1.49,.24,.31,.48,.21,false);
+    tip(escape,0xc0ad90,s*.58,.64,.26,.23,.85,false).rotation.z=pi;
+  }
+  labGates.push({n:15,available:lit,x:0,y:0,z:-18.9});
   goal = gallery;
   door = group(world, 0, 0, -25); // Camera/light helpers expect a normal gate reference.
   return passage;
 }
 function nearLabGate() {
   if (!labHall || !floor || abs(p.y) > 0.41) return null;
-  return labGates.find(g => abs(p.x - g.x) < 0.82 && abs(p.z - g.z) < 0.77) || null;
+  return labGates.find(g => g.n===15 ? abs(p.x-g.x)<1.17 && abs(p.z-g.z)<1.12 :
+    abs(p.x - g.x) < 0.82 && abs(p.z - g.z) < 0.77) || null;
 }
 function labLootKey(l) {
   return [l.kind, l.q.x, l.q.z, l.dx, l.a.position.z].join("/");
@@ -18776,7 +19338,9 @@ function finishLabMenu() {
   hud();
 }
 function load(n, lobby = false) {
-  tribunal=null;
+  tribunal=court=null;
+  camera.far=n===15?320:180;
+  sky.renderOrder=n===15?-2:0;
   clearFrog();clearVesperCurse();
   carillonAir.fog=carillonAir.light=carillonAir.alarm=carillonAir.stage=0;
   carillonMist.value.w=0;
@@ -18857,9 +19421,9 @@ function load(n, lobby = false) {
 
   const hub = n === 0 || n === 13;
   let duel = [3, 6, 9].includes(n),
-    start = labHall ? buildLab() : n===14 ? royalHall() : n === 9 ? coastStone(0,6.18,114.5,15.1,21,"Salt Keep","gate")
+    start = labHall ? buildLab() : n===15 ? buildCourt() : n===14 ? royalHall() : n === 9 ? coastStone(0,6.18,114.5,15.1,21,"Salt Keep","gate")
       : n === 11 ? buildRootSwamp().landing : n === 12 ? buildJungle().start : platform(0, 0, 0, hub ? 24 : 10, hub ? 14 : 8);
-  if(tribunal){
+  if(court||tribunal){
     sky.material.uniforms.edge.value.set(.0013,.0024,.0039);
   } else if (labHall) {
     sun.color.setHex(0xe4c69e);
@@ -19001,7 +19565,7 @@ function load(n, lobby = false) {
       if (q) crate(q, Math.sign(q.x) * 1.24, -1.1, true);
     }
   }
-  if (!labHall && !tribunal && n !== 9 && n !== 11 && n !== 12) {
+  if (!labHall && !tribunal && !court && n !== 9 && n !== 11 && n !== 12) {
     crossingBeasts(n);
     decorateRoom();
     dressRelics(n);
@@ -19009,12 +19573,12 @@ function load(n, lobby = false) {
     placeBonusCoins(n);
     if (n === 3) belfrySpire();
   }
-  landings = [...fixtures.filter(q=>!q.belfryShutter), ...lofts, ...platforms, ...nets,
+  landings = [...fixtures.filter(q=>!q.belfryShutter && !q.curtain), ...lofts, ...platforms, ...nets,
     ...belfrySlabs.filter(h=>h.parent).map(h=>h.q)];
   extent = measureLevel();
   navigationAt = -1;
   linkMap();
-  if (!labHall && !tribunal) {
+  if (!labHall && !tribunal && !court) {
     if (n !== 9 && n !== 11 && n !== 12) { nave(); scenery(); }
     depths();
     illumination(n);
@@ -19030,8 +19594,8 @@ function load(n, lobby = false) {
     "<small>" +
     (n === 0
       ? "SAFE HUB"
-      : bonusFor(n) ? "BONUS LEVEL" : n > 10
-        ? "ESCAPE  •  " + (n - 10) + " / 3"
+      : bonusFor(n) ? "BONUS LEVEL" : n===15 ? "ESCAPE  •  1 / 4" : n > 10
+        ? "ESCAPE  •  " + (n - 9) + " / 4"
         : "DEPTH  −" + n) +
     "</small>" +
     names[n];
@@ -19165,6 +19729,12 @@ function resetView() {
   camY = p.y;
 }
 function track(dt) {
+  if(court){
+    const ease=1-Math.exp(-5*dt);
+    court.lead+=(clamp(vx*.15,-1.7,1.7)*min(camera.aspect,1)-court.lead)*ease;
+    court.ahead+=(clamp(vz*.089,-1,1)-court.ahead)*ease;
+    return;
+  }
   if(tribunal){
     const t=tribunal;
     const rise=clamp((p.x-111)/13,0,1)*clamp((151-p.x)/9,0,1);
@@ -19303,6 +19873,7 @@ function frogFraming(v,thin) {
   return frogEye;
 }
 function follow() {
+  if(court){courtCamera();return;}
   if(tribunal){royalView();return;}
   const v = view,
     thin = clamp((0.9 - camera.aspect) / 0.46, 0, 1);
@@ -19466,6 +20037,11 @@ function respawn() {
   vx = vz = vy = dash = dashWindow = dc = attack = buffer = jumps = 0;
   grace = 0.12;
   immune = 1;
+  if(court){
+    court.failed=court.jolt=court.lead=court.ahead=0;
+    court.run=-1;court.passed=false;
+    windCourt(0);
+  }
   if(tribunal){
     tribunal.failed=tribunal.cam=tribunal.jolt=0;
     tribunal.flight=-1;tribunal.lead=0;
@@ -19787,7 +20363,7 @@ let roll = 0,
   splits = [],
   splitText = "";
 try {
-  let saved = JSON.parse(localStorage.getItem("astral-clock-v10"));
+  let saved = JSON.parse(localStorage.getItem("astral-clock-v12"));
   if (saved) {
     best = saved.best;
     recordSplits = saved.recordSplits;
@@ -22729,6 +23305,7 @@ function scoreTone(f, to, d, type, v) {
 }
 function music() {
   if(tribunal){royalScore();return;}
+  if(court){courtScore();return;}
   if (level === 9) updateHarborSurf();
   if (level > 0 && level < 13) {
     if (muted) return;
@@ -23262,8 +23839,8 @@ function locked() {
   );
 }
 function step(dt) {
-  if(tribunal?.failed){
-    const t=tribunal;
+  if(tribunal?.failed||court?.failed){
+    const t=tribunal||court;
     t.failed=max(0,t.failed-dt);t.jolt=max(0,t.jolt-dt);
     stagger=max(0,stagger-dt);fallFade=.6*(1-t.failed/.49);
     effects(dt);
@@ -23316,6 +23893,7 @@ function step(dt) {
   grace -= dt;
   buffer -= dt;
   if(tribunal)royalClock(dt);
+  if(court)windCourt(dt);
   if(rootfall && rootfallMotion(rootfall,dt))return;
   for (const q of needleMotion) moveSpire(q, time);
   if(jungle?.loom)loomStep(jungle.loom,dt);
@@ -23445,7 +24023,7 @@ function step(dt) {
   p.z = clamp(p.z, extent.minZ - 2.6, extent.maxZ + 2.85);
   if(tribunal){
     p.x=clamp(p.x,-2.8,343);p.z=vz=0;
-  }else catchLip(x, z);
+  }else if(!court)catchLip(x, z);
   let old = p.y;
   vy -= (jungle?.rain?.realm.grasp?.active?22:26) * dt;
   p.y += vy * dt;
@@ -23496,6 +24074,7 @@ function step(dt) {
       if (!below || q.y > below.y) below = q;
     }
   if(tribunal && royalCollision(startX))return;
+  if(court && courtHit(startX,startZ)){royalCrush(court);return;}
   shadow.visible = !!below;
   if (below) shadow.position.set(p.x, below.y + 0.081, p.z);
   // Remember a planted foot with room to stand. Missed jumps outside the
@@ -23540,7 +24119,7 @@ function step(dt) {
       dash = 0;
     } else slash(true);
   } else if (
-    frogTime<=0 && !plunge &&
+    !court && frogTime<=0 && !plunge &&
     (attackQueue > 0 || held || keys.has("KeyJ") || keys.has("KeyX")) &&
     (attack <= 0 ||
       (attackQueue > 0 && attack < swingDuration * 0.28 && !pending?.heavy))
@@ -23635,7 +24214,7 @@ function step(dt) {
     } else {
       let old = level;
       if (old) split(old);
-      const entered=level+1;
+      const entered=level===10?15:level===15?11:level+1;
       load(entered);
       const unlocked=rememberReached(entered);
       if (!old) {
@@ -23708,7 +24287,7 @@ function menu(state) {
     recordSplits = splits.slice();
     try {
       localStorage.setItem(
-        "astral-clock-v10",
+        "astral-clock-v12",
         JSON.stringify({ best, recordSplits }),
       );
     } catch {}
@@ -23863,7 +24442,7 @@ function pauseIfPlaying() {
 }
 onblur = pauseIfPlaying;
 function action(k) {
-  if(tribunal?.failed)return;
+  if(tribunal?.failed || court?.failed || (court && (k==="heavy" || k==="hit")))return;
   if (sinking) return;
   if (mode !== "play") return;
   if(rootfall?.fall)return true;
@@ -24038,7 +24617,7 @@ function vesperEye(e){
   return true;
 }
 function display() {
-  const audience=tribunal?"yes":"no";
+  const audience=court||tribunal?"yes":"no";
   if($("pad").dataset.audience!==audience)$("pad").dataset.audience=audience;
   const vine=rootfall?.ride?"yes":"no";
   if($("pad").dataset.vine!==vine)$("pad").dataset.vine=vine;
@@ -24059,6 +24638,7 @@ function display() {
   scene.fog.density =
     level === 0 || level === 13 ? 0.062 : level === 2 ? 0.086 : level === 9 ? 0.101 : needleMouth && p.z < needleMouth.z + 3 ? 0.076 + 0.10 * fallFade : 0.098 + 0.10 * fallFade;
   if(tribunal)scene.fog.density=.064;
+  if(court)scene.fog.density=.103;
   if (level === 9) seaGateView();
   const mazeMist=rootSwamp?mireMazeFog(p.z):0;
   if(rootfall && p.z>4.1){
@@ -24270,7 +24850,7 @@ function display() {
         trial.lock?"Bait the hand · Strike when pinned":"Left · Longer opening   /   Right · Heal 2";
     }else if(rootfall?.ride){
       const s=rootfall.s+15;target={x:rootX(s),y:rootY(s),z:rootZ(s)};
-    } else if (!labHall && !tribunal && mazeMist<.2) target = guide(target);
+    } else if (!labHall && !court && !tribunal && mazeMist<.2) target = guide(target);
     let hint =
       poison > 0
         ? "Poison • Jump clear"
@@ -24359,7 +24939,7 @@ function display() {
         (gate.n===7 ? " · Heavy: start / Slash: maze" :
          labBoss(gate.n) ? (touch ? " · Enter: full level" : " · L: full level / J: boss") : " · Heavy to enter") :
         bonusFor(gate.n) ? " · Find the crowned coin in Level "+bonusFor(gate.n).source : " · Locked: reach in Speedrun")
-        : furthestReached ? "Level Gallery · "+furthestReached+"/13 · Bonus "+bonuses.filter(b=>b.found).length+"/"+bonuses.length :
+        : furthestReached ? "Level Gallery · "+(furthestReached+Number(casualAvailable(15)))+"/14 · Bonus "+bonuses.filter(b=>b.found).length+"/"+bonuses.length :
           "No levels yet · Reach level 1 in Speedrun";
     }
     let vineHint="";
@@ -24380,6 +24960,7 @@ function display() {
     if(pursuit)hint=pursuit;
     if (sinking) hint = level === 7 ? "" : level === 9 ? "Drowned docks" : sinkNames[pitKind];
     if(tribunal)hint=royalHint();
+    if(court)hint=courtHint();
     if (hint !== lastMobileHint) {
       lastMobileHint = hint;
       mobileHintAge = 0;
@@ -24421,7 +25002,7 @@ function display() {
   if (!banner.hidden) banner.style.opacity = clamp(titleTime / 0.28, 0, 1);
   const voidScreen = (level === 7 || otherCourt || (rootfall && p.z>5)) && (sinking || rootfall?.fall || fallFade > 0.2);
   $("ui").style.opacity = voidScreen ? "0" : "";
-  $("bearing").hidden = !!tribunal || voidScreen || mazeMist>.2 || !!rootfall?.ride || labHall || (!banner.hidden && compactHud()) ||
+  $("bearing").hidden = !!court || !!tribunal || voidScreen || mazeMist>.2 || !!rootfall?.ride || labHall || (!banner.hidden && compactHud()) ||
     (level===9 && !$("boss").hidden && $("boss").dataset.brine==="yes");
   for (const q of lofts) {
     // Cut away overhead decking as the camera passes underneath.
@@ -24474,6 +25055,11 @@ function display() {
   }
 
   firelight();
+  if(court){
+    torch.intensity=25;torch.distance=9;
+    glow.position.set(p.x+1.6,p.y+3,p.z-3.5);
+    glow.distance=9;glow.intensity=21;glow.color.setHex(0x9badcf);
+  }
   if(tribunal){
     torch.intensity=25;torch.distance=8.1;
     glow.position.set(p.x+1.4,p.y+2.6,-1.3);
@@ -24494,7 +25080,7 @@ function display() {
     glow.intensity=19;glow.distance=8;
   }
   camera.fov =
-    mode === "menu" ? 48 : tribunal?49: eyeShot ? (portrait?64:58) : min(76,55+clamp((0.94-camera.aspect)*30,0,17)+view.frog*6+view.vine*4);
+    mode === "menu" ? 48 : court?60+clamp((1-camera.aspect)*21,0,13):tribunal?49: eyeShot ? (portrait?64:58) : min(76,55+clamp((0.94-camera.aspect)*30,0,17)+view.frog*6+view.vine*4);
   camera.updateProjectionMatrix();
   if(!otherCourt)drawScenery(sight);
   showWarden();
@@ -24735,12 +25321,12 @@ function createRenderer() {
         res = tex ? mat.map.image.width : 0;
       const depth = -e[14],
         size = matrix.getMaxScaleOnAxis(),
-        patina = mat.userData.patina,
+        patina = mat.userData.patina || mat.userData.crypt,
         pigment = mat.userData.pigment && geo.userData.rgb,
         radius = geo.userData.landscape ? geo.boundingSphere.radius : size;
       if (
         depth + radius < 0.1 ||
-        depth - radius > 44 ||
+        depth - radius > (court && !mat.fog?320:44) ||
         abs(e[12]) > (depth * w) / (2 * f) + radius * 1.6 ||
         abs(e[13]) > (depth * h) / (2 * f) + radius * 1.6
       )
@@ -24849,7 +25435,7 @@ function createRenderer() {
         }
         let dz1 = (z1 - z) / area,
           dz2 = (z2 - z) / area;
-        const dyed=mat.userData.wrath!=null;
+        const dyed=mat.userData.crypt || mat.userData.wrath!=null;
         const pr = dyed?color.r/255:pigment ? pigment[u] / 255 : 1,
           pg = dyed?color.g/255:pigment ? pigment[u + 1] / 255 : 1,
           pb = dyed?color.b/255:pigment ? pigment[u + 2] / 255 : 1;
@@ -24919,7 +25505,7 @@ function createRenderer() {
           edge = sky.material.uniforms.edge.value;
         for (let i = 0; i < h; i++) {
           let t = min(1, (i / h) * 1.8),
-            r = level===9 || tribunal ? 0 : max(0, i / h - 0.55);
+            r = level===9 || tribunal || court ? 0 : max(0, i / h - 0.55);
           pixels.fill(
             pack(
               255 * (top.x * (1 - t) + edge.x * t) - r * 36,

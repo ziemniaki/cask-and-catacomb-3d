@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v103");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v104");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -343,7 +343,7 @@ async function check(webgl) {
       document.getElementById("heavy").textContent === "ENTER" &&
       document.querySelector("#modeHelp").textContent.includes("Speedrun")));
     await page.tap("#heavy");
-    assert.ok(await page.evaluate(() => labHall && labGates.length === 14 &&
+    assert.ok(await page.evaluate(() => labHall && labGates.length === 15 &&
       !labGates.some(g=>g.available) && !launchLab(9,true)));
     await page.evaluate(() => {
       floor=goal;
@@ -383,13 +383,13 @@ async function check(webgl) {
     await page.tap("#pause");
     await page.tap("#labBack");
     assert.ok(await page.evaluate(() => {
-      const current = [localStorage.getItem("astral-clock-v10"), localStorage.getItem("astral-best-v9"), best, recordSplits];
+      const current = [localStorage.getItem("astral-clock-v12"), localStorage.getItem("astral-best-v9"), best, recordSplits];
       launchLab(13);
       goldCount = 10000000;
       p.set(door.position.x, goal.y, door.position.z + 0.4);
       floor = goal;
       step(0.01);
-      return labHall && current[0] === localStorage.getItem("astral-clock-v10") &&
+      return labHall && current[0] === localStorage.getItem("astral-clock-v12") &&
         current[1] === localStorage.getItem("astral-best-v9") && current[2] === best && current[3] === recordSplits;
     }), "Casual finishes cannot overwrite Speedrun records");
     await page.tap("#pause");
@@ -1061,6 +1061,31 @@ async function check(webgl) {
         e.mark.visible && abs(on.x)<.80 && abs(on.y)<.8 && mire.goal.z<mire.maze.threshold.z-65 && !locked() &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }),"the portrait jungle fringe clears swamp fog, layers textured foliage, and shows the Threadbound attack tell");
+    // The figure stays in world space while the camera crosses the court.
+    await page.evaluate(()=>load(15));
+    await page.waitForFunction(()=>regalia[0].map?.image.width && mortuary[1].map?.image.width &&
+      regalia.glass.map?.image.width,null,{polling:100,timeout:10000});
+    for(const viewport of [{width:812,height:375},{width:1440,height:900},{width:375,height:812}]){
+      await page.setViewportSize(viewport);
+      await page.waitForFunction(()=>Math.abs(camera.aspect-innerWidth/innerHeight)<.001,null,{polling:50});
+      assert.ok(await page.evaluate(()=>{
+        const throne=court.throne.position.clone();
+        let left,right;
+        for(const [x,j] of [[0,0],[-5,3],[6,6],[-6,11],[6,12],[3,14],[-7,20],[0,23]]){
+          floor=court.tile(x,j);p.set(floor.x,0,floor.z);
+          court.clock=7;windCourt(0);resetView();display();
+          const eye=court.neck.localToWorld(new T.Vector3(0,0,6));
+          const angle=Math.atan2(camera.position.x-eye.x,camera.position.z-eye.z);
+          if(x===-6)left=angle;
+          if(x===6)right=angle;
+          eye.project(camera);
+          const hero=p.clone().add(new T.Vector3(0,1.1,0)).project(camera);
+          if(abs(hero.x)>.72 || abs(hero.y)>.82 || eye.y<.24 || eye.y>.89 || abs(eye.x)>.71 ||
+            !court.throne.position.equals(throne) || renderer.isWebGLRenderer && renderer.getContext().getError())return false;
+        }
+        return right-left>.39 && !tribunal;
+      }),"the court crosses the fixed king's line of sight at "+viewport.width+"px");
+    }
     // Keep the entire route readable across a rotation, including the two
     // switchbacks where the camera has to fit three decks and the king.
     await page.evaluate(()=>load(14));

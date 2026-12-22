@@ -175,7 +175,8 @@ function slideRoots() {
       if(blade)target=blade.offset>=0?-2.54:2.54;
       joyX=clamp((target-r.lane)*1.12,-1,1);
       const d=g?g[0]-r.s:Infinity,l=g?g[1]-g[0]:0;
-      if(g && d<(l>17?4.1:4.7) && d>0 && r.hop<=.009 && g[0]!==last){
+      // Delay takeoff so a prior glancing hit cannot leave us short of the far lip.
+      if(g && d<(l>17?2.45:3.1) && d>0 && r.hop<=.009 && g[0]!==last){
         action("jump");leaps++;last=g[0];lofted=false;
       }
       if(g && last===g[0] && l>9.5 && r.leaps===1 && r.up< -6.2 && !lofted){
@@ -594,6 +595,44 @@ function fightMedusa(q) {
   check(mode==="play" && !enemies.some(e=>e.tide?.small && e.q===q));
 }
 // Real inputs for the escape interlude, including the return gallery.
+// Traverse the actual passages with stick, jump and dash input. Never
+// advance the trap clock independently, teleport or change player health.
+function runTeeth(){
+  const c=court,S=courtPitch, hp=health;
+  check(!locked() && c.cells.size>100 && !enemies.length);
+  joyX=joyZ=0;held=false;
+  let dashes=0,leaps=0;
+  const route=[[0,3],[-5,3],[-5,6],[-2,6],[-2,9],[6,9],[6,12],[3,12],[3,14],[-5,14],[-5,19],[0,19],[0,23]];
+  for(const [x,z] of route){
+    const goal=c.tile(x,z);
+    for(let i=0;i<1800 && level===15;i++){
+      const dx=goal.x-p.x,dz=goal.z-p.z,dist=hypot(dx,dz);
+      if(dist<.40)break;
+      joyX=dx/dist;joyZ=dz/dist;
+      const north=abs(joyZ)>abs(joyX);
+      for(const h of c.traps){
+        if(h.cross!==north)continue;
+        const across=north?h.q.x-p.x:h.q.z-p.z;
+        const along=north?(h.q.z-p.z)*Math.sign(joyZ):(h.q.x-p.x)*Math.sign(joyX);
+        if(abs(across)>.86||along>dist+.1||along<0)continue;
+        if(h.axle){
+          if(along<=3.97 && floor){action("jump");leaps++;}
+        }else if(along>2.12 && along<3.12){
+          const hold=h.kind==="lock"?h.period*.41:.54;
+          if(h.phase<hold+.54 || h.phase>h.period-.98){joyX=joyZ=0;break;}
+          if(dc<=0){action("dash");dashes++;}
+        }
+      }
+      step(.01);
+      if(c.failed)throw Error("Crush en route to "+[x,z]+" at "+p.toArray()+" t="+c.clock);
+    }
+    if(level===15 && gap(goal)>.41)throw Error("Missed turn "+[x,z]+" at "+p.toArray());
+  }
+  joyX=joyZ=0;
+  check(level===11 && !court && c.passed && hp<=health && dashes>2 && leaps>=5);
+  console.log("The Court of Teeth cleared in",c.clock.toFixed(2),"s",dashes,"dashes",leaps,"jumps");
+}
+
 function runTribunal(){
   const t=tribunal;
   held=false;joyX=joyZ=0;
@@ -730,7 +769,7 @@ for (let n = 0; n < 14; n++) {
     if (level === n && hitStop > 0) advance(Math.ceil(hitStop * 100) + 2);
   }
   console.log(n, health, mode, relics, p.toArray());
-  if(n===10)check(level===11 && !tribunal);
+  if(n===10){check(level===15 && court && !tribunal);runTeeth();}
   check(level === n + 1 || mode === "won");
 }
 check(mode === "won");
@@ -2636,7 +2675,7 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
 }
 console.log("Nonstop Spillway sprint, four jumps, air dash and locked exit passed");
 
-// A completed Speedrun reaches all thirteen portals. Casual still needs a deliberate action.
+// A completed Speedrun reaches the fourteen campaign portals. Casual still needs a deliberate action.
 load(0);
 let cellarLab = platforms.find(q => q.hubRoom === "Cooper’s Wake");
 const regularFloors = platforms.length;
@@ -2659,7 +2698,7 @@ attack = attackQueue = heavyQueue = 0;
 advance(18);
 check(!labSession && floor === cellarLab);
 action("heavy");
-check(labSession && labHall && labGates.length === 14 && goldCount === 0 && health === 12);
+check(labSession && labHall && labGates.length === 15 && goldCount === 0 && health === 12);
 check(!loot.length && !enemies.length);
 const portalOne = labGates[0];
 go(goal, 0);
@@ -2668,6 +2707,15 @@ check(nearLabGate()?.n === 1 && labHall);
 action("heavy");
 check(level === 1 && !labHall && floor === checkpoint && checkpoint !== goal);
 check(!casualAvailable(14) && !launchLab(14));
+openLab();
+const courtDoor=labGates[14];
+joyZ=-1;advance(450);joyZ=0;
+check(nearLabGate()===courtDoor);
+action("heavy");
+check(level===15 && court && !tribunal && !labSession.boss);
+p.set(door.position.x,0,door.position.z+.38);floor=goal;
+step(.01);
+check(labHall && !court && !casualAvailable(14));
 for (let n=2; n<=14; n++) {
   openLab();
   floor = goal;
@@ -2732,7 +2780,7 @@ start();
 check(level === 9 && labSession.boss && checkpoint === goal);
 menu("pause");
 $("labBack").onclick();
-check(labHall && labGates.length === 14);
+check(labHall && labGates.length === 15);
 launchLab(13);
 p.set(door.position.x, goal.y, door.position.z + 0.4);
 floor = goal;
@@ -2743,7 +2791,7 @@ $("labLeave").onclick();
 check(!labSession && !labHall && !labGates.length && platforms.length === regularFloors &&
   goldCount === 57 && pet === 2 && pour === 1 && health === 9 &&
   loot.length === savedLootList.size && loot.every(l => savedLootList.has(labLootKey(l))));
-console.log("All fourteen reached portals, five boss shortcuts including a full Hollow Choir clear, retry, finish and Tavern restoration passed");
+console.log("Fourteen campaign portals and the bonus, five boss shortcuts including a full Hollow Choir clear, retry, finish and Tavern restoration passed");
 
 // Isolate the atrium and force the main path, including every moving deck,
 // plus both optional branches. Freeze nothing and use real input for the jumps.
@@ -3123,7 +3171,7 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
 {
   // A fresh device does not get the old public developer shortcuts.
   load(0);
-  furthestReached=0;bonusFor(14).found=false;
+  furthestReached=0;courtReached=false;bonusFor(14).found=false;
   floor=platforms.find(q=>q.hubRoom==="Cooper’s Wake");
   p.set(cooperLatch.x-.8,floor.y,cooperLatch.z);
   check(atCasualCask() && !casualAvailable(1));
@@ -4064,4 +4112,29 @@ console.log('Canopy and Choir score voices/cadences',roots,crown,battle,fury);
   check(p.x===282 && t.flight<0);
   load(0);check(!tribunal);
   console.log("The Unseeing King: dash cannot phase through stone, crush, ram, avalanche reset and cleanup passed");
+}
+
+{
+  start();load(15);health=13;relics=3;
+  const c=court, h=c.traps[0], S=courtPitch;
+  const place=(i,j)=>{floor=c.tile(i,j);p.set(floor.x,0,floor.z);};
+  place(0,1);
+  c.clock=h.period-h.offset;windCourt(0);
+  joyZ=-1;action("dash");advance(16);joyZ=0;
+  check(!c.failed && health===13 && p.z>h.q.z+2.12);
+  respawn();place(0,2);
+  c.clock=h.period-h.offset-.144;windCourt(0);
+  check(h.warn && h.tell.visible);
+  action("dash");advance(15);
+  check(c.failed && health===11);
+  advance(60);check(!c.failed && floor===c.tile(0,0));
+  place(3,14);advance(95);
+  check(c.failed && health===9);
+  advance(65);
+  check(!c.failed && c.run<0 && !c.ram.visible);
+  place(-5,4);step(.01);check(c.failed && health===7);
+  advance(60);place(-5,4);p.y=1.84;floor=null;step(.01);
+  check(!c.failed && health===7);
+  load(0);check(!court && camera.far===180 && !fixtures.some(q=>q.curtain));
+  console.log("Closed stone stops a dash, closing teeth crush, chase reset, roller clearance and court teardown passed");
 }

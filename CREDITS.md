@@ -81,3 +81,10 @@ Original AI-generated artwork for the throne room includes the king and
 apse (`sovereign.webp`), the side windows (`casement.webp`) and the
 masonry, iron and bloodied mechanism textures (`tribunal.webp`).
 The king is mapped onto a sculpted relief shared by both renderers.
+
+### The Court of Teeth
+
+The new AI-generated texture sheet `regalia.webp` supplies the skull,
+gilt armour, velvet and bone surfaces. The seated lich, sceptre, throne,
+hanging figures and moving mechanisms use original in-engine geometry.
+The court also uses `casement.webp` and `tribunal.webp` from Bonus 1.

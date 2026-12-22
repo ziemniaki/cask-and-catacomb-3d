@@ -2,7 +2,7 @@
 
 [Play in your browser](https://ziemniaki.github.io/cask-and-catacomb-3d/)
 
-A single-player, third-person platform adventure. Start at the Tavern, greet Frida and Zuza, then follow the compass across ten depths. Steal the Clockwork Astral Reliquary and escape down Rootfall and through the Hollow Canopy. Bring it back to the Tavern for 5,000 gold.
+A single-player, third-person platform adventure. Start at the Tavern, greet Frida and Zuza, then follow the compass across ten depths. Steal the Clockwork Astral Reliquary and escape the Court of Teeth, ride down Rootfall and cross the Hollow Canopy. Bring it back to the Tavern for 5,000 gold.
 
 | Action | Keyboard | Touch |
 | --- | --- | --- |
@@ -30,9 +30,17 @@ Move left and right with A/D, the arrow keys or the touch stick. Watch the red m
 
 Take the upper ledges for diamonds or slip beneath the rams. Ride the coffin, then double jump back to the left. In the three-storey passage, reverse direction each time you climb. Beyond the last candles the roof comes down behind you.
 
-Find the crowned bonus coin hidden in Level 2, the Smuggler’s Vault. Collecting it unlocks the crowned 1 at the far end of the right wall in the Casual Gallery. Clear the bonus to return to the Gallery. The main route goes directly from the Reliquary to Rootfall and uses the pre-v102 timing records again.
+Find the crowned bonus coin hidden in Level 2, the Smuggler’s Vault. Collecting it unlocks the crowned 1 at the far end of the right wall in the Casual Gallery. Clear the bonus to return to the Gallery.
 
-## Escape I · Rootfall (Level 11)
+## Escape I · The Court of Teeth (10A)
+
+You stole the Reliquary. The figure on the throne has yet to look down.
+
+The camera always faces the far end of the well. Steer in both axes. Follow the brass chevrons at turns, or risk a side passage for a diamond. The red rails fill before a pair of walls slams shut. Jump the low spiked rollers between amber lines. At the long left turn, the wall itself gives chase. The candlelit corners are checkpoints. A crush costs 2 HP and returns you to the last one if you survive.
+
+In Casual, go straight to the door marked 10A on the far wall of the Level Gallery. It opens on reaching the court in Speedrun. Players who previously reached Rootfall or beyond already have access. Bonus 1 keeps its separate crowned door and coin. Version 104 stores times for this new route separately.
+
+## Escape II · Rootfall (Level 11)
 
 Walk onto the giant vine to start sliding. Let it carry you downhill, steer with A/D, Left/Right, or the touch stick, and use W/Up to tuck in for speed or S/Down to brake. Tap Jump again in the air for a forward somersault. The opening teaches one hazard at a time: steer past the first briars, jump at the amber markers, then learn to brake for the first blade before the long double-jump breaks. Bank through the S-bends and jump off the marked Spill Lip onto the lower vine. Watch the pale wakes in the flooded stretch: sharks breach as you approach, not on a background timer. The Belfry’s crescent blades return between the spike cages. The red footprint tracks the swinging spike cage, and brass brackets predict the lane it will cross when you reach it at your current speed. At a neutral pace the ride runs about two minutes, with checkpoints along the way. A fall costs 2 HP. The original Royal Portal route continues at the bottom.
 
@@ -226,7 +234,7 @@ Run `node test.cjs` for the campaign, including simultaneous kills, splitting sl
 
 The browser test renders all stages in Chromium with WebGL enabled and disabled, compares pixels in a frozen WebGL scene before and after adding vertex normals, and checks touch jump, plunge, simulated visibility changes and manual resume. Test real screen locking separately on mobile.
 
-### Escape II · The Hollow Canopy
+### Escape III · The Hollow Canopy
 
 Level 12 begins at the Wicker Threshold. Follow the warm lanterns through the
 Ossuary for shelter and supplies, or follow the pale knots over the running
