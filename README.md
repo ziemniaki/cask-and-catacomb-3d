@@ -38,6 +38,8 @@ You stole the Reliquary. The figure on the throne has yet to look down.
 
 Steer in both axes. The view looks down into the maze and up at the king from the floor. Look for three keys in the side aisles. One ivory stone marks Marrow, two green stones mark Gall, and three red stones mark Heart. Match the stones on the paving to the grilles. A key opens the north gate and a shortcut back, even if you get crushed on the way. Follow the brass chevrons onward, or risk a blind alley for a diamond.
 
+In the Court, loose planks open over a spike bed. Green pressure plates click before firing a volley of poison darts. Run straight through either one, jump, or skirt the edges. On single brass tracks, step around the sliding saw or vault it. Each of these traps costs one heart. Look for chained bones in the west, rusted links in the east, and ferns near the moonlit breach to Rootfall.
+
 The red rails fill before a pair of walls slams shut. Jump the low spiked rollers between amber lines. At the long left turn, the wall itself gives chase. The candlelit corners are checkpoints. A crush costs 2 HP and returns you to the last one if you survive.
 
 In Casual, go straight to the door marked 10A on the far wall of the Level Gallery. It opens on reaching the court in Speedrun. Players who previously reached Rootfall or beyond already have access. Bonus 1 keeps its separate crowned door and coin. Version 105 keeps times for the longer course separate from earlier runs. Existing level unlocks carry over.

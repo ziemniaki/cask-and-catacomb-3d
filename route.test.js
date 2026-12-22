@@ -4165,6 +4165,29 @@ console.log('Canopy and Choir score voices/cadences',roots,crown,battle,fury);
   place(-5,4);step(.01);check(c.failed && health===7);
   advance(60);place(-5,4);p.y=1.84;floor=null;step(.01);
   check(!c.failed && health===7);
+  // Check a complete cycle in place, then sidestep or jump the same cue.
+  load(15);health=13;
+  const stand=q=>{floor=q;p.set(q.x,0,q.z);vx=vy=vz=dash=immune=0;};
+  for(const trap of court.plates){
+    stand(trap.q);tickCourtPlates(court,.01);
+    check(trap.tell.visible);
+    for(let i=0;i<80;i++)tickCourtPlates(court,.01);
+    check(trap.spent && health===12 && (trap.darts ? poison>0 : trap.lift.position.y>0));
+    health=13;poison=0;
+    for(let i=0;i<155;i++)tickCourtPlates(court,.01);
+    check(trap.spent && !trap.tell.visible);
+    p.x+=2;tickCourtPlates(court,.01);check(trap.t<0);
+    stand(trap.q);
+    tickCourtPlates(court,.01);p.y=1.6;floor=null;
+    for(let i=0;i<232;i++)tickCourtPlates(court,.01);
+    check(health===13 && !trap.spent);
+  }
+  const saw=court.traps.find(h=>h.kind==="saw");
+  stand(saw.q);windCourt(0);
+  p.z+=saw.axle.position.z;
+  p.y=1.3;check(!courtHit(p.x,p.z) && health===13);
+  p.y=0;check(!courtHit(p.x,p.z) && health===12 && !court.failed);
+  console.log("Retracting shutters, pressure darts, safe jumps and one-heart sliding saw passed");
   load(0);check(!court && camera.far===180 && !fixtures.some(q=>q.curtain));
   console.log("Closed stone stops a dash, closing teeth crush, chase reset, roller clearance and court teardown passed");
 }

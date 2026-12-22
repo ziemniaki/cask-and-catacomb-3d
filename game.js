@@ -3886,12 +3886,123 @@ function ironJaw(g,width){
   batch(a);
   return a;
 }
+// The side galleries are a reprieve from the presses. A missed cue
+// costs one heart and never sends the runner back to a candle.
+function courtMachinery(c){
+  c.plates=[];
+  function plate(i,j,darts,acrossX=false){
+    const q=c.tile(i,j),a=group(world,q.x,0,q.z);
+    const h={a,q,darts,acrossX,t:-1,spent:false};
+    c.plates.push(h);
+    const frame=group(a);
+    h.tell=group(a);
+    if(darts){
+      a.rotation.y=acrossX?pi/2:0;
+      h.pad=courtStone(a,1,0,.06,0,2.38,.16,2.38);
+      h.volley=group(a);
+      for(const s of [-1,1]){
+        courtStone(frame,2,0,.74,s*2.39,2.56,1.48,.29);
+        box(frame,0x537745,0,.15,s,2,.04,.12,false);
+        box(h.tell,0xaffc43,0,.19,s*.94,2,.035,.15,false);
+      }
+      for(const x of [-.84,0,.84]){
+        mesh(frame,round,0x09090b,x,.78,-2.19,.44,.44,.21,false);
+        mesh(h.tell,gem,0xc3ff56,x,.78,-2.06,.21,.23,.16,false);
+        relicPart(h.volley,tube,"bone",x,.78,0,.11,.86,.11).rotation.x=pi/2;
+        mesh(h.volley,cone,0xaffc43,x,.78,.47,.23,.46,.23,false).rotation.x=pi/2;
+      }
+      batch(h.volley);
+      h.volley.visible=false;
+    }else{
+      // Keep the walkable rim. Hinged shutters uncover a spike lift.
+      q.a.remove(q.flagstone);
+      h.panels=[];h.lift=group(a);
+      for(const s of [-1,1]){
+        courtStone(frame,3,s*2.025,-.25,0,1.05,.5,5.1);
+        courtStone(frame,3,0,-.25,s*2.025,3,.5,1.05);
+        const hinge=group(a,s*1.5,0,0);
+        h.panels.push(hinge);
+        for(let k=0;k<4;k++)relicPart(hinge,cube,"oak",-s*(k+.5)*.37,-.04,0,.36,.15,2.98);
+        for(const z of [-1,1])relicPart(hinge,cube,"iron",-s*.75,.06,z,1.5,.07,.29);
+        box(hinge,0xc86b22,-s*.12,.07,0,.086,.04,2.85,false);
+        box(h.tell,0xff8423,0,.12,s*1.52,3.2,.04,.16,false);
+        batch(hinge);
+      }
+      courtStone(frame,2,0,-1.7,0,3.2,.3,3.2);
+      for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++){
+        relicPart(h.lift,cone,"nick",x*.81,.05,z*.85,.48,1.5,.48);
+        effigy(h.lift,cone,mortuary.blood,x*.81,.73,z*.85,.2,.52,.2);
+      }
+      h.lift.position.y=-1.24;
+      batch(h.lift);
+    }
+    batch(frame);batch(h.tell);h.tell.visible=false;
+  }
+  plate(-8,3,false);plate(5,1,false);plate(-8,11,false);
+  plate(7,9,true);plate(13,10,true,true);plate(-6,17,true);
+  plate(-4,23,false);plate(7,20,true);plate(-11,30,true);
+  plate(-3,27,false);plate(9,38,false);plate(-6,36,true);
+  for(const [x,j,north] of [[-14,3,false],[6,5,true],[10,7,true],[8,12,false],[-9,27,true],[8,27,false],[-1,27,false],[5,31,false],[-6,39,false]])
+    courtTrap(c,x,j,north,"saw",0,x+j);
+}
+function tickCourtPlates(c,dt){
+  for(const h of c.plates){
+    const dx=p.x-h.q.x,dz=p.z-h.q.z;
+    h.a.visible=max(abs(dx),abs(dz))<16;
+    if(h.t<0){
+      const edge=h.darts?1.19:1.47;
+      if(!dt || floor!==h.q || abs(dx)>edge || abs(dz)>edge)continue;
+      h.t=0;h.spent=false;
+      strikeSound("iron",h.darts?1.72:.69,.39);
+    }
+    const before=h.t,t=h.t+=dt;
+    const fire=h.darts ? .41 : .52;
+    h.tell.visible=t<fire;
+    if(before<fire && t>=fire && h.a.visible){
+      if(h.darts)noiseSweep(4700,520,.19,.16);
+      else strikeSound("iron",.45,.46);
+    }
+    let hit=false;
+    if(h.darts){
+      h.pad.position.y=t<1.46?-.045:.06;
+      const z=-2.3+(t-fire)*10;
+      h.volley.visible=t>=fire && z<2.31;
+      h.volley.position.z=z;
+      const along=h.acrossX?dx:dz,side=h.acrossX?dz:dx;
+      hit=h.volley.visible && abs(side)<1.17 && abs(along-z)<.78 && p.y<1;
+    }else{
+      const k=smooth(clamp((t-.31)*5,0,1))*smooth(clamp((1.55-t)*4,0,1));
+      h.panels[0].rotation.z=-1.5*k;h.panels[1].rotation.z=1.5*k;
+      const rise=smooth(clamp((t-fire)*7,0,1))*smooth(clamp((1.27-t)*5,0,1));
+      h.lift.position.y=-1.24+1.4*rise;
+      hit=abs(dx)<1.32 && abs(dz)<1.32 && p.y<h.lift.position.y+.9;
+    }
+    if(hit && !h.spent && dash<=0 && immune<=0){
+      h.spent=true;hurt(1);
+      if(h.darts)poison=max(poison,.38);
+    }
+    // A held plate cannot click a second time until the runner leaves.
+    if(t>2.32 && (floor!==h.q || abs(dx)>1.5 || abs(dz)>1.5))h.t=-1;
+  }
+}
 function courtTrap(c,i,j,cross,kind,period,offset){
   const q=c.tile(i,j),a=group(world,q.x,0,q.z);
   a.rotation.y=cross?pi/2:0;
   const h={q,kind,cross,a,period,offset,phase:0,warn:false,u:0};
   c.traps.push(h);
-  if(kind==="roller"){
+  if(kind==="saw"){
+    const rotor=h.axle=group(a);
+    courtStone(a,2,0,.022,0,.41,.06,4.96);
+    for(const s of [-1,1])box(a,0xf3b24e,s*.26,.062,0,.065,.028,4.84,false);
+    relicPart(rotor,tube,"iron",0,0,0,1.36,.28,1.36);
+    relicPart(rotor,tube,"amber",0,.17,0,.6,.35,.6);
+    for(let i=0;i<9;i++){
+      const blade=group(rotor);blade.rotation.y=i*2*pi/9;
+      relicPart(blade,cone,"nick",0,0,.84,.38,.72,.24).rotation.set(pi/2,.0,-.38);
+      effigy(blade,cone,mortuary.blood,.11,0,1.11,.16,.34,.15).rotation.x=pi/2;
+    }
+    batch(rotor);
+  }else if(kind==="roller"){
     const axle=h.axle=group(a);
     effigy(axle,tube,mortuary[2],0,0,0,.72,5,.72).rotation.x=pi/2;
     for(let i=-3;i<=3;i++)for(let k=0;k<5;k++){
@@ -3925,13 +4036,30 @@ function courtWard(c,name,color,key,gate,grille,trail){
     for(let i=0;i<n;i++)mesh(a,gem,color,(i-(n-1)/2)*.34,y,z,.28,.54,.24,false);
   };
   const l=pickup(q,"key");
-  l.ward=ward;l.lift=.39;
+  l.ward=ward;l.lift=.72;
   const k=group(l.a);
-  k.rotation.z=-.42;
-  mesh(k,hoop,0xffcb71,0,.49,0,1.42,1.42,1,false);
-  stones(k,.49,0);
-  box(k,0xe68c37,0,-.52,0,.16,1.28,.19,false);
-  for(const y of [-.74,-1.09])box(k,0xffce81,.2,y,0,.4,.14,.18,false);
+  k.rotation.z=-.58;k.scale.setScalar(1.14);
+  const metal=regalia[1],inlay=[0xffdfa1,0x8dbfac,0xe68c5c][n-1];
+  effigy(k,hoop,metal,0,.62,0,1.58,1.52,3.22);
+  mesh(k,hoop,inlay,0,.62,.06,1.28,1.21,.96,false);
+  for(const s of [-1,1]){
+    effigy(k,hoop,metal,.61*s,.3,0,.52,.65,1.85);
+    effigy(k,cone,metal,.43*s,1.36,0,.26,.61,.29).rotation.z=-s*.42;
+    mesh(k,gem,color,.72*s,.61,.04,.16,.28,.21,false);
+  }
+  const face=effigy(k,lichSkull,regalia[0],0,.74,.05,.058);
+  face.rotation.z=.19;
+  stones(k,.44,.49);
+  for(const s of [-1,1])mesh(k,gem,color,.21*s,.8,.41,.13,.16,.12,false);
+  batch(k);
+  effigy(k,tube,metal,0,-.8,0,.24,1.65,.24);
+  box(k,inlay,-.043,-.79,.11,.117,1.52,.083,false);
+  for(const y of [-.13,-.34,-1.57])effigy(k,tube,metal,0,y,0,.41,.13,.41);
+  for(let t=0;t<=n;t++){
+    const w=t%2?.35:.63;
+    effigy(k,cube,metal,w*.5,-1.43+.195*t,0,w,.15,.23);
+    box(k,inlay,w*.5,-1.41+.195*t,.12,w,.096,.06,false);
+  }
   lightPool(q.x,1.55,q.z,color,9,6,false);
   // The stones go dark once the player has the key. Place the arrows
   // beyond the runner's shadow, on the side of the turn they indicate.
@@ -3960,6 +4088,114 @@ function courtWard(c,name,color,key,gate,grille,trail){
     batch(a);
   }
 }
+// Bone, rust and growth give the three wings different silhouettes.
+function courtFern(g,x,y,z,size){
+  const crown=group(g,x,y,z);
+  crown.scale.setScalar(size);
+  for(let k=0;k<8;k++){
+    const leaf=group(crown);
+    leaf.rotation.y=k*2.4;
+    const h=.55+.31*sin(k*7.9);
+    belfryPart(leaf,gem,"vineLeaf",.45,h*.5,0,.32,1.4,.15).rotation.z=-Math.atan2(.95,h);
+    belfryPart(leaf,gem,"vineBark",.96,h-.07,0,.19,.68,.09).rotation.z=-1.98;
+  }
+}
+function courtRelics(c){
+  const bone=relicMaterial("bone"),rust=belfryFinish("effigyOchre");
+  // A broken rib cage under one manacle. The other chain hangs free.
+  for(const [i,j] of [[-4,3],[-9,3],[-15,6],[-6,11],[4,12],[-7,20],[-13,24],[-4,30],[9,39]]){
+    if(c.tile(i,j+1))continue;
+    const q=c.tile(i,j),a=group(stat,q.x+.84,0,q.z-2.04);
+    effigy(a,round,mortuary.blood,-.45,.02,.72,2.4,.12,1.3);
+    for(let k=0;k<7;k++)
+      effigy(a,round,mortuary.blood,-.28*k,.022,.84+.5*sin(k*4),.52-k*.05,.056,.38);
+    for(const s of [-1,1]){
+      for(let k=0;k<(s<0?6:3);k++)
+        effigy(a,hoop,rust,s*.78,2.76-.25*k,.08,.23,.39,.91).rotation.y=k%2;
+      sinew(a,bone,[0,.6,.1],[s*.42,.23,.67],.17);
+      sinew(a,bone,[s*.42,.23,.67],[s*.54,.11,s>0?1.52:1.04],.13);
+      for(let k=0;k<4;k++){
+        const w=.43-.038*k;
+        sinew(a,bone,[0,1.5-k*.19,0],[s*w,1.39-k*.19,.16],.098);
+        sinew(a,bone,[s*w,1.39-k*.19,.16],[s*.13,1.27-k*.19,.32],.075);
+      }
+    }
+    sinew(a,bone,[0,.43,0],[0,1.75,0],.17);
+    sinew(a,bone,[.29,1.43,0],[.62,1.72,.18],.118);
+    sinew(a,bone,[.62,1.72,.18],[.78,2.2,.08],.11);
+    effigy(a,lichSkull,regalia[0],-.08,1.86,.19,.042).rotation.set(.27,.29,-.45);
+  }
+  for(const [i,j] of [[-12,5],[1,9],[6,9],[10,6],[13,12],[16,8],[-5,14],[0,19],[9,20],[4,27]]){
+    const q=c.tile(i,j);
+    for(const s of [-1,1]){
+      const a=group(stat,q.x+s*2,0,q.z-1.92);
+      for(let k=0;k<4;k++){
+        const link=effigy(a,hoop,rust,0,.24+.53*k,0,.45,.82,2.22);
+        link.rotation.y=.27+1.24*(k%2);
+      }
+      effigy(a,cone,rust,0,2.24,0,.46,.96,.46);
+      effigy(a,round,mortuary.blood,0,2.6,0,.24,.31,.25);
+      effigy(a,round,mortuary.blood,0,.04,0,.92,.13,1.32);
+    }
+  }
+  for(const [i,j] of [[0,23],[-9,23],[-12,26],[-12,30],[-5,30],[-4,27],[9,27],[4,31],[4,36],[-4,36],[-8,39],[0,39],[0,42]]){
+    const q=c.tile(i,j);
+    for(const s of [-1,1]){
+      const x=q.x+1.97*s,z=q.z-1.84;
+      effigy(stat,round,belfryFinish("vineLeaf"),x,.02,z,1.6,.24,1.86);
+      courtFern(stat,x,.12,z,.94+.33*cos(j+s));
+      for(let k=0;k<3;k++)sinew(stat,belfryFinish("root"),[x,.16,z],[x-s*(k+.4)*.69,.06,z+.59*k],.21,true);
+    }
+  }
+}
+function courtBreach(q){
+  goal=q;door=group(world,q.x,0,q.z-1);
+  const a=group(door);
+  // A sliver of night behind broken masonry. The branches, moon and
+  // twisted runner vine sit on separate planes within the opening.
+  for(let j=0;j<6;j++)
+    box(a,[0x528586,0x31596c,0x263954,0x182548,0x141a34,0x12182e][j],0,j*.9+.29,-1.69,5.08,.91,.12,false);
+  mesh(a,round,0xffefca,.28,3.02,-1.49,1.07,1.15,.092,false);
+  for(let k=0;k<18;k++)
+    mesh(a,gem,0xb7e6ea,1.86*sin(k*13),3.04+1.04*cos(k*8),-1.52,.086,.128,.04,false);
+  for(const s of [-1,1]){
+    for(let k=0;k<7;k++){
+      const over=max(0,k-4);
+      courtStone(a,k%3===0?1:0,s*(2.43-.29*over),.43+k*.86,-.55,1.19+.57*over,.87,2.04)
+        .rotation.z=.055*sin(17*k+s);
+    }
+    for(let k=0;k<6;k++){
+      const x=s*(1.72-.28*k),h=1.53+.67*cos(k*6.92+s);
+      mesh(a,cone,0x0b2329,x,h*.5,-1.17,.98,h,.39,false);
+    }
+    for(let k=0;k<4;k++){
+      const x=s*(1.68-.24*k);
+      sinew(a,belfryFinish("vineBark"),[x,5.06,.53],[x+.15*s,2.94+.52*k,.48],.14,true);
+    }
+    // Palm silhouettes bend into the opening from the canopy below.
+    const tree=group(a,1.47*s,.1,-.95);
+    tree.rotation.z=s*.1;
+    const h=s>0?1.83:2.75;
+    mesh(tree,cone,0x071618,0,h*.53,0,.24,h*1.22,.21,false);
+    for(let k=-2;k<=2;k++){
+      const branch=group(tree,0,h,0);
+      branch.rotation.z=k*.61;
+      mesh(branch,gem,0x071618,.06,.36,0,.29,.88,.13,false);
+      mesh(branch,gem,0x071618,.27,.68,0,.19,.61,.09,false).rotation.z=-.94;
+    }
+    courtFern(a,1.92*s,.2,.77,1.35);
+    courtFern(a,2.16*s,4.49,.54,.87);
+    courtFern(a,1.19*s,.07,-.63,.69);
+  }
+  courtStone(a,1,0,5.47,-.53,1.61,1.29,2.14).rotation.z=.19;
+  for(let k=0;k<8;k++){
+    const point=t=>[.46*sin(t*.71)-.09*t,.19+t*.202,1.44-t*.37];
+    sinew(a,belfryFinish("vineBark"),point(k),point(k+1),.93-.084*k);
+    if(k%2===0)courtFern(a,...point(k),.37);
+  }
+  batch(a);
+  lightPool(q.x,2.4,q.z,0x89e3ff,18,8,false);
+}
 function buildCourt(){
   courtMaterials();
   const S=courtPitch, cells=new Map();
@@ -3970,7 +4206,8 @@ function buildCourt(){
     const x=i*S,z=-j*S,a=group(stat,x,0,z);
     const q={x,y:0,z,base:x,w:S,d:S,a,type:"court",i,j};
     cells.set(i+","+j,q);platforms.push(q);
-    courtStone(a,3,0,-.25,0,S,.5,S).rotation.y=(abs(i+j)%4)*pi/2;
+    q.flagstone=courtStone(a,3,0,-.25,0,S,.5,S);
+    q.flagstone.rotation.y=(abs(i+j)%4)*pi/2;
     // A thread in brass runs along the edges of the worn flagstones.
     for(const s of [-1,1]){
       if(!c.tile(i+s,j))courtStone(a,2,s*2.43,.012,0,.22,.025,S);
@@ -4030,6 +4267,7 @@ function buildCourt(){
     // Keep a full-height collision boundary even where foreground
     // battlements are cut down for visibility.
     fixtures.push({x:x*S,z:-j*S,w:S,d:S,top:5,y:5,curtain:true});
+    if(x===0 && j===43)continue; // Leave the opening behind the exit.
     const h=3.38+.35*cos(x*8+j*36);
     courtStone(a,0,0,h/2,0,S-.016,h,S-.016);
     courtStone(a,2,0,h+.14,0,S,.28,S);
@@ -4062,18 +4300,19 @@ function buildCourt(){
   wheel(3,20,true);doorAt(0,22,true,2.8,3.05);
   doorAt(-6,3,false,.52);wheel(-10,1,false);doorAt(-12,4,true,.45,3.65);
   wheel(-15,5,true);wheel(-6,6,false);
-  doorAt(9,9,false,.82);wheel(10,7,true);doorAt(11,6,false,.11);
+  doorAt(9,9,false,.82);doorAt(11,6,false,.11);
   wheel(13,9,true);doorAt(13,11,true,.72,3.56);doorAt(16,10,true,.18);
   wheel(11,12,false);doorAt(-9,12,true,.8);
   doorAt(-2,23,false,.8);wheel(-6,23,false);doorAt(-5,25,false,2.38);
   wheel(-9,25,true);doorAt(-11,26,false,.48);wheel(-12,29,true);
   doorAt(-15,30,true,.19);doorAt(-9,30,false,1.58);wheel(-6,30,false);
-  doorAt(-4,28,true,1.4);wheel(-1,27,false);doorAt(2,27,false,1.15);
+  doorAt(-4,28,true,1.4);doorAt(2,27,false,1.15);
   wheel(2,23,false);doorAt(5,23,false,.17);wheel(9,22,true);doorAt(7,27,false,.94);
   doorAt(4,29,true,.12,3.55);doorAt(4,30,true,3.18,3.55);wheel(4,32,true);
   wheel(4,35,true);doorAt(2,36,false,.34);wheel(0,36,false);
   doorAt(-3,36,false,1.58);wheel(-4,38,true);doorAt(-2,39,false,.22);
   doorAt(0,40,true,.67,3.4);doorAt(0,41,true,.29,3.4);
+  courtMachinery(c);
   const ram=c.ram=ironJaw(world,4.96);
   ram.rotation.y=-pi/2;
   for(const [x,j] of [[0,0],[0,3],[-2,6],[1,9],[3,12],[-5,16],[0,19],[-9,1],[10,6],[0,23],[-9,26],[-4,30],[4,27],[4,36],[-4,39]]){
@@ -4111,7 +4350,8 @@ function buildCourt(){
     const a=group(stat,x*S,.046,-j*S);a.rotation.y=-r*pi/2;
     for(const s of [-1,1])box(a,0xda9949,s*.36,0,0,.137,.04,1.26,false).rotation.y=s*.69;
   }
-  portal(c.tile(0,42));pitY=-7;pitKind=0;
+  courtRelics(c);
+  courtBreach(c.tile(0,42));pitY=-7;pitKind=0;
   sun.color.setHex(0xc3caec);sun.intensity=1.35;
   rim.color.setHex(0xf53c1a);rim.intensity=2.41;
   vaultLight.color.setHex(0x9b9aba);vaultLight.groundColor.setHex(0x53304a);vaultLight.intensity=.7;
@@ -4145,6 +4385,10 @@ function windCourt(dt){
       h.lips[0].scale.y=h.cross?1:1-.77*smooth(clamp((h.q.z-p.z-2.6)/2.9,0,1));
     }
     if(h.axle){
+      if(h.kind==="saw"){
+        h.axle.position.set(0,.48,1.39*sin(h.offset+c.clock*2.05));
+        h.axle.rotation.y=c.clock*8;continue;
+      }
       h.axle.position.set(.66*sin(h.offset+c.clock*3.1),.54,0);
       h.axle.rotation.z=c.clock*4+h.offset;continue;
     }
@@ -4188,7 +4432,9 @@ function courtHit(oldX,oldZ){
     const along=h.cross?dz:dx,lateral=h.cross?dx:dz;
     if(abs(lateral)>S/2+.1)continue;
     if(h.axle){
-      if(p.y<1.17 && abs(along-h.axle.position.x)<.92)return true;
+      if(h.kind==="saw"){
+        if(p.y<.81 && hypot(along,lateral-h.axle.position.z)<1.24)hurt(1);
+      }else if(p.y<1.17 && abs(along-h.axle.position.x)<.92)return true;
     }else if(abs(along)<2.12 && h.u>.02 && abs(lateral-h.shift)>2.01-2.24*h.u){
       const from=h.cross?oldZ-h.q.z:oldX-h.q.x;
       // Trying to enter a shut passage stops movement. Only players
@@ -4205,6 +4451,8 @@ function courtHit(oldX,oldZ){
 function courtHint(){
   if(court.failed)return "The stones drank.";
   if(court.run>=0&&!court.passed && abs(p.z+14*courtPitch)<2.9)return "← Run. Jump the rollers.";
+  for(const h of court.plates)if(rangeXZ(h.q)<5)
+    return h.darts?"Green plate · Keep moving":"Loose planks · Run or jump";
   if(p.z>-9)return "Cross after the jaws withdraw";
   for(const ward of court.wards){
     if(!ward.taken && ward.doors.some(d=>rangeXZ(d.cell)<7))
@@ -4494,6 +4742,7 @@ function twirlPickup(l,b) {
   )
     l.a.rotation.y =
       (l.kind === "coin" ? 1.17 : 0.72) * sin(time * 2.52 + b.z);
+  if(l.ward)l.a.rotation.y=.4*sin(time*1.83+b.z);
   if (l.kind === "bonus") l.a.rotation.y=.78*sin(time*2.7);
   if (l.kind === "coin") l.a.rotation.x = -0.36 + 0.14 * sin(time * 3 + b.x);
   if (l.kind === "diamond") {
@@ -4540,6 +4789,7 @@ function awardPickup(l,b) {
     knell([146.83, 220, 293.66][l.id]);
   } else if (l.kind === "key") {
     if(l.ward){
+      l.a.traverse(o=>{if(o.isInstancedMesh)o.dispose();});
       l.ward.taken=true;
       l.ward.marks.visible=false;
       ring(b,l.ward.color,1.48);
@@ -24229,7 +24479,11 @@ function step(dt) {
       if (!below || q.y > below.y) below = q;
     }
   if(tribunal && royalCollision(startX))return;
-  if(court && courtHit(startX,startZ)){royalCrush(court);return;}
+  if(court){
+    if(courtHit(startX,startZ)){royalCrush(court);return;}
+    tickCourtPlates(court,dt);
+    if(mode!=="play")return;
+  }
   shadow.visible = !!below;
   if (below) shadow.position.set(p.x, below.y + 0.081, p.z);
   // Remember a planted foot with room to stand. Missed jumps outside the
@@ -25257,7 +25511,7 @@ function display() {
       v.scale.z = 1.6 + 1.9 * sin(f * pi);
     }
   });
-  if (!labHall) {
+  if (!labHall && !court) {
     const { disk, gate } = door.userData;
     disk.visible = !locked();
     disk.position.y = 2.31 + sin(time * 2.7) * 0.047;
