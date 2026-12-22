@@ -294,7 +294,7 @@ function flayImpact(e,b,heavy,kill,m){
   marks.instanceMatrix.needsUpdate=true;
   t.cuts=t.fever>0?t.cuts+1:1;t.fever=2.2;
   if(t.cuts%5===0){
-    health=min(13,health+1);knell(164.8,.52);say("Five in blood · +1 HP");
+    health=min(lifeLimit(),health+1);knell(164.8,.52);say("Five in blood · +1 HP");
   }
   strikeSound("gurgle",e.king?.5:1.04,.43);
   // Kick the exposed jaw, ribs and teeth out along the direction of the cut.

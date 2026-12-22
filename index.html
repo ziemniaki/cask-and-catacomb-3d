@@ -921,11 +921,24 @@
       #loft a {
         text-underline-offset: 4px;
       }
+      #bonusIris {
+        position:fixed; inset:0; z-index:90; overflow:hidden; pointer-events:none;
+      }
+      #bonusRing {
+        position:absolute; top:50%; left:50%; border:3px double #ffda84;
+        border-radius:50%; box-shadow:0 0 0 6px #7f170b,0 0 0 155vmax #080306,
+          inset 0 0 5vmin #df4112;
+      }
+      #bonusRing::after {
+        content:""; position:absolute; inset:-14px; border-radius:50%;
+        border:3px dashed #c4813b; outline:1px solid #6f2a0a; outline-offset:4px;
+      }
     </style>
   </head>
   <body>
     <div id="fallShade" aria-hidden="true"></div>
     <div id="ui" hidden>
+      <div id="bonusIris" aria-hidden="true" hidden><div id="bonusRing"></div></div>
       <div id="stats">
         <div id="clock"></div>
         <div id="gear"></div>
@@ -958,7 +971,7 @@
       </div>
     </div>
     <div id="veil">
-      <small id="buildVersion" aria-label="Version 107">v107</small>
+      <small id="buildVersion" aria-label="Version 108">v108</small>
       <div id="menu">
         <div id="crest">✦</div>
         <h1 id="title"><span>Cask &amp;</span><span>Catacomb</span></h1>
@@ -1001,7 +1014,7 @@
     <script src="three.min.js"></script>
     <script src="actors.js?v=13"></script>
     <script src="props.js?v=8"></script>
-    <script src="flensing.js?v=107"></script>
-    <script src="game.js?v=107"></script>
+    <script src="flensing.js?v=108"></script>
+    <script src="game.js?v=108"></script>
   </body>
 </html>

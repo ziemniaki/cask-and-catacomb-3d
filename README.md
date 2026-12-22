@@ -22,6 +22,12 @@ Use your shadow to judge landings. Red floors mark incoming attacks. Jump clear 
 
 At an unlocked portal, use **Heavy** to start the level. Some portals also offer **Slash** to jump directly to a boss or a platforming section. Pause to return to the Level Gallery or the Tavern.
 
+## Crowned coins
+
+In Casual and Speedrun, touching a crowned coin opens a short portal straight into the bonus. Clear it to return to the exact pickup point with your current gold and hearts. Time spent inside counts toward your Speedrun. The original floor waits for you, including its enemies, loot and checkpoint. You get a fresh dash and an air jump on return.
+
+Each coin appears once per visit to its level. Collecting it also permanently unlocks a crowned replay door on the back wall of the Level Gallery. A replay started at a door ends in the Gallery.
+
 ## Bonus 1 · The Unseeing King
 
 You took his Reliquary. He never looks down.
@@ -30,11 +36,11 @@ Move left and right with A/D, the arrow keys or the touch stick. Watch the red m
 
 Take the upper ledges for diamonds or slip beneath the rams. Ride the coffin, then double jump back to the left. In the three-storey passage, reverse direction each time you climb. Beyond the last candles the roof comes down behind you.
 
-Find the crowned bonus coin hidden in Level 2, the Smuggler’s Vault. Collecting it unlocks the crowned 1 at the far end of the right wall in the Casual Gallery. Clear the bonus to return to the Gallery.
+Find the crowned bonus coin hidden in Level 2, the Smuggler’s Vault. Its replay door is the crowned 1 to the right of 10A.
 
 ## Bonus 2 · The Flensing Gallery
 
-In Level 6, the Red Gallery, launch from the bell seal towards the high western stair. Double jump to catch the crowned coin. It permanently opens the crowned 2 beyond Level 7 at the far end of the left wall in Casual. You can earn it in either mode, independently of Bonus 1.
+In Level 6, the Red Gallery, launch from the bell seal towards the high western stair. Double jump to catch the crowned coin. Its replay door is the crowned 2 to the left of 10A. You can earn it independently of Bonus 1.
 
 Four portraits of Ash's court demand fresh paint. Hold Slash to carve through the jaws, catch the flying eyes in the air and use Heavy to cut through a crowd. Kills refresh Dash. Chain five kills with less than 2.2 seconds between them to recover a heart. Each cleared frame releases the iron bars. Jump the gap to the next painting. When the last sitter flashes red, jump the blood tide.
 

@@ -2750,15 +2750,25 @@ for (let n=2; n<=14; n++) {
   check(level === n && labSession.n === n && floor === checkpoint && checkpoint !== goal);
   check(relics === Math.min(3, Math.floor((n - 1) / 3)) && health === (n > 10 ? 13 : 12));
   if(n===2){
-    const coin=loot.find(l=>l.kind==="bonus"), pad=coin.q, cash=goldCount;
+    const origin=world, pile=loot, coin=loot.find(l=>l.kind==="bonus"), pad=coin.q;
+    health=9;goldCount=80;
     floor=pad;p.set(pad.x,pad.y,pad.z);joyX=1;joyZ=-1;
     action("jump");advance(56);
     check(!casualAvailable(14));
     action("jump");advance(58);
-    joyX=joyZ=0;
-    check(level===2 && !loot.includes(coin) && casualAvailable(14) && goldCount===cash);
+    const pickupPoint=p.clone(), savedTime=time;
+    check(bonusPortal && level===2 && !loot.includes(coin) && casualAvailable(14));
+    advance(90,()=>!bonusPortal);
+    check(level===14 && bonusTrip && labSession.n===2 && health===9 && goldCount===80);
+    immune=0;hurt(2);awardPickup({kind:"coin",q:goal},p);
+    floor=goal;p.copy(door.position);step(.01);
+    check(bonusPortal && health===7 && goldCount===90);
+    advance(90,()=>!bonusPortal);
+    check(level===2 && world===origin && loot===pile && !loot.includes(coin) && !bonusTrip &&
+      p.equals(pickupPoint) && time===savedTime && health===7 && goldCount===90);
+    advance(100);check(floor && !sinking);
     load(2);
-    check(!loot.some(l=>l.kind==="bonus"));
+    check(loot.some(l=>l.kind==="bonus"));
   }
   if(n===14)runTribunal();
 }
@@ -4200,21 +4210,40 @@ console.log('Canopy and Choir score voices/cadences',roots,crown,battle,fury);
   const first=casualAvailable(14);
   labSession={};openLab();
   check(!casualAvailable(16) && !launchLab(16));
-  load(6);
+  for(const g of labGates.filter(g=>bonusFor(g.n))){
+    check(inside(goal,g.x,g.z,-.5) && !solidAt(g.x,g.z));
+    floor=goal;p.set(g.x,0,g.z);step(.01);
+    check(nearLabGate()===g);
+  }
+  labSession=null;
+  load(6);goldCount=215;health=12;relics=1;
   const item=loot.find(l=>l.bonus?.level===16);
+  const origin=world, mobs=enemies, save=checkpoint, clockStart=clockAt, times=splits.slice();
   floor=item.q;p.set(floor.x,floor.y,floor.z);
   joyX=joyZ=-1;
   for(let i=0;i<120;i++){
     if(i===0||i===56)action("jump");
     step(.01);
   }
-  check(casualAvailable(16) && !loot.includes(item) && casualAvailable(14)===first);
-  load(6);check(!loot.some(l=>l.bonus));
-  openLab();
+  const pickupPoint=p.clone(),before=run;
+  check(bonusPortal && casualAvailable(16) && !loot.includes(item) && casualAvailable(14)===first);
+  advance(90,()=>!bonusPortal);
+  check(level===16 && health===12 && lifeLimit()===12 && relics===1 && goldCount===215);
+  clearFlensing();
+  check(!labSession && level===6 && !bonusTrip && world===origin && enemies===mobs && checkpoint===save &&
+    !loot.includes(item) && p.equals(pickupPoint) && goldCount>=1315 && health<=12 && health>0 &&
+    run>before+20 && clockAt===clockStart && JSON.stringify(times)===JSON.stringify(splits));
+  advance(110);check(floor && !sinking);
+  load(6);check(loot.some(l=>l.bonus));
+  labSession={};openLab();
   const gate=labGates.find(g=>g.n===16);
   floor=goal;p.set(gate.x,0,gate.z);
   check(nearLabGate()===gate && gate.available);
   action("heavy");
+  clearFlensing();
+  check(labHall && !bonusTrip);
+}
+function clearFlensing(){
   const t=tribunal;
   check(level===16 && t.mass && locked());
   let leaps=0, tide=false;
@@ -4232,6 +4261,7 @@ console.log('Canopy and Choir score voices/cadences',roots,crown,battle,fury);
     if(level===16)check(p.z===0 && (!room || p.x<room.right));
   }
   held=false;joyX=joyZ=0;
-  check(labHall && !tribunal && t.index===4 && t.kills===41 && leaps===3 && tide);
-  console.log("The Flensing Gallery: bell coin, gates, 41 kills, blood tide, jumps and Casual return", t.clock.toFixed(2));
+  check(!tribunal && t.index===4 && t.kills===41 && leaps===3 && tide);
+  advance(90,()=>!bonusPortal);
+  console.log("The Flensing Gallery: 41 kills, blood tide, jumps and return to", level, t.clock.toFixed(2));
 }

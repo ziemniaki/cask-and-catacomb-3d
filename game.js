@@ -4772,7 +4772,7 @@ function awardPickup(l,b) {
     try { localStorage.setItem(prize.key,"1"); } catch {}
     ring(b,0xffbf55,1.8);
     knell(261.63);
-    say("Bonus coin • "+names[prize.level]+" unlocked in Casual");
+    beginBonusPortal(prize.level);
     return;
   }
   if (l.kind === "lantern") {
@@ -4825,7 +4825,7 @@ function awardPickup(l,b) {
     health = 13;
     say("Reliquary stolen • Run for the Tavern!");
   } else if (l.kind === "heal") {
-    health = min(level > 10 ? 13 : 12, health + 2);
+    health = min(lifeLimit(), health + 2);
     say("Blood cordial • +2 HP");
   } else if (l.kind === "neck") {
     glaive = false;
@@ -6682,7 +6682,7 @@ function plunder(dt) {
     if (!box.open) {
       if (gap(b) > 1.75 || abs(p.y - b.y) > 1.32 || !clearRay(p, b)) continue;
       goldCount += 175 * mult();
-      health = min(level > 10 ? 13 : 12, health + 1);
+      health = min(lifeLimit(), health + 1);
       dc = 0;
       hud();
       if(box.husk && enemies.includes(jungle.queen)){
@@ -19501,6 +19501,106 @@ function loadReached() {
   return valid;
 }
 
+// A coin borrows the player, inventory and running clock. Suspend the actual
+// floor so killed enemies, moving hazards and opened chests stay as they were.
+let bonusTrip=null, bonusPortal=null;
+function lifeLimit(){return (bonusTrip?.level ?? level)>10 ? 13 : 12;}
+function enterBonus(n){
+  const saved={
+    level,world,stat,masonry,platforms,loot,enemies,door,goal,checkpoint,floor,traps,splats,seed,time,
+    wicks,nets,lofts,places,motion,fixtures,echoes,chests,crucible,casks,plates,vents,blocks,missiles,
+    hazards,wardens,landings,extent,lantern,rekindled,pitY,pitKind,poison,lastX,lastZ,beat,next,
+    point:p.clone(), facing:hero.a.rotation.y, title:$("place").innerHTML,
+    buffers:[corpses,waves,bossWakes,needleMotion].map(a=>[a,a.splice(0)]),
+    fog:scene.fog, edge:sky.material.uniforms.edge.value.clone(), ground:vaultLight.groundColor.clone(),
+    lights:[sun,rim,vaultLight,torch,glow].map(a=>[a,a.color.clone(),a.intensity,a.distance]),
+  };
+  scene.remove(world);
+  world=null;
+  load(n,false,true);
+  bonusTrip=saved;
+  hud();
+}
+function returnFromBonus(){
+  const s=bonusTrip;
+  bonusTrip=null;
+  finishPhrase();
+  tribunal=null;
+  respawn();
+  for(const w of bossWakes)w.a.material.dispose();
+  releaseWorld(world);
+  for(const [a,items] of s.buffers){a.length=0;a.push(...items);}
+  ({level,world,stat,masonry,platforms,loot,enemies,door,goal,checkpoint,floor,traps,splats,seed,time,
+    wicks,nets,lofts,places,motion,fixtures,echoes,chests,crucible,casks,plates,vents,blocks,missiles,
+    hazards,wardens,landings,extent,lantern,rekindled,pitY,pitKind,poison,lastX,lastZ,beat,next}=s);
+  scene.add(world);
+  scene.fog=s.fog;
+  sky.material.uniforms.edge.value.copy(s.edge);
+  vaultLight.groundColor.copy(s.ground);
+  for(const [a,color,intensity,distance] of s.lights){
+    a.color.copy(color);a.intensity=intensity;
+    if(distance!==undefined)a.distance=distance;
+  }
+  navigationAt=-1;
+  p.copy(s.point);
+  hero.a.rotation.y=s.facing;
+  // The coins hang in midair. Give back an air jump and a fresh dash.
+  jumps=floor?0:1;
+  if(!landings.some(q=>q.y<=p.y && inside(q,p.x,p.z,.08))){
+    const q={x:p.x,y:p.y-.55,z:p.z,w:2,d:2,loft:true};
+    q.a=box(world,brass,q.x,q.y-.13,q.z,q.w,.26,q.d);
+    lofts.push(q);landings.push(q);
+  }
+  resetView();
+  stagger=hitStop=shock=fallFade=whisper=0;
+  $("place").innerHTML=s.title;
+  levelBanner=mobileHintAge=0;
+  lastMobileHint="";
+  hud();
+  say(names[level]+" · "+goldCount+" gold · "+health+" HP");
+}
+function beginBonusPortal(destination=null){
+  labResetInput();
+  bonusPortal={destination,elapsed:0,swapped:false};
+  $("bonusIris").hidden=false;
+  if(!destination)knell(392);
+  portalStep(0);
+}
+function portalStep(dt){
+  const a=bonusPortal, iris=$("bonusIris"), ring=$("bonusRing");
+  a.elapsed+=dt;
+  const t=clamp(a.elapsed/.8,0,1);
+  // Brief blackout across the scene swap, including at low frame rates.
+  const k=smooth(min(1,min(t,1-t)/.45));
+  if(calmCamera){
+    iris.style.background="rgba(8,3,6,"+k+")";
+    ring.hidden=true;
+  }else{
+    ring.style.width=ring.style.height=(150*(1-k))+"vmax";
+    ring.style.transform="translate(-50%,-50%) rotate("+(t*165)+"deg)";
+  }
+  if(t>=.5 && !a.swapped){
+    a.swapped=true;
+    if(a.destination)enterBonus(a.destination);
+    else returnFromBonus();
+  }
+  if(t>=1){
+    iris.hidden=true;
+    bonusPortal=null;
+    labResetInput();
+  }
+}
+function abandonBonus(){
+  if(bonusTrip){
+    for(const [a,items] of bonusTrip.buffers)
+      if(a===bossWakes)for(const w of items)w.a.material.dispose();
+    releaseWorld(bonusTrip.world);
+    bonusTrip=null;
+  }
+  bonusPortal=null;
+  $("bonusIris").hidden=true;
+}
+
 // Bonus coins are shared across modes. Keep these keys independent of
 // campaign progress and of the old mandatory throne room visit.
 const bonuses = [
@@ -19514,7 +19614,7 @@ for(const b of bonuses){
 }
 function placeBonusCoins(n){
   for(const b of bonuses){
-    if(b.source!==n || b.found)continue;
+    if(b.source!==n)continue;
     const pad=platforms.find(q=>q.bell);
     const l=pickup(pad,"bonus",b.dx,b.dz);
     l.lift=b.lift;
@@ -19580,9 +19680,10 @@ function buildLab() {
   box(stat, 0x343032, 0, 1.8, 12.35, 3.6, 3.6, 0.29);
   keepClear(0, 12.35, 3.58, 0.29, 3.6);
   for (const n of [1,2,3,4,5,6,7,8,9,10,11,12,13,14,16]) {
-    const side = n <= 7 || n===16 ? -1 : 1, row = n===16 ? 7 : n <= 7 ? n - 1 : n - 8;
-    const z = 2.9 - row * 3.48, a = group(stat, side * 6.46, 0, z);
-    a.rotation.y = -side * pi / 2;
+    const bonus=bonusFor(n), side=n<=7 || n===16 ? -1 : 1;
+    const row=n<=7 ? n-1 : n-8, z=bonus ? -19.5 : 2.9-row*3.48;
+    const a=group(stat,side*(bonus?3.56:6.46),0,z);
+    if(!bonus)a.rotation.y=-side*pi/2;
     arch(a, 0, 0.01, 0, 0.64, 1.58);
     box(a, ink, 0, 0.98, 0.08, 1.30, 1.86, 0.14);
     const available=casualAvailable(n);
@@ -19598,19 +19699,19 @@ function buildLab() {
       mesh(a,hoop,0x927057,0,1.19,.281,.26,.30,.15,false);
       box(a,0x735748,0,1.03,.282,.31,.25,.105);
     }
-    const bonus=bonusFor(n);
     labNumber(a,bonus ? bonuses.indexOf(bonus)+1 : n);
     if(bonus){
       // Match the crown on the hidden coin.
-      for(let i=-1;i<=1;i++)tip(a,0xffcf83,i*.14,2.95,.35,.17,i?.26:.44,false);
+      box(a,0xe4a04a,0,2.83,.4,.83,.09,.08,false);
+      for(let i=-1;i<=1;i++)tip(a,0xffcf83,i*.29,3.01,.4,.26,i?.36:.61,false);
+      lightPool(side*3.56,1.65,z+.85,n===16?0xff532d:0xf7b64f,6,4);
     }
     // Flat engraved step, not a blocking or damaging portal.
     box(a,available?brass:0x514c4c,0,.024,.68,1.14,.041,.56);
-    labGates.push({n,available,x:side*5.74,y:0,z});
-    if (row % 2 === 0) lightPool(side * 5.43, 1.55, z + 1.48, 0xcb9266, 7, 5.15);
+    labGates.push({n,available,x:side*(bonus?3.56:5.74),y:0,z:bonus?z+.75:z});
+    if (!bonus && row % 2 === 0) lightPool(side * 5.43, 1.55, z + 1.48, 0xcb9266, 7, 5.15);
   }
-  // The door straight ahead starts the escape. The side walls keep
-  // their old numbers, including the crowned bonus coin door.
+  // The crowned doors flank the escape on the back wall.
   const escape=group(stat,0,0,-19.5),lit=casualAvailable(15);
   arch(escape,0,.01,0,1.24,2.32);
   box(escape,ink,0,1.32,.08,2.37,2.58,.14);
@@ -19631,7 +19732,7 @@ function buildLab() {
 }
 function nearLabGate() {
   if (!labHall || !floor || abs(p.y) > 0.41) return null;
-  return labGates.find(g => g.n===15 ? abs(p.x-g.x)<1.17 && abs(p.z-g.z)<1.12 :
+  return labGates.find(g => g.n>=14 ? abs(p.x-g.x)<1.17 && abs(p.z-g.z)<1.12 :
     abs(p.x - g.x) < 0.82 && abs(p.z - g.z) < 0.77) || null;
 }
 function labLootKey(l) {
@@ -19753,7 +19854,19 @@ function finishLabMenu() {
   labButtons();
   hud();
 }
-function load(n, lobby = false) {
+function releaseWorld(root){
+  root.traverse((o) => {
+    if (o.isSprite || o.userData.wind) o.material.dispose();
+    releaseActor(o);
+    if (o.isInstancedMesh) o.dispose();
+    if (o.geometry?.userData.landscape ||
+        (o.geometry !== sealDisc && o.geometry !== vesperIrisDisc && o.geometry?.type === "CircleGeometry"))
+      o.geometry.dispose();
+  });
+  scene.remove(root);
+}
+function load(n, lobby = false, enteringBonus = false) {
+  if(!enteringBonus && (bonusTrip || bonusPortal))abandonBonus();
   tribunal=court=null;
   camera.far=n===15?560:180;
   sky.renderOrder=n===15?-2:0;
@@ -19800,17 +19913,7 @@ function load(n, lobby = false) {
   poison = 0;
   shock = 0;
   hitStop = 0;
-  if (world) {
-    world.traverse((o) => {
-      if (o.isSprite || o.userData.wind) o.material.dispose();
-      releaseActor(o);
-      if (o.isInstancedMesh) o.dispose();
-      if (o.geometry?.userData.landscape ||
-          (o.geometry !== sealDisc && o.geometry !== vesperIrisDisc && o.geometry?.type === "CircleGeometry"))
-        o.geometry.dispose();
-    });
-    scene.remove(world);
-  }
+  if(world)releaseWorld(world);
   level = n;
   splats = [];
   seed = 87 + n;
@@ -20475,11 +20578,11 @@ function respawn() {
   lastZ = tribunal?0:-1;
 }
 function hud() {
-  $("life").max = level > 10 ? 13 : 12;
+  $("life").max = lifeLimit();
   $("life").value = health;
   $("hp").textContent = health;
   $("cash").textContent = goldCount;
-  $("gifts").textContent = "✦".repeat(relics) + (level > 10 ? " ◈" : "");
+  $("gifts").textContent = "✦".repeat(relics) + (lifeLimit()>12 ? " ◈" : "");
 }
 function say(t) {
   notice = 2;
@@ -24264,6 +24367,7 @@ function locked() {
   );
 }
 function step(dt) {
+  if(bonusPortal){run+=dt;portalStep(dt);return;}
   if(tribunal?.failed||court?.failed){
     const t=tribunal||court;
     t.failed=max(0,t.failed-dt);t.jolt=max(0,t.jolt-dt);
@@ -24596,7 +24700,7 @@ function step(dt) {
     if (l.q.spireMotion) b.z = l.q.z + l.dz;
     b.y = l.q.y + (l.lift || 0) + 0.92 + 0.14 * sin(time * 4 + b.z);
     twirlPickup(l,b);
-    if (l.reserveAtFull && health >= (level>10?13:12)) continue;
+    if (l.reserveAtFull && health >= lifeLimit()) continue;
     if (l.kind === "vault" && (wardens || reliquaryGuarded() || loot.some((v) => v.kind === "key")))
       continue;
     if (l.kind==="bonus" && abs(p.y+.79-b.y)>1.02) continue;
@@ -24605,6 +24709,7 @@ function step(dt) {
     world.remove(l.a);
     loot.splice(loot.indexOf(l), 1);
     awardPickup(l,b);
+    if(bonusPortal)return;
   }
   remember(dt);
   if (
@@ -24633,6 +24738,7 @@ function step(dt) {
       hud();
     }
   if (!labHall && throughGate(startX, old, startZ) && !locked()) {
+    if(bonusTrip){beginBonusPortal();return;}
     if (labSession) {
       const cleared = level;
       openLab();
@@ -24714,7 +24820,7 @@ function menu(state) {
   $("buildVersion").hidden = state !== "menu";
   $("retry").hidden = state !== "pause";
   $("ensemble").hidden=state!=="pause";
-  $("recover").hidden = state !== "pause" || !!sinking;
+  $("recover").hidden = state !== "pause" || !!sinking || !!bonusPortal;
   labButtons();
   if (!labSession && state === "won" && (!best || run < best)) {
     best = run;
@@ -24826,7 +24932,7 @@ $("labBossStart").onclick = () => {
   if (gate) launchLab(gate.n, true);
 };
 $("recover").onclick = () => {
-  if (mode !== "pause" || sinking) return;
+  if (mode !== "pause" || sinking || bonusPortal) return;
   respawn();
   hitStop = 0;
   start();
@@ -24876,6 +24982,7 @@ function pauseIfPlaying() {
 }
 onblur = pauseIfPlaying;
 function action(k) {
+  if(bonusPortal)return;
   if(tribunal?.failed || court?.failed || (court && (k==="heavy" || k==="hit")))return;
   if (sinking) return;
   if (mode !== "play") return;

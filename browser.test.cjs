@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v107");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v108");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -1094,6 +1094,23 @@ async function check(webgl) {
         return right-left>.40 && firstSlope>.21 && lastSlope>firstSlope*2 && !tribunal;
       }),"the court crosses the fixed king's line of sight at "+viewport.width+"px");
     }
+    assert.ok(await page.evaluate(()=>{
+      load(2);
+      const source=world, coin=loot.find(l=>l.bonus), cash=goldCount;
+      floor=coin.q;p.set(floor.x,floor.y,floor.z);joyX=1;joyZ=-1;
+      for(let i=0;i<120;i++){if(i===0||i===56)action("jump");step(.01);}
+      const point=p.clone(), hp=health;
+      if(!bonusPortal || !$("bonusIris").getClientRects().length)return false;
+      for(let i=0;i<90 && bonusPortal;i++)step(.01);
+      display();
+      if(level!==14 || !bonusTrip || localStorage.getItem(coin.bonus.key)!=="1")return false;
+      floor=goal;p.copy(door.position);step(.01);
+      for(let i=0;i<90 && bonusPortal;i++)step(.01);
+      display();
+      return level===2 && world===source && !loot.includes(coin) && p.equals(point) &&
+        health===hp && cash===goldCount && $("bonusIris").hidden &&
+        (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }),"the crown iris opens and closes over the same paused Vault");
     // Keep the entire route readable across a rotation, including the two
     // switchbacks where the camera has to fit three decks and the king.
     await page.evaluate(()=>load(14));
