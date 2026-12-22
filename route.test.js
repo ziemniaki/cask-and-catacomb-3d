@@ -2716,7 +2716,7 @@ attack = attackQueue = heavyQueue = 0;
 advance(18);
 check(!labSession && floor === cellarLab);
 action("heavy");
-check(labSession && labHall && labGates.length === 15 && goldCount === 0 && health === 12);
+check(labSession && labHall && labGates.length === 16 && goldCount === 0 && health === 12);
 check(!loot.length && !enemies.length);
 const portalOne = labGates[0];
 go(goal, 0);
@@ -2805,7 +2805,7 @@ start();
 check(level === 9 && labSession.boss && checkpoint === goal);
 menu("pause");
 $("labBack").onclick();
-check(labHall && labGates.length === 15);
+check(labHall && labGates.length === 16);
 launchLab(13);
 p.set(door.position.x, goal.y, door.position.z + 0.4);
 floor = goal;
@@ -4190,4 +4190,48 @@ console.log('Canopy and Choir score voices/cadences',roots,crown,battle,fury);
   console.log("Retracting shutters, pressure darts, safe jumps and one-heart sliding saw passed");
   load(0);check(!court && camera.far===180 && !fixtures.some(q=>q.curtain));
   console.log("Closed stone stops a dash, closing teeth crush, chase reset, roller clearance and court teardown passed");
+}
+
+// Both bonus coins are independent. Climb with real bell inputs, then
+// run all four rooms with the normal combat and collision code.
+{
+  start();
+  bonusFor(16).found=false;
+  const first=casualAvailable(14);
+  labSession={};openLab();
+  check(!casualAvailable(16) && !launchLab(16));
+  load(6);
+  const item=loot.find(l=>l.bonus?.level===16);
+  floor=item.q;p.set(floor.x,floor.y,floor.z);
+  joyX=joyZ=-1;
+  for(let i=0;i<120;i++){
+    if(i===0||i===56)action("jump");
+    step(.01);
+  }
+  check(casualAvailable(16) && !loot.includes(item) && casualAvailable(14)===first);
+  load(6);check(!loot.some(l=>l.bonus));
+  openLab();
+  const gate=labGates.find(g=>g.n===16);
+  floor=goal;p.set(gate.x,0,gate.z);
+  check(nearLabGate()===gate && gate.available);
+  action("heavy");
+  const t=tribunal;
+  check(level===16 && t.mass && locked());
+  let leaps=0, tide=false;
+  for(let i=0;i<9000 && level===16 && mode==="play";i++){
+    const room=t.rooms[t.index],prev=t.rooms[t.index-1];
+    const e=enemies.slice().sort((a,b)=>gap(a.a.position)-gap(b.a.position))[0];
+    joyX=e?gap(e.a.position)<1.9?0:Math.sign(e.a.position.x-p.x):1;
+    if(!e && prev && room && floor===prev.q && p.x>=prev.right-1.42){action("jump");leaps++;}
+    held=!!e;
+    if(e && attack<=.02 && (enemies.length>1 || e.big) && floor)action("heavy");
+    if(e?.wing && floor && gap(e.a.position)<3)action("jump");
+    if(e?.king && e.mode==="wind" && e.cd<.22 && floor)action("jump");
+    step(.01);
+    tide ||= t.bolts.length>0;
+    if(level===16)check(p.z===0 && (!room || p.x<room.right));
+  }
+  held=false;joyX=joyZ=0;
+  check(labHall && !tribunal && t.index===4 && t.kills===41 && leaps===3 && tide);
+  console.log("The Flensing Gallery: bell coin, gates, 41 kills, blood tide, jumps and Casual return", t.clock.toFixed(2));
 }

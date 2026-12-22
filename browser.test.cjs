@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v106");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v107");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -343,7 +343,7 @@ async function check(webgl) {
       document.getElementById("heavy").textContent === "ENTER" &&
       document.querySelector("#modeHelp").textContent.includes("Speedrun")));
     await page.tap("#heavy");
-    assert.ok(await page.evaluate(() => labHall && labGates.length === 15 &&
+    assert.ok(await page.evaluate(() => labHall && labGates.length === 16 &&
       !labGates.some(g=>g.available) && !launchLab(9,true)));
     await page.evaluate(() => {
       floor=goal;
@@ -1116,6 +1116,21 @@ async function check(webgl) {
             getComputedStyle($("hit")).display==="none" && (!renderer.isWebGLRenderer || !renderer.getContext().getError());
         });
       }),"the thief and the king stay in frame at "+viewport.width+"px");
+    }
+    for(const viewport of [{width:812,height:375},{width:375,height:812}]){
+      await page.setViewportSize(viewport);
+      await page.waitForFunction(()=>Math.abs(camera.aspect-innerWidth/innerHeight)<.001,null,{polling:50});
+      assert.ok(await page.evaluate(()=>{
+        load(16);
+        const r=tribunal.rooms[0];
+        floor=r.q;p.set(r.q.x,0,0);
+        for(let i=0;i<110;i++)step(.01);
+        display();
+        const pos=p.clone().project(camera);
+        return abs(pos.x)<.65 && abs(pos.y)<.8 && p.z===0 && enemies.length===3 &&
+          getComputedStyle($("hit")).display!=="none" && getComputedStyle($("heavy")).display!=="none" &&
+          (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+      }),"Flensing Gallery shows both attacks and keeps the hero on the side rail at "+viewport.width+"px");
     }
     assert.ok(await page.evaluate(()=>{
       load(12);

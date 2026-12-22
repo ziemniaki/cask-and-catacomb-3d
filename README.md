@@ -32,6 +32,12 @@ Take the upper ledges for diamonds or slip beneath the rams. Ride the coffin, th
 
 Find the crowned bonus coin hidden in Level 2, the Smuggler’s Vault. Collecting it unlocks the crowned 1 at the far end of the right wall in the Casual Gallery. Clear the bonus to return to the Gallery.
 
+## Bonus 2 · The Flensing Gallery
+
+In Level 6, the Red Gallery, launch from the bell seal towards the high western stair. Double jump to catch the crowned coin. It permanently opens the crowned 2 beyond Level 7 at the far end of the left wall in Casual. You can earn it in either mode, independently of Bonus 1.
+
+Four portraits of Ash's court demand fresh paint. Hold Slash to carve through the jaws, catch the flying eyes in the air and use Heavy to cut through a crowd. Kills refresh Dash. Chain five kills with less than 2.2 seconds between them to recover a heart. Each cleared frame releases the iron bars. Jump the gap to the next painting. When the last sitter flashes red, jump the blood tide.
+
 ## Escape I · The Court of Teeth (10A)
 
 You stole the Reliquary. The figure on the throne has yet to look down.
@@ -203,7 +209,7 @@ Serve this directory with `python3 -m http.server` and open http://localhost:800
 
 Run **node test.cjs** from this directory. The tests cover timed kiln crossings, the Abbess, Tick-Drone dives, crates and strongboxes, approach density, warden tracking, score instrumentation and tempo, melee skeletons, the glaive, Vault tile separation, the six archer runs, airborne portal entry, locked gates, lanterns, the four new routes, all five broken bridges, pit recovery, the Tavern rescue, Wraith blinks, Minotaur stuns, column landings, mobile camera framing, all bell jumps, combat timing, projectile return, casks and vents. The campaign test drives the actual simulation through all stages without teleporting the character, verifies the bounty and relics, then checks dash, pause, death and replay. It uses a stub renderer. Check rendering and multi-touch separately on a browser.
 
-World geometry, character rigs, level layout, encounters, physics, audio and input live in game.js. The responsive HUD is in index.html.
+World geometry, character rigs, level layout, encounters, physics, audio and input live in game.js. Bonus 2 uses the same systems from flensing.js, loaded before game.js. The responsive HUD is in index.html.
 
 ## The hooded explorer
 

@@ -2594,6 +2594,10 @@ function slash(special = false) {
       score = rank;
     }
   }
+  if(tribunal?.mass && !focus && abs(movementIntent().x)<.1){
+    // Let a stationary slash turn back on an attacker who just crossed over.
+    for(const e of enemies)if(gap(e.a.position)<(focus?gap(focus):3.5))focus=e.a.position;
+  }
   const side = chain === 2 ? -1 : 1;
   let aim =
     focus && gap(focus) > 0.18
@@ -2773,7 +2777,7 @@ function contact(m, base, point) {
   // are excluded from this sample, just as with a snapshot.
   for (let i = 0, end = enemies.length; i < end; i++) {
     const e = enemies[i];
-    if (m.hit.has(e)) continue;
+    if (m.hit.has(e) || e.flay && e.mode==="birth" && e.cd>.18) continue;
     let b = e.a.position,
       d = gap(b);
     if(e.maul) {
@@ -2800,7 +2804,7 @@ function contact(m, base, point) {
       if (m.reflected && m.reflected !== e) continue;
       // Upright capsule with reach forgiveness at the hilt for tightly packed foes.
       let center = contactCenter.copy(b);
-      center.y += e.choir?1.51:e.folk?.98:e.plant?1.04:e.widow?.61 : e.mimic ? .78 : e.tide ? (e.tide.small?.54:e.tide.role==="veil"?.79:1.23) : e.porter
+      center.y += e.flay?(e.king?1.77:e.big?1.24:.76):e.choir?1.51:e.folk?.98:e.plant?1.04:e.widow?.61 : e.mimic ? .78 : e.tide ? (e.tide.small?.54:e.tide.role==="veil"?.79:1.23) : e.porter
         ? 1.72
         : e.slime
           ? (e.kind === "mini" ? 0.34 : 0.61) + e.core.position.y * e.a.scale.y
@@ -2828,7 +2832,7 @@ function contact(m, base, point) {
         ),
       );
       const radius =
-        (e.mire?.brood ? 1.73 : e.mire?.beetle?.canopy ? .99 : e.choir ? 1.41 : e.boss === 4
+        (e.flay?(e.king?1.74:e.big?1.17:.96):e.mire?.brood ? 1.73 : e.mire?.beetle?.canopy ? .99 : e.choir ? 1.41 : e.boss === 4
           ? e.phase === 2
             ? 1.75
             : 1.55
@@ -3013,6 +3017,7 @@ function contact(m, base, point) {
       } else if(heavy || burst || hammer)interruptTide(e,hammer);
     }
     impact(e, e.maul ? maulCoreWorld(e,maulCoreCheck) : b, heavy, kill, m);
+    if(e.flay)flayImpact(e,b,heavy,kill,m);
     if (!kill) continue;
     enemies.splice(i--, 1);
     end--;
@@ -3443,6 +3448,7 @@ function royalHall(){
 }
 function royalClock(dt){
   const t=tribunal;
+  if(t.mass)return flayClock(t,dt);
   t.clock+=dt;
   if(t.flight<0 && p.x>=285.5){t.flight=0;knell(32.7,.76,1.62);}
   if(t.flight>=0)t.flight+=dt;
@@ -3530,6 +3536,7 @@ function royalCrush(t){
   return true;
 }
 function royalHint(){
+  if(tribunal.mass)return flayHint(tribunal);
   const x=p.x;
   if(tribunal.failed)return "The stones remember.";
   if(x<7)return "Run right →   ·   Red warns of impact";
@@ -3551,6 +3558,7 @@ function royalHint(){
   return "";
 }
 function royalView(){
+  if(tribunal.mass)return flayView(tribunal);
   const t=tribunal,thin=clamp((1-camera.aspect)/.55,0,1);
   // A tracked proscenium. Isolate the walk cycle and all ordinary
   // jumps from the frame, crane up over the switchback, pull back at
@@ -3584,6 +3592,7 @@ function royalView(){
   }
 }
 function royalScore(){
+  if(tribunal.mass)return flayScore(tribunal);
   if(!audio || muted)return;
   if(!score)newScore(0);
   const t=tribunal,now=audio.currentTime;
@@ -4535,6 +4544,7 @@ const names = [
   "The Tavern",
   "The Unseeing King",
   "The Court of Teeth",
+  "The Flensing Gallery",
 ];
 const fights = [
   "Dame Vesper",
@@ -19495,6 +19505,7 @@ function loadReached() {
 // campaign progress and of the old mandatory throne room visit.
 const bonuses = [
   {level:14, source:2, key:"cask-bonus-king", dx:6.35, dz:-6.35, lift:5.62},
+  {level:16, source:6, key:"cask-bonus-flensing", dx:-6.35, dz:-6.35, lift:5.62},
 ];
 const bonusFor = n => bonuses.find(b=>b.level===n);
 for(const b of bonuses){
@@ -19568,8 +19579,8 @@ function buildLab() {
   keepClear(0, -19.86, 14.02, 0.32, 3.6);
   box(stat, 0x343032, 0, 1.8, 12.35, 3.6, 3.6, 0.29);
   keepClear(0, 12.35, 3.58, 0.29, 3.6);
-  for (let n = 1; n <= 14; n++) {
-    const side = n <= 7 ? -1 : 1, row = n <= 7 ? n - 1 : n - 8;
+  for (const n of [1,2,3,4,5,6,7,8,9,10,11,12,13,14,16]) {
+    const side = n <= 7 || n===16 ? -1 : 1, row = n===16 ? 7 : n <= 7 ? n - 1 : n - 8;
     const z = 2.9 - row * 3.48, a = group(stat, side * 6.46, 0, z);
     a.rotation.y = -side * pi / 2;
     arch(a, 0, 0.01, 0, 0.64, 1.58);
@@ -19613,7 +19624,7 @@ function buildLab() {
     mesh(escape,gem,lit?0xff5422:0x43383c,s*.35,1.49,.24,.31,.48,.21,false);
     tip(escape,0xc0ad90,s*.58,.64,.26,.23,.85,false).rotation.z=pi;
   }
-  labGates.push({n:15,available:lit,x:0,y:0,z:-18.9});
+  labGates.splice(14,0,{n:15,available:lit,x:0,y:0,z:-18.9});
   goal = gallery;
   door = group(world, 0, 0, -25); // Camera/light helpers expect a normal gate reference.
   return passage;
@@ -19826,7 +19837,7 @@ function load(n, lobby = false) {
 
   const hub = n === 0 || n === 13;
   let duel = [3, 6, 9].includes(n),
-    start = labHall ? buildLab() : n===15 ? buildCourt() : n===14 ? royalHall() : n === 9 ? coastStone(0,6.18,114.5,15.1,21,"Salt Keep","gate")
+    start = labHall ? buildLab() : n===16 ? flensingGallery() : n===15 ? buildCourt() : n===14 ? royalHall() : n === 9 ? coastStone(0,6.18,114.5,15.1,21,"Salt Keep","gate")
       : n === 11 ? buildRootSwamp().landing : n === 12 ? buildJungle().start : platform(0, 0, 0, hub ? 24 : 10, hub ? 14 : 8);
   if(court||tribunal){
     sky.material.uniforms.edge.value.set(.0013,.0024,.0039);
@@ -20142,6 +20153,12 @@ function track(dt) {
   }
   if(tribunal){
     const t=tribunal;
+    if(t.mass){
+      const ease=1-Math.exp(-dt*5);
+      t.cam+=((floor?p.y:max(t.cam,p.y-2.8))-t.cam)*ease;
+      t.lead+=((vx<-.4?-1:1)*min(2.45,camera.aspect*1.53)-t.lead)*ease;
+      return;
+    }
     const rise=clamp((p.x-111)/13,0,1)*clamp((151-p.x)/9,0,1);
     const target=max(rise*1.75, floor?p.y*.79:max(0,p.y-2.2));
     t.cam+=(target-t.cam)*(1-Math.exp(-dt*5.7));
@@ -22611,6 +22628,7 @@ const monsterProfiles = {
 };
 const monsterBank = new Map(), monsterChannels = new Set();
 function monsterVoice(e) {
+  if(e.flay)return e.king?"ash":e.wing?"razor":e.big?"porter":"grinfolk";
   if(e.folk)return "grinfolk";
   if(e.choir)return "choir";
   if(e.widow)return "widow";
@@ -22742,8 +22760,8 @@ function impact(e, b, heavy, kill, m) {
   glint.color.setHex(m.hammer ? 0x69edff : 0xffb665);
   blood(
     b,
-    kill ? 17 : 5,
-    e.maul ? 0x8c2936 : e.mire ? (e.mire.kind==="bat"?0x70333e:0x7d8246) : e.tide ? (e.tide.role==="veil"?0x789794:0x916858) : e.slime ? 0x9acf37 : e.kind === "s" || e.melee ? 0xc5b99c : 0,
+    e.flay?(kill?25:8):kill ? 17 : 5,
+    e.flay ? 0xdb0821 : e.maul ? 0x8c2936 : e.mire ? (e.mire.kind==="bat"?0x70333e:0x7d8246) : e.tide ? (e.tide.role==="veil"?0x789794:0x916858) : e.slime ? 0x9acf37 : e.kind === "s" || e.melee ? 0xc5b99c : 0,
   );
   blood(b, hard ? 9 : 4, m.hammer ? 0x8be4ff : 0xffbc68);
   strikeSound("body", hard ? 0.88 : 1.13, hard ? 0.27 : 0.19);
@@ -24176,6 +24194,7 @@ function ashStep(e, dt) {
   strikeSound("iron", e.sweep ? 0.55 : 0.69, 0.19);
 }
 function duelStep(e, dt) {
+  if(e.flay)return flayStep(e,dt);
   if(e.courtGuard && (jungle.boss.choir.phase===2 || !jungle.boss.choir.entered || jungle.rain.answered))return;
   if(e.plant)return pitcherStep(e,dt);
   if(e.folk)return villageFolkStep(e,dt);
@@ -24238,6 +24257,7 @@ function throughGate(x, y, z) {
 }
 function locked() {
   return (
+    (tribunal?.mass && tribunal.index<tribunal.rooms.length) ||
     wardens > 0 ||
     enemies.some((e) => e.boss) ||
     loot.some((l) => ["gift", "vault", "key"].includes(l.kind))
@@ -24427,7 +24447,11 @@ function step(dt) {
   p.x = clamp(p.x, extent.minX - 1.25, extent.maxX + 1.25);
   p.z = clamp(p.z, extent.minZ - 2.6, extent.maxZ + 2.85);
   if(tribunal){
-    p.x=clamp(p.x,-2.8,343);p.z=vz=0;
+    if(tribunal.mass){
+      const room=tribunal.rooms[tribunal.index];
+      p.x=clamp(p.x,room?.active?room.left+.32:-2.8,room?room.right-.92:120);
+    }else p.x=clamp(p.x,-2.8,343);
+    p.z=vz=0;
   }else if(!court)catchLip(x, z);
   let old = p.y;
   vy -= (jungle?.rain?.realm.grasp?.active?22:26) * dt;
@@ -24478,7 +24502,7 @@ function step(dt) {
       }
       if (!below || q.y > below.y) below = q;
     }
-  if(tribunal && royalCollision(startX))return;
+  if(tribunal && !tribunal.mass && royalCollision(startX))return;
   if(court){
     if(courtHit(startX,startZ)){royalCrush(court);return;}
     tickCourtPlates(court,dt);
@@ -25027,7 +25051,7 @@ function vesperEye(e){
   return true;
 }
 function display() {
-  const audience=court||tribunal?"yes":"no";
+  const audience=court||tribunal && !tribunal.mass?"yes":"no";
   if($("pad").dataset.audience!==audience)$("pad").dataset.audience=audience;
   const vine=rootfall?.ride?"yes":"no";
   if($("pad").dataset.vine!==vine)$("pad").dataset.vine=vine;
@@ -25047,7 +25071,7 @@ function display() {
   if (level === 7) scene.fog.color.setHex(0x26161f).lerp(voidBlack, fallFade);
   scene.fog.density =
     level === 0 || level === 13 ? 0.062 : level === 2 ? 0.086 : level === 9 ? 0.101 : needleMouth && p.z < needleMouth.z + 3 ? 0.076 + 0.10 * fallFade : 0.098 + 0.10 * fallFade;
-  if(tribunal)scene.fog.density=.064;
+  if(tribunal)scene.fog.density=tribunal.mass?.037:.064;
   if(court)scene.fog.density=.088;
   if (level === 9) seaGateView();
   const mazeMist=rootSwamp?mireMazeFog(p.z):0;
@@ -25473,7 +25497,7 @@ function display() {
   if(tribunal){
     torch.intensity=25;torch.distance=8.1;
     glow.position.set(p.x+1.4,p.y+2.6,-1.3);
-    glow.distance=6.8;glow.intensity=29;glow.color.setHex(0xa6cdeb);
+    glow.distance=6.8;glow.intensity=29;glow.color.setHex(tribunal.mass?0xff3820:0xa6cdeb);
   }
   carillonLight();
   if(jungle && !jungle.rain.answered && rangeXZ(jungle.boss.a.position)<24){
