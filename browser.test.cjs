@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v104");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v105");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -383,13 +383,13 @@ async function check(webgl) {
     await page.tap("#pause");
     await page.tap("#labBack");
     assert.ok(await page.evaluate(() => {
-      const current = [localStorage.getItem("astral-clock-v12"), localStorage.getItem("astral-best-v9"), best, recordSplits];
+      const current = [localStorage.getItem("astral-clock-v13"), localStorage.getItem("astral-best-v9"), best, recordSplits];
       launchLab(13);
       goldCount = 10000000;
       p.set(door.position.x, goal.y, door.position.z + 0.4);
       floor = goal;
       step(0.01);
-      return labHall && current[0] === localStorage.getItem("astral-clock-v12") &&
+      return labHall && current[0] === localStorage.getItem("astral-clock-v13") &&
         current[1] === localStorage.getItem("astral-best-v9") && current[2] === best && current[3] === recordSplits;
     }), "Casual finishes cannot overwrite Speedrun records");
     await page.tap("#pause");
@@ -1071,19 +1071,27 @@ async function check(webgl) {
       assert.ok(await page.evaluate(()=>{
         const throne=court.throne.position.clone();
         let left,right;
-        for(const [x,j] of [[0,0],[-5,3],[6,6],[-6,11],[6,12],[3,14],[-7,20],[0,23]]){
+        let firstSlope,lastSlope;
+        for(const [x,j] of [[0,0],[-12,5],[6,9],[13,12],[3,14],[-7,20],[0,23],[-12,30],[4,36],[0,42]]){
           floor=court.tile(x,j);p.set(floor.x,0,floor.z);
           court.clock=7;windCourt(0);resetView();display();
           const eye=court.neck.localToWorld(new T.Vector3(0,0,6));
-          const angle=Math.atan2(camera.position.x-eye.x,camera.position.z-eye.z);
-          if(x===-6)left=angle;
-          if(x===6)right=angle;
+          const physical=court.nave.worldToLocal(eye.clone());
+          const observer=court.lowEye.position;
+          const angle=Math.atan2(observer.x-physical.x,observer.z-physical.z);
+          if(x===-12)left=angle;
+          if(x===13)right=angle;
+          const slope=(physical.y-observer.y)/(observer.z-physical.z);
+          if(j===0)firstSlope=slope;
+          if(j===42)lastSlope=slope;
           eye.project(camera);
           const hero=p.clone().add(new T.Vector3(0,1.1,0)).project(camera);
+          const boot=court.nave.localToWorld(court.feet[0].clone()).project(camera);
           if(abs(hero.x)>.72 || abs(hero.y)>.82 || eye.y<.24 || eye.y>.89 || abs(eye.x)>.71 ||
+            abs(boot.x)>.86 || abs(boot.y)>.22 || boot.y-hero.y<.26 || eye.y-boot.y<.33 ||
             !court.throne.position.equals(throne) || renderer.isWebGLRenderer && renderer.getContext().getError())return false;
         }
-        return right-left>.39 && !tribunal;
+        return right-left>.40 && firstSlope>.21 && lastSlope>firstSlope*2 && !tribunal;
       }),"the court crosses the fixed king's line of sight at "+viewport.width+"px");
     }
     // Keep the entire route readable across a rotation, including the two

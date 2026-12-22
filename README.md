@@ -36,9 +36,11 @@ Find the crowned bonus coin hidden in Level 2, the Smuggler’s Vault. Collectin
 
 You stole the Reliquary. The figure on the throne has yet to look down.
 
-The camera always faces the far end of the well. Steer in both axes. Follow the brass chevrons at turns, or risk a side passage for a diamond. The red rails fill before a pair of walls slams shut. Jump the low spiked rollers between amber lines. At the long left turn, the wall itself gives chase. The candlelit corners are checkpoints. A crush costs 2 HP and returns you to the last one if you survive.
+Steer in both axes. The view looks down into the maze and up at the king from the floor. Look for three keys in the side aisles. One ivory stone marks Marrow, two green stones mark Gall, and three red stones mark Heart. Match the stones on the paving to the grilles. A key opens the north gate and a shortcut back, even if you get crushed on the way. Follow the brass chevrons onward, or risk a blind alley for a diamond.
 
-In Casual, go straight to the door marked 10A on the far wall of the Level Gallery. It opens on reaching the court in Speedrun. Players who previously reached Rootfall or beyond already have access. Bonus 1 keeps its separate crowned door and coin. Version 104 stores times for this new route separately.
+The red rails fill before a pair of walls slams shut. Jump the low spiked rollers between amber lines. At the long left turn, the wall itself gives chase. The candlelit corners are checkpoints. A crush costs 2 HP and returns you to the last one if you survive.
+
+In Casual, go straight to the door marked 10A on the far wall of the Level Gallery. It opens on reaching the court in Speedrun. Players who previously reached Rootfall or beyond already have access. Bonus 1 keeps its separate crowned door and coin. Version 105 keeps times for the longer course separate from earlier runs. Existing level unlocks carry over.
 
 ## Escape II · Rootfall (Level 11)
 

@@ -552,11 +552,11 @@ function drawScenery(sight) {
       let squash=1;
       if(court){
         const dz=bounds.center.z-p.z;
-        if(dz< -20 || dz>11 || rangeXZ(bounds.center)>26)continue;
+        if(dz< -20 || dz>14 || rangeXZ(bounds.center)>30)continue;
         if(bounds.center.y>.12){
           // Lower the near parapet as a unit, including its ornaments.
           const cellZ=courtPitch*Math.round(bounds.center.z/courtPitch)-p.z;
-          squash=1-.93*smooth(clamp((cellZ-.18)/2.53,0,1));
+          squash=(1-.93*smooth(clamp((cellZ-.18)/2.53,0,1)))*(1-.91*smooth(clamp((-cellZ-10)/8.5,0,1)));
         }
       }
       if (jungle && mesh.material.userData.forest!=null){
@@ -3604,9 +3604,8 @@ function royalScore(){
   }
 }
 
-// The Court of Teeth. The throne, the vault and the maze share world space.
-// The galleries skirt a deep well. The seated king's eyes are level with
-// the far parapet, with his arms and lap extending down into the shaft.
+// Two sight lines through one court. The stonework is read from above,
+// while the throne is viewed from the runner's eye height on the paving.
 let court=null, regalia, mortuary, lichSkull;
 const courtPitch=5.1;
 function courtMaterials(){
@@ -3681,7 +3680,11 @@ function sinew(g,mat,a,b,width,taper=false){
 }
 function enthrone(c){
   const [face,gilt,velvet,bone]=regalia;
-  const base=c.throne=group(world,0,6.6,-176),seat=group(base);
+  c.nave=group(world);
+  c.nave.matrixAutoUpdate=false;
+  c.lowEye=new T.Object3D();
+  c.optics=new T.Matrix4();
+  const base=c.throne=group(c.nave,0,92,-358),seat=group(base);
   const enamel=(color)=>new T.MeshBasicMaterial({color,fog:false});
   // Solid colours for voids and distant silhouettes, shared across visits.
   const [hollow,skyline,redGlass,ember,fire]=regalia.trim??=
@@ -3700,6 +3703,17 @@ function enthrone(c){
   }
   block(seat,velvet,0,-28,-23,54,76,8);
   block(seat,gilt,0,-61,1,78,12,52);
+  // Three receding steps anchor the boots and sceptre to the court.
+  for(let k=0;k<3;k++){
+    const w=148-18*k,d=142-14*k;
+    block(seat,gilt,0,-100+k*3,12,w,3,d);
+    block(seat,skyline,0,-98.51+k*3,12,w+.54,.47,d+.54);
+  }
+  block(seat,velvet,0,-71,22,32,41,12);
+  for(let k=-3;k<=3;k++)
+    sinew(seat,velvet,[k*4,-53,21],[k*5,-91,33],7.6);
+  block(seat,gilt,0,-77,1,74,26,34);
+  c.feet=[];
   for(const s of [-1,1]){
     for(let k=0;k<5;k++){
       const x=s*(76+k*100);
@@ -3721,12 +3735,25 @@ function enthrone(c){
     orb(seat,velvet,s*25,-53,25,25,25,33);
     orb(seat,gilt,s*24,-49,36,18,18,17);
     sinew(seat,gilt,[s*24,-51,37],[s*28,-85,41],12);
-    orb(seat,gilt,s*28,-85,48,16,11,30);
+    c.feet.push(new T.Vector3(s*28,6,-308));
+    orb(seat,gilt,s*28,-85,48,18,12,32);
+    block(seat,hollow,s*28,-90,48,16.9,2,30);
+    for(let i=0;i<4;i++){
+      const x=s*(23+i*3.48);
+      sinew(seat,bone,[x,-85,55],[x,-88,65-i*1.35],3.7);
+      sinew(seat,gilt,[x,-88,65-i*1.35],[x,-90,70-i*1.3],3.25,true);
+    }
+    for(let i=0;i<3;i++)
+      effigy(seat,tube,gilt,s*(25+i*1.2),-61-i*9,39+i*1.5,15,4,16);
+    effigy(seat,lichSkull,face,s*24,-49,43,.66);
+    // Buttresses beneath the arm rests.
+    block(seat,gilt,s*37,-71,18,9,37,12);
+    block(seat,regalia.glass,s*142,-23,-61,247,189,4);
   }
   // Tiny votive kings hang by their wrists in the nave. The articulated
   // figure at the centre dwarfs them, even as the side aisles pass close.
   for(const s of [-1,1])for(let i=0;i<8;i++){
-    const x=s*(44+i*9.7),z=18+14*sin(i*3.86),y=-10+14*sin(i*14.2+s);
+    const x=s*(48+i*13.7),z=18+25*sin(i*3.86),y=-24+26*sin(i*14.2+s);
     const doll=group(seat,x,y,z);
     doll.rotation.y=-s*.32+.31*sin(i);
     sinew(doll,gilt,[0,3,0],[0,71,0],.46);
@@ -3776,7 +3803,7 @@ function enthrone(c){
   effigy(robe,gem,redGlass,0,16,19,4,8,2);
   batch(robe);
   const crook=group(base,-34,-6,34);
-  effigy(crook,tube,gilt,0,-23,0,2.25,75,2.25);
+  effigy(crook,tube,gilt,0,-35,0,2.25,100,2.25);
   effigy(crook,hoop,gilt,0,7,0,12,14,15);
   for(let k=-2;k<=2;k++)
     spike(crook,gilt,k*2.65,14-abs(k)*1.5,0,2.9,15-abs(k)*3,2.9);
@@ -3888,10 +3915,55 @@ function courtTrap(c,i,j,cross,kind,period,offset){
     h.fill=box(a,0xff9434,0,.065,0,.12,.02,4.8,false);
   }
 }
+// One ward binds the north portcullis and a side grille back to the
+// junction. Count the stones in the seal even when colour is hard to see.
+function courtWard(c,name,color,key,gate,grille,trail){
+  const n=c.wards.length+1, q=c.tile(...key);
+  const ward={name,color,q,taken:false,doors:[],rise:1};
+  c.wards.push(ward);
+  const stones=(a,y,z)=>{
+    for(let i=0;i<n;i++)mesh(a,gem,color,(i-(n-1)/2)*.34,y,z,.28,.54,.24,false);
+  };
+  const l=pickup(q,"key");
+  l.ward=ward;l.lift=.39;
+  const k=group(l.a);
+  k.rotation.z=-.42;
+  mesh(k,hoop,0xffcb71,0,.49,0,1.42,1.42,1,false);
+  stones(k,.49,0);
+  box(k,0xe68c37,0,-.52,0,.16,1.28,.19,false);
+  for(const y of [-.74,-1.09])box(k,0xffce81,.2,y,0,.4,.14,.18,false);
+  lightPool(q.x,1.55,q.z,color,9,6,false);
+  // The stones go dark once the player has the key. Place the arrows
+  // beyond the runner's shadow, on the side of the turn they indicate.
+  ward.marks=group(world);
+  for(const [i,j,turn] of trail){
+    const a=group(ward.marks,i*courtPitch,.075,-j*courtPitch);
+    a.rotation.set(-pi/2,-turn*pi/2,0,"YXZ");
+    stones(a,.8,0);
+    for(const s of [-1,1])box(a,color,s*.33,1.56,0,.15,1.08,.08,false).rotation.z=s*.68;
+  }
+  batch(ward.marks);
+  for(const coords of [gate,grille]){
+    const cell=c.tile(...coords),cross=coords===grille;
+    const a=group(world,cell.x,0,cell.z);
+    if(cross)a.rotation.y=pi/2;
+    const wall={x:cell.x,z:cell.z,w:cross?.7:courtPitch,d:cross?courtPitch:.7,top:6,y:6,curtain:true};
+    fixtures.push(wall);
+    ward.doors.push({a,cell,wall});
+    for(let i=-4;i<=4;i++){
+      courtStone(a,2,i*.55,1.9,0,.21,3.54,.33);
+      effigy(a,cone,mortuary.blood,i*.55,.36,0,.38,.72,.37).rotation.x=pi;
+    }
+    for(const y of [1,3.1])courtStone(a,1,0,y,0,courtPitch,.47,.47);
+    courtStone(a,1,0,2,.08,1.34,1.34,.44).rotation.z=pi/4;
+    for(const s of [-1,1])stones(a,2,.36*s);
+    batch(a);
+  }
+}
 function buildCourt(){
   courtMaterials();
   const S=courtPitch, cells=new Map();
-  const c=court={cells,tile:(x,z)=>cells.get(x+","+z),traps:[],clock:0,jolt:0,failed:0,run:-1,passed:false};
+  const c=court={cells,wards:[],tile:(x,z)=>cells.get(x+","+z),traps:[],clock:0,jolt:0,failed:0,run:-1,passed:false};
   enthrone(c);
   function carve(i,j){
     if(c.tile(i,j))return;
@@ -3921,6 +3993,34 @@ function buildCourt(){
   way(-1,14,-1,16,-5,16);
   way(-5,17,-7,17,-7,20,-5,20,-5,19);
   way(0,19,3,19,3,21,0,21);
+  // Marrow: descend behind the west arcade. The doubled-back path
+  // passes below the locked return passage.
+  way(-5,3,-9,3,-9,1,-12,1,-12,5,-10,5,-10,6,-5,6);
+  way(-7,3,-7,1,-5,1);way(-12,3,-15,3,-15,6);
+  way(-9,6,-9,8,-11,8);way(6,3,8,3,8,1);
+  // Gall: the eastern stair curls around the second key.
+  way(6,9,10,9,10,6,13,6,13,12,6,12);
+  way(8,9,8,7);way(10,9,11,9,11,10);
+  way(13,8,16,8,16,11,15,11);way(12,6,12,4,10,4);
+  way(-6,11,-9,11,-9,14,-11,14);
+  // Heart: a nave of parallel aisles, then the last gauntlet.
+  way(0,23,-9,23,-9,26,-12,26,-12,30,-4,30,-4,27,4,27,4,36,-4,36,-4,39,0,39,0,42);
+  way(-4,23,-4,25,-7,25,-7,23);
+  way(-9,24,-13,24,-13,21,-11,21);
+  way(-9,26,-9,28,-6,28);way(-12,28,-15,28,-15,32,-13,32);
+  way(-5,30,-5,33,-2,33,-2,30,1,30);
+  way(0,23,6,23,6,20,9,20,9,27,4,27);
+  way(3,23,3,25,1,25);way(9,24,12,24,12,22);
+  way(4,31,7,31,7,29,10,29);
+  way(4,36,9,36,9,39,6,39);way(7,36,7,34);
+  way(-1,36,-1,34,1,34);way(-4,36,-8,36,-8,39,-4,39);
+  way(-6,39,-6,42,-3,42);
+  courtWard(c,"Marrow",0xffe6ab,[-12,5],[-2,7],[-8,6],
+    [[0,3,-1],[-5,3,-1],[-9,3,2],[-9,1,-1],[-12,1,0]]);
+  courtWard(c,"Gall",0x84f2bb,[13,12],[3,13],[9,12],
+    [[6,9,1],[10,9,2],[10,6,1],[13,6,0]]);
+  courtWard(c,"Heart",0xff516c,[-12,30],[4,33],[-7,30],
+    [[0,23,-1],[-9,23,0],[-9,26,-1],[-12,26,0]]);
   const seen=new Set();
   for(const q of cells.values())for(let x=q.i-1;x<=q.i+1;x++)for(let j=q.j-1;j<=q.j+1;j++){
     const key=x+","+j;
@@ -3960,9 +4060,23 @@ function buildCourt(){
   wheel(-3,19,false);doorAt(-1,19,false,.53);
   doorAt(0,20,true,.22,4,"lock");doorAt(2,19,false,2.22,4,"lock");
   wheel(3,20,true);doorAt(0,22,true,2.8,3.05);
+  doorAt(-6,3,false,.52);wheel(-10,1,false);doorAt(-12,4,true,.45,3.65);
+  wheel(-15,5,true);wheel(-6,6,false);
+  doorAt(9,9,false,.82);wheel(10,7,true);doorAt(11,6,false,.11);
+  wheel(13,9,true);doorAt(13,11,true,.72,3.56);doorAt(16,10,true,.18);
+  wheel(11,12,false);doorAt(-9,12,true,.8);
+  doorAt(-2,23,false,.8);wheel(-6,23,false);doorAt(-5,25,false,2.38);
+  wheel(-9,25,true);doorAt(-11,26,false,.48);wheel(-12,29,true);
+  doorAt(-15,30,true,.19);doorAt(-9,30,false,1.58);wheel(-6,30,false);
+  doorAt(-4,28,true,1.4);wheel(-1,27,false);doorAt(2,27,false,1.15);
+  wheel(2,23,false);doorAt(5,23,false,.17);wheel(9,22,true);doorAt(7,27,false,.94);
+  doorAt(4,29,true,.12,3.55);doorAt(4,30,true,3.18,3.55);wheel(4,32,true);
+  wheel(4,35,true);doorAt(2,36,false,.34);wheel(0,36,false);
+  doorAt(-3,36,false,1.58);wheel(-4,38,true);doorAt(-2,39,false,.22);
+  doorAt(0,40,true,.67,3.4);doorAt(0,41,true,.29,3.4);
   const ram=c.ram=ironJaw(world,4.96);
   ram.rotation.y=-pi/2;
-  for(const [x,j] of [[0,0],[0,3],[-2,6],[1,9],[3,12],[-5,16],[0,19]]){
+  for(const [x,j] of [[0,0],[0,3],[-2,6],[1,9],[3,12],[-5,16],[0,19],[-9,1],[10,6],[0,23],[-9,26],[-4,30],[4,27],[4,36],[-4,39]]){
     const q=c.tile(x,j);q.save=true;
     if(j)pickup(q,"heal",1.24,1.28).reserveAtFull=true;
     for(const s of [-1,1]){
@@ -3976,7 +4090,7 @@ function buildCourt(){
     lightPool(q.x,1.64,q.z-1.6,0xff8726,12,6,false);
   }
   // Remnants of previous crossings. Embedded, non-interactive.
-  for(const [i,j] of [[0,3],[-5,6],[4,6],[-6,11],[6,12],[-5,16],[-5,19],[3,21]]){
+  for(const [i,j] of [[0,3],[-5,6],[4,6],[-6,11],[6,12],[-5,16],[-5,19],[3,21],[-12,3],[13,8],[-13,24],[-15,32],[9,27],[4,31],[-8,36]]){
     const bone=belfryFinish("fang");
     const q=c.tile(i,j);
     const a=group(stat,q.x-1.42,.09,q.z-1.49);
@@ -3989,15 +4103,15 @@ function buildCourt(){
     const skull=effigy(a,round,mortuary[1],0,.23,0,.66,.58,.54);
     skull.rotation.x=-.59;
   }
-  for(const [x,j] of [[6,1],[-6,11],[-1,16],[-7,20],[3,21]])pickup(c.tile(x,j),"diamond");
-  for(const [x,j] of [[0,1],[-3,3],[3,3],[-5,5],[1,6],[-2,7],[3,9],[6,10],[3,13],[2,14],[0,14],[-2,14],[-4,14],[-5,17],[-2,19],[0,21]])
+  for(const [x,j] of [[6,1],[-6,11],[-1,16],[-7,20],[3,21],[-15,6],[-11,8],[15,11],[-11,14],[-11,21],[-13,32],[1,30],[9,20],[10,29],[-3,42]])pickup(c.tile(x,j),"diamond");
+  for(const [x,j] of [[0,1],[-3,3],[3,3],[-5,5],[1,6],[-8,3],[-12,2],[-10,6],[3,9],[6,10],[8,9],[13,7],[12,12],[2,14],[0,14],[-2,14],[-4,14],[-5,17],[-2,19],[0,21],[-3,23],[-8,23],[-12,27],[-10,30],[-5,30],[-3,27],[1,27],[4,28],[4,34],[1,36],[-4,37],[0,39]])
     pickup(c.tile(x,j));
   // Shallow gilded chevrons at turns. These never enter the collision mesh.
-  for(const [x,j,r] of [[-5,3,0],[4,3,0],[-2,6,0],[-2,9,1],[1,9,1],[6,9,0],[6,12,-1],[3,12,0],[3,14,-1],[-5,14,0],[-5,16,0],[-5,19,1],[0,19,0],[0,21,0]]){
+  for(const [x,j,r] of [[4,3,0],[-10,6,1],[10,12,-1],[-8,30,1],[-4,30,2],[-4,27,1],[4,27,0],[4,36,-1],[-4,36,0],[-4,39,1],[0,39,0],[-2,6,0],[-2,9,1],[1,9,1],[6,12,-1],[3,12,0],[3,14,-1],[-5,14,0],[-5,16,0],[-5,19,1],[0,19,0],[0,21,0]]){
     const a=group(stat,x*S,.046,-j*S);a.rotation.y=-r*pi/2;
     for(const s of [-1,1])box(a,0xda9949,s*.36,0,0,.137,.04,1.26,false).rotation.y=s*.69;
   }
-  portal(c.tile(0,23));pitY=-7;pitKind=0;
+  portal(c.tile(0,42));pitY=-7;pitKind=0;
   sun.color.setHex(0xc3caec);sun.intensity=1.35;
   rim.color.setHex(0xf53c1a);rim.intensity=2.41;
   vaultLight.color.setHex(0x9b9aba);vaultLight.groundColor.setHex(0x53304a);vaultLight.intensity=.7;
@@ -4012,9 +4126,18 @@ function courtImpact(power){
 function windCourt(dt){
   const c=court,S=courtPitch;
   c.clock+=dt;c.jolt=max(0,c.jolt-3.5*dt);
+  for(const ward of c.wards){
+    if(ward.taken)ward.rise=max(0,ward.rise-dt*1.6);
+    for(const {a,wall,cell} of ward.doors){
+      a.visible=ward.rise>0 && rangeXZ(cell)<20;
+      a.position.y=-3.9*smooth(1-ward.rise);
+      wall.top=ward.rise>0?6:-1;
+    }
+  }
   for(const h of c.traps){
     const r=rangeXZ(h.q);
     h.a.visible=r<19;
+    h.a.scale.y=1-.96*smooth(clamp((p.z-h.q.z-9)/6,0,1));
     if(!h.axle){
       // The teeth on the camera side sink out of the sight line while
       // their floor rails continue to show the full crushing footprint.
@@ -4083,26 +4206,42 @@ function courtHint(){
   if(court.failed)return "The stones drank.";
   if(court.run>=0&&!court.passed && abs(p.z+14*courtPitch)<2.9)return "← Run. Jump the rollers.";
   if(p.z>-9)return "Cross after the jaws withdraw";
-  if(abs(p.z+3*courtPitch)<3&&abs(p.x)<4)return "One mouth opens as the other closes";
-  if(p.z<-59 && p.z>-68 && abs(p.x-3*courtPitch)<4)return "Take the next left at speed";
+  for(const ward of court.wards){
+    if(!ward.taken && ward.doors.some(d=>rangeXZ(d.cell)<7))
+      return ward.name+" key · "+(ward.q.i<0?"Search west":"Search east");
+  }
+  if(abs(p.z+23*courtPitch)<3 && abs(p.x)<4 && !court.wards[2].taken)return "Three red stones · Seek the heart";
+  if(abs(p.z+3*courtPitch)<3&&abs(p.x)<4&&!court.wards[0].taken)return "Follow the ivory stones";
+  if(court.wards[1].taken && p.z<-59 && p.z>-68 && abs(p.x-3*courtPitch)<4)return "Take the next left at speed";
   return "";
 }
 function courtCamera(){
   const c=court,t=c.clock,thin=clamp((1-camera.aspect)/.55,0,1);
-  // Pivot behind the runner. On a narrow display most of the yaw is
-  // needed to retain the face. The throne itself never follows the camera.
-  const approach=smooth(clamp((-p.z-52)/64,0,1));
-  const yaw=Math.atan2(p.x,176+p.z)*(.32+.62*thin);
-  const pitch=.372-.079*approach+.077*thin;
+  const reach=clamp(-p.z/214,0,1);
+  const approach=smooth(reach);
+  const yaw=Math.atan2(p.x,358+p.z);
+  const pitch=.317+.025*thin;
   const swing=calmCamera?0:smooth(clamp(1-t/3,0,1))*2;
-  const d=12.4+4.4*thin+swing;
-  const h=d*Math.tan(pitch+.305+.02*thin);
+  const d=15.8+3.1*thin+swing;
+  const h=d*Math.tan(pitch+.349+.03*thin);
   const tremor=calmCamera?0:c.jolt*.125;
-  camera.position.set(p.x+d*sin(yaw)+c.lead+tremor*cos(112*t),h+tremor*sin(126*t),p.z+d*cos(yaw)+c.ahead);
-  camera.rotation.set(-pitch,yaw,0,"YXZ");
+  camera.position.set(p.x+c.lead+tremor*cos(112*t),h+tremor*sin(126*t),p.z+d+c.ahead);
+  camera.rotation.set(-pitch,0,0,"YXZ");
+  // A low-angle lens through the far arcade. Compose its view with the
+  // inverse of the high shot so both renderers share a single depth pass.
+  // Never tilt the king or move him along with the player.
+  const eye=c.lowEye;
+  eye.position.set(p.x,1.35+p.y*.5,p.z);
+  eye.rotation.set(-.043+.065*reach,yaw*(.63+.32*thin),0,"YXZ");
+  eye.updateMatrixWorld();camera.updateMatrixWorld();
+  const zoom=(1.34-.676*reach)*(1+.176*thin);
+  c.nave.matrix.copy(camera.matrixWorld)
+    .multiply(c.optics.makeScale(zoom,zoom,1))
+    .multiply(c.optics.copy(eye.matrixWorld).invert());
+  c.nave.matrixWorldNeedsUpdate=true;
   const wake=smooth(clamp((t%17-10)/3,0,1))*smooth(clamp((17-t%17)/4,0,1));
-  c.body.rotation.x=.021*sin(.78*t)+.07*wake+.026*approach;
-  c.neck.rotation.set(.053+.073*sin(t*.4)+wake*.091,-.17+.12*sin(t*.26),-.085+.046*cos(.47*t));
+  c.body.rotation.x=.015*sin(.78*t)+.044*wake+.025*approach;
+  c.neck.rotation.set(-.062+.046*sin(t*.4)+wake*.073,-.17+.12*sin(t*.26),-.085+.046*cos(.47*t));
   c.jaw.rotation.x=.056+.072*sin(t*.92)+wake*.34;
   c.hands[1].rotation.x=.12+.21*sin(.89*t)+wake*.28;
   c.hands[0].rotation.z=.15*cos(.82*t);
@@ -4400,7 +4539,13 @@ function awardPickup(l,b) {
     say(debtors[l.id] + " • " + countTabs() + " / 3");
     knell([146.83, 220, 293.66][l.id]);
   } else if (l.kind === "key") {
-    say("Brass key • Seal released");
+    if(l.ward){
+      l.ward.taken=true;
+      l.ward.marks.visible=false;
+      ring(b,l.ward.color,1.48);
+      knell([110,146.83,220][court.wards.indexOf(l.ward)],.82);
+      say(l.ward.name+" key · "+(l.q.i<0?"Return east →":"← Return west"));
+    }else say("Brass key • Seal released");
   } else if (l.kind === "glaive") {
     l.a.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
@@ -6008,6 +6153,16 @@ function gapAt(a, b) {
   );
 }
 function linkMap() {
+  if(court){
+    for(const q of court.cells.values()){
+      q.edges=[];
+      for(const [x,j] of [[1,0],[-1,0],[0,1],[0,-1]]){
+        const to=court.tile(q.i+x,q.j+j);
+        if(to)q.edges.push({to,cost:courtPitch});
+      }
+    }
+    return;
+  }
   for (let a of platforms) {
     a.edges = [];
     for (let b of platforms) {
@@ -19339,7 +19494,7 @@ function finishLabMenu() {
 }
 function load(n, lobby = false) {
   tribunal=court=null;
-  camera.far=n===15?320:180;
+  camera.far=n===15?560:180;
   sky.renderOrder=n===15?-2:0;
   clearFrog();clearVesperCurse();
   carillonAir.fog=carillonAir.light=carillonAir.alarm=carillonAir.stage=0;
@@ -19732,7 +19887,7 @@ function track(dt) {
   if(court){
     const ease=1-Math.exp(-5*dt);
     court.lead+=(clamp(vx*.15,-1.7,1.7)*min(camera.aspect,1)-court.lead)*ease;
-    court.ahead+=(clamp(vz*.089,-1,1)-court.ahead)*ease;
+    court.ahead+=(clamp(vz*.26,-.9,3.55)-court.ahead)*ease;
     return;
   }
   if(tribunal){
@@ -20363,7 +20518,7 @@ let roll = 0,
   splits = [],
   splitText = "";
 try {
-  let saved = JSON.parse(localStorage.getItem("astral-clock-v12"));
+  let saved = JSON.parse(localStorage.getItem("astral-clock-v13"));
   if (saved) {
     best = saved.best;
     recordSplits = saved.recordSplits;
@@ -24156,6 +24311,7 @@ function step(dt) {
   if (mode !== "play") return;
   for (let l of loot.slice()) {
     const b = l.a.position;
+    if(court && rangeXZ(l.q)>32)continue;
     if(jungle && abs(l.q.z-p.z)>34){l.a.visible=false;continue;}
     if(jungle)l.a.visible=true;
     b.x = l.q.x + l.dx;
@@ -24287,7 +24443,7 @@ function menu(state) {
     recordSplits = splits.slice();
     try {
       localStorage.setItem(
-        "astral-clock-v12",
+        "astral-clock-v13",
         JSON.stringify({ best, recordSplits }),
       );
     } catch {}
@@ -24638,7 +24794,7 @@ function display() {
   scene.fog.density =
     level === 0 || level === 13 ? 0.062 : level === 2 ? 0.086 : level === 9 ? 0.101 : needleMouth && p.z < needleMouth.z + 3 ? 0.076 + 0.10 * fallFade : 0.098 + 0.10 * fallFade;
   if(tribunal)scene.fog.density=.064;
-  if(court)scene.fog.density=.103;
+  if(court)scene.fog.density=.088;
   if (level === 9) seaGateView();
   const mazeMist=rootSwamp?mireMazeFog(p.z):0;
   if(rootfall && p.z>4.1){
@@ -25056,9 +25212,9 @@ function display() {
 
   firelight();
   if(court){
-    torch.intensity=25;torch.distance=9;
+    torch.intensity=28;torch.distance=11;
     glow.position.set(p.x+1.6,p.y+3,p.z-3.5);
-    glow.distance=9;glow.intensity=21;glow.color.setHex(0x9badcf);
+    glow.distance=11;glow.intensity=23;glow.color.setHex(0x9badcf);
   }
   if(tribunal){
     torch.intensity=25;torch.distance=8.1;
@@ -25326,7 +25482,7 @@ function createRenderer() {
         radius = geo.userData.landscape ? geo.boundingSphere.radius : size;
       if (
         depth + radius < 0.1 ||
-        depth - radius > (court && !mat.fog?320:44) ||
+        depth - radius > (court && !mat.fog?560:44) ||
         abs(e[12]) > (depth * w) / (2 * f) + radius * 1.6 ||
         abs(e[13]) > (depth * h) / (2 * f) + radius * 1.6
       )

@@ -599,10 +599,27 @@ function fightMedusa(q) {
 // advance the trap clock independently, teleport or change player health.
 function runTeeth(){
   const c=court,S=courtPitch, hp=health;
-  check(!locked() && c.cells.size>100 && !enemies.length);
+  check(locked() && c.cells.size>300 && !enemies.length && c.wards.length===3);
+  // Flood the floor from the spawn with successive pairs of grilles shut.
+  const deadEnds=[...c.cells.values()].filter(q=>q.edges.length===1).length;
+  console.log(c.cells.size,"tiles,",deadEnds,"ends,",c.traps.length,"traps");
+  check(deadEnds>=15);
+  for(let n=0;n<=3;n++){
+    const shut=new Set(c.wards.slice(n).flatMap(w=>w.doors.map(d=>d.cell)));
+    const reached=new Set([c.tile(0,0)]);
+    for(const q of reached)for(const {to} of q.edges)if(!shut.has(to))reached.add(to);
+    check(reached.has(goal)===(n===3));
+    c.wards.forEach((w,i)=>check(reached.has(w.q)===(i<=n)));
+    if(n===3)check(reached.size===c.cells.size);
+  }
   joyX=joyZ=0;held=false;
   let dashes=0,leaps=0;
-  const route=[[0,3],[-5,3],[-5,6],[-2,6],[-2,9],[6,9],[6,12],[3,12],[3,14],[-5,14],[-5,19],[0,19],[0,23]];
+  const route=[
+    [0,3],[-9,3],[-9,1],[-12,1],[-12,5],[-10,5],[-10,6],[-2,6],
+    [-2,9],[10,9],[10,6],[13,6],[13,12],[3,12],[3,14],[-5,14],
+    [-5,19],[0,19],[0,23],[-9,23],[-9,26],[-12,26],[-12,30],
+    [-4,30],[-4,27],[4,27],[4,36],[-4,36],[-4,39],[0,39],[0,42]
+  ];
   for(const [x,z] of route){
     const goal=c.tile(x,z);
     for(let i=0;i<1800 && level===15;i++){
@@ -629,7 +646,8 @@ function runTeeth(){
     if(level===15 && gap(goal)>.41)throw Error("Missed turn "+[x,z]+" at "+p.toArray());
   }
   joyX=joyZ=0;
-  check(level===11 && !court && c.passed && hp<=health && dashes>2 && leaps>=5);
+  check(level===11 && !court && c.passed && hp<=health && dashes>8 && leaps>=10);
+  check(c.wards.every(w=>w.taken && !w.rise));
   console.log("The Court of Teeth cleared in",c.clock.toFixed(2),"s",dashes,"dashes",leaps,"jumps");
 }
 
@@ -2713,6 +2731,13 @@ joyZ=-1;advance(450);joyZ=0;
 check(nearLabGate()===courtDoor);
 action("heavy");
 check(level===15 && court && !tribunal && !labSession.boss);
+p.set(door.position.x,0,door.position.z+.38);floor=goal;step(.01);
+check(locked() && level===15);
+for(const w of court.wards){
+  floor=w.q;p.set(floor.x,0,floor.z);step(.01);
+  check(w.taken);
+}
+check(!locked());
 p.set(door.position.x,0,door.position.z+.38);floor=goal;
 step(.01);
 check(labHall && !court && !casualAvailable(14));
@@ -4118,6 +4143,10 @@ console.log('Canopy and Choir score voices/cadences',roots,crown,battle,fury);
   start();load(15);health=13;relics=3;
   const c=court, h=c.traps[0], S=courtPitch;
   const place=(i,j)=>{floor=c.tile(i,j);p.set(floor.x,0,floor.z);};
+  for(const w of c.wards)for(const {cell} of w.doors)check(solidAt(cell.x,cell.z));
+  const first=c.wards[0];
+  place(first.q.i,first.q.j);advance(70);
+  check(first.taken && !first.marks.visible && locked() && first.doors.every(d=>!solidAt(d.cell.x,d.cell.z)));
   place(0,1);
   c.clock=h.period-h.offset;windCourt(0);
   joyZ=-1;action("dash");advance(16);joyZ=0;
@@ -4128,6 +4157,7 @@ console.log('Canopy and Choir score voices/cadences',roots,crown,battle,fury);
   action("dash");advance(15);
   check(c.failed && health===11);
   advance(60);check(!c.failed && floor===c.tile(0,0));
+  check(first.taken && first.doors.every(d=>!solidAt(d.cell.x,d.cell.z)));
   place(3,14);advance(95);
   check(c.failed && health===9);
   advance(65);
