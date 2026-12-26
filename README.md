@@ -15,6 +15,12 @@ A single-player, third-person platform adventure. Start at the Tavern, greet Fri
 
 Use your shadow to judge landings. Red floors mark incoming attacks. Jump clear or dash through them, then close in during recovery for 1.5× damage. Walk onto each blue relic to unlock the portal. A fall into a dungeon pit costs 2 HP. Landing on a lower deck is free. Side passages hold optional 500-gold diamonds. The best successful haul stays in this browser.
 
+## The Wall · opening film
+
+Choose **Enter the Tavern** to see the 56-second prologue on your first visit. Use **Skip**, Space or Esc at any point. Pause and mute are available during the film. Switching away pauses it. After you watch or skip it, your browser remembers. Select **▷ The Wall** on the title screen to watch it again. The clock stays at zero until you cross the Tavern gate.
+
+The prologue runs locally in the same Three.js and Canvas renderers as the game. The camera, cast and stage are in opening.js. The film only requests wall.mp3 on playback. Its four-note call uses the three bells of the Bone Choir, with the first pitch repeated as an answer. The gameplay and Tavern scores are unchanged.
+
 ## Choose a mode in the Tavern
 
 - **Speedrun:** Take the main crypt gate for the full timed campaign. The clock starts when you enter Level 1. Your best time and haul are kept in this browser.

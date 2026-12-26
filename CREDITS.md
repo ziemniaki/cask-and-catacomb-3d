@@ -88,3 +88,8 @@ The new AI-generated texture sheet `regalia.webp` supplies the skull,
 gilt armour, velvet and bone surfaces. The seated lich, sceptre, throne,
 hanging figures and moving mechanisms use original in-engine geometry.
 The court also uses `casement.webp` and `tribunal.webp` from Bonus 1.
+
+
+## The Wall
+
+The prologue uses the game's own meshes and texture atlases, with new articulated models for the thieves and mechanical bird. The original instrumental bed was generated with OpenAI Sound. The clockwork, chamber echoes, knocks and four-note bell responses were synthesized and mixed for this sequence. The opening mix is distributed as wall.mp3.

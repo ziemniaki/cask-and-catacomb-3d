@@ -24888,7 +24888,8 @@ function openAudio() {
   prepareConsort();
 }
 function start() {
-  if (mode === "play") return;
+  if (mode === "play" || mode==="opening") return;
+  $("replayWall").hidden=true;
   openAudio();
   if (mode !== "pause" && labSession) {
     if (labSession.n) launchLab(labSession.n, labSession.boss);
@@ -24919,7 +24920,8 @@ function start() {
   tone(330, 660, 0.35);
   $("go").blur();
 }
-$("go").onclick = start;
+if(typeof prologue!=="undefined")prologue.wire();
+$("go").onclick = () => typeof prologue==="undefined"?start():prologue.enter();
 $("labBack").onclick = () => {
   if (!labSession) return;
   openLab();
@@ -24978,6 +24980,7 @@ $("full").onclick = function () {
   this.blur();
 };
 function pauseIfPlaying() {
+  if(mode==="opening")prologue.pause(true);
   if (mode === "play") menu("pause");
 }
 onblur = pauseIfPlaying;
@@ -25031,8 +25034,15 @@ function action(k) {
 }
 onkeydown = (e) => {
   let k = e.code;
+  if(mode==="opening"){
+    if(k==="Escape" || k==="Space" || k==="Enter" && !e.target?.closest?.("#opening button")){
+      e.preventDefault();
+      if(!e.repeat)prologue.finish();
+    }
+    return;
+  }
   if (mode !== "play" && (k === "Space" || k === "Enter") &&
-      e.target?.closest?.("#menu button")) return; // Let the focused button activate natively.
+      e.target?.closest?.("#menu button, #replayWall")) return; // Let the focused button activate natively.
   if (["Space", "Enter", "ArrowDown", "ArrowUp"].includes(k))
     e.preventDefault();
   if (e.repeat) return;
@@ -25046,7 +25056,7 @@ onkeydown = (e) => {
     return;
   }
   if (mode !== "play") {
-    if (k === "Space" || k === "Enter") start();
+    if (k === "Space" || k === "Enter") $("go").onclick();
     return;
   }
   if (k === "KeyJ" || k === "KeyX") {
@@ -25709,6 +25719,7 @@ function display() {
 }
 let last = performance.now();
 function frame(now) {
+  if(mode==="opening"){last=now;prologue.frame(now);requestAnimationFrame(frame);return;}
   if (renderer.isWebGLRenderer && mode === "play")
     resolution.sample(now - last);
   let dt = min(0.08, (now - last) / 1000);

@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v108");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v109");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     const result = await page.evaluate(() => {
       start();
@@ -1541,6 +1541,21 @@ async function checkFallenTouch() {
     await page.goto(process.argv[2] || "http://localhost:8000/");
     await page.waitForFunction(() => swatches.filter(Boolean).length === 56, null, { polling: 100 });
     await page.tap("#go");
+    assert.ok(await page.evaluate(()=>mode==="opening" && run===0 && $("ui").hidden));
+    await page.tap("#wallMute");
+    assert.ok(await page.evaluate(()=>muted && $("wallMute").textContent==="Sound on"));
+    await page.evaluate(()=>window.dispatchEvent(new Event("blur")));
+    assert.equal(await page.locator("#wallPause").textContent(),"Resume");
+    await page.tap("#wallPause");
+    await page.tap("#skipWall");
+    assert.ok(await page.evaluate(()=>mode==="play" && level===0 && !run && $("opening").hidden));
+    await page.reload();
+    await page.tap("#replayWall");
+    await page.keyboard.press("Escape");
+    assert.ok(await page.evaluate(()=>mode==="play" && !run && level===0));
+    await page.reload();
+    await page.tap("#go");
+    assert.ok(await page.evaluate(()=>mode==="play" && !run && level===0));
     await page.evaluate(() => {
       muted = true;
       localStorage.setItem(reachedKey, "11");
