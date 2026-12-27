@@ -21,6 +21,14 @@ Choose **Enter the Tavern** to see the 56-second prologue on your first visit. U
 
 The prologue runs locally in the same Three.js and Canvas renderers as the game. The camera, cast and stage are in opening.js. The film only requests wall.mp3 on playback. Its four-note call uses the three bells of the Bone Choir, with the first pitch repeated as an answer. The gameplay and Tavern scores are unchanged.
 
+## Things the wall gave back
+
+Look above the Tavern hearth, listen to the prisoner in the Ossuary and watch the fresh mortar on the east side. At the entrance to the Smuggler’s Vault, the wedding bird plays the first three bells from the film. Strike its cage to answer. You can also keep running. This changes neither your inventory nor the route.
+
+Look down from the Drowned Quay and up beside the high crossing in the Last Belfry. When Vesper falls, her register opens beside the exit. A freed bird remembers the way there and back to the final Tavern for the rest of the run. Taking the crowned door preserves the cage exactly as you left it. Starting a new run resets the rescue.
+
+The room props and interactions live in `keepsakes.js`. They share the mechanical bird in `opening.js` and use one four-panel atlas in both renderers. Only the simulation advances the call, answer and reveal.
+
 ## Choose a mode in the Tavern
 
 - **Speedrun:** Take the main crypt gate for the full timed campaign. The clock starts when you enter Level 1. Your best time and haul are kept in this browser.

@@ -4265,3 +4265,48 @@ function clearFlensing(){
   advance(90,()=>!bonusPortal);
   console.log("The Flensing Gallery: 41 kills, blood tide, jumps and return to", level, t.clock.toFixed(2));
 }
+
+// A sword stroke can answer the call, but the bird never locks a gate.
+{
+  load(0);
+  check(places.some(q=>q.words.includes("portrait")));
+  load(1);
+  p.set(0,0,-10.51);
+  remember(.01);
+  check($("memory").textContent.includes("turns the key"));
+  load(2);
+  p.set(0,0,-5);
+  floor=platforms.find(q=>q.y===0 && inside(q,0,-5));
+  const hp=health, coins=goldCount;
+  advance(165);
+  check($("memory").textContent.includes("birdcage"));
+  attackQueue=.17;
+  advance(48);
+  check($("memory").textContent.includes("Always") && health===hp && goldCount===coins);
+  const rescue=world.userData.keepsake;
+  enterBonus(14);
+  returnFromBonus();
+  check(world.userData.keepsake===rescue);
+  story("Already open");
+  action("heavy");
+  advance(64);
+  check($("memory").textContent==="Already open");
+  load(3);
+  const book=world.getObjectByName("Vesper’s register");
+  check(!book.visible && book.getObjectByName("Morrow’s songbird"));
+  p.copy(door.position);p.z+=5;
+  story("Locked");
+  remember(.01);
+  check($("memory").textContent==="Locked");
+  enemies=enemies.filter(e=>!e.vesper);
+  remember(.01);
+  check($("memory").textContent.includes("hundred pages"));
+  for(let i=0;i<150;i++)remember(.01);
+  display();
+  check(book.visible && abs(book.position.y-door.position.y)<.01);
+  load(13);
+  check(world.getObjectByName("Morrow’s songbird"));
+  load(0);load(3);
+  check(!world.getObjectByName("Morrow’s songbird"));
+  console.log("The Wall · portrait, missing key, cage, bonus return and Vesper’s register");
+}

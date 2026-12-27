@@ -44,6 +44,8 @@ vm.runInNewContext(
     fs.readFileSync("actors.js", "utf8") +
     fs.readFileSync("props.js", "utf8") +
     fs.readFileSync("flensing.js", "utf8") +
+    fs.readFileSync("opening.js", "utf8") +
+    fs.readFileSync("keepsakes.js", "utf8") +
     fs.readFileSync("game.js", "utf8") +
     fs.readFileSync("route.test.js", "utf8"),
   ctx,

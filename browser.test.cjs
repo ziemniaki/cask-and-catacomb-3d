@@ -25,8 +25,12 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v109");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v110");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
+    await page.waitForFunction(()=>{
+      const mat=masonry.find(bin=>bin.mesh.material.name==="Wall panel")?.mesh.material;
+      return mat?.map?.image.width===256 && mat.userData.patina && mat.userData.pixels.length===256*256*4;
+    },null,{polling:100});
     const result = await page.evaluate(() => {
       start();
       muted = true;

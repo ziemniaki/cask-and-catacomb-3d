@@ -19,16 +19,7 @@ const prologue = (() => {
     [48.1,51.25,"They could only bring one of us back."],
   ];
   const ease=(t,a,b)=>smooth((t-a)/(b-a));
-  function stage(){
-    const set=new T.Scene();
-    set.background=new T.Color(0x08070b);
-    set.fog=new T.FogExp2(0x140e15,.135);
-    const fill=new T.HemisphereLight(0xffdfca,0x552f42,.48),
-      key=new T.PointLight(0xffa45b,9,8), back=new T.DirectionalLight(0x88bbff,2.7),
-      flame=new T.PointLight(0xff6627,6,6);
-    back.position.set(-2,3,-4); set.add(fill,key,back,flame);
-    const hall=group(set), furniture=group(hall), prisonCell=group(set), walls=group(prisonCell);
-    const sparks=group(set), fixtures=[], gears=[], soot=[];
+  function clockwork(gears){
     const ring=(g,c,x,y,z,d)=>mesh(g,hoop,c,x,y,z,d);
     const stud=(g,x,y,z,d)=>mesh(g,gem,brass,x,y,z,d);
     function spindle(g,c,x,y,z,w,h,d){
@@ -46,22 +37,10 @@ const prologue = (() => {
       }
       batch(o); gears.push([o,rate]);return o;
     }
-    function taper(g,x,y,z,h){
-      cyl(g,ivory,x,y+h/2,z,.085,h);
-      cyl(g,ink,x,y+h,z,.012,.075);
-      const f=group(g,x,y+h+.035,z);
-      tip(f,0xff9832,0,.065,0,.078,.2,.08,false);
-      ball(f,0xfff6b2,0,.026,.008,.072,.118,.074,false);fixtures.push(f);
-    }
-    function goblet(g,x,y,z){
-      const cup=group(g,x,y,z);
-      cyl(cup,brass,0,.012,0,.22,.025);cyl(cup,steel,0,.095,0,.038,.16);
-      ball(cup,brass,0,.113,0,.093);ball(cup,steel,0,.247,0,.302,.23,.302);
-      cyl(cup,brass,0,.31,0,.288,.107);
-      cyl(cup,0x59020a,0,.365,0,.269,.008);
-      for(let i=0;i<10;i++)stud(cup,.142*sin(i*pi/5),.312,.142*cos(i*pi/5),.043);
-      batch(cup);return cup;
-    }
+    return {ring,stud,spindle,wheel};
+  }
+  function songbird(hall,gears=[]){
+    const {wheel,ring}=clockwork(gears);
     // A brass songbird with two independent escapements and folding pinions.
     const bird=group(hall,0,1.02,.16), body=group(bird,0,.17,0), beak=group(body,.108,.073,0);
     for(const s of [-1,1]){
@@ -85,6 +64,36 @@ const prologue = (() => {
     const winder=group(body,-.074,.095,0);
     cyl(winder,steel,0,.045,0,.015,.1);
     for(const s of [-1,1])ring(winder,gold,s*.022,.095,0,.045);
+    return {bird,body,beak,wings,winder,gears};
+  }
+  function stage(){
+    const set=new T.Scene();
+    set.background=new T.Color(0x08070b);
+    set.fog=new T.FogExp2(0x140e15,.135);
+    const fill=new T.HemisphereLight(0xffdfca,0x552f42,.48),
+      key=new T.PointLight(0xffa45b,9,8), back=new T.DirectionalLight(0x88bbff,2.7),
+      flame=new T.PointLight(0xff6627,6,6);
+    back.position.set(-2,3,-4); set.add(fill,key,back,flame);
+    const hall=group(set), furniture=group(hall), prisonCell=group(set), walls=group(prisonCell);
+    const sparks=group(set), fixtures=[], gears=[], soot=[];
+    const {ring,stud,spindle,wheel}=clockwork(gears);
+    function taper(g,x,y,z,h){
+      cyl(g,ivory,x,y+h/2,z,.085,h);
+      cyl(g,ink,x,y+h,z,.012,.075);
+      const f=group(g,x,y+h+.035,z);
+      tip(f,0xff9832,0,.065,0,.078,.2,.08,false);
+      ball(f,0xfff6b2,0,.026,.008,.072,.118,.074,false);fixtures.push(f);
+    }
+    function goblet(g,x,y,z){
+      const cup=group(g,x,y,z);
+      cyl(cup,brass,0,.012,0,.22,.025);cyl(cup,steel,0,.095,0,.038,.16);
+      ball(cup,brass,0,.113,0,.093);ball(cup,steel,0,.247,0,.302,.23,.302);
+      cyl(cup,brass,0,.31,0,.288,.107);
+      cyl(cup,0x59020a,0,.365,0,.269,.008);
+      for(let i=0;i<10;i++)stud(cup,.142*sin(i*pi/5),.312,.142*cos(i*pi/5),.043);
+      batch(cup);return cup;
+    }
+    const {bird,body,beak,wings,winder}=songbird(hall,gears);
     // The cellar, built in depth so the closer arches wipe across the lens.
     for(let i=-5;i<=5;i++){
       box(furniture,oak,i*.82,-.06,-2,.812,.12,12);
@@ -500,5 +509,5 @@ const prologue = (() => {
       $("wallMute").textContent=muted?"Sound on":"Mute";
     };
   }
-  return {enter,frame,wire,pause,finish,play};
+  return {enter,frame,wire,pause,finish,play,songbird};
 })();

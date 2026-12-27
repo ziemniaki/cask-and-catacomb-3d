@@ -93,3 +93,5 @@ The court also uses `casement.webp` and `tribunal.webp` from Bonus 1.
 ## The Wall
 
 The prologue uses the game's own meshes and texture atlases, with new articulated models for the thieves and mechanical bird. The original instrumental bed was generated with OpenAI Sound. The clockwork, chamber echoes, knocks and four-note bell responses were synthesized and mixed for this sequence. The opening mix is distributed as wall.mp3.
+
+The AI-generated texture atlas `keepsakes.webp` supplies the wedding portrait, the skull lock, the captive soul and the illuminated register. The animated prisoner, cage, ferry, hanging books and writing desk use original in-engine geometry. The bird shares its model with the prologue.

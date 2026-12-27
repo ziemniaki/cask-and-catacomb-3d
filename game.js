@@ -2718,6 +2718,7 @@ function contact(m, base, point) {
   }
   const shaft = strikeLine.set(base, point),
     nearest = nearestContact;
+  if(!m.reflected)world.userData.keepsake?.strike?.(m,shaft,nearest);
   const organs=jungle?.rain?.realm.grasp?.organs;
   if(organs?.active && !organs.done[2] && !m.reflected && !m.hit.has(organs.hunter)){
     const b=contactCenter.copy(organs.hunter.position);b.y+=1.29;
@@ -20070,7 +20071,7 @@ function load(n, lobby = false, enteringBonus = false) {
       if ([2, 5, 7, 10].includes(n))
         tickDrone(free[Math.floor(free.length / 2)]);
     }
-    if ([1, 2, 4, 6, 9, 10].includes(n)) {
+    if ([2, 4, 6, 9, 10].includes(n)) {
       const cell = platforms.find(
         (q) => q.ch === "#" && q.y >= 3.55 && q.z < -5 && abs(q.x) < 6,
       );
@@ -20092,6 +20093,7 @@ function load(n, lobby = false, enteringBonus = false) {
     placeBonusCoins(n);
     if (n === 3) belfrySpire();
   }
+  if (!labHall) keepsakes.dress(n);
   landings = [...fixtures.filter(q=>!q.belfryShutter && !q.curtain), ...lofts, ...platforms, ...nets,
     ...belfrySlabs.filter(h=>h.parent).map(h=>h.q)];
   extent = measureLevel();
@@ -21251,6 +21253,7 @@ function remember(dt) {
     spot.seen = true;
     story(spot.words);
   }
+  world.userData.keepsake?.step(dt);
 }
 function candles(x, y, z, size = 0.62) {
   prop("candle_triple", x, y, z, size);
@@ -21838,7 +21841,6 @@ function taproom(home) {
   box(stat, 0x262429, 3.48, 2.41, -4.42, 3.21, 5.04, 0.81);
   box(stat, ink, 3.48, 0.93, -3.991, 2.34, 1.94, 0.09);
   box(stat, 0x494442, 3.48, 2.03, -3.87, 3.4, 0.22, 0.52);
-  prop("sword_shield_broken", 3.47, 2.28, -3.81, 1);
   for (let i of [-1, 1]) candles(3.47 + i * 1.21, 2.14, -3.81, 0.59);
   blaze(3.5, 0.13, -3.66, 1.96);
   lightPool(3.52, 1.18, -2.93, 0xff722d, 15, 6);
@@ -21951,7 +21953,7 @@ function vaultLandmarks() {
     const x = side * 5.65;
     const frame = arch(stat, x, -0.9, -4.7, 1.12, 3.27);
     frame.rotation.y = -side * 0.43;
-    box(frame, prison, 0, 1.32, -0.22, 1.79, 3.1, 0.17);
+    keepsakes.soulWindow(frame);
     box(frame, boards, 0, 0.14, 0.11, 1.98, 0.24, 0.2);
     box(frame, brass, 0, 2.78, 0.16, 1.5, 0.08, 0.08);
     prop("pillar_decorated", side * 6.36, -0.65, -7.58, 0.92, side * .24);
@@ -22228,9 +22230,9 @@ function decorateRoom() {
   } else if (level === 2) {
     vaultLandmarks();
     place(
+      4.4,
       0,
-      0,
-      -6.2,
+      -10.6,
       2.16,
       "Smugglers’ chalk • “Maren took the high way over the flooded wharf.”",
     );
