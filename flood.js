@@ -53,6 +53,18 @@ function drowningBell(){
     if(moving||rotten)batch(a);
     if(save)floodBelfry(t,q);
   }
+  // One diamond at the first wall kick after each bell. Anchor it to
+  // the bell, since the first plank of a watch can itself be moving.
+  for(let i=0;i<course.length-1;i+=12){
+    const side=Math.sign(course[i+1]);
+    const prize=pickup(platforms[i],"diamond",side*(floodLimit-.33));
+    prize.lift=3.62;
+    prize.a.position.y+=prize.lift;
+    // Mark the two-floor sprint line. Keep gold off rotten timber so
+    // it can't hang in midair when a missed plank gives way.
+    for(let k=i+2;k<i+12;k+=2)
+      pickup(platforms[k].rotten?platforms[k-1]:platforms[k],"coin");
+  }
   for(let i=-1;i<=floodWatches.length*3;i++)floodMasonry(i);
   t.surface=group(world);
   floodSea(t);

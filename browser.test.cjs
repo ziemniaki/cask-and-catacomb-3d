@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v114");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v115");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     await page.waitForFunction(()=>{
       const mat=masonry.find(bin=>bin.mesh.material.name==="Wall panel")?.mesh.material;
@@ -1194,13 +1194,14 @@ async function check(webgl) {
         respawn();
         const t=tribunal;
         display();
+        const purse=goldCount;
         const eye=t.stalker.localToWorld(new T.Vector3(0,1.3,1.1)).project(camera);
         keys.add("Space");joyX=1;
         for(let i=0;i<80 && !t.kicked;i++)step(.01);
         labResetInput();display();
         const boot=p.clone().project(camera);
         return abs(eye.x)<.94 && abs(eye.y)<.96 && abs(boot.x)<.95 && abs(boot.y)<.95 &&
-          t.kick>0 && vx<0 && t.fins.length===2 && (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+          t.kick>0 && vx<0 && goldCount===purse+500 && t.fins.length===2 && (!renderer.isWebGLRenderer || !renderer.getContext().getError());
       }),"Drowning Bell stalking jaws and wall rebound at "+viewport.width+"px");
     }
     assert.ok(await page.evaluate(()=>{

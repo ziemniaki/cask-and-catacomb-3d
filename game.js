@@ -24751,6 +24751,7 @@ function step(dt) {
   for (let l of loot.slice()) {
     const b = l.a.position;
     if(court && rangeXZ(l.q)>32)continue;
+    if(tribunal?.tower && abs(p.y-b.y)>32)continue;
     if(jungle && abs(l.q.z-p.z)>34){l.a.visible=false;continue;}
     if(jungle)l.a.visible=true;
     b.x = l.q.x + l.dx;
@@ -25640,7 +25641,8 @@ function display() {
   for (const { a } of chests) a.visible = rangeXZ(a.position) < sight;
   for (const a of casks) a.visible = rangeXZ(a.position) < sight;
   for (const l of loot)
-    l.a.visible = rangeXZ(l.a.position) < sight && (!l.q.loft || l.q.a.visible);
+    l.a.visible = rangeXZ(l.a.position) < sight && (!l.q.loft || l.q.a.visible) &&
+      (!tribunal?.tower || (abs(p.y-l.a.position.y)<32 && l.a.position.y>pitY));
   const stalk=belfryHall?.stalk;
   const beforeVesper=stalk && !stalk.done && bossEye?.vesper.phase===1 && bossEye.vesper.state==="idle" && !inside(belfryHall.stage,p.x,p.z,.12);
   for (const e of enemies)

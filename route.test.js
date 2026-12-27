@@ -4449,3 +4449,33 @@ function clearFlensing(){
   labResetInput();
   console.log("The Drowning Bell: skid, fast run, three-tier double jump, held and tapped wall kicks, five-tier chained jump passed");
 }
+
+// Both wall directions use the same jump arc. A retry restores the
+// checkpoint, never the treasure, and a moving coin rides its plank.
+{
+  load(17);labResetInput();
+  const startGold=goldCount, gems=loot.filter(l=>l.kind==="diamond");
+  check(gems.length===7 && loot.filter(l=>l.kind==="coin").length===35);
+  for(const prize of gems){
+    checkpoint=prize.q;
+    for(let attempt=0;attempt<2;attempt++){
+      respawn();joyX=Math.sign(prize.dx);
+      const before=goldCount, count=loot.length;
+      keys.add("Space");action("jump");
+      advance(80,()=>tribunal.kicked);
+      check(tribunal.kicked && !loot.includes(prize));
+      check(goldCount-before===(count-loot.length)*10+(attempt?0:490));
+      labResetInput();
+    }
+  }
+  const moving=loot.find(l=>l.q.type==="move");
+  checkpoint=platforms[0];respawn();step(.01);
+  check(moving.a.position.x===moving.q.x);
+  const coins=loot.filter(l=>l.kind==="coin"),before=goldCount;
+  for(const l of coins){
+    floor=l.q;p.set(floor.x,floor.y,0);tribunal.best=floor.rung;
+    step(.01);
+  }
+  check(!loot.length && goldCount===before+coins.length*10 && goldCount===startGold+3850);
+  console.log("Drowning Bell: seven wall-kick diamonds, no retry farming, moving gold and 35 coins passed");
+}
