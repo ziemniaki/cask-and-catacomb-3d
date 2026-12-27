@@ -43,6 +43,7 @@ vm.runInNewContext(
   "'use strict';" +
     fs.readFileSync("actors.js", "utf8") +
     fs.readFileSync("props.js", "utf8") +
+    fs.readFileSync("flood.js", "utf8") +
     fs.readFileSync("flensing.js", "utf8") +
     fs.readFileSync("opening.js", "utf8") +
     fs.readFileSync("keepsakes.js", "utf8") +

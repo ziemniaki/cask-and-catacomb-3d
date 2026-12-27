@@ -3452,6 +3452,7 @@ function royalHall(){
 }
 function royalClock(dt){
   const t=tribunal;
+  if(t.tower)return floodClock(t,dt);
   if(t.mass)return flayClock(t,dt);
   t.clock+=dt;
   if(t.flight<0 && p.x>=285.5){t.flight=0;knell(32.7,.76,1.62);}
@@ -3540,6 +3541,7 @@ function royalCrush(t){
   return true;
 }
 function royalHint(){
+  if(tribunal.tower)return floodHint(tribunal);
   if(tribunal.mass)return flayHint(tribunal);
   const x=p.x;
   if(tribunal.failed)return "The stones remember.";
@@ -3562,6 +3564,7 @@ function royalHint(){
   return "";
 }
 function royalView(){
+  if(tribunal.tower)return floodView(tribunal);
   if(tribunal.mass)return flayView(tribunal);
   const t=tribunal,thin=clamp((1-camera.aspect)/.55,0,1);
   // A tracked proscenium. Isolate the walk cycle and all ordinary
@@ -3596,6 +3599,7 @@ function royalView(){
   }
 }
 function royalScore(){
+  if(tribunal.tower)updateHarborSurf();
   if(tribunal.mass)return flayScore(tribunal);
   if(!audio || muted)return;
   if(!score)newScore(0);
@@ -3604,7 +3608,7 @@ function royalScore(){
   // A low processional with long silences. The press ratchets supply
   // the percussion. The last corridor contracts to the falling stones.
   while(score.at<now+.119){
-    const i=score.index++,k=i%16,at=score.at,fast=t.flight>=0;
+    const i=score.index++,k=i%16,at=score.at,fast=t.tower ? p.y-pitY<3.6 || t.high>=36 : t.flight>=0;
     const root=[36.71,36.71,38.89,32.7][(i>>4)%4];
     if(k===0)bronzeVoice(score,at,0,root/68,.18);
     if(orchestra){
@@ -4549,6 +4553,7 @@ const names = [
   "The Unseeing King",
   "The Court of Teeth",
   "The Flensing Gallery",
+  "The Drowning Bell",
 ];
 const fights = [
   "Dame Vesper",
@@ -8019,7 +8024,7 @@ function sinkStep(dt) {
   hero.model.socket(hero.body, 2);
   if (!sinking) {
     if (k !== 4) {
-      deathLine = abyss ? "The stars went out before you found the bottom." : level === 9
+      deathLine = tribunal?.tower ? "The bell rang once beneath the waves." : abyss ? "The stars went out before you found the bottom." : level === 9
         ? "The harbor keeps what falls under." : rootSwamp ? "The Witchmire took you." : jungle ? "The canopy swallowed another voice." : sinkLines[k];
       if (abyss) {
         // No body hit, splash or invisible surface. The blackout persists on defeat.
@@ -8035,7 +8040,7 @@ function sinkStep(dt) {
       }
     }
     respawn();
-    say(k === 4 ? sinkLines[k] : (abyss ? "The Hollow" : level === 9 ? "Drowned docks" : sinkNames[k]) + " • −2 HP");
+    say(k === 4 ? sinkLines[k] : (abyss ? "The Hollow" : level === 9 ? "Drowned docks" : tribunal?.tower ? "The tide took you" : sinkNames[k]) + " • −2 HP");
   }
 }
 
@@ -9097,6 +9102,7 @@ function saltKeep(start,landing) {
       cyl(stat,0x423e3d,q.x-q.w*.39,(q.y+tally.y)/2,q.z+z,.33,q.y-tally.y);
   }
   pickup(gallery[2],"diamond",-.42,-1.62);
+  placeBonusCoins(9,gallery[2]);
   for(const z of [-1.57,.14,1.86]){
     const q=gallery[2];
     cyl(stat,0x544943,q.x-1.22,q.y+.46,q.z+z,.14,.95);
@@ -18859,7 +18865,7 @@ function buildDepth(n, duel) {
 // Sweep one component at a time. Never eject toward the interior seam
 // between adjacent blocks. Lifts use the same sweep as a dash.
 function blocksBody(q, y) {
-  if(q.type==="bier")return false;
+  if(q.type==="bier" || q.rung!=null)return false;
   return (!q.choirIsland || jungle?.rain?.realm.active) && !q.belfrySlab?.down && !q.spireMotion && q.y > y + 0.06 &&
     (q.bottom == null || q.bottom < y + 2.25) && !(jungle && jungleStepBody(q,y));
 }
@@ -19530,7 +19536,8 @@ function enterBonus(n){
     wicks,nets,lofts,places,motion,fixtures,echoes,chests,crucible,casks,plates,vents,blocks,missiles,
     hazards,wardens,landings,extent,lantern,rekindled,pitY,pitKind,poison,lastX,lastZ,beat,next,
     point:p.clone(), facing:hero.a.rotation.y, title:$("place").innerHTML,
-    buffers:[corpses,waves,bossWakes,needleMotion].map(a=>[a,a.splice(0)]),
+    wharfBattle,
+    buffers:[corpses,waves,bossWakes,needleMotion,harborTeeth,saltWallTraps].map(a=>[a,a.splice(0)]),
     fog:scene.fog, edge:sky.material.uniforms.edge.value.clone(), ground:vaultLight.groundColor.clone(),
     lights:[sun,rim,vaultLight,torch,glow].map(a=>[a,a.color.clone(),a.intensity,a.distance]),
   };
@@ -19543,6 +19550,7 @@ function enterBonus(n){
 function returnFromBonus(){
   const s=bonusTrip;
   bonusTrip=null;
+  stopHarborSurf(true);
   finishPhrase();
   tribunal=null;
   respawn();
@@ -19551,9 +19559,10 @@ function returnFromBonus(){
   for(const [a,items] of s.buffers){a.length=0;a.push(...items);}
   ({level,world,stat,masonry,platforms,loot,enemies,door,goal,checkpoint,floor,traps,splats,seed,time,
     wicks,nets,lofts,places,motion,fixtures,echoes,chests,crucible,casks,plates,vents,blocks,missiles,
-    hazards,wardens,landings,extent,lantern,rekindled,pitY,pitKind,poison,lastX,lastZ,beat,next}=s);
+    hazards,wardens,landings,extent,lantern,rekindled,pitY,pitKind,poison,lastX,lastZ,beat,next,wharfBattle}=s);
   scene.add(world);
   scene.fog=s.fog;
+  if(level===9)seaGateView();
   sky.material.uniforms.edge.value.copy(s.edge);
   vaultLight.groundColor.copy(s.ground);
   for(const [a,color,intensity,distance] of s.lights){
@@ -19625,16 +19634,17 @@ function abandonBonus(){
 const bonuses = [
   {level:14, source:2, key:"cask-bonus-king", dx:6.35, dz:-6.35, lift:5.62},
   {level:16, source:6, key:"cask-bonus-flensing", dx:-6.35, dz:-6.35, lift:5.62},
+  {level:17, source:9, key:"cask-bonus-bell", dx:3.85, dz:-1.64, lift:2.86},
 ];
 const bonusFor = n => bonuses.find(b=>b.level===n);
 for(const b of bonuses){
   b.found=false;
   try { b.found=localStorage.getItem(b.key)==="1"; } catch {}
 }
-function placeBonusCoins(n){
+function placeBonusCoins(n,ledge){
   for(const b of bonuses){
     if(b.source!==n)continue;
-    const pad=platforms.find(q=>q.bell);
+    const pad=ledge || platforms.find(q=>q.bell);
     const l=pickup(pad,"bonus",b.dx,b.dz);
     l.lift=b.lift;
     l.bonus=b;
@@ -19698,10 +19708,11 @@ function buildLab() {
   keepClear(0, -19.86, 14.02, 0.32, 3.6);
   box(stat, 0x343032, 0, 1.8, 12.35, 3.6, 3.6, 0.29);
   keepClear(0, 12.35, 3.58, 0.29, 3.6);
-  for (const n of [1,2,3,4,5,6,7,8,9,10,11,12,13,14,16]) {
+  for (const n of [1,2,3,4,5,6,7,8,9,10,11,12,13,14,16,17]) {
     const bonus=bonusFor(n), side=n<=7 || n===16 ? -1 : 1;
     const row=n<=7 ? n-1 : n-8, z=bonus ? -19.5 : 2.9-row*3.48;
-    const a=group(stat,side*(bonus?3.56:6.46),0,z);
+    const crownX=n===17?5.93:side*3.56;
+    const a=group(stat,bonus?crownX:side*6.46,0,z);
     if(!bonus)a.rotation.y=-side*pi/2;
     arch(a, 0, 0.01, 0, 0.64, 1.58);
     box(a, ink, 0, 0.98, 0.08, 1.30, 1.86, 0.14);
@@ -19723,11 +19734,11 @@ function buildLab() {
       // Match the crown on the hidden coin.
       box(a,0xe4a04a,0,2.83,.4,.83,.09,.08,false);
       for(let i=-1;i<=1;i++)tip(a,0xffcf83,i*.29,3.01,.4,.26,i?.36:.61,false);
-      lightPool(side*3.56,1.65,z+.85,n===16?0xff532d:0xf7b64f,6,4);
+      lightPool(crownX,1.65,z+.85,n===17?0x57e6eb:n===16?0xff532d:0xf7b64f,6,4);
     }
     // Flat engraved step, not a blocking or damaging portal.
     box(a,available?brass:0x514c4c,0,.024,.68,1.14,.041,.56);
-    labGates.push({n,available,x:side*(bonus?3.56:5.74),y:0,z:bonus?z+.75:z});
+    labGates.push({n,available,x:bonus?crownX:side*5.74,y:0,z:bonus?z+.75:z});
     if (!bonus && row % 2 === 0) lightPool(side * 5.43, 1.55, z + 1.48, 0xcb9266, 7, 5.15);
   }
   // The crowned doors flank the escape on the back wall.
@@ -19961,7 +19972,7 @@ function load(n, lobby = false, enteringBonus = false) {
 
   const hub = n === 0 || n === 13;
   let duel = [3, 6, 9].includes(n),
-    start = labHall ? buildLab() : n===16 ? flensingGallery() : n===15 ? buildCourt() : n===14 ? royalHall() : n === 9 ? coastStone(0,6.18,114.5,15.1,21,"Salt Keep","gate")
+    start = labHall ? buildLab() : n===17 ? drowningBell() : n===16 ? flensingGallery() : n===15 ? buildCourt() : n===14 ? royalHall() : n === 9 ? coastStone(0,6.18,114.5,15.1,21,"Salt Keep","gate")
       : n === 11 ? buildRootSwamp().landing : n === 12 ? buildJungle().start : platform(0, 0, 0, hub ? 24 : 10, hub ? 14 : 8);
   if(court||tribunal){
     sky.material.uniforms.edge.value.set(.0013,.0024,.0039);
@@ -20281,6 +20292,7 @@ function track(dt) {
   }
   if(tribunal){
     const t=tribunal;
+    if(t.tower)return floodTrack(t,dt);
     if(t.mass){
       const ease=1-Math.exp(-dt*5);
       t.cam+=((floor?p.y:max(t.cam,p.y-2.8))-t.cam)*ease;
@@ -20595,7 +20607,8 @@ function respawn() {
   if(tribunal){
     tribunal.failed=tribunal.cam=tribunal.jolt=0;
     tribunal.flight=-1;tribunal.lead=0;
-    for(const ram of tribunal.rams)ram.elapsed=-1;
+    if(tribunal.tower)resetFlood(tribunal);
+    else for(const ram of tribunal.rams)ram.elapsed=-1;
     royalClock(0);
   }
   resetView();
@@ -20680,7 +20693,7 @@ function stopHarborSurf(reset = false) {
   if (reset) surfOffset = 1.6;
 }
 function updateHarborSurf() {
-  if (!audio || !master || muted || level !== 9 || mode !== "play" || labHall) return;
+  if (!audio || !master || muted || (level !== 9 && !tribunal?.tower) || mode !== "play" || labHall) return;
   const now = audio.currentTime;
   if (harborSurf && harborSurf.context !== audio) stopHarborSurf();
   if (!harborSurf) {
@@ -20703,7 +20716,8 @@ function updateHarborSurf() {
   }
   if (now < harborSurf.next) return;
   harborSurf.next = now + 0.12;
-  const [volume, cutoff] = harborSurfMix(p.x, p.y, p.z);
+  const [volume, cutoff] = tribunal?.tower
+    ? harborSurfMix(p.x,7+2*max(0,p.y-pitY-1),0) : harborSurfMix(p.x, p.y, p.z);
   harborSurf.gain.gain.setTargetAtTime(volume, now, 0.35);
   harborSurf.lowpass.frequency.setTargetAtTime(cutoff, now, 0.32);
 }
@@ -24372,6 +24386,7 @@ let joyX = 0,
   pet = 0;
 // Sweep the foot position against the opening, including airborne dashes.
 function throughGate(x, y, z) {
+  if(tribunal?.tower)return floor===goal;
   const a = door.position;
   if (floor === goal && gap(a) < 1.54) return true;
   const t = clamp((a.z - z) / (p.z - z || 1e-8), 0, 1);
@@ -24408,6 +24423,7 @@ function step(dt) {
   levelBanner -= dt;
   mobileHintAge += dt;
   if (sinking) {
+    if(tribunal?.tower)run+=dt;
     sinkStep(dt);
     return;
   }
@@ -24469,6 +24485,7 @@ function step(dt) {
     clearJungleChill(true);
     grace = buffer = 0;
     vy = frogTime>0?(jumps===1?10.95:9.55):jumps === 1 ? 10 : 9;
+    if(tribunal?.tower)vy=floodJump(tribunal);
     const bellJump = floor?.bell && gap(floor) < 1.64;
     if (floor?.net || bellJump) {
       vy = floor.net ? 17 : 15;
@@ -24497,6 +24514,7 @@ function step(dt) {
   boost = clamp(boost + dt * (len > 0.84 ? 0.78 : -3.7), 0, 1);
   let speed =
     (8.35 + boost * 2.15) * (relics ? 1.08 : 1) * (relics === 3 ? 1.04 : 1) * (frogTime>0?.90:1) * (vesperCurse.kind==="slow"?.60:1) * (jungle?.chill.time>0?.19:1);
+  if(tribunal?.tower)speed=11.6;
   if(jungle?.caught && floor)speed*=.32;
   if (plunge) {
     vy = -22;
@@ -24577,7 +24595,8 @@ function step(dt) {
   p.x = clamp(p.x, extent.minX - 1.25, extent.maxX + 1.25);
   p.z = clamp(p.z, extent.minZ - 2.6, extent.maxZ + 2.85);
   if(tribunal){
-    if(tribunal.mass){
+    if(tribunal.tower)p.x=clamp(p.x,-7.55,7.55);
+    else if(tribunal.mass){
       const room=tribunal.rooms[tribunal.index];
       p.x=clamp(p.x,room?.active?room.left+.32:-2.8,room?room.right-.92:120);
     }else p.x=clamp(p.x,-2.8,343);
@@ -24586,7 +24605,7 @@ function step(dt) {
   let old = p.y;
   vy -= (jungle?.rain?.realm.grasp?.active?22:26) * dt;
   p.y += vy * dt;
-  if(tribunal && vy>0){
+  if(tribunal && !tribunal.tower && vy>0){
     for(const q of platforms){
       if(!q.upper || q===tribunal.lift || !inside(q,p.x,p.z,.115))continue;
       if(old+2.25<=q.bottom && p.y+2.25>q.bottom){
@@ -24598,7 +24617,7 @@ function step(dt) {
   let below = null;
   for (let q of landings)
     if (
-      (!q.choirIsland || jungle?.rain?.realm.active) &&
+      !q.submerged && (!q.choirIsland || jungle?.rain?.realm.active) &&
       (!belfryHall || belfrySupport(q,p.x,p.z,.109)) && inside(q, p.x, p.z, 0.109) &&
       old >= (q.spireMotion || q.type==="bier" ? min(q.prevY, q.y) : q.y) - 0.002 &&
       (!floor || q.y > floor.y)
@@ -24625,14 +24644,15 @@ function step(dt) {
         floor = q;
         rekindled = false;
         caughtLip = false;
-        if (q.save && q !== checkpoint) {
+        if (q.save && q !== checkpoint && !tribunal?.tower) {
           checkpoint = q;
           say("Checkpoint • " + names[level]);
         }
       }
       if (!below || q.y > below.y) below = q;
     }
-  if(tribunal && !tribunal.mass && royalCollision(startX))return;
+  if(tribunal?.tower)floodLanding(tribunal);
+  else if(tribunal && !tribunal.mass && royalCollision(startX))return;
   if(court){
     if(courtHit(startX,startZ)){royalCrush(court);return;}
     tickCourtPlates(court,dt);
@@ -24682,7 +24702,7 @@ function step(dt) {
       dash = 0;
     } else slash(true);
   } else if (
-    !court && frogTime<=0 && !plunge &&
+    !court && !tribunal?.tower && frogTime<=0 && !plunge &&
     (attackQueue > 0 || held || keys.has("KeyJ") || keys.has("KeyX")) &&
     (attack <= 0 ||
       (attackQueue > 0 && attack < swingDuration * 0.28 && !pending?.heavy))
@@ -25015,6 +25035,7 @@ function pauseIfPlaying() {
 onblur = pauseIfPlaying;
 function action(k) {
   if(bonusPortal)return;
+  if(tribunal?.tower && (k==="heavy" || k==="hit"))return true;
   if(tribunal?.failed || court?.failed || (court && (k==="heavy" || k==="hit")))return;
   if (sinking) return;
   if (mode !== "play") return;
@@ -25217,7 +25238,7 @@ function display() {
   if (level === 7) scene.fog.color.setHex(0x26161f).lerp(voidBlack, fallFade);
   scene.fog.density =
     level === 0 || level === 13 ? 0.062 : level === 2 ? 0.086 : level === 9 ? 0.101 : needleMouth && p.z < needleMouth.z + 3 ? 0.076 + 0.10 * fallFade : 0.098 + 0.10 * fallFade;
-  if(tribunal)scene.fog.density=tribunal.mass?.037:.064;
+  if(tribunal)scene.fog.density=tribunal.tower?.048:tribunal.mass?.037:.064;
   if(court)scene.fog.density=.088;
   if (level === 9) seaGateView();
   const mazeMist=rootSwamp?mireMazeFog(p.z):0;
@@ -25546,7 +25567,7 @@ function display() {
       mobileHintAge = 0;
     }
     if (compact) {
-      const urgent = !!(tribunal && p.x>116) || !!vineHint || !!pursuit || sinking || poison > 0 || riposte > 0 || !!hunter ||
+      const urgent = !!(tribunal && (tribunal.tower || p.x>116)) || !!vineHint || !!pursuit || sinking || poison > 0 || riposte > 0 || !!hunter ||
         foe?.state === "lower" || foe?.state === "stunned" ||
         foe?.state === "forming" || !!(crucible?.start && !crucible.paid && p.z < crucible.z + 1);
       const memory = $("memory"), toast = $("toast");

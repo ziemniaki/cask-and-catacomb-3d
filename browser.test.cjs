@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v112");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v113");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     await page.waitForFunction(()=>{
       const mat=masonry.find(bin=>bin.mesh.material.name==="Wall panel")?.mesh.material;
@@ -347,7 +347,7 @@ async function check(webgl) {
       document.getElementById("heavy").textContent === "ENTER" &&
       document.querySelector("#modeHelp").textContent.includes("Speedrun")));
     await page.tap("#heavy");
-    assert.ok(await page.evaluate(() => labHall && labGates.length === 16 &&
+    assert.ok(await page.evaluate(() => labHall && labGates.length === 17 &&
       !labGates.some(g=>g.available) && !launchLab(9,true)));
     await page.evaluate(() => {
       floor=goal;
@@ -1172,6 +1172,24 @@ async function check(webgl) {
           getComputedStyle($("hit")).display!=="none" && getComputedStyle($("heavy")).display!=="none" &&
           (!renderer.isWebGLRenderer || !renderer.getContext().getError());
       }),"Flensing Gallery shows both attacks and keeps the hero on the side rail at "+viewport.width+"px");
+      assert.ok(await page.evaluate(()=>{
+        load(17);labResetInput();
+        const t=tribunal,sea=pitY;
+        keys.add("Space");joyX=1;
+        for(let i=0;i<94;i++){
+          if(p.x>3)joyX=0;
+          step(.01);
+        }
+        labResetInput();display();
+        const feet=p.clone().project(camera);
+        const left=new T.Vector3(-7.55,p.y,0).project(camera);
+        const right=new T.Vector3(7.55,p.y,0).project(camera);
+        const lip=new T.Vector3(0,sea,0).project(camera);
+        return t.best===1 && !floor && vy>0 && abs(feet.y)<.8 && left.x>-.98 && right.x<.98 &&
+          lip.y> -1 && getComputedStyle($("hit")).display==="none" &&
+          getComputedStyle($("jump")).display!=="none" &&
+          (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+      }),"Drowning Bell held jumps, shaft and waterline stay in frame at "+viewport.width+"px");
     }
     assert.ok(await page.evaluate(()=>{
       load(12);

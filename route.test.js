@@ -2716,7 +2716,7 @@ attack = attackQueue = heavyQueue = 0;
 advance(18);
 check(!labSession && floor === cellarLab);
 action("heavy");
-check(labSession && labHall && labGates.length === 16 && goldCount === 0 && health === 12);
+check(labSession && labHall && labGates.length === 17 && goldCount === 0 && health === 12);
 check(!loot.length && !enemies.length);
 const portalOne = labGates[0];
 go(goal, 0);
@@ -2815,7 +2815,7 @@ start();
 check(level === 9 && labSession.boss && checkpoint === goal);
 menu("pause");
 $("labBack").onclick();
-check(labHall && labGates.length === 16);
+check(labHall && labGates.length === 17);
 launchLab(13);
 p.set(door.position.x, goal.y, door.position.z + 0.4);
 floor = goal;
@@ -4346,4 +4346,71 @@ function clearFlensing(){
   load(4);
   check(!belfryHall && released===rack.children.length);
   console.log("Bindery · feed, compression, moving fragments, books, wrap, culling and cleanup passed");
+}
+
+// Take the Toll Gallery coin with a real double jump, then climb using
+// held Jump and lateral steering. Never move the player to the exit.
+{
+  start();
+  bonusFor(17).found=false;
+  labSession={};openLab();
+  check(!casualAvailable(17) && !launchLab(17));
+  labSession=null;load(9);labResetInput();
+  health=12;goldCount=164;relics=2;
+  const item=loot.find(l=>l.bonus?.level===17),origin=world,encounter=wharfBattle,
+    sharks=harborTeeth.slice(),stones=saltWallTraps.slice(),save=checkpoint;
+  check(item.q.harbor==="Toll Gallery" && sharks.length && stones.length);
+  floor=item.q;p.set(floor.x,floor.y,floor.z);
+  joyX=1;joyZ=-.43;
+  for(let i=0;i<95&&!bonusPortal;i++){
+    if(i===0||i===36)action("jump");
+    step(.01);
+  }
+  check(bonusPortal && casualAvailable(17));
+  const point=p.clone(),clockStart=run;
+  advance(90,()=>!bonusPortal);
+  check(level===17 && tribunal.tower && !wharfBattle && !harborTeeth.length && !saltWallTraps.length);
+  const t=tribunal;
+  check(platforms.length===49 && goal.rung===48 && !locked());
+  advance(460,()=>health<12);
+  check(health===10 && floor===platforms[0] && pitY<0);
+  keys.add("Space");
+  let skipped=false,last=0;
+  for(let i=0;i<5500&&!bonusPortal;i++){
+    const vault=floor ? t.chain>=2&&abs(vx)>5.2 : p.y+max(0,vy)**2/52>t.best*floodPitch+5.35;
+    const dest=platforms[min(t.best+(vault?2:1),48)];
+    joyX=clamp((dest.x-p.x-vx*.045)*1.8,-1,1);
+    const before=pitY;
+    step(.01);
+    check(p.z===0 && health===10 && pitY>=before);
+    if(t.best>last+1)skipped=true;
+    last=t.best;
+  }
+  const purse=goldCount;
+  check(bonusPortal && skipped && t.high===48 && purse>700 && run>clockStart+20);
+  advance(90,()=>!bonusPortal);
+  check(level===9 && !tribunal && world===origin && wharfBattle===encounter && save===checkpoint &&
+    !bonusTrip && p.equals(point) && !loot.includes(item) && goldCount===purse && health===10 &&
+    sharks.every((s,i)=>s===harborTeeth[i]) && stones.every((s,i)=>s===saltWallTraps[i]));
+  advance(110);check(floor && !sinking);
+  labSession={};openLab();
+  const gate=labGates.find(g=>g.n===17);
+  p.set(gate.x,0,gate.z);step(.01);
+  check(nearLabGate()===gate && action("heavy") && level===17);
+  const ride=platforms[6];
+  floor=ride;p.set(ride.x,ride.y,0);
+  const from=p.x;
+  advance(30);
+  check(floor===ride && p.x===ride.x && p.x!==from);
+  floor=platforms[14];p.set(floor.x,floor.y,0);step(.01);
+  check(checkpoint.rung===12);
+  const earned=goldCount;
+  advance(70);check(platforms[14].submerged && floor!==platforms[14]);
+  advance(900,()=>health<13);
+  check(health===11 && floor.rung===12 && !platforms[14].submerged);
+  floor=platforms[14];p.set(floor.x,floor.y,0);step(.01);
+  check(goldCount===earned);
+  floor=goal;p.set(0,goal.y,0);step(.01);
+  check(labHall && !bonusTrip && !tribunal);
+  console.log("The Drowning Bell: full climb, rising tide, broken planks, moving ride, checkpoints, gold, harbor return and Gallery replay passed");
 }

@@ -70,6 +70,14 @@ In Level 6, the Red Gallery, launch from the bell seal towards the high western 
 
 Four portraits of Ash's court demand fresh paint. Hold Slash to carve through the jaws, catch the flying eyes in the air and use Heavy to cut through a crowd. Kills refresh Dash. Chain five kills with less than 2.2 seconds between them to recover a heart. Each cleared frame releases the iron bars. Jump the gap to the next painting. When the last sitter flashes red, jump the blood tide.
 
+## Bonus 3 · The Drowning Bell
+
+In Level 9, the Drowned Docks, climb the ledges on the left of Tally Hall. From the upper Toll Gallery, double jump right and slightly forward to catch the crowned coin. For replays, use crowned door 3 at the far right of the Gallery’s back wall.
+
+Escape the rising tide by landing on the 48th platform. **Hold Jump or Space** to spring from each landing and steer left or right. Release and press again in the air for a second jump. After two quick landings, take off at a run to clear two floors. Dash refreshes at each new height. Linked jumps and skipped floors earn extra gold, with 300 more at the summit.
+
+Blue platforms slide and red timbers collapse shortly after you land. The swinging bells mark checkpoints every 12 floors. The tide costs 2 HP and sends you back to the last bell. Repeating a climb after a fall cannot earn the same gold twice.
+
 ## Escape I · The Court of Teeth (10A)
 
 You stole the Reliquary. The figure on the throne has yet to look down.
@@ -241,7 +249,7 @@ Serve this directory with `python3 -m http.server` and open http://localhost:800
 
 Run **node test.cjs** from this directory. The tests cover timed kiln crossings, the Abbess, Tick-Drone dives, crates and strongboxes, approach density, warden tracking, score instrumentation and tempo, melee skeletons, the glaive, Vault tile separation, the six archer runs, airborne portal entry, locked gates, lanterns, the four new routes, all five broken bridges, pit recovery, the Tavern rescue, Wraith blinks, Minotaur stuns, column landings, mobile camera framing, all bell jumps, combat timing, projectile return, casks and vents. The campaign test drives the actual simulation through all stages without teleporting the character, verifies the bounty and relics, then checks dash, pause, death and replay. It uses a stub renderer. Check rendering and multi-touch separately on a browser.
 
-World geometry, character rigs, level layout, encounters, physics, audio and input live in game.js. Bonus 2 uses the same systems from flensing.js, loaded before game.js. The responsive HUD is in index.html.
+World geometry, character rigs, level layout, encounters, physics, audio and input live in game.js. Bonus 2 and Bonus 3 share the side-view controls and use flensing.js and flood.js, loaded before game.js. The responsive HUD is in index.html.
 
 ## The hooded explorer
 
