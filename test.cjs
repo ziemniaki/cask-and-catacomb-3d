@@ -49,6 +49,7 @@ vm.runInNewContext(
     fs.readFileSync("keepsakes.js", "utf8") +
     fs.readFileSync("registrar.js", "utf8") +
     fs.readFileSync("bindery.js", "utf8") +
+    fs.readFileSync("cellar.js", "utf8") +
     fs.readFileSync("game.js", "utf8") +
     fs.readFileSync("route.test.js", "utf8"),
   ctx,

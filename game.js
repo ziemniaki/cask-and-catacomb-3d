@@ -2599,6 +2599,8 @@ function slash(special = false) {
       score = rank;
     }
   }
+  const vat=world.userData.vat;
+  if(vat?.active && !vat.fall && !vat.wave && gap(vat.target)<3.15)focus=vat.target;
   if(tribunal?.mass && !focus && abs(movementIntent().x)<.1){
     // Let a stationary slash turn back on an attacker who just crossed over.
     for(const e of enemies)if(gap(e.a.position)<(focus?gap(focus):3.5))focus=e.a.position;
@@ -2723,6 +2725,7 @@ function contact(m, base, point) {
   }
   const shaft = strikeLine.set(base, point),
     nearest = nearestContact;
+  if(!m.reflected && world.userData.vat)strikeCatch(world.userData.vat,m,shaft,nearest);
   if(!m.reflected)world.userData.keepsake?.strike?.(m,shaft,nearest);
   const organs=jungle?.rain?.realm.grasp?.organs;
   if(organs?.active && !organs.done[2] && !m.reflected && !m.hit.has(organs.hunter)){
@@ -2893,7 +2896,7 @@ function contact(m, base, point) {
             ? "Shedding carapace…"
             : e.phase === 2
               ? "Swarm shield • Dodge until she splits"
-              : "Armored carapace • Wait for the split",
+              : "The golden catches hold her casks",
         );
         continue;
       }
@@ -2957,12 +2960,6 @@ function contact(m, base, point) {
       e.windowDmg = (e.windowDmg || 0) + dealt;
       dc = 0;
       dashWindow = 0;
-      if (e.phase === 1 && e.hp <= 0) {
-        e.hp = 1;
-        monsterCry(e, false, heavy);
-        startBroodTransform(e, b);
-        continue;
-      }
       if (e.phase === 2 && !e.frenzy && e.hp > 0 && e.hp <= e.total * 0.5) {
         e.frenzy = true;
         shock = 0.24;
@@ -6510,7 +6507,7 @@ const contours = [
   // Belfry: gradual cloister climb into the 12-tier (14.64 m) cathedral spire,
   // with two stacked overpasses, four high sky-ferries, twin crowns and plunge descent.
   "00110001100 00100000100 02200000230 03000000220 03300002030 04000000040 44000000044 44444444440 00000000550 00000000050 00000000067 00000000777 00887777770 09800000007 09000000000 aa0a0a00000 aa000a0a0a0 00000b000b0 0ccbbbbbbb0 000b0000b00 0b0b0000bcc 0b000b000cc 000b0b0b000 000b0000000 000a9000000 00008700000 00006500000 00004300000 00000210000 00000000000",
-  // Barrel Rot: short poisoned vestibule opening straight into the Broodmother's vat.
+  // Barrel Rot: poisoned vestibule before the fermenters.
   "10001 10001 10001 10001 11011 00000",
   // Crown Vaults: two parallel galleries. Cross the spine at the hammer,
   // fall onto the key dais, then follow the low bypass out.
@@ -7083,8 +7080,6 @@ function sexton(q) {
   );
 }
 function abbess(q) {
-  // Two-phase Plague Broodmother: Phase 1 (The Cask Mother, armored barrel-slime)
-  // sheds its cask at 0 HP into Phase 2 (Broodmother Unbound, 64 HP real bar + Frenzy <= 50%).
   const a = group(world, 0, q.y, q.z - 1.5),
     body = group(a, 0, 1.55, 0),
     shell = group(a, 0, 1.55, 0),
@@ -7100,12 +7095,11 @@ function abbess(q) {
     boss: 4,
     phase: 1,
     frenzy: false,
-    state: "stalk",
+    state: "tasting",
     timer: 1.15,
     sub: 0,
     windowDmg: 0,
     wings: [],
-    staves: [],
     arms: [],
     motes: [],
     hp: 42,
@@ -7116,7 +7110,7 @@ function abbess(q) {
     wave: 0,
     secondWave: false,
   };
-  // Phase 1 & shared toxic mother-blob torso studded with blisters & sunken skulls.
+  // The smaller brood inside the cage.
   ball(body, sludge, 0, -0.05, 0, 3.25, 2.65, 2.95);
   ball(body, pits[1], 0, 0.72, -0.15, 2.45, 1.85, 2.25);
   for (let i = 0; i < 8; i++) {
@@ -7156,21 +7150,17 @@ function abbess(q) {
   batch(core);
   core.visible = false;
   batch(body);
-  // Phase 1 hinged iron-and-oak barrel carapace (6 armored staves clamping shut).
-  for (let i = 0; i < 6; i++) {
-    const ang = (i * pi) / 3;
-    const pivotStave = group(shell);
-    pivotStave.rotation.y = ang;
-    const plate = group(pivotStave, 0, 0, 1.58);
-    box(plate, oak, 0, 0, 0, 1.32, 2.72, 0.32);
-    box(plate, boards, 0, 0, 0.14, 1.12, 2.52, 0.12);
-    for (const y of [-0.95, 0, 0.95])
-      box(plate, brass, 0, y, 0.17, 1.38, 0.18, 0.18);
-    tip(plate, ivory, 0, 1.52, 0.12, 0.32, 0.72, 0.28).rotation.x = 0.22;
-    if (i % 2 === 0) bones(plate, 0, 0.32, 0.24);
-    batch(plate);
-    e.staves.push(plate);
+  hangMother(e);
+  // Molting leaves the crown of the original carcass on the crawling abdomen.
+  const crownBack=group(body,0,.65,-.81);
+  muzzle(crownBack,skullTone,tendon,0,.87,0,2.16,2.4,1.95);
+  for(let i=-4;i<=4;i++){
+    const a=group(crownBack);
+    a.rotation.z=i*.36;
+    tip(a,ivory,0,2.05,-.36,.41,1.89);
+    muzzle(a,iris,sludge,0,1.72,.04,.5,.61,.57);
   }
+  batch(crownBack);
   // Six articulated ivory-and-tendon scythe-ribs (unfold into Phase 2 arachnid cage).
   for (const side of [-1, 1]) {
     for (let j = 0; j < 3; j++) {
@@ -7236,7 +7226,7 @@ function abbess(q) {
   moat.visible = false;
   enemies.push(e);
   markWarden(e);
-  // 24x24 Poison Cistern Sanctum arena architecture & reusable dark-fantasy horror dressing.
+  // Keep the machinery outside the playable rim.
   // Central drainage grate inlay (kept below y=0.052 combat telegraphs).
   box(stat, ink, 0, 0.008, q.z, 11.4, 0.016, 11.4);
   for (let i = -3; i <= 3; i++) {
@@ -7255,7 +7245,7 @@ function abbess(q) {
     crate(q, s * 10.1, -2.7, true);
     // Flanking toxic sluice-towers, prison cages, leaking sludge falls, and hanging gibbets.
     for (const dz of [-5.2, 4.4]) {
-      const tower = group(stat, s * 12.6, 0, q.z + dz);
+      const tower = group(stat, s * 17.6, 0, q.z + dz);
       tower.rotation.y = (-s * pi) / 2;
       box(tower, 0x262429, 0, 3.6, 0, 4.6, 8.2, 1.3);
       box(tower, prison, 0, 3.2, 0.68, 3.8, 4.4, 0.18);
@@ -7264,12 +7254,12 @@ function abbess(q) {
       for (const k of [-1, 1]) cyl(tower, brass, k * 2.05, 3.5, 0.65, 0.28, 8.6);
       lightPool(s * 10.9, 2.2, q.z + dz, 0x8ad63a, 14, 9);
     }
-    gibbet(s * 11.2, 0.35, q.z - 0.5, -s * 1.42);
+    gibbet(s * 16.9, 0.35, q.z - 0.5, -s * 1.42);
     // Sovereign Bile Shrine framing the north gate.
-    const shrine = group(stat, s * 5.4, 0, q.z - 11.2);
+    const shrine = group(stat, s * 5.4, 0, q.z - 16.2);
     box(shrine, prison, 0, 3.4, 0, 4.8, 7.2, 0.65);
     muzzle(shrine, maw, sludge, 0, 5.2, 0.36, 2.1, 1.7, 1.45);
-    prop("banner_patternA_red", s * 5.4, 2.2, q.z - 10.6, 0.95);
+    prop("banner_patternA_red", s * 5.4, 2.2, q.z - 15.6, 0.95);
     // 4 climbable corner stone refuge plinths (outside the boss roaming box).
     for (const sz of [-1, 1]) {
       const rx = s * 9.8,
@@ -7287,7 +7277,7 @@ function abbess(q) {
     0,
     q.z + 10.5,
     4.5,
-    "The Cask Mother • Smash crates for cordials. Dash-strike when the gold marker appears.",
+    "The Cask Mother • Slash the golden catch. Jump the wave.",
   );
 }
 function startBroodTransform(e, b) {
@@ -7359,36 +7349,25 @@ function spawnBroodlings(e, b, limit) {
 }
 function abbessStep(e, b, d, dt) {
   if (!inside(e.q, p.x, p.z, 0.25)) return;
-  const p2 = e.phase === 2,
-    frenzy = e.frenzy,
+  if(e.state==="tasting")return vintageStep(e,b,dt);
+  const frenzy = e.frenzy,
     open = e.state === "open",
     snap = e.state === "snap";
-  // Animate organic breathing, barrel carapace clamping/splitting, rib scythes, and orbiting swarm.
+  // The unbound body breathes and opens its rib scythes.
   e.body.scale.y = open
     ? 0.78 + 0.04 * sin(time * 11)
     : e.state === "surge"
       ? 1.16 + 0.06 * sin(time * 16)
       : 1 + 0.055 * sin(time * (frenzy ? 9 : 5));
   e.body.scale.x = e.body.scale.z = open ? 1.12 : 1 - 0.03 * sin(time * 5);
-  e.core.visible = open || p2 || e.state === "transform";
+  e.core.visible = true;
   e.core.scale.setScalar(open ? 1.14 + 0.06 * sin(time * 14) : 1);
-  if (e.shell.visible) {
-    e.shell.rotation.y += dt * (open ? 0.2 : 1.05);
-    const targetR = open ? 2.48 : 1.56,
-      targetTilt = open ? -0.72 : 0.14;
-    for (const plate of e.staves) {
-      plate.position.z += (targetR - plate.position.z) * min(1, dt * 11);
-      plate.rotation.x += (targetTilt - plate.rotation.x) * min(1, dt * 11);
-    }
-  }
   for (const { rib, side, j } of e.arms) {
     const goalZ = open
       ? side * -1.32
       : snap
         ? side * 0.62
-        : p2
-          ? side * (0.28 + 0.22 * sin(time * (frenzy ? 12 : 6.5) + j))
-          : side * (-0.34 + 0.14 * sin(time * 5 + j));
+        : side * (0.28 + 0.22 * sin(time * (frenzy ? 12 : 6.5) + j));
     rib.rotation.z += (goalZ - rib.rotation.z) * min(1, dt * 10);
   }
   if (e.swarm.visible) {
@@ -7427,7 +7406,7 @@ function abbessStep(e, b, d, dt) {
   }
   // Active expanding shockwave ring (can overlap with stalk/volley transitions cleanly).
   if (e.wave > 0) {
-    const maxR = p2 ? 11.4 : 10.2;
+    const maxR = 11.4;
     const radius = (1 - e.wave) * maxR;
     e.mark.scale.set(radius * 2, 1, radius * 2);
     if (
@@ -7439,7 +7418,7 @@ function abbessStep(e, b, d, dt) {
       perfect();
       hurt(1);
     }
-    e.wave = max(0, e.wave - dt * (frenzy ? 1.68 : p2 ? 1.38 : 1.12));
+    e.wave = max(0, e.wave - dt * (frenzy ? 1.68 : 1.38));
     if (!e.wave) {
       if (e.secondWave) {
         e.secondWave = false;
@@ -7452,7 +7431,7 @@ function abbessStep(e, b, d, dt) {
         e.mark.visible = false;
         if (e.state === "surge") {
           e.state = "volley";
-          e.timer = frenzy ? 0.5 : p2 ? 0.62 : 0.72;
+          e.timer = frenzy ? 0.5 : 0.62;
           e.sub = 0;
         }
       }
@@ -7470,7 +7449,7 @@ function abbessStep(e, b, d, dt) {
   if (e.state === "stalk") {
     e.a.rotation.y = Math.atan2(p.x - b.x, p.z - b.z);
     if (d > 2.4) {
-      const spd = frenzy ? 6.4 : p2 ? 4.6 : 3.1;
+      const spd = frenzy ? 6.4 : 4.6;
       const k = (dt * spd) / d;
       b.x = clamp(b.x + (p.x - b.x) * k, -7.2, 7.2);
       b.z = clamp(b.z + (p.z - b.z) * k, e.q.z - 6.5, e.q.z + 6.5);
@@ -7478,7 +7457,7 @@ function abbessStep(e, b, d, dt) {
     if (e.timer <= 0) {
       e.state = "surge";
       e.sub = 0;
-      e.timer = frenzy ? 0.55 : p2 ? 0.74 : 0.85;
+      e.timer = frenzy ? 0.55 : 0.74;
       e.leapStart = b.clone();
       e.leapTarget = new T.Vector3(
         clamp(p.x, -7.2, 7.2),
@@ -7487,9 +7466,9 @@ function abbessStep(e, b, d, dt) {
       );
       e.mark.visible = true;
       e.mark.position.set(
-        p2 ? e.leapTarget.x : b.x,
+        e.leapTarget.x,
         e.q.y + 0.105,
-        p2 ? e.leapTarget.z : b.z,
+        e.leapTarget.z,
       );
       strikeSound("bone", 0.52, 0.42);
     }
@@ -7497,32 +7476,13 @@ function abbessStep(e, b, d, dt) {
   }
   if (e.state === "surge") {
     if (e.sub === 0) {
-      // Wind-up telegraph before bile ring or Phase 2 leap.
+      // Wind-up telegraph before the leap.
       e.mark.scale.set(1.2 + max(0, e.timer) * 5.2, 1, 1.2 + max(0, e.timer) * 5.2);
       if (e.timer <= 0) {
-        if (p2) {
-          e.sub = 1;
-          e.timer = frenzy ? 0.36 : 0.48;
-          e.leapDur = e.timer;
-          noiseSweep(480, 120, 0.3, 0.3);
-        } else {
-          e.sub = 2;
-          e.wave = 1;
-          e.spent = false;
-          e.count++;
-          e.mark.position.set(b.x, e.q.y + 0.105, b.z);
-          for (const s of [-1, 1])
-            bile(
-              new T.Vector3(
-                clamp(p.x + s * 2.5, -8.5, 8.5),
-                e.q.y,
-                clamp(p.z - 0.8, e.q.z - 8, e.q.z + 8),
-              ),
-            );
-          strikeSound("groan", 0.48, 0.68);
-          strikeSound("body", 0.5, 0.88);
-          shock = 0.15;
-        }
+        e.sub = 1;
+        e.timer = frenzy ? 0.36 : 0.48;
+        e.leapDur = e.timer;
+        noiseSweep(480, 120, 0.3, 0.3);
       }
       return;
     }
@@ -7556,14 +7516,7 @@ function abbessStep(e, b, d, dt) {
     e.a.rotation.y = Math.atan2(p.x - b.x, p.z - b.z);
     if (e.timer <= 0) {
       if (e.sub === 0) {
-        broodSpit(
-          e,
-          b,
-          p2 ? 5 : 3,
-          p2 ? 0.72 : 0.58,
-          frenzy ? 11.2 : p2 ? 10.1 : 9.2,
-        );
-        if (!p2) spawnBroodlings(e, b, 3);
+        broodSpit(e,b,5,.72,frenzy ? 11.2 : 10.1);
         if (frenzy) {
           e.sub = 1;
           e.timer = 0.36;
@@ -7576,7 +7529,7 @@ function abbessStep(e, b, d, dt) {
       e.state = "open";
       e.core.visible = true;
       e.windowDmg = 0;
-      e.openDur = frenzy ? 2.45 : p2 ? 2.85 : 3.25;
+      e.openDur = frenzy ? 2.45 : 2.85;
       e.timer = e.openDur;
       e.openSignal.visible = e.coreRing.visible = true;
       e.coreRing.position.set(b.x, e.q.y + 0.12, b.z);
@@ -7595,7 +7548,7 @@ function abbessStep(e, b, d, dt) {
     e.coreRing.scale.set(3.2 + frac * 3.4, 1, 3.2 + frac * 3.4);
     if (e.timer <= 0) {
       e.state = "snap";
-      e.timer = frenzy ? 0.42 : p2 ? 0.5 : 0.58;
+      e.timer = frenzy ? 0.42 : 0.5;
       e.openSignal.visible = e.coreRing.visible = false;
       e.snapRing.visible = true;
       e.snapRing.position.set(b.x, e.q.y + 0.115, b.z);
@@ -7619,7 +7572,7 @@ function abbessStep(e, b, d, dt) {
       strikeSound("body", 0.54, 0.75);
       shock = 0.14;
       e.state = "stalk";
-      e.timer = frenzy ? 0.55 : p2 ? 0.85 : 1.15;
+      e.timer = frenzy ? 0.55 : 0.85;
     }
   }
 }
@@ -7864,6 +7817,7 @@ function cycleVents() {
 }
 const cellarY = -3.44;
 function pitDepth(n) {
+  if(n===4)return -5.15;
   const d = districts[n];
   return d < 0 ? cellarY : n === 7 ? -18.5 : n === 9 ? harborWaterY : n === 11 ? swampWaterY : n === 12 ? -11.2 : n === 2 ? -10.6 : [-6.6, -7.4, -4.25, -12.4][d];
 }
@@ -18843,10 +18797,11 @@ function buildDepth(n, duel) {
   let edge = gauntlet(n, furnace(n, annex(n, crossing)));
   if (n === 2) edge = lanternSpillway(edge);
   if (n === 3) return buildBelfryHall(edge);
+  if (n === 4) edge = rotWorks(edge);
   if (n === 10) return buildReliquaryWing(edge);
   const d =
     n === 4
-      ? 24
+      ? 32
       : duel
         ? n === 6
           ? 26
@@ -18860,7 +18815,7 @@ function buildDepth(n, duel) {
     0,
     0,
     edge - d / 2,
-    n === 4 ? 24 : duel ? (n === 6 ? 15 : n === 9 ? 20 : 18) : 13.2,
+    n === 4 ? 34 : duel ? (n === 6 ? 15 : n === 9 ? 20 : 18) : 13.2,
     d,
   );
 }
@@ -19044,6 +18999,8 @@ function showWarden() {
 
 function objective() {
   if (labHall) return [nearLabGate() || goal, ""];
+  const vat=world.userData.vat;
+  if(vat?.active && inside(goal,p.x,p.z,.25))return [vat.target,vintageCue(vat)];
   if(belfryHall?.lift.rising){
     const e=enemies.find(e=>e.vesper);
     if(e && (e.vesper.state==="curtain" || e.vesper.state==="awaitReprise"))
@@ -19835,7 +19792,7 @@ function launchLab(n, boss = false) {
   splits = [];
   splitText = "";
   load(n);
-  if(n===3 && !boss)world.userData.reel=true;
+  if((n===3 || n===4) && !boss)world.userData.reel=true;
   if (boss) {
     if (n === 12) {
       // The practice portal skips the Queen and village seals, not any act of the Choir.
@@ -20537,6 +20494,17 @@ function follow() {
     gazeX+=(b.x*.78+p.x*.22-gazeX)*k;
     gazeY+=(b.y+3.58-gazeY)*k;
     gazeZ+=(b.z-gazeZ)*k;
+  }
+  if(level===4){
+    const e=enemies.find(v=>v.boss===4);
+    const k=smooth((goal.z+26-p.z)/12)*(e?.state==="tasting"?1:e?.state==="transform"?smooth(e.timer/2.1):0);
+    const back=clamp(p.z-goal.z,-9,16);
+    eyeX+=(p.x*(.34+thin*.53)-eyeX)*k;
+    eyeY+=(13+thin*5-eyeY)*k;
+    eyeZ+=(goal.z+17+back*.63+thin*10-eyeZ)*k;
+    gazeX+=(p.x*(.32+thin*.48)-gazeX)*k;
+    gazeY+=(3.35-gazeY)*k;
+    gazeZ+=(goal.z-2+back*.5-gazeZ)*k;
   }
   camera.position.set(eyeX,eyeY,eyeZ);
   camera.lookAt(gazeX,gazeY,gazeZ);
@@ -24602,6 +24570,10 @@ function step(dt) {
   if(jungle)jungleFooting();
   moveAlong("z", vz * dt);
   if(jungle)jungleFooting();
+  if(world.userData.vat?.active && p.z<world.userData.vat.limit){
+    p.z=world.userData.vat.limit;
+    vz=max(0,vz);
+  }
   // Bound runaway aerial dashes to the masonry enclosing the shaft.
   p.x = clamp(p.x, extent.minX - 1.25, extent.maxX + 1.25);
   p.z = clamp(p.z, extent.minZ - 2.6, extent.maxZ + 2.85);
@@ -24814,7 +24786,7 @@ function step(dt) {
       if (old) split(old);
       const entered=level===10?15:level===15?11:level+1;
       load(entered);
-      if(entered===3)world.userData.reel=true;
+      if(entered===3 || entered===4)world.userData.reel=true;
       const unlocked=rememberReached(entered);
       if (!old) {
         run = 0;
@@ -24954,7 +24926,7 @@ function openAudio() {
 }
 function start() {
   if (mode === "play" || mode==="opening") return;
-  $("replayWall").hidden=$("replayVesper").hidden=true;
+  $("replayWall").hidden=$("replayVesper").hidden=$("replayTasting").hidden=true;
   openAudio();
   if (mode !== "pause" && labSession) {
     if (labSession.n) launchLab(labSession.n, labSession.boss);
@@ -25109,7 +25081,7 @@ onkeydown = (e) => {
     return;
   }
   if (mode !== "play" && (k === "Space" || k === "Enter") &&
-      e.target?.closest?.("#menu button, #replayWall, #replayVesper")) return; // Let the focused button activate natively.
+      e.target?.closest?.("#menu button, #replayWall, #replayVesper, #replayTasting")) return; // Let the focused button activate natively.
   if (["Space", "Enter", "ArrowDown", "ArrowUp"].includes(k))
     e.preventDefault();
   if (e.repeat) return;
@@ -25257,6 +25229,7 @@ function display() {
     level === 0 || level === 13 ? 0.062 : level === 2 ? 0.086 : level === 9 ? 0.101 : needleMouth && p.z < needleMouth.z + 3 ? 0.076 + 0.10 * fallFade : 0.098 + 0.10 * fallFade;
   if(tribunal)scene.fog.density=tribunal.tower?.048:tribunal.mass?.037:.064;
   if(court)scene.fog.density=.088;
+  if(level===4)scene.fog.density=.086-.058*smooth((goal.z+32-p.z)/13);
   if (level === 9) seaGateView();
   const mazeMist=rootSwamp?mireMazeFog(p.z):0;
   if(rootfall && p.z>4.1){
@@ -25382,7 +25355,7 @@ function display() {
     if (!$("boss").hidden) {
       $("memory").hidden = true;
       $("boss").dataset.brine = e.maul ? "yes" : "no";
-      $("boss").dataset.choir = e.choir ? "yes" : "no";
+      $("boss").dataset.choir = e.choir || e.state==="tasting" ? "yes" : "no";
       const coreOpen = e.vesper?.state==="open" || (e.boss === 4 && e.state === "open") || e.choir?.state==="open" || (e.maul?.state==="open" && e.maul.open>.63);
       const coreCue = coreOpen ? "yes" : "no";
       if ($("boss").dataset.coreOpen !== coreCue) $("boss").dataset.coreOpen = coreCue;
@@ -25396,7 +25369,7 @@ function display() {
                 ? "Broodmother Unbound"
                 : "The Cask Mother") +
             " • " +
-            (e.state === "transform"
+            (e.state === "tasting" ? vintageCue(e.vat) : e.state === "transform"
               ? "Shedding carapace…"
               : e.state === "open"
                 ? "CORE OPEN: DASH + ATTACK · " + Math.ceil(e.timer) + "s"
@@ -25533,7 +25506,7 @@ function display() {
           : " • Reach the arch");
     }
     if (e?.boss === 4 && inside(goal, p.x, p.z, 0.25)) {
-      hint =
+      hint = e.state==="tasting" ? (e.vat.beat ? "Move off the mouths!" : "Slash the golden catch • Jump the wave") :
         e.state === "open"
           ? "Shift + J / L • Dash-strike the glowing core!"
           : e.state === "snap"
@@ -25637,7 +25610,7 @@ function display() {
       q.a.visible =
         rangeXZ(q) < sight &&
         (p.y + 2.25 >= q.bottom || q.z < p.z - 5.3 || abs(q.x - p.x) > 4);
-  door.visible = rangeXZ(door.position) < sight;
+  door.visible = rangeXZ(door.position) < sight && !world.userData.vat?.active;
   for (const { a } of chests) a.visible = rangeXZ(a.position) < sight;
   for (const a of casks) a.visible = rangeXZ(a.position) < sight;
   for (const l of loot)
@@ -25674,6 +25647,10 @@ function display() {
   }
 
   firelight();
+  if(level===4 && world.userData.vat?.active && p.z<goal.z+29){
+    glow.position.set(1,8,goal.z+2);
+    glow.distance=19;glow.intensity=92;glow.color.setHex(0xff9f58);
+  }
   if(court){
     torch.intensity=28;torch.distance=11;
     glow.position.set(p.x+1.6,p.y+3,p.z-3.5);
@@ -25801,8 +25778,8 @@ function frame(now) {
     }
     if(mode==="play" && world.userData.reel){
       world.userData.reel=false;
-      if(!prologue.seenVesper()){
-        prologue.belfry();
+      if(level===4 ? !prologue.seenTasting() : !prologue.seenVesper()){
+        if(level===4)prologue.tasting();else prologue.belfry();
         requestAnimationFrame(frame);return;
       }
     }

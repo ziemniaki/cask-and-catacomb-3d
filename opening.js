@@ -67,6 +67,54 @@ const prologue = (() => {
     for(const s of [-1,1])ring(winder,gold,s*.022,.095,0,.045);
     return {bird,body,beak,wings,winder,gears};
   }
+    function player(g,kind){
+      const {ring,stud}=clockwork([]);
+      const a=group(g), torso=group(a,0,1.04,0), head=group(torso,0,.56,.05);
+      const m=kind==="morrow", host=kind==="host", cloak=m?0x510c14:0x343542;
+      ball(torso,cloak,0,.128,0,.63,.77,.41);
+      ball(torso,cloak,0,.332,0,.79,.34,.45);
+      tip(torso,cloak,0,-.335,-.068,.92,1.6,.59);
+      cyl(torso,m?brass:hide,0,.389,.036,.51,.144,.48);
+      for(const s of [-1,1]){
+        ball(torso,cloak,s*.28,.195,.024,.241,.412,.267).rotation.z=s*.31;
+        box(torso,brass,s*.132,.22,.191,.035,.444,.033).rotation.z=-s*.63;
+        mesh(torso,gem,steel,s*.33,.3,.06,.254,.123,.423);
+      }
+      stud(torso,0,.129,.232,.124);
+      const mask=group(head);
+      ball(mask,cloak,0,.07,-.055,.563,.641,.519);
+      if(m)for(let i=-4;i<=4;i++){
+        const s=i*.31;
+        ball(mask,hide,.231*sin(s),-.097,-.218*cos(s),.131,.641,.156);
+        stud(mask,.239*sin(s),-.288,-.224*cos(s),.059);
+      }
+      ball(mask,ink,0,.045,.089,.445,.507,.315);
+      if(host){
+        muzzle(mask,skullTone,boneTone,0,.04,.148,.39,.488,.33);
+        for(let i=-3;i<=3;i++){
+          tip(mask,brass,i*.072,.373,.196-.013*i*i,.068,.36-.041*abs(i)).rotation.z=-i*.16;
+          stud(mask,i*.072,.554-.021*abs(i),.196-.013*i*i,.045);
+        }
+      }else{
+        // A gilt beak and long split feathers for Morrow, soot-black veil for him.
+        const metal=m?0xe5cc92:steel;
+        for(const s of [-1,1]){
+          mesh(mask,gem,metal,s*.108,.115,.218,.323,.187,.134).rotation.z=s*.26;
+          ball(mask,ink,s*.091,.094,.267,.119,.052,.025).rotation.z=s*.23;
+          ball(mask,0xffcd86,s*.085,.091,.279,.024,.014,.014,false);
+          ring(mask,brass,s*.215,-.04,.094,m?.116:.069);
+          if(m){
+            for(let i=0;i<5;i++)mesh(mask,gem,i%2?brass:ivory,s*(.173+i*.022),.163+i*.027,.187-i*.014,
+              .069,.186+i*.03,.049).rotation.z=-s*(.55+i*.116);
+            mesh(mask,gem,brass,s*.212,-.134,.094,.036,.088,.036);
+          }
+        }
+        mesh(mask,gem,m?gold:ink,0,-.019,.244,m?.154:.349,m?.323:.28,m?.297:.092).rotation.x=m?-.52:0;
+        stud(mask,0,.173,.257,.065);
+      }
+      batch(mask);
+      return {a,torso,head};
+    }
   function stage(){
     const set=new T.Scene();
     set.background=new T.Color(0x08070b);
@@ -139,53 +187,6 @@ const prologue = (() => {
     tip(plate,ink,0,1.772,.419,.107,.174,.057);
     batch(plate);
     // Three ceremonial masks. Only the two thieves wear the little ear rings.
-    function player(g,kind){
-      const a=group(g), torso=group(a,0,1.04,0), head=group(torso,0,.56,.05);
-      const m=kind==="morrow", host=kind==="host", cloak=m?0x510c14:0x343542;
-      ball(torso,cloak,0,.128,0,.63,.77,.41);
-      ball(torso,cloak,0,.332,0,.79,.34,.45);
-      tip(torso,cloak,0,-.335,-.068,.92,1.6,.59);
-      cyl(torso,m?brass:hide,0,.389,.036,.51,.144,.48);
-      for(const s of [-1,1]){
-        ball(torso,cloak,s*.28,.195,.024,.241,.412,.267).rotation.z=s*.31;
-        box(torso,brass,s*.132,.22,.191,.035,.444,.033).rotation.z=-s*.63;
-        mesh(torso,gem,steel,s*.33,.3,.06,.254,.123,.423);
-      }
-      stud(torso,0,.129,.232,.124);
-      const mask=group(head);
-      ball(mask,cloak,0,.07,-.055,.563,.641,.519);
-      if(m)for(let i=-4;i<=4;i++){
-        const s=i*.31;
-        ball(mask,hide,.231*sin(s),-.097,-.218*cos(s),.131,.641,.156);
-        stud(mask,.239*sin(s),-.288,-.224*cos(s),.059);
-      }
-      ball(mask,ink,0,.045,.089,.445,.507,.315);
-      if(host){
-        muzzle(mask,skullTone,boneTone,0,.04,.148,.39,.488,.33);
-        for(let i=-3;i<=3;i++){
-          tip(mask,brass,i*.072,.373,.196-.013*i*i,.068,.36-.041*abs(i)).rotation.z=-i*.16;
-          stud(mask,i*.072,.554-.021*abs(i),.196-.013*i*i,.045);
-        }
-      }else{
-        // A gilt beak and long split feathers for Morrow, soot-black veil for him.
-        const metal=m?0xe5cc92:steel;
-        for(const s of [-1,1]){
-          mesh(mask,gem,metal,s*.108,.115,.218,.323,.187,.134).rotation.z=s*.26;
-          ball(mask,ink,s*.091,.094,.267,.119,.052,.025).rotation.z=s*.23;
-          ball(mask,0xffcd86,s*.085,.091,.279,.024,.014,.014,false);
-          ring(mask,brass,s*.215,-.04,.094,m?.116:.069);
-          if(m){
-            for(let i=0;i<5;i++)mesh(mask,gem,i%2?brass:ivory,s*(.173+i*.022),.163+i*.027,.187-i*.014,
-              .069,.186+i*.03,.049).rotation.z=-s*(.55+i*.116);
-            mesh(mask,gem,brass,s*.212,-.134,.094,.036,.088,.036);
-          }
-        }
-        mesh(mask,gem,m?gold:ink,0,-.019,.244,m?.154:.349,m?.323:.28,m?.297:.092).rotation.x=m?-.52:0;
-        stud(mask,0,.173,.257,.065);
-      }
-      batch(mask);
-      return {a,torso,head};
-    }
     const dance=group(set,0,0,-.65), thief=player(dance,"thief"), morrow=player(dance,"morrow"),
       host=player(set,"host"), left=goblet(hall,-.285,1.03,.22), right=goblet(hall,.285,1.03,.22);
     const wine=ball(hall,0x670409,0,1.044,.22,1,.006,1);
@@ -432,7 +433,28 @@ const prologue = (() => {
     if(visitedBelfry)return true;
     try{return localStorage.getItem("cask-registrar-seen")==="1";}catch{return false;}
   }
+  let visitedTasting=false;
+  const cellarLines=[
+    [.85,4.19,"The whole cellar breathed in its sleep."],
+    [4.85,6.54,"Vesper’s handwriting."],
+    [7.03,9.12,"Are you there?"],
+    [11.53,14.61,"Brother Seam  ·  “Don’t teach her the answer.”"],
+    [18.06,19.5,"Always."],
+    [22.65,25.24,"She’d been practising."],
+  ];
+  function seenTasting(){
+    if(visitedTasting)return true;
+    try{return localStorage.getItem("cask-tasting-seen")==="1";}catch{return false;}
+  }
+  function tasting(){play("tasting");}
   function show(t){
+    if(reel.tasting){
+      if(t<27.14)reel.stage.draw(t);
+      $("wallFade").style.opacity=max(1-ease(t,0,.81),ease(t,27.04,27.14));
+      $("wallTitle").style.opacity=ease(t,27.22,27.73)*(1-ease(t,29.28,29.96));
+      caption(cellarLines,t);
+      return;
+    }
     if(reel.belfry){
       if(t<21.86)reel.stage.draw(t);
       $("wallFade").style.opacity=max(1-ease(t,0,.62),ease(t,21.8,21.86));
@@ -457,9 +479,10 @@ const prologue = (() => {
   }
   function finish(){
     if(!reel)return;
-    const {belfry,preview}=reel;
-    if(!preview && belfry)visitedBelfry=true;
-    if(!preview)try{localStorage.setItem(belfry?"cask-registrar-seen":seenKey,"1");}catch{}
+    const {belfry,preview,tasting}=reel;
+    if(!preview && tasting)visitedTasting=true;
+    else if(!preview && belfry)visitedBelfry=true;
+    if(!preview)try{localStorage.setItem(tasting?"cask-tasting-seen":belfry?"cask-registrar-seen":seenKey,"1");}catch{}
     bed?.pause();bed?.dispose?.();bed=null;
     reel.stage.dispose();reel=null;
     $("opening").hidden=true;
@@ -476,7 +499,7 @@ const prologue = (() => {
       last=performance.now();
       return;
     }
-    $("replayWall").hidden=$("replayVesper").hidden=true;
+    $("replayWall").hidden=$("replayVesper").hidden=$("replayTasting").hidden=true;
     mode="menu";
     labResetInput();
     start();
@@ -495,13 +518,13 @@ const prologue = (() => {
   }
   function belfry(){play(true);}
   function play(belfry=false){
-    const preview=belfry && mode==="menu";
+    const tasting=belfry==="tasting",preview=!!belfry && mode==="menu";
     if(reel || (mode!=="menu" && !(belfry && mode==="play")))return;
     if(mode==="menu")openAudio();
     else {finishPhrase();registrar.stop();}
     $("ui").hidden=$("pause").hidden=true;
-    $("opening").setAttribute?.("aria-label",belfry?"Dame Vesper · The Registrar":"The Wall · Opening film");
-    $("wallTitle").innerHTML=belfry?"Dame Vesper<small>Registrar of the Dead</small>":"Cask &amp; Catacomb<small>The Astral Heist</small>";
+    $("opening").setAttribute?.("aria-label",tasting?"The Tasting · Barrel Rot":belfry?"Dame Vesper · The Registrar":"The Wall · Opening film");
+    $("wallTitle").innerHTML=tasting?"Barrel Rot<small>The Tasting</small>":belfry?"Dame Vesper<small>Registrar of the Dead</small>":"Cask &amp; Catacomb<small>The Astral Heist</small>";
     labResetInput();
     mode="opening";
     $("opening").hidden=false;
@@ -509,9 +532,10 @@ const prologue = (() => {
     $("wallPause").textContent="Pause";
     $("wallMute").textContent=muted?"Sound on":"Mute";
     $("wallLine").textContent="";
-    reel={belfry,preview,stage:belfry?registrarStage(clockwork):stage(),last:null,t:0,stall:0,rendered:-1,paused:false};
+    reel={belfry,preview,tasting,stage:tasting?tastingStage(player,songbird):belfry?registrarStage(clockwork):stage(),last:null,t:0,stall:0,rendered:-1,paused:false};
     show(0);
-    bed=belfry && audio?registrar.soundtrack():new Audio(belfry?"registrar.mp3":"wall.mp3");
+    bed=tasting?(audio?tastingFoley():null):belfry && audio?registrar.soundtrack():new Audio(belfry?"registrar.mp3":"wall.mp3");
+    if(!bed){reel.silent=true;$("go").blur();return;}
     bed.muted=muted;
     const take=reel;
     bed.play().catch(()=>{if(reel===take)take.silent=true;});
@@ -531,7 +555,7 @@ const prologue = (() => {
       }
     }
     if(reel.silent)reel.t+=dt;
-    if(reel.t>=(reel.belfry?24:length)-.025){finish();return;}
+    if(reel.t>=(reel.tasting?30:reel.belfry?24:length)-.025){finish();return;}
     if(reel.t-reel.rendered>=1/30-.001){
       show(reel.t);reel.rendered=reel.t;
     }
@@ -547,13 +571,14 @@ const prologue = (() => {
   function wire(){
     $("replayWall").onclick=()=>play();
     $("replayVesper").onclick=belfry;
+    $("replayTasting").onclick=tasting;
     $("skipWall").onclick=finish;
     $("wallPause").onclick=()=>pause(!reel.paused);
     $("wallMute").onclick=()=>{
       $("sound").onclick();
-      bed.muted=muted;
+      if(bed)bed.muted=muted;
       $("wallMute").textContent=muted?"Sound on":"Mute";
     };
   }
-  return {enter,frame,wire,pause,finish,play,songbird,belfry,seenVesper};
+  return {enter,frame,wire,pause,finish,play,songbird,belfry,seenVesper,tasting,seenTasting};
 })();

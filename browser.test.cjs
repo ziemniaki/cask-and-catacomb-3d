@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v115");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v116");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     await page.waitForFunction(()=>{
       const mat=masonry.find(bin=>bin.mesh.material.name==="Wall panel")?.mesh.material;
@@ -1720,6 +1720,10 @@ async function checkRegistrar(){
       };
     });
     await page.goto(process.argv[2]||"http://localhost:8000/");
+    await page.tap("#replayTasting");
+    assert.ok(await page.evaluate(()=>mode==="opening" && $("wallTitle").textContent.includes("The Tasting")));
+    await page.tap("#skipWall");
+    assert.ok(await page.evaluate(()=>mode==="menu" && !prologue.seenTasting() && !prologue.seenVesper()));
     await page.tap("#replayVesper");
     assert.ok(await page.evaluate(()=>mode==="opening" && $("wallTitle").textContent.includes("Vesper")));
     await page.tap("#skipWall");
@@ -1757,6 +1761,25 @@ async function checkRegistrar(){
       menu("pause");
       return played && !registrar.cry("entry");
     }));
+    await page.evaluate(()=>{
+      mode="play";$("veil").hidden=true;
+      p.copy(door.position);floor=goal;enemies=[];loot=[];wardens=0;
+      clockAt=performance.now()-51000;
+      frame(last+12);
+    });
+    const under=await page.evaluate(()=>[mode,level,health,goldCount,run,time,p.toArray()]);
+    assert.deepEqual(under.slice(0,4),["opening",4,9,117]);
+    await page.waitForFunction(()=>{
+      frame(performance.now());
+      return $("wallLine").textContent.includes("cellar breathed");
+    },null,{polling:100});
+    await page.tap("#wallPause");
+    await page.evaluate(()=>frame(performance.now()+30000));
+    assert.deepEqual(await page.evaluate(()=>[mode,level,health,goldCount,run,time,p.toArray()]),under);
+    await page.tap("#wallPause");
+    await page.tap("#skipWall");
+    assert.ok(await page.evaluate(()=>mode==="play" && level===4 && prologue.seenTasting() &&
+      prologue.seenVesper() && world.userData.vat.active && Math.abs(run-splits[3])<.001));
     assert.deepEqual(errors,[]);
     console.log("The Registrar · preview, Vault crossing, pause, skip, clock and voice playback passed");
   }finally{await browser.close();}

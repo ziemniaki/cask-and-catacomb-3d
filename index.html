@@ -715,6 +715,7 @@
       @media (orientation: portrait) {
         #boss[data-choir="yes"] { top: max(86px, calc(env(safe-area-inset-top) + 60px)); }
       }
+      #boss[data-choir="yes"] {white-space:normal;box-sizing:border-box}
       #boss[data-brine="yes"] {
         top: max(45px, 9%, calc(env(safe-area-inset-top) + 24px));
         padding: 3px 9px;
@@ -933,7 +934,7 @@
         content:""; position:absolute; inset:-14px; border-radius:50%;
         border:3px dashed #c4813b; outline:1px solid #6f2a0a; outline-offset:4px;
       }
-      #replayWall, #replayVesper, #opening button {
+      #reels button, #opening button {
         min-height:44px; padding:0 12px; font:normal 13px Georgia,serif;
         color:#ebcf9f; letter-spacing:.055em; border:0; background:#08050866;
         touch-action:manipulation;
@@ -1007,8 +1008,8 @@
       <nav><button id="wallMute">Mute</button><button id="wallPause">Pause</button><button id="skipWall">Skip ▸</button></nav>
     </section>
     <div id="veil">
-      <div id="reels"><button id="replayWall">▷ &nbsp; The Wall</button><button id="replayVesper">▷ &nbsp; Vesper</button></div>
-      <small id="buildVersion" aria-label="Version 115">v115</small>
+      <div id="reels"><button id="replayWall">▷ &nbsp; The Wall</button><button id="replayVesper">▷ &nbsp; Vesper</button><button id="replayTasting">▷ &nbsp; The Tasting</button></div>
+      <small id="buildVersion" aria-label="Version 116">v116</small>
       <div id="menu">
         <div id="crest">✦</div>
         <h1 id="title"><span>Cask &amp;</span><span>Catacomb</span></h1>
@@ -1052,11 +1053,12 @@
     <script src="actors.js?v=13"></script>
     <script src="props.js?v=8"></script>
     <script src="flensing.js?v=108"></script>
-    <script src="opening.js?v=111"></script>
+    <script src="opening.js?v=116"></script>
     <script src="keepsakes.js?v=111"></script>
     <script src="registrar.js?v=112"></script>
     <script src="bindery.js?v=112"></script>
     <script src="flood.js?v=115"></script>
-    <script src="game.js?v=115"></script>
+    <script src="cellar.js?v=116"></script>
+    <script src="game.js?v=116"></script>
   </body>
 </html>

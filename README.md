@@ -33,6 +33,14 @@ Look to the right of the first pendulum. A skull slides under the teeth of the p
 
 `bindery.js` shares two animated rigs across the level. It only poses nearby machines inside the camera’s view, then batches their parts by geometry and material for both renderers.
 
+## Barrel Rot · The Tasting
+
+Choose **▷ The Tasting** on the title screen to preview the 30-second film. It plays once on the first full entry to Barrel Rot in either mode. The boss shortcut skips it. The game freezes the run clock and inventory while it plays. The knocks and the bird’s escapement are generated locally when the film starts.
+
+The two banks of the Breathing Tuns meet at the decanting table. Follow the left walkway over the gas grates or double-jump across the right rafters for a diamond. Turn right above the open vats and follow the coins down to the Widow’s Press.
+
+The Mother remembers where you stood on each of three knocks. Leave those spots before the mouths answer. Slash the glowing catch to drop a cask on her. Jump or dash through the wave and move to the next catch. The third impact breaks the cage and opens the back of the arena. Dodge the leap, then dash-strike the exposed core. Below half health, expect a second wave. Break a crate for a cordial if you need it.
+
 ## Things the wall gave back
 
 Look above the Tavern hearth, listen to the prisoner in the Ossuary and watch the fresh mortar on the east side. At the entrance to the Smuggler’s Vault, the wedding bird plays the first three bells from the film. Strike its cage to answer. You can also keep running. This changes neither your inventory nor the route.

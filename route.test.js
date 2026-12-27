@@ -214,7 +214,7 @@ function go(dst, n, campaign = false) {
   const longRun = from?.vaultRun && dst.vaultRun &&
     abs(dst.z - from.z) > (from.d + dst.d) / 2 + 1;
   const lip = longRun ? from.z + direction * (from.d / 2 - 0.72) : 0;
-  const villageRun=from && (from.village || dst.village || dst.villageRadius || from.villageApproach || dst.villageApproach);
+  const villageRun=from && (from.vintage || dst.vintage || from.village || dst.village || dst.villageRadius || from.villageApproach || dst.villageApproach);
   let jumped = false;
   for (let i = 0; i < (longRun || villageRun ? 575 : n===3 && campaign ? 650 : 330) && mode === "play" && level === n; i++) {
     let xx = dst.x - p.x,
@@ -708,7 +708,7 @@ function runTribunal(){
 }
 for (let n = 0; n < 14; n++) {
   check(level === n);
-  // Only the Broodmother's deeper arena needs the new portal inset.
+  // Keep the portal inset clear of the north wall.
   if ([3, 4, 6, 9].includes(n)) {
     const inset = n === 4 ? 2.4 : 2.2;
     check(abs(door.position.z - (goal.z - goal.d / 2 + inset)) < 1e-6);
@@ -753,7 +753,7 @@ for (let n = 0; n < 14; n++) {
       // campaign pilot walk back down if it is already on the next step.
       if(n===9 && floor?.wallShelf) i=max(i,route.indexOf(floor));
     }
-    if (level === n && mode === "play" && enemy?.boss !== 2 && !enemy?.vesper && !enemy?.folk && !enemy?.mire?.brood) go(target, n, true);
+    if (level === n && mode === "play" && enemy?.boss !== 2 && enemy?.boss !== 4 && !enemy?.vesper && !enemy?.folk && !enemy?.mire?.brood) go(target, n, true);
     if (level === n && enemy && enemies.includes(enemy)) {
       if(enemy.vesper)duelVesper(enemy);
       else if (enemy.boss === 2) duelAsh(enemy);
@@ -763,7 +763,12 @@ for (let n = 0; n < 14; n++) {
       else if (enemy.folk) duelGrinfolk(enemy);
       else if (enemy.boss === 4) {
         for (let t = 0; t < 4500 && level === n && mode === "play" && enemies.includes(enemy); t++) {
-          if (enemy.state === "open") {
+          if(enemy.state==="tasting"){
+            const v=enemy.vat,b=v.target,d=gap(b);
+            joyX=(b.x-p.x)/max(.7,d);joyZ=(b.z-p.z)/max(.7,d);
+            if(v.wave && floor && abs(gap(enemy.a.position)-(1-v.wave)*25)<5)action("jump");
+            if(!v.wave && !v.fall && d<2.1)attackQueue=.17;
+          }else if (enemy.state === "open") {
             const dx0 = enemy.a.position.x - p.x,
               dz0 = enemy.a.position.z - p.z,
               d0 = hypot(dx0, dz0);
@@ -1950,7 +1955,7 @@ for (let i = 0; i < 60; i++) duelStep(bug17, 0.01);
 check(bug17.dive > 0 && bug17.ax === vector17);
 load(4);
 const mother17 = enemies.find((e) => e.boss === 4);
-check(mother17 && mother17.phase === 1 && mother17.hp === 42 && goal.w === 24);
+check(mother17 && mother17.phase === 1 && mother17.hp === 42 && goal.w === 34 && goal.d===32);
 floor = goal;
 p.set(0, 0, mother17.a.position.z + 4.5);
 health = 12;
@@ -1959,36 +1964,32 @@ immune = dash = dashWindow = riposte = 0;
 const hpArmored = mother17.hp;
 contact({ hit: new Set(), radial: true, dashStrike: true }, p, mother17.a.position);
 check(mother17.hp === hpArmored);
-// Cycle through stalk -> surge -> volley -> open.
-for (let i = 0; i < 450 && mother17.state !== "open"; i++) {
-  immune = 5;
-  duelStep(mother17, 0.01);
+const press17=mother17.vat;
+check(platforms.filter(q=>q.vintage).length>=20 && goal.z < -200);
+for(let i=0;i<320;i++)duelStep(mother17,.01);
+check(press17.beat===3 && press17.marks.every(m=>m.visible));
+for(let i=0;i<95;i++)duelStep(mother17,.01);
+check(!press17.beat && hazards.length>=3);
+for(let i=0;i<3;i++){
+  const wrong=press17.locks[(i+1)%3].position;
+  p.copy(wrong);
+  contact({hit:new Set(),radial:true},p,p);
+  check(!press17.fall && press17.cut===i);
+  p.copy(press17.target);p.y=0;
+  contact({hit:new Set()},p,press17.target);
+  check(press17.fall>0 && !press17.cue.visible);
+  for(let n=0;n<87;n++)duelStep(mother17,.01);
+  check(press17.cut===i+1 && !press17.drops[i].visible);
+  if(i<2){
+    check(press17.wave && mother17.hp===28-14*i);
+    p.y=1.5;
+    for(let n=0;n<140;n++)duelStep(mother17,.01);
+    check(!press17.wave && press17.cue.visible);
+  }
 }
-check(
-  mother17.state === "open" &&
-    mother17.openDur === 3.25 &&
-    mother17.core.visible &&
-    mother17.openSignal.visible &&
-    mother17.moat.visible,
-);
-display();
-check($("boss").dataset.coreOpen === "yes" && $("boss").innerHTML.includes("DASH + ATTACK"));
-// Normal walking strike bounces off the toxic film (dash required!).
-contact({ hit: new Set(), radial: true, dashStrike: false }, p, mother17.a.position);
-check(mother17.hp === hpArmored);
-// Dash-strike damages core and refunds dash cooldown; killing Phase 1 triggers transformation!
-mother17.hp = 1;
+check(mother17.state==="transform" && !mother17.shell.visible && mother17.swarm.visible &&
+  !press17.active && !press17.rig.visible);
 p.copy(mother17.a.position);
-dc = 1;
-dashWindow = 0.4;
-contact({ hit: new Set(), radial: true, dashStrike: true }, p, mother17.a.position);
-check(
-  mother17.state === "transform" &&
-    !mother17.shell.visible &&
-    mother17.swarm.visible &&
-    !mother17.openSignal.visible &&
-    dc === 0,
-);
 // Finish 2.1s transformation into Phase 2 (64 HP real bar).
 for (let i = 0; i < 220; i++) duelStep(mother17, 0.01);
 check(mother17.phase === 2 && mother17.hp === 64 && mother17.total === 64 && !mother17.frenzy);
@@ -2010,7 +2011,7 @@ check(
     relic17 === relics,
 );
 console.log(
-  "Chest, plunge crate, tick dive, two-phase Broodmother (dash-only, transform, frenzy) passed",
+  "Chest, plunge crate, tick dive, two-phase Broodmother (three catches, waves, transform, dash core, frenzy) passed",
 );
 {
   load(4);
