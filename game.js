@@ -4926,7 +4926,7 @@ function vesperIris(s){
   mat.userData.pixels=pixels;mat.userData.patina=false;
   return vesperIrisMats[k]=mat;
 }
-function vesperDoll(a, apparition=false) {
+function vesperDoll(a, apparition=false, film=false) {
   const boxRoot=group(a,0,.24,0), head=group(boxRoot,0,1.66,0);
   boxRoot.name="Floating music box";head.name="Porcelain bobblehead";
   const shell=apparition ? group(boxRoot) : boxRoot;
@@ -5010,7 +5010,15 @@ function vesperDoll(a, apparition=false) {
       head.add(iris);eyes.push(iris);
     }
   }
-  return {boxRoot,head,lid,spring,crank,heart,eyes};
+  let jaw;
+  if(film){
+    jaw=group(head,0,-.055,0);
+    belfryPart(jaw,round,"maw",.067,-.062,.53,.646,.28,.189);
+    ball(jaw,0x170e13,.062,.025,.594,.54,.22,.111,false);
+    for(let i=0;i<5;i++)belfryPart(jaw,cone,"tooth",(i-1.6)*.086,-.108,.663,.062,.095,.052);
+    batch(jaw);
+  }
+  return {boxRoot,head,lid,spring,crank,heart,eyes,jaw};
 }
 function vesperDollPose(e,crouch,reach,spread,t) {
   const {boxRoot,head,lid,spring,crank,heart,eyes}=e.vesper.doll;
@@ -5208,6 +5216,11 @@ function vesperStalkStep(dt){
   if(mode!=="play")return;
   stalkBoltStep(h,dt);
   h.cool-=dt;
+  // Even a clean, fast ascent can hear her through the walls.
+  if(p.z<-(h.whisperZ??18)){
+    h.whisperZ=-p.z+62;
+    registrar.cry("stalk",h.a.position);
+  }
   const {a,eye}=h;
   if(h.wind>0){
     const mark=h.shots[h.spell].mark;
@@ -5252,6 +5265,7 @@ function vesperStalkStep(dt){
   h.aim.set(p.x,p.y+.72,p.z);
   if(stalkObstruction(eye,h.aim)<=1){h.cool=.48;return;}
   h.wind=stalkSpan;
+  registrar.cry("stalk",a.position);
   const mark=h.shots[h.spell].mark;
   mark.position.copy(eye);mark.scale.setScalar(.52);mark.visible=true;
   strikeSound("jack",h.spell?.96:.61,.22);
@@ -5612,6 +5626,7 @@ function vesperLiftStep(dt){
 }
 
 function vesperShift(v,state,span) {
+  registrar.cry(state);
   v.state=state;v.timer=v.span=span;
 }
 function vesperDark(v) {
@@ -19804,6 +19819,7 @@ function launchLab(n, boss = false) {
   splits = [];
   splitText = "";
   load(n);
+  if(n===3 && !boss)world.userData.reel=true;
   if (boss) {
     if (n === 12) {
       // The practice portal skips the Queen and village seals, not any act of the Choir.
@@ -19867,6 +19883,7 @@ function releaseWorld(root){
   scene.remove(root);
 }
 function load(n, lobby = false, enteringBonus = false) {
+  registrar.prepare(n,(n===2 || n===3) && !prologue.seenVesper());
   if(!enteringBonus && (bonusTrip || bonusPortal))abandonBonus();
   tribunal=court=null;
   camera.far=n===15?560:180;
@@ -22836,6 +22853,7 @@ function jungleCall(id,amp,rate=1){
   src.connect(g).connect(master);src.start();
 }
 function monsterCry(e, death, heavy) {
+  if(e.vesper && registrar.cry(death?"death":"hurt",e.a.position))return;
   if (!audio || muted) return;
   if (monsterChannels.size >= 5) {
     if (!death) return;
@@ -24758,6 +24776,7 @@ function step(dt) {
       if (old) split(old);
       const entered=level===10?15:level===15?11:level+1;
       load(entered);
+      if(entered===3)world.userData.reel=true;
       const unlocked=rememberReached(entered);
       if (!old) {
         run = 0;
@@ -24815,6 +24834,7 @@ $("guide").innerHTML = touch
   ? "Left thumb to move • Tap jump twice to double jump<br>Slash to cut • Heavy in air to plunge"
   : "WASD / Arrows  ·  Move &nbsp; &nbsp; Space  ·  Double jump<br>J · Slash &nbsp; L · Heavy / plunge &nbsp; Shift · Dash &nbsp; Esc · Pause";
 function menu(state) {
+  registrar.stop();
   finishPhrase();
   stopHarborSurf();
   if (level && mode === "play" && !labSession) syncClock();
@@ -24891,7 +24911,7 @@ function openAudio() {
 }
 function start() {
   if (mode === "play" || mode==="opening") return;
-  $("replayWall").hidden=true;
+  $("replayWall").hidden=$("replayVesper").hidden=true;
   openAudio();
   if (mode !== "pause" && labSession) {
     if (labSession.n) launchLab(labSession.n, labSession.boss);
@@ -24969,6 +24989,7 @@ $("pause").onclick = () => menu("pause");
 $("sound").onclick = function () {
   muted = !muted;
   if (muted) {
+    registrar.stop();
     finishPhrase();
     stopHarborSurf();
   }
@@ -25044,7 +25065,7 @@ onkeydown = (e) => {
     return;
   }
   if (mode !== "play" && (k === "Space" || k === "Enter") &&
-      e.target?.closest?.("#menu button, #replayWall")) return; // Let the focused button activate natively.
+      e.target?.closest?.("#menu button, #replayWall, #replayVesper")) return; // Let the focused button activate natively.
   if (["Space", "Enter", "ArrowDown", "ArrowUp"].includes(k))
     e.preventDefault();
   if (e.repeat) return;
@@ -25727,10 +25748,17 @@ function frame(now) {
   let dt = min(0.08, (now - last) / 1000);
   last = now;
   if (mode === "play") {
-    while (dt > 0 && mode === "play") {
+    while (dt > 0 && mode === "play" && !world.userData.reel) {
       let h = min(dt, 1 / 90);
       step(h);
       dt -= h;
+    }
+    if(mode==="play" && world.userData.reel){
+      world.userData.reel=false;
+      if(!prologue.seenVesper()){
+        prologue.belfry();
+        requestAnimationFrame(frame);return;
+      }
     }
     if (level && mode === "play") syncClock();
   } else if (mode === "menu") time += dt;

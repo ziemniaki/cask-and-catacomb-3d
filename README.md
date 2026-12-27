@@ -21,6 +21,12 @@ Choose **Enter the Tavern** to see the 56-second prologue on your first visit. U
 
 The prologue runs locally in the same Three.js and Canvas renderers as the game. The camera, cast and stage are in opening.js. The film only requests wall.mp3 on playback. Its four-note call uses the three bells of the Bone Choir, with the first pitch repeated as an answer. The gameplay and Tavern scores are unchanged.
 
+## Dame Vesper · Registrar of the Dead
+
+Choose **▷ Vesper** beside **The Wall** to preview the 24-second film and return to the title. It plays automatically on first entering the full Last Belfry, including through Casual. A boss shortcut goes straight to the fight. Pause, mute and skip work as in the opening. The run clock, inventory and enemies wait for the film. Watching the preview leaves the automatic showing intact.
+
+Listen for Vesper in the shafts. The sound of her winding up follows her position. The film and the climb share her laugh, vocal breaks and the clanks of the press. The game slices and repitches the calls independently of gameplay randomness. The Vault preloads the two small audio files for the crossing. The film can continue silently if decoding fails.
+
 ## Things the wall gave back
 
 Look above the Tavern hearth, listen to the prisoner in the Ossuary and watch the fresh mortar on the east side. At the entrance to the Smuggler’s Vault, the wedding bird plays the first three bells from the film. Strike its cage to answer. You can also keep running. This changes neither your inventory nor the route.

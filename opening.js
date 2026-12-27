@@ -4,6 +4,7 @@
 // camera belong only to the reel. The waiting Tavern never advances a tick.
 const prologue = (() => {
   const length=56, seenKey="cask-wall-seen";
+  let visitedBelfry=false;
   let reel=null, bed=null;
   const lines=[
     [1,4.7,"Morrow made this bird for our wedding."],
@@ -421,27 +422,61 @@ const prologue = (() => {
     return {draw,dispose(){set.traverse(o=>{if(o.isInstancedMesh)o.dispose();});}};
   }
 
+  const registerLines=[
+    [.65,4.24,"The dead came here to have their names struck out."],
+    [4.57,7.99,"Vesper liked to hear them ask."],
+    [8.52,11.65,"So she kept bringing them back."],
+    [19.57,21.76,"“You. I crossed you out.”"],
+  ];
+  function seenVesper(){
+    if(visitedBelfry)return true;
+    try{return localStorage.getItem("cask-registrar-seen")==="1";}catch{return false;}
+  }
   function show(t){
-    if(t<51.52 && (t<41.55 || t>=42.4))reel.stage.draw(t);
-    const line=lines.find(([a,b])=>t>=a&&t<b);
-    if(reel.line!==line){
-      $("wallLine").textContent=line?.[2]||"";
-      reel.line=line;
+    if(reel.belfry){
+      if(t<21.86)reel.stage.draw(t);
+      $("wallFade").style.opacity=max(1-ease(t,0,.62),ease(t,21.8,21.86));
+      $("wallTitle").style.opacity=ease(t,21.92,22.26)*(1-ease(t,23.41,23.98));
+      caption(registerLines,t);
+      return;
     }
-    $("wallLine").style.opacity=line?min(ease(t,line[0],line[0]+.22),1-ease(t,line[1]-.23,line[1])):0;
+    if(t<51.52 && (t<41.55 || t>=42.4))reel.stage.draw(t);
+    caption(lines,t);
     $("wallFade").style.opacity=max(1-ease(t,0,.8),ease(t,20.33,21)*(1-ease(t,21,21.98)),
       ease(t,29.52,29.92)*(1-ease(t,30.22,31)),ease(t,39.88,41.55)*(1-ease(t,42.4,42.95)),
       ease(t,47.59,48)*(1-ease(t,48,48.55)),ease(t,51.25,51.52));
     $("wallTitle").style.opacity=ease(t,51.53,52.74)*(1-ease(t,54.86,55.94));
   }
+  function caption(cues,t){
+    const line=cues.find(([a,b])=>t>=a&&t<b);
+    if(reel.line!==line){
+      $("wallLine").textContent=line?.[2]||"";
+      reel.line=line;
+    }
+    $("wallLine").style.opacity=line?min(ease(t,line[0],line[0]+.22),1-ease(t,line[1]-.23,line[1])):0;
+  }
   function finish(){
     if(!reel)return;
-    try{localStorage.setItem(seenKey,"1");}catch{}
-    bed?.pause();bed=null;
+    const {belfry,preview}=reel;
+    if(!preview && belfry)visitedBelfry=true;
+    if(!preview)try{localStorage.setItem(belfry?"cask-registrar-seen":seenKey,"1");}catch{}
+    bed?.pause();bed?.dispose?.();bed=null;
     reel.stage.dispose();reel=null;
     $("opening").hidden=true;
-    $("replayWall").hidden=true;
     $("icons").hidden=false;
+    if(belfry){
+      mode=preview?"menu":"play";
+      $("veil").hidden=!preview;
+      $("ui").hidden=$("pause").hidden=preview;
+      labResetInput();
+      if(!preview){
+        clockAt=performance.now()-run*1000;
+        resetView();
+      }
+      last=performance.now();
+      return;
+    }
+    $("replayWall").hidden=$("replayVesper").hidden=true;
     mode="menu";
     labResetInput();
     start();
@@ -452,11 +487,21 @@ const prologue = (() => {
     reel.last=null;
     $("wallPause").textContent=value?"Resume":"Pause";
     if(value)bed?.pause();
-    else if(bed && !reel.silent)bed.play().catch(()=>{if(reel)reel.silent=true;});
+    else if(bed && !reel.silent){
+      const take=reel;
+      if(reel.belfry)audio?.resume();
+      bed.play().catch(()=>{if(reel===take)reel.silent=true;});
+    }
   }
-  function play(){
-    if(mode!=="menu" || reel)return;
-    openAudio();
+  function belfry(){play(true);}
+  function play(belfry=false){
+    const preview=belfry && mode==="menu";
+    if(reel || (mode!=="menu" && !(belfry && mode==="play")))return;
+    if(mode==="menu")openAudio();
+    else {finishPhrase();registrar.stop();}
+    $("ui").hidden=$("pause").hidden=true;
+    $("opening").setAttribute?.("aria-label",belfry?"Dame Vesper · The Registrar":"The Wall · Opening film");
+    $("wallTitle").innerHTML=belfry?"Dame Vesper<small>Registrar of the Dead</small>":"Cask &amp; Catacomb<small>The Astral Heist</small>";
     labResetInput();
     mode="opening";
     $("opening").hidden=false;
@@ -464,9 +509,9 @@ const prologue = (() => {
     $("wallPause").textContent="Pause";
     $("wallMute").textContent=muted?"Sound on":"Mute";
     $("wallLine").textContent="";
-    reel={stage:stage(),last:null,t:0,stall:0,rendered:-1,paused:false};
+    reel={belfry,preview,stage:belfry?registrarStage(clockwork):stage(),last:null,t:0,stall:0,rendered:-1,paused:false};
     show(0);
-    bed=new Audio("wall.mp3");
+    bed=belfry && audio?registrar.soundtrack():new Audio(belfry?"registrar.mp3":"wall.mp3");
     bed.muted=muted;
     const take=reel;
     bed.play().catch(()=>{if(reel===take)take.silent=true;});
@@ -486,7 +531,7 @@ const prologue = (() => {
       }
     }
     if(reel.silent)reel.t+=dt;
-    if(reel.t>=length-.025){finish();return;}
+    if(reel.t>=(reel.belfry?24:length)-.025){finish();return;}
     if(reel.t-reel.rendered>=1/30-.001){
       show(reel.t);reel.rendered=reel.t;
     }
@@ -500,7 +545,8 @@ const prologue = (() => {
     start();
   }
   function wire(){
-    $("replayWall").onclick=play;
+    $("replayWall").onclick=()=>play();
+    $("replayVesper").onclick=belfry;
     $("skipWall").onclick=finish;
     $("wallPause").onclick=()=>pause(!reel.paused);
     $("wallMute").onclick=()=>{
@@ -509,5 +555,5 @@ const prologue = (() => {
       $("wallMute").textContent=muted?"Sound on":"Mute";
     };
   }
-  return {enter,frame,wire,pause,finish,play,songbird};
+  return {enter,frame,wire,pause,finish,play,songbird,belfry,seenVesper};
 })();

@@ -933,12 +933,19 @@
         content:""; position:absolute; inset:-14px; border-radius:50%;
         border:3px dashed #c4813b; outline:1px solid #6f2a0a; outline-offset:4px;
       }
-      #replayWall, #opening button {
+      #replayWall, #replayVesper, #opening button {
         min-height:44px; padding:0 12px; font:normal 13px Georgia,serif;
         color:#ebcf9f; letter-spacing:.055em; border:0; background:#08050866;
         touch-action:manipulation;
       }
-      #replayWall {position:absolute; left:max(14px,env(safe-area-inset-left)); top:max(10px,env(safe-area-inset-top));z-index:2}
+      #reels {display:flex;position:absolute; left:max(14px,env(safe-area-inset-left)); top:max(10px,env(safe-area-inset-top));z-index:2}
+      @media(max-height:500px) and (orientation:landscape){
+        #reels {flex-direction:column; left:max(2px,env(safe-area-inset-left)); top:0}
+        #reels button {font-size:11px; padding:0 6px}
+      }
+      @media(max-width:370px) and (orientation:portrait){
+        #reels button {font-size:11px; padding:0 5px}
+      }
       #opening {position:fixed;inset:0;z-index:6;touch-action:none;--bar:8vh;
         color:#efdbb9;font-family:Georgia,serif;font-weight:normal;
         background:radial-gradient(ellipse at center,transparent 28%,#0804074d 62%,#020103df 98%)}
@@ -1000,8 +1007,8 @@
       <nav><button id="wallMute">Mute</button><button id="wallPause">Pause</button><button id="skipWall">Skip ▸</button></nav>
     </section>
     <div id="veil">
-      <button id="replayWall">▷ &nbsp; The Wall</button>
-      <small id="buildVersion" aria-label="Version 110">v110</small>
+      <div id="reels"><button id="replayWall">▷ &nbsp; The Wall</button><button id="replayVesper">▷ &nbsp; Vesper</button></div>
+      <small id="buildVersion" aria-label="Version 111">v111</small>
       <div id="menu">
         <div id="crest">✦</div>
         <h1 id="title"><span>Cask &amp;</span><span>Catacomb</span></h1>
@@ -1045,8 +1052,9 @@
     <script src="actors.js?v=13"></script>
     <script src="props.js?v=8"></script>
     <script src="flensing.js?v=108"></script>
-    <script src="opening.js?v=110"></script>
-    <script src="keepsakes.js?v=110"></script>
-    <script src="game.js?v=110"></script>
+    <script src="opening.js?v=111"></script>
+    <script src="keepsakes.js?v=111"></script>
+    <script src="registrar.js?v=111"></script>
+    <script src="game.js?v=111"></script>
   </body>
 </html>

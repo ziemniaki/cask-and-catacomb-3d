@@ -95,3 +95,7 @@ The court also uses `casement.webp` and `tribunal.webp` from Bonus 1.
 The prologue uses the game's own meshes and texture atlases, with new articulated models for the thieves and mechanical bird. The original instrumental bed was generated with OpenAI Sound. The clockwork, chamber echoes, knocks and four-note bell responses were synthesized and mixed for this sequence. The opening mix is distributed as wall.mp3.
 
 The AI-generated texture atlas `keepsakes.webp` supplies the wedding portrait, the skull lock, the captive soul and the illuminated register. The animated prisoner, cage, ferry, hanging books and writing desk use original in-engine geometry. The bird shares its model with the prologue.
+
+## Dame Vesper · Registrar of the Dead
+
+The film uses the in-game doll, metalwork, skulls and bell tower materials. The press, bound soul and articulated jaw were made for this scene. The original wordless performances and clockwork effects were generated with OpenAI Sound. The film mix in `registrar.mp3` adds layered pitch shifts, mechanical repeats, resonant bell strikes and room reflections. `vesper.mp3` holds the short gameplay cues.

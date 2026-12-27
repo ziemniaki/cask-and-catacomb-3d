@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v110");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v111");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     await page.waitForFunction(()=>{
       const mat=masonry.find(bin=>bin.mesh.material.name==="Wall panel")?.mesh.material;
@@ -1650,7 +1650,68 @@ async function checkFallenTouch() {
     console.log("Casual defeat and Hollow Choir shortcut: portrait tap, lockout, full level, and boss retry passed");
   } finally { await browser.close(); }
 }
+async function checkRegistrar(){
+  const browser=await chromium.launch({
+    executablePath:process.env.CHROMIUM_PATH,
+    args:["--disable-webgl"]
+  });
+  try {
+    const page=await browser.newPage({viewport:{width:812,height:375},hasTouch:true});
+    const errors=[];
+    page.on("pageerror",e=>errors.push(e.message));
+    await page.addInitScript(()=>{
+      window.requestAnimationFrame=()=>{};
+      const begin=AudioBufferSourceNode.prototype.start;
+      window.voices=[];
+      AudioBufferSourceNode.prototype.start=function(...args){
+        if(this.buffer?.duration>15.9 && this.buffer.duration<16.1)voices.push(args[1]);
+        return begin.apply(this,args);
+      };
+    });
+    await page.goto(process.argv[2]||"http://localhost:8000/");
+    await page.tap("#replayVesper");
+    assert.ok(await page.evaluate(()=>mode==="opening" && $("wallTitle").textContent.includes("Vesper")));
+    await page.tap("#skipWall");
+    assert.ok(await page.evaluate(()=>mode==="menu" && !prologue.seenVesper()));
+    await page.tap("#go");
+    await page.tap("#skipWall");
+    await page.evaluate(()=>{
+      load(2);
+      health=9;goldCount=117;
+      clockAt=performance.now()-42000;
+      p.copy(door.position); floor=goal;
+      enemies=[];loot=[];wardens=0;
+      frame(last+12);
+    });
+    const guard=await page.evaluate(()=>[mode,level,health,goldCount,run,time,p.toArray()]);
+    assert.deepEqual(guard.slice(0,4),["opening",3,9,117]);
+    await page.waitForFunction(()=>{
+      frame(performance.now());
+      return $("wallLine").textContent.includes("dead came");
+    },null,{polling:100});
+    await page.tap("#wallPause");
+    await page.tap("#wallMute");
+    await page.evaluate(()=>frame(performance.now()+16000));
+    assert.deepEqual(await page.evaluate(()=>[mode,level,health,goldCount,run,time,p.toArray()]),guard);
+    await page.tap("#wallMute");
+    await page.tap("#wallPause");
+    await page.keyboard.press("Escape");
+    assert.ok(await page.evaluate(()=>mode==="play" && level===3 && prologue.seenVesper() &&
+      !$("ui").hidden && !muted && $("opening").hidden && Math.abs(run-splits[2])<.001));
+    await page.waitForFunction(()=>registrar.cry("stalk",p),null,{polling:100});
+    assert.ok(await page.evaluate(()=>{
+      const e=enemies.find(e=>e.vesper);
+      monsterCry(e,true,true);
+      const played=voices.length>=7 && voices.includes(10.61);
+      menu("pause");
+      return played && !registrar.cry("entry");
+    }));
+    assert.deepEqual(errors,[]);
+    console.log("The Registrar · preview, Vault crossing, pause, skip, clock and voice playback passed");
+  }finally{await browser.close();}
+}
 (async () => {
+  await checkRegistrar();
   await checkFallenTouch();
   if (process.env.FALLEN_ONLY) return;
   await check(true);
