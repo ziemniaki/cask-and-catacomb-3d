@@ -1658,6 +1658,9 @@ console.log("Melee skeleton attacks, fast march, slow turn and rear-only shield 
   check(health === 9 && bossWakes.at(-1).profile === "sweep");
 }
 console.log("Ash's shield, punish window, locked spear lane and sweep passed");
+// Exercise the original three-beat glaive before the permanent upgrade.
+const learnedBlade=awakened;
+awakened=false;
 load(1);
 const poleItem = loot.find((l) => l.kind === "glaive");
 p.copy(poleItem.a.position);
@@ -1678,6 +1681,7 @@ advance(39);
 attackQueue = 0.17;
 step(0.01);
 check(pending.spin && pending.finisher);
+awakened=learnedBlade;
 menu("pause");
 $("retry").onclick();
 check(!glaive && !pole.visible);
@@ -4479,4 +4483,64 @@ function clearFlensing(){
   }
   check(!loot.length && goldCount===before+coins.length*10 && goldCount===startGold+3850);
   console.log("Drowning Bell: seven wall-kick diamonds, no retry farming, moving gold and 35 coins passed");
+}
+
+// Real button edges, including three taps before a single simulation tick.
+// High HP dummies make repeated contact and over-counted damage observable.
+{
+  start();
+  held=hammer=glaive=neck=false;
+  relics=pour=joyX=joyZ=0;
+  function lane(...depths){
+    load(1);
+    enemies.length=0;
+    return depths.map(z=>{
+      const e=spawnFoe(floor,"z",false,0,z);
+      e.hp=100;e.freeze=5;
+      return e;
+    });
+  }
+  awakened=false;
+  const [front,rear]=lane(-2,1.9);
+  action("heavy");advance(39);
+  check(front.hp===93 && rear.hp===93);
+  const [near,through]=lane(-2,-4);
+  action("dash");action("hit");advance(15);
+  check(pending.draw && !pending.twin && near.hp===94 && through.hp===94);
+  lane();
+  action("hit");action("hit");action("hit");advance(36);
+  check(pending.vertical && !pending.twin);
+  awakened=true;
+  const [cut]=lane(-2);
+  action("hit");advance(8);
+  check(hitStop>0);
+  action("hit");action("hit");
+  advance(60,()=>pending?.returning);
+  check(pending.twin && cut.hp===90);
+  advance(35);
+  check(cut.hp===84 && !cuts.length);
+  const [one,two,protectedFoe]=lane(-4,-6,-7);
+  protectedFoe.ward=true;
+  action("heavy");action("hit");action("heavy");
+  advance(113);
+  check(one.hp===90 && two.hp===90 && protectedFoe.hp===100);
+  check(!world.userData.gravewind.a.visible);
+  const [behindWall]=lane(-6);
+  blocks.push({x:0,z:-4,y:3,seal:true});
+  action("heavy");action("hit");action("heavy");
+  advance(108);
+  check(behindWall.hp===100 && blocks.at(-1).seal);
+  lane();
+  action("heavy");action("hit");
+  menu("pause");start();advance(5);
+  check(!cuts.length && !pending);
+  for(const n of [1,14,16,17]){
+    load(n);action("jump");advance(9);
+    const hand=hero.hand.position.clone();
+    advance(21);
+    check(!floor && jumps===1 && hand.distanceTo(hero.hand.position)>.025);
+    action("jump");advance(7);
+    check(jumps===2 && roll>0 && hero.a.rotation.x>.5);
+  }
+  console.log("Draw cut, rear sweep, buffered double contact, piercing wave, wall and warden limits, normal and bonus leaps passed");
 }

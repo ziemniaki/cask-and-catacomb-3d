@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v116");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v117");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     await page.waitForFunction(()=>{
       const mat=masonry.find(bin=>bin.mesh.material.name==="Wall panel")?.mesh.material;
@@ -1780,6 +1780,54 @@ async function checkRegistrar(){
     await page.tap("#skipWall");
     assert.ok(await page.evaluate(()=>mode==="play" && level===4 && prologue.seenTasting() &&
       prologue.seenVesper() && world.userData.vat.active && Math.abs(run-splits[3])<.001));
+    // First kill opens the lesson once. Time, pending taps and the actual
+    // save flag are exercised in a browser with the normal touch handlers.
+    assert.ok(await page.evaluate(()=>{
+      if(awakened)return false;
+      const e=enemies.find(e=>e.boss===4);
+      floor=goal;p.copy(e.a.position);e.state="open";e.phase=2;e.hp=1;dashWindow=.4;
+      slam(goal);
+      frame(last+12);
+      return mode==="awakening" && awakened && knowBlade() && !enemies.includes(e);
+    }));
+    const atReveal=await page.evaluate(()=>[time,run,health,goldCount]);
+    await page.keyboard.press("j");
+    await page.evaluate(()=>frame(last+12000));
+    assert.deepEqual(await page.evaluate(()=>[time,run,health,goldCount]),atReveal);
+    for(const viewport of [{width:375,height:812},{width:812,height:375}]){
+      await page.setViewportSize(viewport);
+      assert.ok(await page.evaluate(()=>{
+        const r=$("acceptBlade").getBoundingClientRect();
+        return r.top>0 && r.bottom<=innerHeight && $("awakening").scrollWidth<=innerWidth;
+      }));
+    }
+    await page.tap("#acceptBlade");
+    assert.ok(await page.evaluate(()=>mode==="play" && !held && !cuts.length && $("awakening").hidden));
+    await page.evaluate(()=>{load(1);enemies.length=0;});
+    for(const k of ["heavy","hit","heavy"])await page.tap("#"+k);
+    assert.ok(await page.evaluate(()=>{
+      for(let i=0;i<73;i++)step(.01);
+      display();
+      return pending?.windfall && world.userData.gravewind?.a.visible;
+    }));
+    await page.reload();
+    assert.ok(await page.evaluate(()=>awakened && !world.userData.revelation));
+    await page.evaluate(()=>{
+      localStorage.removeItem(bladeKey);
+      localStorage.setItem(reachedKey,"5");
+    });
+    await page.reload();
+    assert.ok(await page.evaluate(()=>{
+      start();load(1);enemies.length=0;
+      return awakened && !knowBlade();
+    }));
+    for(let i=0;i<3;i++)await page.keyboard.press("j");
+    assert.ok(await page.evaluate(()=>{
+      for(let i=0;i<45;i++)step(.01);
+      display();
+      return pending?.twin && trail.some(e=>e.visible);
+    }));
+    console.log("The Answering Blade · first kill, frozen clock, portrait, touch combo, keyboard and old saves passed");
     assert.deepEqual(errors,[]);
     console.log("The Registrar · preview, Vault crossing, pause, skip, clock and voice playback passed");
   }finally{await browser.close();}

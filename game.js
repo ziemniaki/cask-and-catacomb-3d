@@ -1220,43 +1220,23 @@ function pose(dt, preview = false) {
   const m = hero.model,
     move = preview ? null : pending,
     t = attack > 0 ? 1 - attack / swingDuration : 1;
+  if(!preview && !bladeForms){
+    bladeForms=rehearseBlade();
+    bladeAirMix=new Float32Array(sampleWidth);
+  }
   let runPhase = (stride / (2 * pi)) % 1;
   const idle = (time * 0.64) % 1;
   if (move && t < 1) {
-    let clip = move.glaive
-      ? move.spin
-        ? "spin"
-        : move.thrust
-          ? "lance"
-          : "sweep"
-      : move.finisher
-        ? "vault"
-        : move.spin
-          ? "spin"
-          : move.vertical
-            ? "chop"
-            : move.neck || move.burst
-              ? "stab"
-              : move.side > 0
-                ? "cut"
-                : "back";
-    let a = move.wind,
-      b = move.cut;
-    let phase =
-      t < a
-        ? (0.26 * t) / a
-        : t < b
-          ? 0.26 + (0.39 * (t - a)) / (b - a)
-          : 0.65 + (0.35 * (t - b)) / (1 - b);
-    m.sample(clip, phase, min(1, dt * 70));
-    if (pace > 0.45 && !air) m.sample("sprint", runPhase, pace * 0.83, true);
-  } else if (plunge) m.sample("chop", 0.57, min(1, dt * 42));
+    bladePoseHero(move,t,dt,pace,air);
+  } else if (plunge) m.custom(bladeForms.cleave,min(1,dt*44));
   else if (burst)
-    m.sample("roll", 0.21 + 0.46 * (1 - dash / 0.154), min(1, dt * 47));
+    m.custom(bladeForms.draw,min(1,dt*52));
   else if (air && tribunal?.tower && tribunal.kick>0 && !roll)
     m.sample("vault",.16+.63*(1-tribunal.kick/.43),min(1,dt*46));
-  else if (air)
-    m.sample("jump", clamp(0.5 - vy * 0.054, 0, 1), min(1, dt * 22));
+  else if (air){
+    leapFrame(bladeAirMix);
+    m.custom(bladeAirMix,min(1,dt*37));
+  }
   else if (pace > 0.18) m.sample("sprint", runPhase, min(1, dt * 47));
   else {
     m.sample("guard", idle, preview ? 1 : min(1, dt * 21));
@@ -1264,6 +1244,8 @@ function pose(dt, preview = false) {
   }
   if (!preview && stagger > 0.2 && !move)
     m.sample("flinch", (0.33 - stagger) * 4, 0.35);
+  if(!air && !preview && !move && !burst && landing>0)
+    m.custom(rootRidePoses.catch,.55*smooth(landing));
   m.socket(hero.hand, 0);
   m.socket(hero.body, 2);
   hero.charm.rotation.set(
@@ -1273,18 +1255,20 @@ function pose(dt, preview = false) {
   );
 
   m.root.rotation.set(
-    (burst ? 0.2 : 0.115 * pace) + landing * 0.18,
-    pace < 0.18 && !move ? 0.13 * sin(time * 1.92) : 0,
-    bank,
+    (move || burst ? 0 : .115 * pace) + landing*.12,
+    move?.turn ?? (air && !burst && !roll ? -.19+.27*smooth((10-vy)/20) :
+      pace<.18 && !burst ? .13*sin(time*1.92) : 0),
+    bank*(move?.spin ? .28 : 1),
+    "YXZ",
   );
   m.root.position.y = -0.12 * landing + 0.019 * sin(time * 3.84) * (1 - pace);
-  weaponPose(move, t, pace, preview);
+  weaponPose(move, t, pace, preview, air, burst);
   for (let i = 0; i < ribbons.length; i++) {
     const part = ribbons[i],
       j = i % 7;
     part.rotation.x =
       j === 0
-        ? 0.37 + pace * 0.99 + (air ? 0.15 : 0)
+        ? 0.37 + pace * 0.99 + (air ? 0.29 : 0) + (move?.weight||0)*.62
         : sin(time * 10 - j * 0.93 + i * 0.093) * 0.185 - 0.045;
     part.rotation.z =
       j === 0
@@ -1295,12 +1279,13 @@ function pose(dt, preview = false) {
   }
 }
 const poseAngles = new T.Euler(0, 0, 0, "YXZ"),
+  bladeStart = new T.Quaternion(),
   swingRotation = new T.Quaternion(),
   neckOffset = new T.Quaternion().setFromAxisAngle(
     new T.Vector3(1, 0, 0),
     pi / 2,
   );
-function weaponPose(move, t, pace, preview) {
+function weaponPose(move, t, pace, preview, air, burst) {
   const blade = hero.blade;
   const rest = poseAngles.set(
     -0.51 + 0.11 * sin(time * 2.73) + 0.61 * pace,
@@ -1311,34 +1296,15 @@ function weaponPose(move, t, pace, preview) {
   blade.quaternion.setFromEuler(rest);
   ghost.scale.y = 0.74;
   if (move && t < 1) {
-    const f = smooth((t - move.wind) / (move.cut - move.wind)),
-      sweep = f * 2 - 1;
-    let yaw = move.vertical
-      ? 0.13
-      : move.neck
-        ? 0.05
-        : move.side * sweep * (move.spin ? 2.54 : 1.55);
-    let pitch = move.vertical
-      ? -1.35 + f * 2.21
-      : move.neck
-        ? 0.085
-        : move.side * 0.34 * sweep + 0.08;
-    if (move.thrust) {
-      yaw = 0.12 - 0.24 * f;
-      pitch = 0.12 - 0.23 * f;
-    } else if (!move.vertical && !move.neck && !move.spin) {
-      pitch = move.side === 1 ? -0.54 + 0.86 * f : 0.55 - 1.11 * f;
-      yaw = move.side * sweep * (move.glaive ? 1.81 : 1.55);
-    }
-    const q = swingRotation.setFromEuler(
-      poseAngles.set(pitch, yaw, 0.35 * sweep, "YXZ"),
-    );
-    blade.quaternion.slerp(
-      q,
-      smooth(t / move.wind) * (1 - smooth((t - move.cut) / (1 - move.cut))),
-    );
-    if (move.neck) ghost.scale.y = 0.74 + 1.77 * sin(f * pi);
-  } else if (plunge && !preview) blade.rotation.set(1.48, 0.2, 0);
+    const q=swingRotation.setFromEuler(poseAngles.set(move.pitch,move.yaw,move.bank,"YXZ"));
+    if(t<move.wind)blade.quaternion.copy(bladeStart);
+    blade.quaternion.slerp(q,move.weight);
+    if(move.neck)ghost.scale.y=.74+1.77*sin(pi*bladeBeat(move,t));
+  } else if(plunge && !preview)blade.rotation.set(1.42,.16,0,"YXZ");
+  else if(air || burst){
+    const fall=smooth(-vy/9),rise=smooth(vy/10);
+    blade.rotation.set(burst?.01:-.49+.71*fall+.4*rise,roll?-2.91:-2.27-.42*fall-.36*rise,.25+bank,"YXZ");
+  }
   pole.quaternion.copy(blade.quaternion);
   pole.position.z = move?.thrust
     ? 0.49 * sin(pi * smooth((t - move.wind) / (move.cut - move.wind)))
@@ -2449,8 +2415,7 @@ function drawMantle() {
 }
 
 const arc = group(scene),
-  trail = [],
-  forward = new T.Vector3(0, 0, 1);
+  trail = [];
 let pending = null,
   focus = null,
   heavyQueue = 0,
@@ -2464,10 +2429,18 @@ const smooth = (t) => {
   t = clamp(t, 0, 1);
   return t * t * (3 - 2 * t);
 };
-const slashGeo = new T.PlaneGeometry(1, 1).rotateY(pi / 2);
-for (let i = 0; i < 9; i++) {
-  let edge = mesh(arc, slashGeo, 0xffffff, 0, 0, 0, 1, 1, 1, false);
+// A short cloth of steel between successive physical blade samples.
+// Fixed pool, one bright edge and a burnt inner rim. No camera-facing cards.
+for (let i = 0; i < 13; i++) {
+  const geo=new T.PlaneGeometry(1,1,1,2);
+  geo.attributes.position.setUsage(T.DynamicDrawUsage);
+  geo.setAttribute("color",new T.Float32BufferAttribute([
+    2.4,2.1,1.8, 2.4,2.1,1.8, .97,.56,.27, .97,.56,.27, .04,.012,.008, .04,.012,.008
+  ],3));
+  const edge = mesh(arc, geo, 0xffffff, 0, 0, 0, 1, 1, 1, false);
+  edge.frustumCulled=false;
   edge.material = new T.MeshBasicMaterial({
+    vertexColors: true,
     transparent: true,
     side: T.DoubleSide,
     opacity: 0.8,
@@ -2485,43 +2458,33 @@ const strikeBase = new T.Vector3(),
   strikeTip = new T.Vector3(),
   sampleBase = new T.Vector3(),
   sampleTip = new T.Vector3(),
-  trailDelta = new T.Vector3(),
-  trailLocal = new T.Vector3(),
-  trailInverse = new T.Quaternion(),
   strikeLine = new T.Line3(),
   nearestContact = new T.Vector3(),
   contactCenter = new T.Vector3();
-function trailStep(move, base, tip) {
-  let a = move.prev;
-  if (a) {
-    const edge = trail.pop();
+function trailColumn(pos,i,o,tip,grip,width){
+  const x=tip.x-o.x,y=tip.y-o.y,z=tip.z-o.z;
+  const dx=(grip.x-tip.x)*width,dy=(grip.y-tip.y)*width,dz=(grip.z-tip.z)*width;
+  pos.setXYZ(i,x,y,z);
+  pos.setXYZ(i+2,x+dx*.17,y+dy*.17,z+dz*.17);
+  pos.setXYZ(i+4,x+dx,y+dy,z+dz);
+}
+function trailStep(m,base,tip){
+  if(m.prev && m.prev.distanceToSquared(tip)>.000025){
+    const edge=trail.pop();
     trail.unshift(edge);
-    const delta = trailDelta.subVectors(tip, a);
-    const length = delta.length();
-    if (length > 0.005) {
-      edge.position.copy(a).lerp(tip, 0.5);
-      edge.quaternion.setFromUnitVectors(forward, delta.normalize());
-
-      const local = trailLocal
-        .subVectors(camera.position, edge.position)
-        .applyQuaternion(trailInverse.copy(edge.quaternion).invert());
-      edge.rotateZ(Math.atan2(local.y, local.x));
-      edge.scale.set(1, move.heavy ? 0.71 : 0.43, length + 0.33);
-      edge.material.color.setHex(
-        move.hammer
-          ? 0x58ddff
-          : move.counter
-            ? 0xff3311
-            : move.neck
-              ? 0x77ffcd
-              : 0xffdfa1,
-      );
-      edge.life = 0.128;
-      edge.visible = true;
-      arc.visible = true;
-    }
+    const pos=edge.geometry.attributes.position;
+    const o=edge.position.copy(m.prev).lerp(tip,.5);
+    const width=m.draw?.54:m.heavy?.43:.32;
+    trailColumn(pos,0,o,m.prev,m.wrist,width);
+    trailColumn(pos,1,o,tip,base,width);
+    pos.needsUpdate=true;
+    edge.material.color.setHex(m.hammer?0x58ddff:m.counter?0xff3311:m.neck?0x77ffcd:
+      m.returning || m.windfall?0xff693d:m.draw || m.twin?0xfff8ea:0xffdfa1);
+    edge.life=.128;
+    edge.visible=arc.visible=true;
   }
-  (move.prev ??= new T.Vector3()).copy(tip);
+  (m.prev??=new T.Vector3()).copy(tip);
+  (m.wrist??=new T.Vector3()).copy(base);
 }
 
 function slam(q) {
@@ -2548,38 +2511,19 @@ function slam(q) {
 }
 function slash(special = false) {
   if(frogTime>0)return;
-  const counter = riposte > 0,
-    burst = dash > 0;
-  chain = special ? 0 : chainTime > 0 ? (chain % 3) + 1 : 1;
-  chainTime = 0.69;
-  const finisher = chain === 3 && !neck && !hammer;
-  const spin = (special || (finisher && glaive)) && !hammer && !neck && !plunge;
+  const counter = riposte > 0,burst = dash > 0;
+  const form=nextForm(special,burst), twin=form==="Twin Fang",windfall=form==="Gravewind";
+  const draw=burst && !special && !counter;
+  chain = special || burst ? 0 : chainTime > 0 ? (chain % 3) + 1 : 1;
+  chainTime = 0.73;
+  const finisher = twin || (chain===3 && !neck && !hammer);
+  const spin = !twin && !windfall && (special || (finisher && glaive)) && !hammer && !neck;
   const heavy = hammer || finisher || special || counter;
-  const vertical = !spin && (hammer || finisher || plunge);
-  attack = swingDuration =
-    (glaive
-      ? burst
-        ? 0.26
-        : special
-          ? 0.62
-          : finisher
-            ? 0.51
-            : 0.356
-      : burst
-        ? 0.235
-        : special
-          ? hammer
-            ? 0.68
-            : 0.49
-          : hammer
-            ? 0.56
-            : neck
-              ? 0.385
-              : finisher
-                ? 0.36
-                : 0.265) *
-    (rush > 0 ? 0.83 : 1) *
-    (relics === 3 ? 0.88 : 1);
+  const vertical = !draw && !twin && !spin && (hammer || finisher || windfall);
+  const duration=twin?.405:windfall?.415:burst?.213:
+    hammer?(special?.63:.5):glaive?(special?.51:finisher?.46:.336):
+    neck?.34:special?.395:finisher?.31:.228;
+  attack=swingDuration=duration*(rush>0?.83:1)*(relics===3?.88:1);
   let score = -Infinity;
   focus = null;
   for (let e of enemies) {
@@ -2605,15 +2549,19 @@ function slash(special = false) {
     // Let a stationary slash turn back on an attacker who just crossed over.
     for(const e of enemies)if(gap(e.a.position)<(focus?gap(focus):3.5))focus=e.a.position;
   }
-  const side = chain === 2 ? -1 : 1;
+  // Chain directly out of the last guard, even halfway through recovery.
+  bladeStart.copy(hero.blade.quaternion);
+  const side = !twin && chain === 2 ? -1 : 1;
   let aim =
     focus && gap(focus) > 0.18
       ? Math.atan2(focus.x - p.x, focus.z - p.z)
       : Math.atan2(lastX, lastZ);
   pending = {
+    form,twin,windfall,draw,
+    fromTurn:Math.atan2(sin(hero.model.root.rotation.y),cos(hero.model.root.rotation.y)),
     glaive,
     thrust:
-      !spin &&
+      !twin && !draw && !spin &&
       !hammer &&
       !neck &&
       !vertical &&
@@ -2631,13 +2579,14 @@ function slash(special = false) {
     aim,
     side,
     hit: new Set(),
-    wind: burst ? 0.04 : heavy ? 0.18 : 0.09,
-    cut: burst ? 0.53 : heavy ? 0.59 : 0.51,
+    wind: burst ? .045 : twin ? .11 : heavy ? .19 : .115,
+    cut: twin ? .735 : spin ? .70 : burst ? .52 : heavy ? .61 : .56,
+    link: twin ? .81 : spin ? .76 : heavy ? .715 : .665,
   };
   if (counter) riposte = 0;
   if (special) heavyQueue = 0;
   attackQueue = 0;
-  noiseSweep(heavy ? 1170 : 2120, heavy ? 124 : 241, heavy ? 0.39 : 0.21, 0.24);
+  noiseSweep(draw?3420:heavy?1230:chain===2?2460:1870,heavy?104:224,heavy?.33:.17,.21);
   noiseSweep(heavy ? 440 : 780, 82, heavy ? 0.31 : 0.155, 0.21);
   strikeSound("iron", heavy ? 0.58 : 0.83 + 0.06 * chain, 0.065);
 }
@@ -2645,11 +2594,23 @@ function traceStrike() {
   let m = pending;
   if (!m) return;
   let t = 1 - attack / swingDuration;
-  if (t > 1) {
+  if (t >= 1) {
     pending = focus = null;
     return;
   }
   if (t < m.wind || t > m.cut + 0.045) return;
+  const f=bladeBeat(m,t);
+  if(m.twin && f>=.5 && !m.returning){
+    m.returning=true;
+    // Allow a second cut on surviving foes, never a second switch activation.
+    for(const e of enemies)m.hit.delete(e);
+    noiseSweep(2890,310,.14,.26);
+    strikeSound("iron",1.33,.16);
+  }
+  if(m.windfall && f>=.52 && !m.cast){
+    m.cast=true;
+    castGravewind(m);
+  }
   const hand = hero.hand;
   const weapon = m.glaive
     ? pole
@@ -2674,7 +2635,6 @@ function traceStrike() {
       point,
     );
   }
-  (m.wrist ??= new T.Vector3()).copy(base);
   trailStep(m, base, tip);
   if (
     (m.vertical || m.spin) &&
@@ -2689,10 +2649,10 @@ function traceStrike() {
   }
 }
 const shieldImpact = new T.Vector3();
-function shieldCovers(e, b, d) {
+function shieldCovers(e, b, d, source=p) {
   // A rear arc of about 120° only. Heavy, plunge, dash and reflected hits
   // follow the same rule, including during the guard's windup or recovery.
-  return (p.x - b.x) * sin(e.a.rotation.y) + (p.z - b.z) * cos(e.a.rotation.y) >= -0.5 * d;
+  return (source.x-b.x)*sin(e.a.rotation.y)+(source.z-b.z)*cos(e.a.rotation.y)>=-.5*d;
 }
 function parryShield(e, b, heavy) {
   const x = sin(e.a.rotation.y), z = cos(e.a.rotation.y);
@@ -2711,7 +2671,7 @@ function parryShield(e, b, heavy) {
 function contact(m, base, point) {
   if(frogTime>0 && !m.reflected)return;
   const { heavy, hammer, burst, finisher, neck } = m;
-  for (let i = 0; i < blocks.length; i++) {
+  if(!m.wave)for (let i = 0; i < blocks.length; i++) {
     const w = blocks[i];
     if (
       w.seal &&
@@ -2725,10 +2685,10 @@ function contact(m, base, point) {
   }
   const shaft = strikeLine.set(base, point),
     nearest = nearestContact;
-  if(!m.reflected && world.userData.vat)strikeCatch(world.userData.vat,m,shaft,nearest);
-  if(!m.reflected)world.userData.keepsake?.strike?.(m,shaft,nearest);
+  if(!m.wave && !m.reflected && world.userData.vat)strikeCatch(world.userData.vat,m,shaft,nearest);
+  if(!m.wave && !m.reflected)world.userData.keepsake?.strike?.(m,shaft,nearest);
   const organs=jungle?.rain?.realm.grasp?.organs;
-  if(organs?.active && !organs.done[2] && !m.reflected && !m.hit.has(organs.hunter)){
+  if(!m.wave && organs?.active && !organs.done[2] && !m.reflected && !m.hit.has(organs.hunter)){
     const b=contactCenter.copy(organs.hunter.position);b.y+=1.29;
     if(m.radial ? gap(b)<3.58 && abs(b.y-p.y)<1.9 :
       shaft.closestPointToPoint(b,true,nearest).distanceTo(b)<1.32){
@@ -2740,7 +2700,7 @@ function contact(m, base, point) {
       strikeSound("iron",.82,.4);ring(b,0xf5c969,1.3);
     }
   }
-  if (!m.reflected)
+  if (!m.wave && !m.reflected)
     for (let i = 0; i < casks.length; i++) {
       const a = casks[i];
       let b = contactCenter.copy(a.position);
@@ -2789,6 +2749,8 @@ function contact(m, base, point) {
     if (m.hit.has(e) || e.flay && e.mode==="birth" && e.cd>.18) continue;
     let b = e.a.position,
       d = gap(b);
+    if(m.wave && (abs(b.x-base.x)>5.6 || abs(b.z-base.z)>5.6 || e.boss || e.ward ||
+       e.mire?.brood || e.king || e.maul || e.choir || !clearRay(m.origin,b)))continue;
     if(e.maul) {
       const hit=maulContact(e,m,shaft,nearest);
       if(!hit)continue;
@@ -2801,7 +2763,7 @@ function contact(m, base, point) {
       }
     }
     if (!e.maul) {
-      if (!m.reflected && (d > 6.5 || !clearRay(p, b))) continue;
+      if (!m.wave && !m.reflected && (d > 6.5 || !clearRay(p, b))) continue;
       if (m.radial && (abs(b.y - p.y) > 1.48 || d > 3.58)) continue;
       if (
         !m.radial &&
@@ -2858,7 +2820,7 @@ function contact(m, base, point) {
         !m.reflected &&
         !m.radial &&
         distance > radius &&
-        !(d < 0.87 && abs(center.y - p.y - 1) < 0.75)
+        !(!m.wave && d < 0.87 && abs(center.y - p.y - 1) < 0.75)
       )
         continue;
       m.hit.add(e);
@@ -2876,7 +2838,10 @@ function contact(m, base, point) {
       wakeBelfryMimic(e);
       continue;
     }
-    if ((e.kind === "guard" || e.boss === 2) && shieldCovers(e, b, d)) {
+    // A projectile keeps the side it was fired from even if we dash past.
+    const source=m.wave?m.origin:p;
+    if(m.wave)d=hypot(b.x-source.x,b.z-source.z);
+    if ((e.kind === "guard" || e.boss === 2) && shieldCovers(e,b,d,source)) {
       parryShield(e, b, heavy);
       continue;
     }
@@ -2925,6 +2890,8 @@ function contact(m, base, point) {
       (level > 10 ? 1 : 0) +
       (level === 1 && pour === 2 ? 2 : 0) +
       (burst ? 3 : 0);
+    if(m.twin)dmg=(m.returning?6:4)+(level>10?1:0)+(m.counter && !m.returning?6:0)+(level===1 && pour===2?2:0);
+    if(m.wave)dmg=10;
     hitChain();
     if (m.reflected) dmg = 7;
     if (
@@ -2932,7 +2899,7 @@ function contact(m, base, point) {
       !plunge &&
       !m.radial &&
       !m.reflected &&
-      !m.bounced &&
+      !m.wave && !m.bounced &&
       vy < 0
     ) {
       m.bounced = true;
@@ -2980,12 +2947,12 @@ function contact(m, base, point) {
       }
     }
     e.flash = heavy ? 0.23 : 0.155;
-    let x = (b.x - p.x) / (d || 1),
-      z = (b.z - p.z) / (d || 1);
+    let x = (b.x - source.x) / (d || 1),
+      z = (b.z - source.z) / (d || 1);
     e.recoil = {
       x,
       z,
-      speed: heavy ? 22 : burst ? 17 : m.glaive ? 10 : 6.4,
+      speed: m.twin && !m.returning ? 3.2 : m.wave || m.returning ? 28 : heavy ? 22 : burst ? 17 : m.glaive ? 10 : 6.4,
     };
     if (e.kind) {
       if (heavy || burst || e.melee) e.lunge = 0;
@@ -3048,6 +3015,7 @@ function contact(m, base, point) {
     }
     if (e.seal) e.seal.visible = false;
     if (e.boss === 4) {
+      awakenBlade();
       for (const extra of [e.coreRing, e.snapRing, e.moat])
         if (extra) world.remove(extra);
       for (let k = enemies.length - 1; k >= 0; k--) {
@@ -5073,6 +5041,7 @@ function clearFrog(){
 function vesperHexPlayer(force=false){
   if(frogTime>0 || (!force && dash>0))return;
   frogTime=frogSpan;
+  clearCuts();
   attack=attackQueue=heavyQueue=dash=dashWindow=roll=0;
   plunge=false;held=false;pending=focus=null;arc.visible=false;
   for(const edge of trail)edge.visible=false;
@@ -14174,7 +14143,8 @@ function beginRootfall(r,s){
   for(const h of r.hazards)if(h.s>=s)h.hit=false;
   for(const h of r.blades)if(h.s>=s)h.hit=false;
   for(const h of r.sharks)if(h.s>=s-1.8){h.elapsed=-1;h.frame.active=false;}
-  floor=null;pending=focus=null;attack=heavyQueue=attackQueue=plunge=dash=roll=0;
+  clearCuts();
+  floor=null;pending=focus=null;attack=plunge=dash=roll=0;
   arc.visible=false;for(const edge of trail)edge.visible=false;
   shadow.visible=false;noiseSweep(260,112,.51,.23);
 }
@@ -14350,9 +14320,9 @@ function bakeRootRide(){
     curl:[.84,.53,.06, [[.17,.54,.27],[-.19,.51,.19]],[[.10,-.16,.11],[.02,-.16,.13]],[[-.08,-.17,.10],[-.03,-.20,.06]]],
     catch:[.63,.32,.49,[[.32,.24,.25],[-.34,.24,-.25]],[[.15,-.03,.15],[.12,.01,.17]],[[-.12,-.15,-.12],[-.08,-.17,-.12]]],
   };
-  function poseRide(carve,pace,name){
+  function poseRide(carve,pace,name,form){
     const sample=new Float32Array(sampleWidth),m=new T.Matrix4(),q=new T.Quaternion();
-    const tuck=max(0,pace),brake=max(0,-pace),shape=airShapes[name];
+    const tuck=max(0,pace),brake=max(0,-pace),shape=form?.body || airShapes[name];
     function write(i,center,rotation){
       const offset=center.clone().sub(bind[i].clone().applyQuaternion(rotation));
       m.makeRotationFromQuaternion(rotation).setPosition(offset);
@@ -14366,7 +14336,7 @@ function bakeRootRide(){
     }
     const pelvis=V(.159*carve,shape?shape[0]:.747-.108*tuck+.081*brake,shape?-.025:-.078+.139*tuck-.115*brake);
     const hips=rotate(.02+.14*tuck-.105*brake,shape?shape[2]:.51-.18*carve,-.18*carve);
-    const rib=rotate(shape?shape[1]:.36+.24*tuck-.36*brake,-.30+.20*carve,-.18*carve);
+    const rib=rotate(shape?shape[1]:.36+.24*tuck-.36*brake,form?.twist??(-.30+.20*carve),form?.tilt??(-.18*carve));
     const spine=shifted(bind[1],bind[2],hips,pelvis);
     const chest=shifted(bind[2],bind[3],rib,spine);
     const neck=shifted(bind[3],bind[14],rib,chest);
@@ -14407,7 +14377,7 @@ function bakeRootRide(){
     chest.toArray(sample,279);neck.toArray(sample,282);
     return sample;
   }
-  return {ground:[-1,0,1].flatMap(lean=>[-1,0,1].map(pace=>poseRide(lean,pace))),
+  return {poseRide,ground:[-1,0,1].flatMap(lean=>[-1,0,1].map(pace=>poseRide(lean,pace))),
     push:poseRide(.06,.22,"push"),rise:poseRide(.13,.25,"rise"),reach:poseRide(.04,.04,"reach"),
     curl:poseRide(.06,.50,"curl"),catch:poseRide(.04,.50,"catch")};
 }
@@ -19625,6 +19595,7 @@ function rememberReached(n) {
 }
 const casualAvailable=n=>n===15 ? courtReached || furthestReached>=11 : bonusFor(n)?.found ?? (Number.isInteger(n) && n>=1 && n<=furthestReached);
 furthestReached=loadReached();
+awakened=knowBlade() || furthestReached>=5;
 const cooperLatch = {x: 19.65, y: -1.38, z: 1.78};
 const labBoss = (n) => n === 3 || n === 4 || n === 6 || n === 9 || n === 12;
 const labShortcut = (n) => n === 7 || labBoss(n);
@@ -20536,6 +20507,10 @@ function respawn() {
   boost = 0;
   landing = 0;
   pending = null;
+  clearCuts();
+  artTime=0;
+  $("technique").hidden=true;
+  if(world.userData.gravewind)world.userData.gravewind.a.visible=false;
   chain = chainTime = attackQueue = heavyQueue = pulse = riposte = kick = 0;
   glint.intensity = 0;
   plunge = false;
@@ -22865,7 +22840,12 @@ function monsterCry(e, death, heavy) {
 function impact(e, b, heavy, kill, m) {
   const hard = heavy || kill;
   shock = max(shock, kill ? 0.18 : heavy ? 0.129 : 0.058);
-  hitStop = max(hitStop, kill ? 0.066 : heavy ? 0.054 : 0.032);
+  // A single punctuation per stroke, even when cutting through a crowd.
+  if(!m.accent || (m.returning && m.accent===1)){
+    hitStop=max(hitStop,m.twin && !m.returning?.019:kill?.052:heavy?.043:.023);
+    m.accent=m.returning?2:1;
+    strikeSound(e.kind==="s" || e.melee?"bone":"iron",m.returning?1.27:heavy?.67:1.04,hard?.26:.13);
+  }
   kick = hard ? 1 : 0.49;
   pulse = hard ? 0.123 : 0.081;
   glint.position.copy(b);
@@ -24408,6 +24388,12 @@ function step(dt) {
   shock = max(0, shock - dt);
   stagger = max(0, stagger - dt);
   chainTime -= dt;
+  patternTime-=dt;
+  if(artTime>0){
+    artTime=max(0,artTime-dt);
+    $("technique").hidden=!artTime;
+    $("technique").style.opacity=min(1,artTime*6);
+  }
   tempo -= dt;
   rush -= dt;
   attackQueue -= dt;
@@ -24671,27 +24657,8 @@ function step(dt) {
   if (jungle) {takeSun(jungle);bladeStep(jungle,dt);frostFloorStep(jungle,dt);jungleHazards(dt);villageDartStep(jungle,dt);sluiceStep(jungle,dt);villageSeals(jungle);choirApproachStep(jungle,dt);}
   if (level === 10) reliquaryStep();
   if (mode !== "play") return;
-  if (
-    frogTime<=0 && heavyQueue > 0 &&
-    (attack <= 0 || attack < swingDuration * 0.4) &&
-    !plunge
-  ) {
-    heavyQueue = 0;
-    if (!floor && (jumps > 0 || vy < 0)) {
-      plunge = true;
-      attack = roll = 0;
-      pending = null;
-      vy = -22;
-      dash = 0;
-    } else slash(true);
-  } else if (
-    !court && !tribunal?.tower && frogTime<=0 && !plunge &&
-    (attackQueue > 0 || held || keys.has("KeyJ") || keys.has("KeyX")) &&
-    (attack <= 0 ||
-      (attackQueue > 0 && attack < swingDuration * 0.28 && !pending?.heavy))
-  )
-    slash();
-
+  readBlade(dt);
+  advanceGravewind(world.userData.gravewind,dt);
   plunder(dt);
   springPlates(dt);
   cycleVents();
@@ -24848,7 +24815,10 @@ document.body.classList.toggle("touch", touch);
 $("guide").innerHTML = touch
   ? "Left thumb to move • Tap jump twice to double jump<br>Slash to cut • Heavy in air to plunge"
   : "WASD / Arrows  ·  Move &nbsp; &nbsp; Space  ·  Double jump<br>J · Slash &nbsp; L · Heavy / plunge &nbsp; Shift · Dash &nbsp; Esc · Pause";
+$("acceptBlade").onclick=acceptBlade;
 function menu(state) {
+  $("bladeGuide").hidden=state!=="pause";
+  $("bladeFormsGuide").hidden=!awakened;
   registrar.stop();
   finishPhrase();
   stopHarborSurf();
@@ -25041,7 +25011,7 @@ function action(k) {
     else if(gate && (k === "heavy" || labShortcut(gate.n)))launchLab(gate.n,k==="hit");
     return true;
   }
-  if (k === "heavy") heavyQueue = 0.28;
+  if (k === "heavy" || k === "hit") pressBlade(k==="heavy");
   if (k === "jump") buffer = 0.15;
   if (k === "dash" && dc <= 0) {
     clearJungleChill(true);
@@ -25053,11 +25023,9 @@ function action(k) {
       lastZ = z / length;
     }
     let speed = (tribunal?.tower ? 27 : 22) * (relics >= 2 ? 1.12 : 1) * (vesperCurse.kind==="slow"?.77:1);
-    if (attack > 0 && (attack < swingDuration * 0.63 || pending?.hit.size)) {
-      pending = focus = null;
-      attack = 0;
-      arc.visible = false;
-    }
+    // Keep an unspent opening stroke unless the player orders a draw cut.
+    if (attack > 0 && (cuts.length || attack < swingDuration*.63 || pending?.hit.size))
+      cancelStroke();
     plunge = false;
     dx = lastX * speed;
     dz = lastZ * speed;
@@ -25073,6 +25041,13 @@ function action(k) {
 }
 onkeydown = (e) => {
   let k = e.code;
+  if(mode==="awakening"){
+    if(["Space","Enter","Escape"].includes(k)){
+      e.preventDefault();
+      if(!e.repeat)acceptBlade();
+    }
+    return;
+  }
   if(mode==="opening"){
     if(k==="Escape" || k==="Space" || k==="Enter" && !e.target?.closest?.("#opening button")){
       e.preventDefault();
@@ -25100,7 +25075,6 @@ onkeydown = (e) => {
   }
   if (k === "KeyJ" || k === "KeyX") {
     if (action("hit")) return;
-    attackQueue = 0.17;
   }
   if ((k === "KeyL" || k === "KeyC") && action("heavy")) return;
   keys.add(k);
@@ -25119,6 +25093,7 @@ function releaseGameplayPointer(e) {
     gameplayPointers.delete(e.pointerId);
 }
 function resetGameplayTouches() {
+  clearCuts();
   for (const [id, node] of gameplayPointers)
     if (node.hasPointerCapture(id)) node.releasePointerCapture(id);
   gameplayPointers.clear();
@@ -25160,7 +25135,6 @@ for (let k of ["jump", "dash", "hit", "heavy"]) {
     captureGameplayPointer($(k), e.pointerId);
     if (k === "hit") {
       held = true;
-      attackQueue = 0.17;
     } else action(k);
   };
   $(k).onlostpointercapture = (e) => {
@@ -25765,6 +25739,7 @@ function display() {
 }
 let last = performance.now();
 function frame(now) {
+  if(mode==="play" && world.userData.revelation)revealBlade();
   if(mode==="opening"){last=now;prologue.frame(now);requestAnimationFrame(frame);return;}
   if (renderer.isWebGLRenderer && mode === "play")
     resolution.sample(now - last);

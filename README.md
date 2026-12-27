@@ -185,13 +185,21 @@ The compass tracks a path to the next objective. Kill enemies with a floating wa
 
 ## Combat
 
-Face your target. The weapon sweeps from the hand to the tip and each swing can hit each foe once. Tap Slash for individual strikes or hold to chain. Tap again during the end of a light swing to shorten recovery. Dash out of recovery to reposition.
+Tap Slash for a diagonal cut. Tap again to cut back, or hold to chain. Each stroke follows the weapon from hand to tip and can hit a whole crowd once. You can queue two follow-up taps during a swing, including during the brief pause on impact. Dash out of recovery to reposition.
 
-Heavy adds 4 damage. With the sword it makes a wide sweep. Press Heavy in midair to plunge and hit nearby enemies on landing, refreshing the dash. Parry a skeleton shot to open a 0.76-second window for a riposte worth 6 extra damage.
+| Move | Keyboard | Touch | Effect |
+| --- | --- | --- | --- |
+| Draw cut | Shift, then J | Dash, then Slash | Cut low during the dash for 3 extra damage. Available from the start. |
+| Turning sweep | L | Heavy | Spin all the way around with the sword. Heavy adds 4 damage. |
+| Plunge | L in the air | Heavy in the air | Strike the ground and refresh Dash. |
+| Twin Fang | J, J, J | Slash three times | After awakening, the third attack crosses back for two hits worth 4 and 6 base damage. Holding Slash also works. |
+| Gravewind | L, J, L | Heavy, Slash, Heavy | After awakening, cleave down and send a crescent through the ranks. The wave deals 10 damage to ordinary foes the final cut missed. Walls stop it and bosses and wardens require direct contact. |
 
-A Grave Glaive stands to the right of the entrance at depths 1, 4 and 9. Take it to trade attack speed for reach. The combination opens with a long thrust, then a sweep, then a spinning finisher for 4, 4 and 7 base damage. Weapon pickups replace the weapon in hand.
+Defeat the Cask Mother at depth 4 to awaken **The Answering Blade**. The lesson pauses the run clock. Techniques persist across runs on the same browser. Saves that reached depth 5 or later already have them. Pause for a reminder. Keep successive attacks within 0.77 seconds of one another.
 
-The Iron Sword cuts twice for 3 damage, then brings down a 6-damage overhead strike. Start an attack during a dash for 3 extra damage. Finish a regular enemy with a heavy or dash attack to refresh the dash. The Ice Hammer in the east passages of depths 5 and 8 replaces the current weapon. Its 8.5-damage slam takes 0.56 seconds per cycle and freezes surviving ordinary ground foes for 1.55 seconds.
+Before the awakening the Iron Sword cuts twice for 3 damage, then brings down a 6-damage overhead strike. The Grave Glaive opens with a thrust, then a sweep, then a spin for 4, 4 and 7 base damage. Look for it to the right of the entrance at depths 1, 4 and 9. The Ice Hammer in the east passages of depths 5 and 8 hits for 8.5 and freezes surviving ordinary ground foes for 1.55 seconds. Pickups replace the weapon in hand.
+
+Finish a regular enemy with a heavy or dash attack to refresh Dash. Parry a skeleton shot to open a 0.76-second window for a riposte worth 6 extra damage.
 
 | Enemy | HP | Gold | Tactic |
 | --- | --- | --- | --- |
@@ -234,16 +242,14 @@ The crypt contains body horror, chained skeletons, blood and brief combat splatt
 
 ## Adaptation
 
-Based on [Cask & Catacomb](https://github.com/ziemniaki/cask-and-catacomb/tree/5eebd7b) including original HUD images. The 3D game preserves 12 starting HP, Iron Sword opening hit of 3 and 0.265 s opening swing, 1.05 s base dash cooldown, 4 HP bats worth 7 gold and the three stacking tower rewards.
+Based on [Cask & Catacomb](https://github.com/ziemniaki/cask-and-catacomb/tree/5eebd7b) including original HUD images. The 3D game preserves 12 starting HP, Iron Sword opening hit of 3, 1.05 s base dash cooldown, 4 HP bats worth 7 gold and the three stacking tower rewards.
 
 | Depth | Duel | Reward |
 | --- | --- | --- |
 | −3 | Dame Vesper | Spur, +8% speed and −15% dash cooldown |
-| −4 | The Gullet Abbess | 300 gold and a strongbox |
+| −4 | The Cask Mother | The Answering Blade, 450 gold and a strongbox |
 | −6 | Ash the Unbound | Sash, +12% dash speed |
 | −9 | The Brine Maul | Brine Lens, +4% speed and −12% attack cooldown |
-
-The Gullet Abbess alternates pulses at her feet and at your last position. Jump the expanding ring and attack while her ribs fold in. She borrows Ash’s duel score and guards the exit independently of the relics.
 
 The original optional tower becomes three compulsory encounters. Each relic also restores up to four HP. The Reliquary fills 13 HP and adds one sword damage. Routes are authored, with moving platforms and rotating hazards. Combat and progression are separate from the original game's saves and rankings.
 
