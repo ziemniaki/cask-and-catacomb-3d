@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v111");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v112");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     await page.waitForFunction(()=>{
       const mat=masonry.find(bin=>bin.mesh.material.name==="Wall panel")?.mesh.material;
@@ -624,6 +624,26 @@ async function check(webgl) {
         screenBoss.bottom<innerHeight*.17 &&
         (!renderer.isWebGLRenderer || !renderer.getContext().getError());
     }), "portrait Brine Maul renders textured shell, locked ascent, and exposed fish in both renderers");
+    assert.ok(await page.evaluate(() => {
+      load(3);
+      const {rack,lines,period}=belfryHall.bindery;
+      const press=lines.find(l=>l.model.name==="press" && l.x===-6.98);
+      const faces=rack.children.find(o=>o.geometry===binderyFaces[0]);
+      const pages=rack.children.find(o=>o.geometry===cube && o.material.userData.belfry==="tooth");
+      const at=(x,z,phase)=>{
+        p.set(x,0,z);floor=platforms.find(q=>q.y===0 && inside(q,x,z));
+        time=(phase+1-press.offset)*period;resetView();display();
+      };
+      at(-6,-53,.37);
+      const cargo=faces.count===3 && pages.count===2;
+      at(-6,-53,.61);
+      const books=faces.count===2 && pages.count===3;
+      at(0,-201,.45);
+      const moving=rack.children.filter(m=>m.visible);
+      return cargo && books && moving.length<=18 && moving.length>0 &&
+        moving.every(m=>m.isInstancedMesh && m.count<=m.instanceMatrix.count) &&
+        (!renderer.isWebGLRenderer || !renderer.getContext().getError());
+    }), "The Bindery transports skulls and bound registers in both renderers");
     assert.ok(await page.evaluate(() => {
       load(3);
       const h=belfryHall, b=h.blades.find(b=>b.q===h.main[1]), s=h.shutters[0], r=h.rocks[0];

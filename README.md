@@ -27,6 +27,12 @@ Choose **▷ Vesper** beside **The Wall** to preview the 24-second film and retu
 
 Listen for Vesper in the shafts. The sound of her winding up follows her position. The film and the climb share her laugh, vocal breaks and the clanks of the press. The game slices and repitches the calls independently of gameplay randomness. The Vault preloads the two small audio files for the crossing. The film can continue silently if decoding fails.
 
+### Vesper’s Bindery
+
+Look to the right of the first pendulum. A skull slides under the teeth of the press from the film. A red book comes out the other side. Follow the left fork to the chapel for a closer look. Farther up, chains carry the dead through the walls of the Iron Choir. These machines leave the jumping routes and trap timings alone.
+
+`bindery.js` shares two animated rigs across the level. It only poses nearby machines inside the camera’s view, then batches their parts by geometry and material for both renderers.
+
 ## Things the wall gave back
 
 Look above the Tavern hearth, listen to the prisoner in the Ossuary and watch the fresh mortar on the east side. At the entrance to the Smuggler’s Vault, the wedding bird plays the first three bells from the film. Strike its cage to answer. You can also keep running. This changes neither your inventory nor the route.

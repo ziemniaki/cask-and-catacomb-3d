@@ -89,8 +89,29 @@ const registrar=(()=>{
     }
     return true;
   }
-  return {prepare,soundtrack,stop,cry};
+  // Use the clockwork tail of the bank. Leave space for her calls and trap cues.
+  function stamp(x,gain){
+    if(!ready || muted || mode!=="play" || live.size>2)return;
+    const pan=clamp(x*.085,-.77,.77);
+    piece(14.98,.83,.68,gain,0,pan);
+    piece(13.71,.86,.81,gain*.45,.32,pan);
+  }
+  return {prepare,soundtrack,stop,cry,stamp};
 })();
+
+// The same toothed platen stamps the register in the film and on the line.
+function registrarRam(table){
+  const press=group(table),part=belfryPart;
+  part(press,tube,"forge",0,1.08,0,.41,2.1,.41);
+  for(const [h,r] of [[.06,1.46],[.18,1.51],[.31,1.29],[.46,.75]])part(press,tube,"verde",0,h,0,r,.14,r);
+  for(let i=0;i<16;i++){
+    const a=pi*i/8;
+    part(press,cone,"maw",.59*sin(a),-.061,.59*cos(a),.103,.234,.103).rotation.z=pi;
+    part(press,gem,"forge",.742*sin(a),.162,.742*cos(a),.117,.138,.117);
+  }
+  mesh(press,hoop,brass,0,.24,.715,.32);
+  return press;
+}
 
 // A stamping press, an illuminated book and the actual boss on a spring.
 // All choreography is a function of film time. No simulation or combat RNG.
@@ -156,15 +177,7 @@ function registrarStage(clockwork){
     }
   }
   batch(mask);
-  const press=group(table);
-  part(press,tube,"forge",0,1.08,0,.41,2.1,.41);
-  for(const [h,r] of [[.06,1.46],[.18,1.51],[.31,1.29],[.46,.75]])part(press,tube,"verde",0,h,0,r,.14,r);
-  for(let i=0;i<16;i++){
-    const a=pi*i/8;
-    part(press,cone,"maw",.59*sin(a),-.061,.59*cos(a),.103,.234,.103).rotation.z=pi;
-    part(press,gem,"forge",.742*sin(a),.162,.742*cos(a),.117,.138,.117);
-  }
-  mesh(press,hoop,brass,0,.24,.715,.32);
+  const press=registrarRam(table);
   batch(press);
   const spatters=[];
   for(let i=0;i<27;i++)spatters.push(mesh(table,gem,i%3?red:crest,0,0,0,.061,.17,.061));

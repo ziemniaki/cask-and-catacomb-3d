@@ -99,3 +99,5 @@ The AI-generated texture atlas `keepsakes.webp` supplies the wedding portrait, t
 ## Dame Vesper · Registrar of the Dead
 
 The film uses the in-game doll, metalwork, skulls and bell tower materials. The press, bound soul and articulated jaw were made for this scene. The original wordless performances and clockwork effects were generated with OpenAI Sound. The film mix in `registrar.mp3` adds layered pitch shifts, mechanical repeats, resonant bell strikes and room reflections. `vesper.mp3` holds the short gameplay cues.
+
+Vesper’s Bindery reuses the film’s press and the clockwork sounds from `vesper.mp3`. The conveyors, skull lifts and sealed volumes use original in-engine geometry and the existing Belfry textures.

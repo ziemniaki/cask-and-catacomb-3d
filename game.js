@@ -818,7 +818,7 @@ function outfit(role, src) {
 }
 // A tapered jaw, hollow temples and brow. The front eight strips carry
 // the face map, the rear half uses the bone or burial cloth swatch.
-function deathMask(front) {
+function deathMask(front, coarse=false) {
   const xyz = [],
     uv = [],
     faces = [];
@@ -833,8 +833,11 @@ function deathMask(front) {
     [2.091, 0.124, 0.152, -0.024],
     [2.127, 0.004, 0.004, -0.016],
   ];
-  for (let [y, w, d, z] of rings) {
-    for (let j = 0; j <= 8; j++) {
+  // Small conveyor heads use a quarter of the faces with the same UVs.
+  const stride=coarse?2:1, row=8/stride+1;
+  for (let i=0;i<rings.length;i+=stride) {
+    const [y,w,d,z]=rings[i];
+    for (let j=0;j<=8;j+=stride) {
       const a = pi * (j / 8 - 0.5) + (front ? 0 : pi);
       xyz.push(
         w * sin(a),
@@ -843,7 +846,7 @@ function deathMask(front) {
       );
       uv.push(0.5 + 0.496 * sin(a), clamp((y - 1.617) / 0.51, 0.005, 0.995));
       let k = xyz.length / 3 - 1;
-      if (k >= 9 && j) faces.push(k - 10, k - 9, k, k - 10, k, k - 1);
+      if (k >= row && j) faces.push(k-row-1,k-row,k,k-row-1,k,k-1);
     }
   }
   const geo = new T.BufferGeometry();
@@ -20108,7 +20111,10 @@ function load(n, lobby = false, enteringBonus = false) {
     dressRelics(n);
     rafters(n);
     placeBonusCoins(n);
-    if (n === 3) belfrySpire();
+    if (n === 3) {
+      belfrySpire();
+      belfryHall.bindery=buildBindery(belfryHall);
+    }
   }
   if (!labHall) keepsakes.dress(n);
   landings = [...fixtures.filter(q=>!q.belfryShutter && !q.curtain), ...lofts, ...platforms, ...nets,
@@ -25657,6 +25663,7 @@ function display() {
     mode === "menu" ? 48 : court?60+clamp((1-camera.aspect)*21,0,13):tribunal?49: eyeShot ? (portrait?64:58) : min(76,55+clamp((0.94-camera.aspect)*30,0,17)+view.frog*6+view.vine*4);
   camera.updateProjectionMatrix();
   if(!otherCourt)drawScenery(sight);
+  belfryHall?.bindery.draw(time,field);
   showWarden();
   sky.position.copy(camera.position);
   dust.visible = level !== 9;

@@ -4310,3 +4310,40 @@ function clearFlensing(){
   check(!world.getObjectByName("Morrow’s songbird"));
   console.log("The Wall · portrait, missing key, cage, bonus return and Vesper’s register");
 }
+
+// Inspect a single press through a whole cycle, with no simulation ticks.
+{
+  load(3);
+  const {draw,lines,rack,period}=belfryHall.bindery;
+  const line=lines.find(l=>l.model.name==="press");
+  const only={intersectsBox:b=>b===line.bounds};
+  const faces=rack.children.find(o=>o.geometry===binderyFaces[0]);
+  const pages=rack.children.find(o=>o.material.userData.belfry==="tooth" && o.geometry===cube);
+  const drops=rack.children.find(o=>o.material.userData.belfry==="tooth" && o.geometry===gem);
+  const x=faces.instanceMatrix.array, y=drops.instanceMatrix.array;
+  const pose=f=>draw((1+f-line.offset)*period,only);
+  const savedHP=health, coins=goldCount, oldSeed=seed;
+  p.set(0,0,-6);
+  pose(.12);
+  const first=x[12];
+  pose(.38);
+  check(x[12]>first && faces.count===3 && pages.count===2 && !drops.count);
+  pose(.52);
+  check(faces.count===2 && pages.count===3 && drops.count===3);
+  const impact=y[13];
+  pose(.57);
+  check(y[13]!==impact);
+  pose(.93);
+  check(!drops.count && faces.count===2);
+  pose(1.12);
+  check(abs(x[12]-first)<.001 && health===savedHP && goldCount===coins && oldSeed===seed);
+  check(rack.children.every(m=>m.isInstancedMesh && m.count<=m.instanceMatrix.count));
+  p.copy(goal.a.position);
+  draw(time,{intersectsBox:()=>true});
+  check(rack.children.every(o=>!o.count && !o.visible));
+  let released=0;
+  rack.children.forEach(o=>o.addEventListener("dispose",()=>released++));
+  load(4);
+  check(!belfryHall && released===rack.children.length);
+  console.log("Bindery · feed, compression, moving fragments, books, wrap, culling and cleanup passed");
+}
