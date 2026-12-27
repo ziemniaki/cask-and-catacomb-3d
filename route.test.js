@@ -4371,15 +4371,15 @@ function clearFlensing(){
   advance(90,()=>!bonusPortal);
   check(level===17 && tribunal.tower && !wharfBattle && !harborTeeth.length && !saltWallTraps.length);
   const t=tribunal;
-  check(platforms.length===49 && goal.rung===48 && !locked());
+  check(platforms.length===85 && goal.rung===84 && !locked());
   advance(460,()=>health<12);
   check(health===10 && floor===platforms[0] && pitY<0);
   keys.add("Space");
   let skipped=false,last=0;
-  for(let i=0;i<5500&&!bonusPortal;i++){
+  for(let i=0;i<9800&&!bonusPortal;i++){
     const vault=floor ? t.chain>=2&&abs(vx)>5.2 : p.y+max(0,vy)**2/52>t.best*floodPitch+5.35;
-    const dest=platforms[min(t.best+(vault?2:1),48)];
-    joyX=clamp((dest.x-p.x-vx*.045)*1.8,-1,1);
+    const dest=platforms[min(t.best+(vault?2:1),goal.rung)];
+    joyX=clamp((dest.x-p.x-vx*.079)*1.8,-1,1);
     const before=pitY;
     step(.01);
     check(p.z===0 && health===10 && pitY>=before);
@@ -4387,7 +4387,7 @@ function clearFlensing(){
     last=t.best;
   }
   const purse=goldCount;
-  check(bonusPortal && skipped && t.high===48 && purse>700 && run>clockStart+20);
+  check(bonusPortal && skipped && t.high===84 && purse>700 && run>clockStart+20);
   advance(90,()=>!bonusPortal);
   check(level===9 && !tribunal && world===origin && wharfBattle===encounter && save===checkpoint &&
     !bonusTrip && p.equals(point) && !loot.includes(item) && goldCount===purse && health===10 &&
@@ -4413,4 +4413,39 @@ function clearFlensing(){
   floor=goal;p.set(0,goal.y,0);step(.01);
   check(labHall && !bonusTrip && !tribunal);
   console.log("The Drowning Bell: full climb, rising tide, broken planks, moving ride, checkpoints, gold, harbor return and Gallery replay passed");
+}
+
+// Tower-only traction, contact buffering and extra reach. Exercise both
+// short button taps and hold-to-bounce without moving the player by hand.
+{
+  load(17);labResetInput();
+  const t=tribunal;
+  joyX=1;advance(14);
+  const x=p.x;
+  joyX=0;advance(22);
+  check(floor===platforms[0] && p.x>x+1.4 && vx>4);
+  respawn();
+  action("jump");advance(46);action("jump");
+  joyX=-.31;advance(70);
+  check(p.y>3*floodPitch && jumps===2);
+  joyX=0;advance(50,()=>!!floor);
+  check(floor?.rung===3);
+  for(const s of [-1,1]){
+    respawn();joyX=s;
+    if(s<0)keys.add("Space");
+    action("jump");
+    advance(42);check(vx*s>15);
+    if(s>0){
+      advance(23);check(t.contact>0 && !t.kicked);
+      action("jump");
+    }
+    advance(24,()=>t.kicked);
+    check(t.kick>0 && vx*s< -17 && vy>17 && jumps===1 && abs(hero.a.rotation.x)>.5);
+    keys.clear();joyX=0;
+    advance(54);action("jump");advance(62);
+    check(p.y>5*floodPitch && jumps===2 && t.kicked);
+    check(t.surface.position.y===pitY && t.stalker.parent===t.surface);
+  }
+  labResetInput();
+  console.log("The Drowning Bell: skid, fast run, three-tier double jump, held and tapped wall kicks, five-tier chained jump passed");
 }

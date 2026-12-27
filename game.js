@@ -1253,6 +1253,8 @@ function pose(dt, preview = false) {
   } else if (plunge) m.sample("chop", 0.57, min(1, dt * 42));
   else if (burst)
     m.sample("roll", 0.21 + 0.46 * (1 - dash / 0.154), min(1, dt * 47));
+  else if (air && tribunal?.tower && tribunal.kick>0 && !roll)
+    m.sample("vault",.16+.63*(1-tribunal.kick/.43),min(1,dt*46));
   else if (air)
     m.sample("jump", clamp(0.5 - vy * 0.054, 0, 1), min(1, dt * 22));
   else if (pace > 0.18) m.sample("sprint", runPhase, min(1, dt * 47));
@@ -3608,7 +3610,7 @@ function royalScore(){
   // A low processional with long silences. The press ratchets supply
   // the percussion. The last corridor contracts to the falling stones.
   while(score.at<now+.119){
-    const i=score.index++,k=i%16,at=score.at,fast=t.tower ? p.y-pitY<3.6 || t.high>=36 : t.flight>=0;
+    const i=score.index++,k=i%16,at=score.at,fast=t.tower ? p.y-pitY<3.6 || t.high>=goal.rung-24 : t.flight>=0;
     const root=[36.71,36.71,38.89,32.7][(i>>4)%4];
     if(k===0)bronzeVoice(score,at,0,root/68,.18);
     if(orchestra){
@@ -24423,7 +24425,10 @@ function step(dt) {
   levelBanner -= dt;
   mobileHintAge += dt;
   if (sinking) {
-    if(tribunal?.tower)run+=dt;
+    if(tribunal?.tower){
+      run+=dt;
+      floodHunt(tribunal,dt,1-sinking/hazardLengths[3]);
+    }
     sinkStep(dt);
     return;
   }
@@ -24480,7 +24485,12 @@ function step(dt) {
     lastX = x / len;
     lastZ = z / len;
   }
-  if (!plunge && buffer > 0 && (grace > 0 || jumps < 2)) {
+  // Reserve a buffered wall kick instead of spending the air jump on
+  // the last few frames before contact with the chain.
+  const brace=tribunal?.tower && !floor && !tribunal.kicked &&
+    (tribunal.contact>0 || abs(p.x)>=floodLimit-.55 && p.x*vx>0);
+  if(brace && buffer>0 && tribunal.contact>0)floodKick(tribunal,Math.sign(p.x));
+  if (!brace && !plunge && buffer > 0 && (grace > 0 || jumps < 2)) {
     jumps = grace > 0 ? 1 : 2;
     clearJungleChill(true);
     grace = buffer = 0;
@@ -24514,7 +24524,6 @@ function step(dt) {
   boost = clamp(boost + dt * (len > 0.84 ? 0.78 : -3.7), 0, 1);
   let speed =
     (8.35 + boost * 2.15) * (relics ? 1.08 : 1) * (relics === 3 ? 1.04 : 1) * (frogTime>0?.90:1) * (vesperCurse.kind==="slow"?.60:1) * (jungle?.chill.time>0?.19:1);
-  if(tribunal?.tower)speed=11.6;
   if(jungle?.caught && floor)speed*=.32;
   if (plunge) {
     vy = -22;
@@ -24524,6 +24533,8 @@ function step(dt) {
     vx = dx;
     vz = dz;
     vy = max(vy, 0);
+  } else if(tribunal?.tower){
+    floodGlide(tribunal,x,dt);
   } else {
     let accel = floor ? (len < 0.1 ? 44 : vx * x + vz * z < 0 ? 37 : 26) : 17;
     let response = 1 - Math.exp(-dt * accel);
@@ -24595,7 +24606,7 @@ function step(dt) {
   p.x = clamp(p.x, extent.minX - 1.25, extent.maxX + 1.25);
   p.z = clamp(p.z, extent.minZ - 2.6, extent.maxZ + 2.85);
   if(tribunal){
-    if(tribunal.tower)p.x=clamp(p.x,-7.55,7.55);
+    if(tribunal.tower)floodWall(tribunal);
     else if(tribunal.mass){
       const room=tribunal.rooms[tribunal.index];
       p.x=clamp(p.x,room?.active?room.left+.32:-2.8,room?room.right-.92:120);
@@ -24840,6 +24851,11 @@ function step(dt) {
   const flip = roll ? 2 * pi * (1 - roll / 0.45) : 0;
   hero.a.rotation.order = "YXZ";
   hero.a.rotation.x = flip;
+  if(tribunal?.tower && tribunal.kick>0 && !roll){
+    // Turn the shoulders away first, tuck into the push, then extend.
+    const u=1-tribunal.kick/.43;
+    hero.a.rotation.x=(.88-1.6*u)*(1-u);
+  }
   // Keep the somersault centred at the waist, leaving physics at the feet.
   const lift = 1 - cos(flip);
   hero.a.position.set(
@@ -25063,7 +25079,7 @@ function action(k) {
       lastX = x / length;
       lastZ = z / length;
     }
-    let speed = 22 * (relics >= 2 ? 1.12 : 1) * (vesperCurse.kind==="slow"?.77:1);
+    let speed = (tribunal?.tower ? 27 : 22) * (relics >= 2 ? 1.12 : 1) * (vesperCurse.kind==="slow"?.77:1);
     if (attack > 0 && (attack < swingDuration * 0.63 || pending?.hit.size)) {
       pending = focus = null;
       attack = 0;

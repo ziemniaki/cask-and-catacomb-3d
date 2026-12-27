@@ -74,9 +74,13 @@ Four portraits of Ash's court demand fresh paint. Hold Slash to carve through th
 
 In Level 9, the Drowned Docks, climb the ledges on the left of Tally Hall. From the upper Toll Gallery, double jump right and slightly forward to catch the crowned coin. For replays, use crowned door 3 at the far right of the Gallery’s back wall.
 
-Escape the rising tide by landing on the 48th platform. **Hold Jump or Space** to spring from each landing and steer left or right. Release and press again in the air for a second jump. After two quick landings, take off at a run to clear two floors. Dash refreshes at each new height. Linked jumps and skipped floors earn extra gold, with 300 more at the summit.
+Climb **84 landings** before the tide catches you. Hold **Jump** or **Space** and steer left or right. Wet boards carry you past the spot where you released the stick. Steer against the slide to brake.
 
-Blue platforms slide and red timbers collapse shortly after you land. The swinging bells mark checkpoints every 12 floors. The tide costs 2 HP and sends you back to the last bell. Repeating a climb after a fall cannot earn the same gold twice.
+- **Double jump.** Release and tap again near the top of your jump to clear three floors. After two quick landings, take off at a run and double jump for a fourth.
+- **Wall kick.** Hold Jump as you hit either chain, or tap while sliding down it. You get one kick per flight. If you saved your air jump, tap again at the top of the rebound to reach the fifth floor above takeoff.
+- **Scoring.** Dash refreshes at each new height. Linked jumps and skipped floors earn extra gold, with 300 more at the summit.
+
+Blue platforms slide and red timbers collapse shortly after you land. The swinging bells mark checkpoints every 12 floors. Watch the six eyes in the foam. The jaws snap shut when the water catches you, costing 2 HP and returning you to the last bell. Repeating a climb after a fall cannot earn the same gold twice.
 
 ## Escape I · The Court of Teeth (10A)
 

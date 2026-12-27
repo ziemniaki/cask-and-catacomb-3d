@@ -1,12 +1,17 @@
 "use strict";
 
-// The Drowning Bell. Four watches of twelve landings, read bottom to top.
+// The Drowning Bell. Seven watches of twelve landings, read bottom to top.
 // A blue trolley slides, a red timber gives way, a gold bell saves the climb.
 const floodWatches=[
   [3.6, .3,-3.6,-5,-1, 3.4, 5,1.3,-2.8,-5.1,-1.7,0],
   [-4,-5.6,-2,2,5.1,2.4,-1.4,-4.7,-1.6,2.5,4.6,0],
   [4.1,1,-3.2,-5.3,-1.8,2.1,4.9,1.3,-2.5,-5,-2,0],
-  [-3.6,-.6,3.8,5.5,1.8,-2,-5.1,-2.2,1.6,4.9,2,0]
+  [-3.6,-.6,3.8,5.5,1.8,-2,-5.1,-2.2,1.6,4.9,2,0],
+  // Stagger the short shelves near the chains. A wall kick cuts across
+  // the bends and a late air jump clears the whole switchback.
+  [4.1,5.8,1.4,-3.6,-5.8,-1.1,4,5.7,.3,-5,-3.6,0],
+  [-5.4,-2.2,3.6,5.8,.4,-5.4,-2.7,2.7,5.5,0,-5.1,0],
+  [5.4,1,-4.7,-5.7,.4,5.7,2.7,-3.4,-5.65,-.3,5.6,0]
 ];
 const floodPitch=2.65;
 function drowningBell(){
@@ -18,8 +23,8 @@ function drowningBell(){
   vaultLight.intensity=1.13;
   torch.color.setHex(0xffc478);
   pitKind=3;
-  const slide=[6,10,15,18,21,25,29,32,35,38,41,44,47];
-  const rot=[14,20,27,31,34,37,40,43,46];
+  const slide=[6,10,15,18,21,25,29,32,35,38,41,44,47,49,52,55,58,62,65,68,71,74,77,80,82];
+  const rot=[14,20,27,31,34,37,40,43,46,50,53,56,59,61,64,66,69,73,76,78,81,83];
   const course=[0,...floodWatches.flat()];
   for(const [i,x] of course.entries()){
     const moving=slide.includes(i), rotten=rot.includes(i), save=i%12===0;
@@ -48,18 +53,19 @@ function drowningBell(){
     if(moving||rotten)batch(a);
     if(save)floodBelfry(t,q);
   }
-  for(let i=-1;i<=12;i++)floodMasonry(i);
+  for(let i=-1;i<=floodWatches.length*3;i++)floodMasonry(i);
   t.surface=group(world);
   floodSea(t);
+  floodPredators(t);
   portal(platforms.at(-1));
   return platforms[0];
 }
 
-// The four great bells mark the flood locks. The arches between them
+// The great bells mark the flood locks. The arches between them
 // change colour from the green of the docks to the red of daybreak.
 function floodBelfry(t,q){
   const g=group(stat,0,q.y+4,-5.8);
-  const c=[0x487878,0x5684a9,0x676399,0xae544b,0xffcb70][q.rung/12];
+  const c=[0x487878,0x5684a9,0x676399,0xae544b,0x78914b,0xd94736,0xc17a45,0xffcb70][q.rung/12];
   mesh(g,hoop,brass,0,.25,0,9.2,9.2,1.8);
   mesh(g,hoop,c,0,.25,0,8.35,8.35,2.9,false);
   for(let i=0;i<24;i++){
@@ -84,8 +90,8 @@ function floodBelfry(t,q){
 let floodSkull;
 function floodMasonry(i){
   const h=floodPitch*4, g=group(stat,0,i*h,-8.7);
-  const watch=clamp(Math.floor(i/3),0,3);
-  const c=[0x275662,0x395c92,0x604575,0xa24a44][watch];
+  const watch=clamp(Math.floor(i/3),0,floodWatches.length-1);
+  const c=[0x275662,0x395c92,0x604575,0xa24a44,0x516234,0x8c2126,0xcc6c43][watch];
   for(let k=-3;k<=3;k++){
     box(g,0x242327,k*6,h*.5,-.88,6,h,.88);
     if(abs(k)>1)box(g,0x514c4c,k*6,h*.5,2,1.47,h,4.27);
@@ -129,7 +135,7 @@ function floodMasonry(i){
       box(a,steel,s*1.51,-2.61,0,.42,3.89,.38).rotation.z=-s*.94;
       tip(a,steel,s*3.04,-1.21,0,1.33,2.38,.54).rotation.z=-s*.33;
     }
-    for(let n=0;n<watch;n++){
+    for(let n=0;n<min(3,watch);n++){
       const side=n===1?-1:1;
       const x=side*(1.9-.83*(n===2));
       cyl(a,steel,x,.8,0,.086,1.79+n*.38);
@@ -173,9 +179,92 @@ function floodSea(t){
   }
 }
 
+// The shoal rides the waterline. The jaws rise behind the running lane.
+// Only the foam at pitY can hurt the player, even during a breach.
+function floodPredators(t){
+  const shark=t.stalker=group(t.surface,0,0,-3.18);
+  const skull=t.skull=group(shark),jaw=t.jaw=group(shark);
+  tideMesh(skull,maulFish,"scales",0,.32,-1.3,4.32,2.77,2.3);
+  tideMesh(skull,maulFin,"scales",0,1.16,-1.52,2.05,2.34,2.4);
+  tideMesh(skull,maulSpall,"shell",0,.66,.46,2.61,1.17,1.29);
+  tideMesh(skull,round,"gill",0,.11,.62,3.55,1.4,1.47);
+  ball(skull,0x10080e,0,-.18,.99,3.36,1.35,1.21,false);
+  tideMesh(jaw,maulMandible,"wound",0,-.22,.11,4.99,2.4,1.66);
+  tideMesh(jaw,round,"gill",0,-.48,1.19,3.17,.49,.79);
+  for(const s of [-1,1]){
+    tideMesh(skull,maulFin,"scales",s*1.52,.23,-.81,2.81,2.66,1.96).rotation.z=-s*1.42;
+    for(let i=0;i<3;i++){
+      const x=s*(.62+i*.41), y=.87-i*.11, r=.57-i*.083, z=1.09-i*.21;
+      tideMesh(skull,round,"wound",x,y,z,r*1.6,r*1.4,r);
+      ball(skull,0xff8427,x,y,z+.23,r,r,.28,false);
+      mesh(skull,gem,0x290409,x,y,z+.38,r*.31,r*.91,.15,false);
+      tideMesh(skull,cone,"shell",x,y+.44,z-.28,.46,1.06,.53).rotation.z=-s*(.33+i*.26);
+    }
+    for(let i=0;i<6;i++){
+      const x=.14+i*.232,z=1.65-x*x*.186,h=i===3?.89:.43+.19*cos(2*i);
+      mesh(skull,cone,0xffdb94,s*x,.11-h*.42,z,.21,h,.26,false).rotation.z=pi-s*.17;
+      mesh(jaw,cone,0xfacb88,s*(x+.094),-.3+h*.27,z+.006,.181,h*.79,.19,false).rotation.z=s*.19;
+    }
+  }
+  batch(skull);batch(jaw);
+  // A second school passes broadside. Each silhouette can turn beneath
+  // the foam and reappear tail first on the other side of the shaft.
+  t.fins=[];
+  for(const side of [-1,1]){
+    const a=group(t.surface,side*5,0,-1.13),tail=group(a);
+    tideMesh(tail,maulFish,"scales",0,-.47,0,1.16,1.55,2.03).rotation.y=side*pi/2;
+    tideMesh(tail,maulFin,"scales",0,.15,0,1.66,1.96,2.12).rotation.y=side*pi/2;
+    const fin=group(tail,-side*2.35,.04,0);
+    for(const s of [-1,1])
+      tideMesh(fin,maulFin,"scales",-.44*side,.61,0,1.46,s===1?2.16:1.55,1.13)
+        .rotation.set(0,side*pi/2,s*side*.66,"ZYX");
+    for(let i=0;i<3;i++)ball(tail,0xff6524,side*(.91+i*.23),.02-i*.036,.34,.15,.13,.12,false);
+    const wake=group(a);
+    for(let i=0;i<9;i++)
+      mesh(wake,gem,0x86d7d2,side*(i*.55-2.54),.08+.11*sin(i*7),.58,.81,.091,.18,false);
+    batch(tail);batch(wake);
+    t.fins.push({side,a,tail});
+  }
+}
+function floodHunt(t,dt,sink){
+  const sea=t.stalker;
+  const lastPhase=t.hunt*2.12;
+  t.hunt+=dt*(1+.004*t.best);
+  const phase=t.hunt*2.12;
+  const danger=clamp(1-(p.y-pitY)/5,0,1);
+  if(!sink && danger>.14 && Math.floor(phase/(2*pi))!==Math.floor(lastPhase/(2*pi))){
+    noiseSweep(2100,140,.43,.21*danger);
+    strikeSound("bone",.42+.18*danger,.35*danger,.14);
+  }
+  const lunge=sink?sin(pi*sink):max(0,cos(phase))**3;
+  const target=clamp(p.x+sin(phase*.93)*(1-danger)*3.7,-6.2,6.2);
+  sea.position.x+=((sink?p.x:target)-sea.position.x)*(1-Math.exp(-dt*(sink?19:3+danger*3)));
+  sea.position.y=-.49+.15*sin(phase*2)+lunge*(1.09+danger*.44);
+  sea.rotation.y=clamp((p.x-sea.position.x)*.11,-.51,.51);
+  const bite=sink?sin(pi*min(1,sink*1.44)):lunge;
+  t.skull.position.y=bite*.65;
+  t.jaw.position.y=-bite*.52;
+  t.jaw.rotation.x=.22*bite;
+  if(sink && sink>.63 && !t.snapped){
+    t.snapped=true;
+    strikeSound("bone",.56,.59);
+    blood(p,13);
+  }
+  for(const {a,tail,side} of t.fins){
+    const cycle=t.hunt*(side>0?.94:1.18)+side*.37;
+    a.position.x=side*6.37*sin(cycle+1.69);
+    tail.position.y=.35*sin(cycle*3.48)-.32;
+    tail.rotation.z=side*.29*cos(cycle*3.48);
+    tail.rotation.y=.35*sin(cycle*5.42);
+  }
+}
+
 function resetFlood(t){
   t.clock=t.chain=t.rest=0;
   t.peal=-4;
+  t.snapped=false;
+  t.wall=t.kick=t.hunt=t.contact=0;t.kicked=t.held=false;
+  t.stalker.position.x=0;
   t.last=-10;
   t.cam=checkpoint.y;
   t.best=checkpoint.rung;
@@ -189,17 +278,18 @@ function floodClock(t,dt){
   t.clock+=dt;
   t.rest=floor?t.rest+dt:0;
   if(t.clock-t.last>1.63)t.chain=0;
-  if(floor && floor!==goal && t.rest>.065){
-    if(keys.has("Space"))buffer=.14;
-    for(const node of gameplayPointers.values())if(node===$("jump"))buffer=.14;
-  }
+  t.held=floodHeld();
+  t.kick=max(0,t.kick-dt);
+  t.contact=max(0,t.contact-dt);
+  if(floor && floor!==goal && t.rest>.065 && t.held)buffer=.14;
   // The tide gains on a fast climber but never snaps to the camera. A
   // missed rung can be saved by an air jump or a dash back onto a ledge.
   if(t.clock>1.8){
-    const rise=1.76+.026*t.best+clamp((t.best*floodPitch-pitY-2.55)*1.62,0,6.5);
+    const rise=1.76+.019*t.best+clamp((t.best*floodPitch-pitY-2.1)*1.74,0,8.2);
     pitY+=rise*dt;
   }
   t.surface.position.y=pitY;
+  floodHunt(t,dt,0);
   const age=t.clock-t.peal;
   for(const [i,b] of t.bells.entries()){
     b.visible=abs(b.position.y-p.y)<35;
@@ -219,11 +309,59 @@ function floodClock(t,dt){
     }
   }
 }
+function floodHeld(){
+  if(keys.has("Space"))return true;
+  for(const node of gameplayPointers.values())if(node===$("jump"))return true;
+  return false;
+}
+const floodLimit=7.55;
+function floodGlide(t,x,dt){
+  // Wet timber keeps a landing's horizontal momentum. Lean against it
+  // to brake. Air steering stays quick enough to catch a moving shelf.
+  if(t.kick>.24){
+    lastX=-t.wall;
+    return;
+  }
+  const brake=abs(x)<.1;
+  const response=floor ? (brake?3.05:vx*x<0?7.4:9.1) : (brake?7.8:12.5);
+  vx+=(15.8*x-vx)*(1-Math.exp(-response*dt));
+  if(brake && abs(vx)<.08)vx=0;
+}
+function floodWall(t){
+  if(abs(p.x)<floodLimit)return;
+  const side=Math.sign(p.x);
+  p.x=side*floodLimit;
+  if(side*vx<0)return;
+  vx=0;
+  if(floor || t.kicked)return;
+  // Sliding down the chain gives a short recovery window. A held jump
+  // also works at contact so a thumb can stay on the button throughout.
+  if(!t.held && buffer<=0){
+    t.contact=.105;
+    vy=max(vy,-5.7);
+    return;
+  }
+  floodKick(t,side);
+}
+function floodKick(t,side){
+  t.contact=0;
+  t.kicked=true;t.wall=side;t.kick=.43;
+  dash=roll=buffer=grace=0;
+  lastX=-side;
+  jumps=max(1,jumps);
+  vx=-side*18.6;
+  vy=max(18.35,vy+1.6);
+  strikeSound("iron",1.24,.23);
+  noiseSweep(310,2130,.14,.12);
+  blood(p,7,0xacebfb);
+}
 function floodJump(t){
   t.rest=0;
-  if(jumps===2)return 11.6;
-  // Link fast landings to vault two rungs in one leap. A standing
-  // jump always clears one, even without any campaign upgrades.
+  if(jumps===2){
+    // A quick second tap mustn't kill the upward speed of a launch.
+    // Time it near the apex to add two more floors to the arc.
+    return max(17.6,vy+2.35);
+  }
   if(t.chain>=2 && abs(vx)>5.2){
     ring(p,0xf6c776,1.22);
     return 17.65;
@@ -232,6 +370,7 @@ function floodJump(t){
 }
 function floodLanding(t){
   if(!floor || floor.y<=pitY)return;
+  t.kicked=false;t.kick=t.contact=0;
   if(floor.rotten && floor.crack==null){
     floor.crack=t.clock;
     strikeSound("wood",.82,.38);
@@ -252,13 +391,16 @@ function floodLanding(t){
   const bell=platforms[Math.floor(i/12)*12];
   if(bell!==checkpoint || floor.save){
     checkpoint=bell;t.peal=t.clock;
-    knell(110*2**(bell.rung/48),.68,1.47);
+    knell(110*2**(bell.rung/goal.rung),.68,1.47);
     ring(p,light,2.25);
   }else if(skipped)strikeSound("bellPlate",.8+.05*min(8,t.chain),.15);
 }
 function floodHint(t){
   if(sinking)return "Dragged under";
   if(!t.best && t.clock<3.1)return "Hold Jump · Steer left / right";
+  if(t.kick>0)return "Wall kick!";
+  if(t.best>0 && t.best<=3 && t.clock<5)return "Hold Jump against a wall to kick";
+  if(t.best>=4 && t.best<8 && t.clock<8)return "Tap again at the apex";
   const lead=p.y-pitY;
   return t.best+" / "+goal.rung+(lead<1.75?"  ·  ↑ TIDE":t.chain>1?"  ·  ×"+t.chain:"")+
     (lead>=1.75?"  ·  ↑ "+Math.floor(lead)+" m":"")+
@@ -272,8 +414,8 @@ function floodTrack(t,dt){
   t.cam=clamp(t.cam,p.y-4.1,p.y+1.8);
 }
 function floodView(t){
-  const h=max(17.7,17.55/camera.aspect);
-  const d=h/(2*Math.tan(49*pi/360)), y=t.cam+h*(camera.aspect<1?.16:.092);
+  const h=max(19.2,17.55/camera.aspect);
+  const d=h/(2*Math.tan(49*pi/360)), y=t.cam+h*(camera.aspect<1?.16:.046);
   camera.position.set(0,y+d*.058,d);
   camera.lookAt(0,y,0);
   for(const q of platforms)if(q.type==="move" || q.rotten)
