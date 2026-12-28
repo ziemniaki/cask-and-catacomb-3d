@@ -55,6 +55,7 @@ vm.runInNewContext(
     fs.readFileSync("gallery.js", "utf8") +
     fs.readFileSync("warrants.js", "utf8") +
     fs.readFileSync("astral.js", "utf8") +
+    fs.readFileSync("pages.js", "utf8") +
     fs.readFileSync("game.js", "utf8") +
     fs.readFileSync("route.test.js", "utf8"),
   ctx,

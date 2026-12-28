@@ -1,0 +1,189 @@
+"use strict";
+
+// Stable IDs survive changes to the route, titles and ordering of the collection.
+const folios = (() => {
+  const sheets = [
+    {id:"dust", level:0, x:-1.85, y:0, z:1.55, kind:"order",
+      author:"Correspondence of the Order", title:"Before you sweep",
+      text:`Brother,
+
+Leave the dust by the breach until I’ve taken a rubbing. There are two sets of little paw prints in the lime. One goes straight to the wall. The other goes round and round the lantern.
+
+I thought the smaller one had a bad foot. Looking again this morning I see it was only that he kept stepping in the larger one’s tracks.
+
+You may take the lantern. Leave it burning.
+
+Seam`},
+    {id:"thimble", level:1, x:3.85, y:0, z:-6.15, kind:"letter",
+      author:"Anonymous fragments", title:"The thimble",
+      text:`Dear Father,
+
+The men below have found Mother’s hand. They let me see it through the grille and I knew it by the brass thimble.
+
+I asked if I might have the thimble back.
+
+They said I should ask Mother.
+
+I said I had been standing there since Thursday doing precisely that.
+
+Please bring a stool.`},
+    {id:"bird", level:2, x:-4.4, y:0, z:-6.4, kind:"diary",
+      author:"Morrow’s diaries", title:"A small improvement",
+      text:`I took the bird apart after supper. He was terribly distressed. He thought it had died.
+
+I showed him the little wheel that governs the length of the silence between the call and the answer.
+
+“Can you make it hesitate?” he asked.
+
+I filed a little off one tooth. Now, once in every twelve turns, it seems to give the matter serious thought.
+
+He has been sitting beside it all evening, waiting for the twelfth.`},
+    {id:"queue", level:3, x:4.45, y:0, z:-6.15, kind:"register",
+      author:"The Royal Register", title:"A place in the queue",
+      text:`A petitioner who dies while waiting to have his name struck from the Register shall retain his place in the queue.
+
+On his return he must identify the person immediately in front of him and the person immediately behind.
+
+Where all three have died, the clerk shall accept a drawing of the back of the first gentleman’s head.
+
+By order of Dame Vesper`}
+  ];
+  const found = new Set(), read = new Set();
+  const key = id => "cask-folio-v1-" + id;
+  let volatile = false;
+  for (const {id} of sheets) {
+    try {
+      const state = localStorage.getItem(key(id));
+      if (state === "read" || state === "kept") found.add(id);
+      if (state === "read") read.add(id);
+    } catch { volatile = true; }
+  }
+  function save(id, opened = false) {
+    found.add(id);
+    if (opened) read.add(id);
+    try { localStorage.setItem(key(id), read.has(id) ? "read" : "kept"); }
+    catch { volatile = true; }
+  }
+
+  // A hinged triptych of paper. All pieces use the game's shared low-poly
+  // geometry and palette so the software renderer sees the same silhouette.
+  function model(s) {
+    const root = group(world,s.x,s.y+1.06,s.z);
+    const royal = s.kind==="register", diary = s.kind==="diary", order = s.kind==="order";
+    const paper = royal ? 0x432431 : order ? 0xf3deb4 : diary ? 0xffca83 : 0xe9bb91;
+    const mark = royal ? 0xffcd6b : diary ? 0x932126 : 0x4e3431;
+    const edge = order ? 0x89e2cc : diary ? 0xff8261 : 0xffce68;
+    const leaf = group(root), tips = [];
+    root.name = "Loose page · "+s.title;
+    box(leaf,paper,0,0,0,.68,.62,.034,false);
+    for(const side of [-1,1]){
+      const flap = group(leaf,0,side*.305,0);
+      tips.push(flap);
+      box(flap,paper,0,side*.087,0,.68,.18,.034,false);
+      if(royal || order)box(flap,mark,0,side*.09,.022,.59,.024,.014,false);
+      if(royal)box(flap,0xe29d43,0,side*.176,0,.76,.045,.066,false);
+      if(diary)box(flap,mark,-.25,side*.09,.02,.025,.18,.02,false);
+    }
+    if(diary)box(leaf,mark,-.25,0,.02,.025,.62,.02,false);
+    for(let i=0;i<5;i++)
+      box(leaf,mark,-.025,.22-i*.086,.023,[.35,.43,.29,.44,.21][i],.027,.013,false);
+    if(royal || diary) {
+      box(leaf,0x972233,.18,-.34,.04,.082,.39,.032,false);
+      mesh(leaf,gem,0xde3724,.18,-.23,.078,.18,.19,.09,false);
+    }
+    if(order)for(let i=0;i<6;i++)box(leaf,mark,-.283,.266-i*.102,.019,.082,.021,.015,false);
+    const motes = [0,1,2,3].map(()=>mesh(root,gem,edge,0,0,0,.052,.095,.052,false));
+    return {s,root,animate(t){
+      root.position.y=s.y+1.07+.097*sin(t*2.7);
+      leaf.rotation.y=.48*sin(t*1.52);
+      leaf.rotation.x=-.41+.12*sin(t*2.2);
+      leaf.rotation.z=.14*sin(t*1.8);
+      const fold=Math.pow(max(0,sin(.91*t)),14);
+      tips[0].rotation.x=-.19+.23*sin(5*t)-fold;
+      tips[1].rotation.x=.34+.19*sin(6*t)+fold;
+      motes.forEach((m,i)=>{
+        const a=t*1.9+i*pi/2;
+        m.position.set(.49*sin(a),.54*sin(a*2+i),.29*cos(a));
+      });
+    }};
+  }
+  function dress(n) {
+    world.userData.folios=sheets.filter(s=>s.level===n && !found.has(s.id)).map(model);
+  }
+  function step() {
+    const items = world.userData.folios;
+    if(!items?.length || mode!=="play" || sinking || bonusPortal || health<=0)return;
+    for(const item of items) {
+      const {s,root}=item;
+      item.animate(time);
+      if(abs(p.y-s.y)>.99 || gap(s)>.97)continue;
+      world.remove(root);
+      items.splice(items.indexOf(item),1);
+      save(s.id);
+      tone(880,317,.115,"triangle",.047);
+      tone(235,1320,.18,"sine",.038);
+      if(level && !labSession) {
+        say((volatile?"Session only · ":"Page kept · ")+s.title+" · Pause to read");
+      } else {
+        menu("pause");
+        $("veil").hidden=true;
+        open(s);
+      }
+      break;
+    }
+  }
+
+  let returnToPlay=false;
+  function show(kicker,title,body,buttons){
+    const reader=$("folio");
+    $("folioSource").textContent=kicker;
+    $("folioTitle").textContent=title;
+    $("folioText").textContent=body;
+    $("folioWarning").hidden=!volatile;
+    const actions=$("folioActions");
+    actions.replaceChildren();
+    for(const [label,action] of buttons){
+      const button=document.createElement("button");
+      button.textContent=label;
+      button.onclick=action;
+      actions.appendChild(button);
+    }
+    if(!reader.open)reader.showModal();
+    actions.firstChild.focus({preventScroll:true});
+    reader.scrollTop=0;
+  }
+  function close(){
+    $("folio").close();
+    if(returnToPlay){
+      returnToPlay=false;
+      if(document.hidden || !document.hasFocus())$("veil").hidden=false;
+      else start();
+    }
+  }
+  function view(s){
+    save(s.id,true);
+    menuButton(true);
+    show(s.author,s.title,s.text,[[returnToPlay?"Continue":"All pages",returnToPlay?close:list]]);
+  }
+  function list(){
+    const links=sheets.filter(s=>found.has(s.id)).map(s=>[
+      (read.has(s.id)?"":"✦  ")+s.title,()=>view(s)
+    ]);
+    show("Library of the Unreturned","Recovered pages",
+      links.length ? "✦  Unread" : "Approach a floating page to keep it here.",
+      [...links,["Back to pause",close]]);
+  }
+  function open(s){
+    returnToPlay=true;
+    show("Page found · "+s.author,s.title,s.text.split("\n").find(line=>line.length>12),
+      [["Read now",()=>view(s)],["Keep for later",close]]);
+  }
+  function menuButton(paused) {
+    const b=$("folioShelf");
+    b.hidden=!paused;
+    b.textContent="Pages · "+found.size+"/"+sheets.length+(found.size>read.size?" ✦":"");
+    b.onclick=list;
+    $("folio").oncancel=e=>{e.preventDefault();close();};
+  }
+  return {dress,step,menuButton};
+})();

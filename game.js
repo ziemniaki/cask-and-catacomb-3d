@@ -20115,7 +20115,7 @@ function load(n, lobby = false, enteringBonus = false) {
       belfryHall.bindery=buildBindery(belfryHall);
     }
   }
-  if (!labHall) keepsakes.dress(n);
+  if (!labHall) { keepsakes.dress(n); folios.dress(n); }
   landings = [...fixtures.filter(q=>!q.belfryShutter && !q.curtain), ...lofts, ...platforms, ...nets,
     ...belfrySlabs.filter(h=>h.parent).map(h=>h.q)];
   extent = measureLevel();
@@ -24906,6 +24906,8 @@ function step(dt) {
     awardPickup(l,b);
     if(bonusPortal)return;
   }
+  folios.step();
+  if(mode!=="play")return;
   remember(dt);
   if (
     !level &&
@@ -25015,6 +25017,7 @@ $("guide").innerHTML = touch
   : "WASD / Arrows  ·  Move &nbsp; &nbsp; Space  ·  Double jump<br>J · Slash &nbsp; L · Heavy / plunge &nbsp; Shift · Dash &nbsp; Esc · Pause";
 $("acceptBlade").onclick=acceptBlade;
 function menu(state) {
+  folios.menuButton(state==="pause");
   $("bladeGuide").hidden=state!=="pause";
   $("bladeFormsGuide").hidden=!awakened;
   registrar.stop();
@@ -25238,6 +25241,7 @@ function action(k) {
   }
 }
 onkeydown = (e) => {
+  if ($("folio").open) return;
   let k = e.code;
   if(mode==="awakening"){
     if(["Space","Enter","Escape"].includes(k)){

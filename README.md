@@ -15,6 +15,14 @@ A single-player, third-person platform adventure. Start at the Tavern, greet Fri
 
 Use your shadow to judge landings. Red floors mark incoming attacks. Jump clear or dash through them, then close in during recovery for 1.5× damage. Walk onto each blue relic to unlock the portal. A fall into a dungeon pit costs 2 HP. Landing on a lower deck is free. Side passages hold optional 500-gold diamonds. The best successful haul stays in this browser.
 
+## Loose pages · v124
+
+Walk up to a floating sheet to keep it. Look just behind you on the left in the Tavern, then explore the first side landings in the Ossuary, Smuggler’s Vault and Last Belfry. Four pages are available so far.
+
+Choose **Read now** or **Keep for later** in the Tavern and Casual. Timed runs collect pages without stopping. Open **Pause → Pages** anywhere, including back at the Tavern. A star marks unread entries. Use Tab and Enter or tap an action. Escape closes the reader. Collection progress stays in this browser across modes, deaths and restarts. If storage is unavailable, the reader warns that progress lasts only for this session.
+
+Run `node pages.test.cjs` with the same server and Playwright setup as the browser tests.
+
 ## The Wall · opening film
 
 Choose **Enter the Tavern** to see the 56-second prologue on your first visit. Use **Skip**, Space or Esc at any point. Pause and mute are available during the film. Switching away pauses it. After you watch or skip it, your browser remembers. Select **▷ The Wall** on the title screen to watch it again. The clock stays at zero until you cross the Tavern gate.
