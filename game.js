@@ -2749,7 +2749,7 @@ function contact(m, base, point) {
     if (m.hit.has(e) || e.flay && e.mode==="birth" && e.cd>.18) continue;
     let b = e.a.position,
       d = gap(b);
-    if(m.wave && (abs(b.x-base.x)>5.6 || abs(b.z-base.z)>5.6 || e.boss || e.ward ||
+    if(m.wave && ((!e.cast?.tail && (abs(b.x-base.x)>5.6 || abs(b.z-base.z)>5.6)) || e.boss || e.ward ||
        e.mire?.brood || e.king || e.maul || e.choir || !clearRay(m.origin,b)))continue;
     if(e.maul) {
       const hit=maulContact(e,m,shaft,nearest);
@@ -2762,7 +2762,10 @@ function contact(m, base, point) {
         continue;
       }
     }
-    if (!e.maul) {
+    if(e.cast){
+      if(!boneContact(e,m,shaft,nearest))continue;
+      m.hit.add(e);
+    }else if (!e.maul) {
       if (!m.wave && !m.reflected && (d > 6.5 || !clearRay(p, b))) continue;
       if (m.radial && (abs(b.y - p.y) > 1.48 || d > 3.58)) continue;
       if (
@@ -2988,6 +2991,7 @@ function contact(m, base, point) {
     }
     impact(e, e.maul ? maulCoreWorld(e,maulCoreCheck) : b, heavy, kill, m);
     if(e.flay)flayImpact(e,b,heavy,kill,m);
+    if(e.cast)boneImpact(e,m);
     if (!kill) continue;
     enemies.splice(i--, 1);
     end--;
@@ -6436,6 +6440,9 @@ function linkMap() {
       let x = abs(a.base - b.base) - (a.w + b.w) / 2,
         z = abs(a.z - b.z) - (a.d + b.d) / 2;
       if ((x > -0.01 && z > -0.01) || max(x, z) > tile + 0.02) continue;
+      // Guide through the middle of the skull gates before turning toward
+      // the narrow jumping routes. A wide floor can otherwise skip a bank.
+      if(z>1 && (a.foundry || b.foundry || a.mintExit || b.mintExit))continue;
       let mid = { x: (a.base + b.base) / 2, z: (a.z + b.z) / 2 };
       if (blocks.some((w) => !w.seal && inside(w, mid.x, mid.z, -0.05)))
         continue;
@@ -18651,13 +18658,14 @@ function villageFolkStep(e,dt){
 }
 
 function buildDepth(n, duel) {
-  let rows = plans[n];
-  for (let i = 0; i < rows.length; i++)
+  let rows = plans[n], origin=-4;
+  for (let i = 0; i < rows.length; i++){
+    if(n===5 && i===5)origin=boneHall(0,origin-i*tile)+i*tile;
     for (let j = 0; j < rows[i].length; j++) {
       const ch = rows[i][j],
         center = (rows[i].length - 1) / 2,
         x = (j - center) * tile,
-        z = -4 - (i + 0.5) * tile;
+        z = origin - (i + 0.5) * tile;
       if (ch === "_") continue;
       if (ch === "=") {
         if (elevation(n, i, j) < 3.27)
@@ -18762,9 +18770,12 @@ function buildDepth(n, duel) {
       if (ch === "." && rand() < 0.09) pickup(q, "coin");
       if (ch === "m") pickup(q, "coin");
     }
-  const crossing = brokenCrossing(n, -4 - rows.length * tile);
+  }
+  let crossing = brokenCrossing(n, origin - rows.length * tile);
+  if(n===5)crossing=boneHall(1,crossing);
   if (n === 7) return needleMaze(crossing);
-  let edge = gauntlet(n, furnace(n, annex(n, crossing)));
+  const mint=annex(n,crossing);
+  let edge = gauntlet(n, furnace(n,n===5?boneHall(2,mint):mint));
   if (n === 2) edge = lanternSpillway(edge);
   if (n === 3) return buildBelfryHall(edge);
   if (n === 4) edge = rotWorks(edge);
@@ -18902,6 +18913,7 @@ function markWarden(e) {
 const trackingPoint = new T.Vector3();
 function showWarden() {
   const tag = $("warden");
+  if(level===5 && boneStatus(world.userData.foundry,tag))return;
   const e =
     mode === "play" && !sinking && enemies.find((v) => v.ward || v.boss);
   if (!e) {
@@ -18968,6 +18980,10 @@ function showWarden() {
 }
 
 function objective() {
+  if(level===5){
+    const target=boneObjective(world.userData.foundry);
+    if(target)return target;
+  }
   if (labHall) return [nearLabGate() || goal, ""];
   const vat=world.userData.vat;
   if(vat?.active && inside(goal,p.x,p.z,.25))return [vat.target,vintageCue(vat)];
@@ -19147,6 +19163,7 @@ function climbAfter(e) {
   return true;
 }
 function walkFoe(e, x, z) {
+  if(e.cast)return boneMove(e,x,z);
   if (e.blackKnight) return knightWalk(e,x,z);
   if (e.hop) return;
   let b = e.a.position;
@@ -20476,6 +20493,27 @@ function follow() {
     gazeX+=(p.x*(.32+thin*.48)-gazeX)*k;
     gazeY+=(3.35-gazeY)*k;
     gazeZ+=(goal.z-2+back*.5-gazeZ)*k;
+  }
+  if(level===5){
+    const f=world.userData.foundry,r=f.active;
+    if(r && r.index!==3){
+      const k=smooth((r.entry.z-p.z+3.5)/6)*smooth((p.z-r.exit+1)/4);
+      eyeY+=k*(1.9+thin*1.6);eyeZ+=k*(.94+thin*1.3);
+      gazeZ+=k*1.39;
+      if(r.giant && !r.broken){
+        const lift=smooth((p.z-r.q.z+2)/7)*k;
+        gazeY+=lift*2.15;
+        gazeZ-=lift*2;
+        eyeZ+=lift*1.35;
+      }
+      if(f.reveal){
+        const shot=f.reveal;
+        eyeY+=(p.y+1.51-eyeY)*shot;eyeZ+=(p.z+5.25-eyeZ)*shot;
+        eyeX+=(p.x+1.65-eyeX)*shot;
+        gazeX+=(p.x*.31-gazeX)*shot;gazeZ+=(r.q.z-gazeZ)*shot;
+        gazeY+=(r.q.y+2.6-gazeY)*shot;
+      }
+    }
   }
   camera.position.set(eyeX,eyeY,eyeZ);
   camera.lookAt(gazeX,gazeY,gazeZ);
@@ -22715,6 +22753,7 @@ const monsterProfiles = {
 };
 const monsterBank = new Map(), monsterChannels = new Set();
 function monsterVoice(e) {
+  if(e.cast)return e.cast.type==="saint"?"porter":e.cast.type==="snake"?"reaper":"bones";
   if(e.flay)return e.king?"ash":e.wing?"razor":e.big?"porter":"grinfolk";
   if(e.folk)return "grinfolk";
   if(e.choir)return "choir";
@@ -22844,7 +22883,7 @@ function impact(e, b, heavy, kill, m) {
   if(!m.accent || (m.returning && m.accent===1)){
     hitStop=max(hitStop,m.twin && !m.returning?.019:kill?.052:heavy?.043:.023);
     m.accent=m.returning?2:1;
-    strikeSound(e.kind==="s" || e.melee?"bone":"iron",m.returning?1.27:heavy?.67:1.04,hard?.26:.13);
+    strikeSound(e.kind==="s" || e.melee || e.cast?"bone":"iron",m.returning?1.27:heavy?.67:1.04,hard?.26:.13);
   }
   kick = hard ? 1 : 0.49;
   pulse = hard ? 0.123 : 0.081;
@@ -22861,7 +22900,7 @@ function impact(e, b, heavy, kill, m) {
   monsterCry(e, kill, heavy);
   if(e.maul)strikeSound("gurgle",kill?.55:.99,kill?.65:.38);
   if (kill) {
-    corpses.push({ a: e.a, dir: e.recoil, life: 0.43, base: b.y, heavy });
+    if(!e.cast)corpses.push({ a: e.a, dir: e.recoil, life: 0.43, base: b.y, heavy });
     dc = max(0, dc - 0.28);
   }
 }
@@ -23985,6 +24024,10 @@ function haunt(q, bull = false, ward = false) {
 function crossingBeasts(n) {
   if ([5, 8, 12].includes(n)) {
     haunt(goal, true, n === 8);
+    if(n===5){
+      boneCourt(goal);
+      world.userData.foundry.bull=enemies.at(-1);
+    }
     // Low parapets give the bull a physical boundary to hit.
     for (const s of [-1, 1]) {
       box(stat, 0x494442, (s * goal.w) / 2, 0.27, goal.z, 0.34, 0.54, goal.d);
@@ -24287,6 +24330,7 @@ function ashStep(e, dt) {
   strikeSound("iron", e.sweep ? 0.55 : 0.69, 0.19);
 }
 function duelStep(e, dt) {
+  if(e.cast)return boneDuel(e,dt);
   if(e.flay)return flayStep(e,dt);
   if(e.courtGuard && (jungle.boss.choir.phase===2 || !jungle.boss.choir.entered || jungle.rain.answered))return;
   if(e.plant)return pitcherStep(e,dt);
@@ -24658,6 +24702,7 @@ function step(dt) {
   if (level === 10) reliquaryStep();
   if (mode !== "play") return;
   readBlade(dt);
+  if(level===5)boneStep(world.userData.foundry,dt);
   advanceGravewind(world.userData.gravewind,dt);
   plunder(dt);
   springPlates(dt);
@@ -24673,6 +24718,7 @@ function step(dt) {
     }
     duelStep(e, dt);
     e.flash -= dt;
+    if(e.cast)continue;
     e.a.visible = true;
     e.a.rotation.x = e.flash > 0 ? -e.flash * 2.35 : 0;
     if (!e.wings?.length || e.flash > 0)
@@ -24687,6 +24733,7 @@ function step(dt) {
     }
   }
   if (mode !== "play") return;
+  if(level===5)boneBull(world.userData.foundry);
   for (let l of loot.slice()) {
     const b = l.a.position;
     if(court && rangeXZ(l.q)>32)continue;
@@ -25680,6 +25727,7 @@ function display() {
   }
   hero.model.deform();
   drawMantle();
+  if(level===5)world.userData.foundry.draw();
   for (const e of enemies) {
     if (!e.model) continue;
     e.model.root.visible = gap(e.a.position) < 25;

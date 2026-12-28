@@ -41,6 +41,18 @@ The two banks of the Breathing Tuns meet at the decanting table. Follow the left
 
 The Mother remembers where you stood on each of three knocks. Leave those spots before the mouths answer. Slash the glowing catch to drop a cask on her. Jump or dash through the wave and move to the next catch. The third impact breaks the cage and opens the back of the arena. Dodge the leap, then dash-strike the exposed core. Below half health, expect a second wave. Break a crate for a cordial if you need it.
 
+## Crown Vaults · The Wrong Saint
+
+The Mother used to count them. Now they weigh them.
+
+Three skull gates interrupt the furnace route. Each hall has a checkpoint at the entrance. Kills survive a fall. Once the gate sinks you can run for the next landing, or finish the room for 90 extra gold.
+
+- **The Rattle Tax** takes ten skulls. Line up the two ranks and use Gravewind (Heavy, Slash, Heavy) before the hopping jaws get behind you.
+- **The Long Spine** takes eighteen, including the Tithe Snake. Strike any vertebra to hurt it. Heavy interrupts a rush. Jump across the moving tail and watch for the four-handed sextons winding up a sweep.
+- **The Wrong Saint** rises under the rib vault. You keep control through the reveal. Jump the expanding ring, break the Saint apart and kill eleven of the thirteen things inside him, including the crowned serpent.
+
+Beyond the Brass Throat, draw the Minotaur into a charge through the eight drovers. The bull can earn you their gold.
+
 ## Things the wall gave back
 
 Look above the Tavern hearth, listen to the prisoner in the Ossuary and watch the fresh mortar on the east side. At the entrance to the Smuggler’s Vault, the wedding bird plays the first three bells from the film. Strike its cage to answer. You can also keep running. This changes neither your inventory nor the route.

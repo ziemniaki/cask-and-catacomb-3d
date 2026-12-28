@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v117");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v118");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     await page.waitForFunction(()=>{
       const mat=masonry.find(bin=>bin.mesh.material.name==="Wall panel")?.mesh.material;
@@ -96,6 +96,26 @@ async function check(webgl) {
       });
       assert.ok(identical, "flat shading pixel comparison");
     }
+    // Render the crowded die, including the serpent, using both renderers.
+    const mint=await page.evaluate(()=>{
+      load(5);
+      const f=world.userData.foundry;
+      const out=[];
+      for(const r of f.halls.slice(0,3)){
+        checkpoint=r.q;respawn();p.z+=5;
+        for(let i=0;i<95;i++)step(.01);
+        display();
+        const active=f.rack.children.filter(m=>m.visible);
+        const valid=active.every(m=>m.count<=m.instanceMatrix.count &&
+          m.instanceMatrix.array.subarray(0,m.count*16).every(Number.isFinite));
+        out.push([r.live.length,valid,active.length,!!f.reveal,!!renderer.isWebGLRenderer && renderer.getContext().getError()]);
+      }
+      load(1);
+      return out;
+    });
+    assert.deepEqual(mint.map(a=>a[0]),[12,15,1]);
+    assert.ok(mint.every(a=>a[1] && a[2]>3 && a[2]<=22 && !a[4]) && mint[2][3]);
+    console.log("Bone mint · visible batches",mint.map(a=>a[2]));
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(() => {
       resize();

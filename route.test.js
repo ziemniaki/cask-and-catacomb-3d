@@ -251,14 +251,38 @@ function go(dst, n, campaign = false) {
   }
   joyX = joyZ = 0;
 }
+// Take the same approach as a player. Run at the nearest skull, use the
+// backswing against flankers and jump the Saint's expanding floor wave.
+function payBoneTithe(r){
+  const auto=held,begin=time;
+  held=true;
+  for(let i=0;i<3200 && !r.open && mode==="play";i++){
+    let d=Infinity,target;
+    for(const e of r.live){
+      const b=e.a.position;
+      if(gap(b)<d){target=b;d=gap(b);}
+    }
+    const b=target || r.q;
+    joyX=d>1.3?(b.x-p.x)/max(.7,gap(b)):0;
+    joyZ=d>1.3?(b.z-p.z)/max(.7,gap(b)):0;
+    if(floor && r.giant?.cast.mode==="quake" && !r.broken)action("jump");
+    if(floor && d<2.6 && attack<=.058 && !cuts.length && r.live.length>3)action("heavy");
+    step(.01);
+  }
+  console.log(r.name, r.kills, health, (time-begin).toFixed(2),r.open);
+  check(mode==="play" && r.open && !fixtures.includes(r.lock));
+  joyX=joyZ=0;held=auto;
+}
 function duelQueen(e){
   held=true;
   for(let i=0;i<2400 && enemies.includes(e) && mode==="play";i++){
     const b=e.a.position,h=e.mire,dx=b.x-p.x,dz=b.z-p.z,d=hypot(dx,dz)||1;
     joyX=d>1.8?dx/d:0;joyZ=d>1.8?dz/d:0;
-    if(floor && (h.mode==="wind"&&h.timer<.18 ||
+    if(floor && (h.mode==="wind"&&h.timer<.34 ||
        (h.brood.clutch.visible && h.brood.age>.55 && h.brood.age<.79)))action("jump");
-    if(floor && h.mode==="rest" && d<3)heavyQueue=.23;
+    // Clock-dependent patrols arrive at different points after the mint.
+    // Plunge during recovery instead of rebounding into her next charge.
+    if(h.mode==="rest" && d<3 && (floor || !plunge && vy<1))heavyQueue=.23;
     step(.01);
   }
   joyX=joyZ=0;
@@ -737,6 +761,7 @@ for (let n = 0; n < 14; n++) {
     for (let i=0;i<route.length;i++) {
       if (level !== n || mode !== "play") break;
       go(route[i], n, true);
+      if(n===5 && route[i].foundry && !route[i].foundry.open)payBoneTithe(route[i].foundry);
       // Spend the extra detour for a visible cordial before the village duels.
       if(n===12 && level===n && floor?.village && health<=10){
         const tonic=loot.find(l=>l.kind==="heal" && l.q===floor);
@@ -4543,4 +4568,62 @@ function clearFlensing(){
     check(jumps===2 && roll>0 && hero.a.rotation.x>.5);
   }
   console.log("Draw cut, rear sweep, buffered double contact, piercing wave, wall and warden limits, normal and bonus leaps passed");
+}
+
+// V · The mint counts bodies, not hits. These room fixtures complement the
+// input-only campaign crossing above. No real-time timers or music overrides.
+{
+  start();
+  held=hammer=glaive=neck=false;
+  relics=joyX=joyZ=0;
+  function foundryAt(i){
+    load(5);health=12;
+    const f=world.userData.foundry,r=f.halls[i];
+    checkpoint=r.entry || r.q;respawn();
+    floor=r.q;p.set(0,r.q.y,r.q.z+4);
+    advance(1);return r;
+  }
+  const first=foundryAt(0);
+  check(first.live.length===12 && first.live.filter(e=>e.hp===3).length===10);
+  p.set(0,first.q.y,first.exit+2);action("dash");advance(20);
+  check(p.z>first.exit && !first.open);
+  respawn();p.z=first.q.z;floor=first.q;
+  advance(330,()=>health<12);
+  check(health<12 && first.live.length===12);
+  // A swipe across several vertebrae is still one wound.
+  const second=foundryAt(1),serpent=second.spine;
+  advance(69);
+  const links=serpent.cast.tail;
+  const swing={hit:new Set(),heavy:false,aim:0,spin:true};
+  p.copy(links[9]);p.y=second.q.y;
+  check(gap(serpent.a.position)>3);
+  for(let i=8;i<11;i++)contact(swing,links[i],links[i+1]);
+  check(serpent.hp===serpent.total-3 && !second.severed);
+  // First stage and its remains cannot die in one attack.
+  const saint=foundryAt(2);
+  advance(155);
+  const f=world.userData.foundry,g=saint.giant;
+  for(let i=0;i<4;i++){
+    p.copy(g.a.position);
+    slam(saint.q);
+    if(saint.broken)break;
+  }
+  check(saint.broken && !saint.open && !saint.live.length && !enemies.includes(g));
+  advance(66);display();
+  check(saint.live.length===13 && saint.spine.cast.crowned && saint.spine.cast.tail.length===16);
+  check(saint.live.every(e=>e.hp===e.total) && f.fragments.length<=64);
+  check(f.rack.children.every(m=>m.count<=m.instanceMatrix.count));
+  // Respawning can't duplicate the Saint, reset the tally or pay twice.
+  const wallet=goldCount;
+  respawn();advance(3);
+  check(saint.live.length===13 && !enemies.includes(g) && wallet===goldCount);
+  const herd=foundryAt(3),bull=world.userData.foundry.bull;
+  const victim=herd.live[0];
+  bull.a.position.copy(victim.a.position);
+  bull.state="charge";bull.ax=0;bull.az=-1;bull.timer=.54;
+  step(.01);
+  check(herd.kills===1 && !enemies.includes(victim));
+  load(6);
+  check(!world.userData.foundry && !enemies.some(e=>e.cast));
+  console.log("Skull gates, mob damage, segmented hits, Saint split, retry, stampede and unload passed");
 }
