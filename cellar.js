@@ -361,6 +361,9 @@ function tastingFoley(){
   for(let j=0;j<64;j++)knock(19.64+(j/64)**2*1.2,110+77*noise(),.077,1.31);
   for(let j=0;j<32;j++)knock(22.8+j*.123,82+43*noise(),.14,.8);
   knock(27.1,49,.73,1.54);
+  return filmTrack(track);
+}
+function filmTrack(track){
   let source=null,base=0,offset=0;
   const level=audio.createGain();level.connect(master);
   return {

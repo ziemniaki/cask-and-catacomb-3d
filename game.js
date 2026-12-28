@@ -2368,10 +2368,15 @@ function bladePose(e, m) {
     "YXZ",
   );
   if (guard) {
+    if(e.drill)e.shield.rotation.y=e.drill.stun>time?-1.52:0;
     const braced = e.shieldUntil > time;
     e.shieldCue.visible = braced;
     e.shield.rotation.x = braced ? -0.11 : -0.045 + 0.06 * cut;
     e.shield.position.z = braced ? 0.57 : 0.63;
+    if(e.drill?.bash){
+      e.shield.position.z+=.51*sin(cut*pi)-.22*wind;
+      e.shield.rotation.z=.35*wind;
+    }
   }
 }
 
@@ -2527,6 +2532,7 @@ function slash(special = false) {
   let score = -Infinity;
   focus = null;
   for (let e of enemies) {
+    if(e.command?.phase===2)continue;
     let b = e.maul?.state==="open" ? maulCoreWorld(e,maulAimPoint) : e.a.position,
       d = gap(b),
       dot = ((b.x - p.x) * lastX + (b.z - p.z) * lastZ) / (d || 1);
@@ -2650,8 +2656,10 @@ function traceStrike() {
 }
 const shieldImpact = new T.Vector3();
 function shieldCovers(e, b, d, source=p) {
-  // A rear arc of about 120° only. Heavy, plunge, dash and reflected hits
-  // follow the same rule, including during the guard's windup or recovery.
+  // Ash's shield binds to the two lieutenants. A perfect evasion or a
+  // volley striking a lieutenant creates a short, visible frontal opening.
+  if(e.command?.phase===2)return true;
+  if((e.exposed>time && e.command) || e.drill?.stun>time)return false;
   return (source.x-b.x)*sin(e.a.rotation.y)+(source.z-b.z)*cos(e.a.rotation.y)>=-.5*d;
 }
 function parryShield(e, b, heavy) {
@@ -2665,7 +2673,7 @@ function parryShield(e, b, heavy) {
   strikeSound("iron", heavy ? 1.19 : 1.43, 0.45);
   if (!(time < e.shieldHint)) {
     e.shieldHint = time + 1.8;
-    say("Shield • Strike from behind");
+    say(e.command?.phase===2?"Break the two shields":"Shield • Strike from behind");
   }
 }
 function contact(m, base, point) {
@@ -2920,6 +2928,7 @@ function contact(m, base, point) {
         ? dmg * (m.counter ? 1.35 : 1.2)
         : dmg * (e.vesper && !m.reflected ? e.vesper.state==="open"?1.53:.46 : 1);
     e.hp -= dealt;
+    if(e.command?.phase===1)e.hp=max(42,e.hp);
     if(e.choir?.phase===1)e.hp=max(e.total*.5,e.hp);
     if(e.choir?.phase===2)e.hp=max(e.total*.235,e.hp);
     if(e.vesper?.phase===1 && e.hp<=0){
@@ -3005,6 +3014,7 @@ function contact(m, base, point) {
       health=min(13,health+3);dc=0;
     }
     if(e.vesper)vesperCleanup(e,true);
+    if(e.command)dismissOrder(e.command);
     if(e.maul){
       world.remove(e.maul.wash);
       e.maul.wash.material.dispose();
@@ -4823,7 +4833,8 @@ function awardPickup(l,b) {
     strikeSound("silver", l.q.bell ? 0.76 : 0.91 + 0.036 * ((goldCount / 10) % 5), l.q.bell ? 0.053 : 0.095);
   } else tone(1250, 1190, 0.24, "sine", 0.032);
 }
-function ashKnight(e, rig) {
+let ashPlate;
+function ashKnight(e, rig, film=false) {
   const a = e.a;
   rig.a.scale.set(1.86, 1.68, 1.65);
   rig.blade.clear();
@@ -4852,15 +4863,16 @@ function ashKnight(e, rig) {
   for (const [x,y] of [[-0.58,1.05],[0.68,1.02],[0.85,0.70],[0.69,0.61],[0.81,0.51],
     [0.68,-0.45],[0.10,-1.16],[-0.58,-0.62],[-0.84,-0.25]]) shape.lineTo(x,y);
   shape.closePath();
-  const geo = new T.ExtrudeGeometry(shape, {depth:0.135, bevelEnabled:false});
-  grainUV(geo, geo.attributes.position.array, 0.87);
+  const geo = ashPlate ??= new T.ExtrudeGeometry(shape, {depth:0.135, bevelEnabled:false});
+  if(!geo.userData.etched){
+    grainUV(geo, geo.attributes.position.array, 0.87);geo.userData.etched=true;
+  }
   relicPart(shield, geo, "iron", 0, 0, 0, 1, 1, 1);
   relicPart(shield, geo, "oak", 0, 0, 0.12, 0.82, 0.87, 0.37);
   for (const [x,y,z] of [[-0.61,0.72,0.13],[0.59,0.77,0.13],[-0.56,-0.38,0.13],[0.12,-0.83,0.16]])
     relicPart(shield, round, "iron", x,y,z,0.18,0.18,0.12);
   for (let i=0;i<3;i++)
     relicPart(shield, cube, "rag", -0.24 + i * 0.21, 0.24 - i * 0.2, 0.18, 0.42, 0.073, 0.021).rotation.z = 0.52;
-  batch(shield);
   e.shieldCue = mesh(shield, gem, 0xffbb79, 0, 0.29, 0.21, 0.58, 0.38, 0.035, false);
   e.shieldCue.visible = false;
   e.spear = group(a, 1.02, 1.38, 0.16);
@@ -4869,16 +4881,20 @@ function ashKnight(e, rig) {
     relicPart(e.spear, tube, "iron", 0, 0, z, 0.175, 0.19, 0.175).rotation.x = pi / 2;
   relicPart(e.spear, gem, "iron", 0, 0, 2.78, 0.30, 0.14, 1.14);
   mesh(e.spear, gem, 0xc18565, -0.10, 0.016, 2.92, 0.062, 0.068, 0.77);
+  generalRegalia(e,rig);
   batch(e.spear);
+  e.shield.remove(e.shieldCue);batch(e.shield);e.shield.add(e.shieldCue);
+  if(film)return;
+  e.command={phase:1};
   e.ash = "pursuit";
   e.timer = 1.1;
   e.maxAttack = 0;
   e.spent = false;
   e.cool = 0;
   e.recover = 0;
-  e.total = e.hp = 46;
+  e.total = e.hp = 64;
   place(0, e.q.y, e.q.z + e.q.d / 2 - 2.2, 3.2,
-    "Ash never lowers the shield. Let him commit to a strike, then get behind him.");
+    "Dash through his point to stagger him. Otherwise strike his back.");
 }
 // Vesper conducts the room. All four trap tracks are built once; only
 // the two telegraphed racks rise in any cycle.
@@ -6367,7 +6383,7 @@ function sweep(q) {
 }
 // Route over accessible cells. Breakable seals and jumps cost more than walking.
 function navDistance(a, q) {
-  return gapAt(a, q) + (q.ch === "=" || q.under || q.spire || q.coastZone || q.swamp || q.jungle || q.reliquary || q.belfryHall ? abs((a.y ?? 0) - q.y) : 0);
+  return gapAt(a, q) + (q.redPath || q.ch === "=" || q.under || q.spire || q.coastZone || q.swamp || q.jungle || q.reliquary || q.belfryHall ? abs((a.y ?? 0) - q.y) : 0);
 }
 function pathTo(from, to) {
   const start = platforms.reduce((u, v) =>
@@ -6423,6 +6439,10 @@ function linkMap() {
     a.edges = [];
     for (let b of platforms) {
       if (a === b) continue;
+      if(a.redPath || b.redPath){
+        if(a.links?.includes(b))a.edges.push({to:b,cost:gapAt(a,b)+1});
+        continue;
+      }
       if(a.vineLaunch!=null || b.vineLaunch!=null){
         if(a.links?.includes(b))a.edges.push({to:b,cost:8});
         continue;
@@ -14917,6 +14937,7 @@ function jungleAtlas(file,materials,sizes){
     map.magFilter=T.NearestFilter;map.minFilter=T.LinearMipmapLinearFilter;
     map.generateMipmaps=map.needsUpdate=true;
     mat.map=map;if(!mat.isMeshBasicMaterial)mat.emissiveMap=map;mat.userData.pixels=px;
+    if(mat.userData.dynasty)mat.color.setHex(mat.userData.dynasty);
     if(mat.userData.apseGlow){mat.color.setHex(0xffffff);mat.emissive.setHex(mat.userData.apseGlow);}
     mat.needsUpdate=true;
   });
@@ -18779,16 +18800,15 @@ function buildDepth(n, duel) {
   if (n === 2) edge = lanternSpillway(edge);
   if (n === 3) return buildBelfryHall(edge);
   if (n === 4) edge = rotWorks(edge);
+  if (n === 6) return redGallery(edge);
   if (n === 10) return buildReliquaryWing(edge);
   const d =
     n === 4
       ? 32
       : duel
-        ? n === 6
-          ? 26
-          : n === 9
-            ? 21
-            : 17
+        ? n === 9
+          ? 21
+          : 17
         : [5, 8, 12].includes(n)
           ? 15
           : 9;
@@ -18796,14 +18816,14 @@ function buildDepth(n, duel) {
     0,
     0,
     edge - d / 2,
-    n === 4 ? 34 : duel ? (n === 6 ? 15 : n === 9 ? 20 : 18) : 13.2,
+    n === 4 ? 34 : duel ? (n === 9 ? 20 : 18) : 13.2,
     d,
   );
 }
 // Sweep one component at a time. Never eject toward the interior seam
 // between adjacent blocks. Lifts use the same sweep as a dash.
 function blocksBody(q, y) {
-  if(q.type==="bier" || q.rung!=null)return false;
+  if(q.type==="bier" || q.rung!=null || q.springDeck)return false;
   return (!q.choirIsland || jungle?.rain?.realm.active) && !q.belfrySlab?.down && !q.spireMotion && q.y > y + 0.06 &&
     (q.bottom == null || q.bottom < y + 2.25) && !(jungle && jungleStepBody(q,y));
 }
@@ -18914,6 +18934,7 @@ const trackingPoint = new T.Vector3();
 function showWarden() {
   const tag = $("warden");
   if(level===5 && boneStatus(world.userData.foundry,tag))return;
+  if(level===6 && world.userData.gallery.view>.1){tag.hidden=true;return;}
   const e =
     mode === "play" && !sinking && enemies.find((v) => v.ward || v.boss);
   if (!e) {
@@ -18954,7 +18975,7 @@ function showWarden() {
     trackingPoint.y < 0.64 &&
     trackingPoint.y > -0.6 &&
     d < 21;
-  const closeBoss = e.boss && inside(goal, p.x, p.z, 0.25);
+  const closeBoss = e.boss && (inside(goal, p.x, p.z, 0.25) || (e.command && floor?.redPath===goal.redPath));
   // The boss panel takes over on entering a duel.
   e.seal.visible = !closeBoss;
   tag.hidden = !!closeBoss;
@@ -18980,6 +19001,10 @@ function showWarden() {
 }
 
 function objective() {
+  if(level===6){
+    const task=galleryObjective(world.userData.gallery);
+    if(task)return task;
+  }
   if(level===5){
     const target=boneObjective(world.userData.foundry);
     if(target)return target;
@@ -19163,6 +19188,11 @@ function climbAfter(e) {
   return true;
 }
 function walkFoe(e, x, z) {
+  if(e.drill){
+    const q=e.drill.home;
+    e.a.position.set(clamp(x,q.x-q.w/2+.92,q.x+q.w/2-.92),q.y,clamp(z,q.z-q.d/2+1.14,q.z+q.d/2-1.14));
+    return;
+  }
   if(e.cast)return boneMove(e,x,z);
   if (e.blackKnight) return knightWalk(e,x,z);
   if (e.hop) return;
@@ -19232,6 +19262,7 @@ function foeStep(e, dt) {
     e.core.position.y = 0.045 * sin(e.phase * 2);
   }
 
+  if(e.drill)return drillStep(e,dt,b,d,seen);
   if (e.melee) return bladeAI(e, dt, b, d, seen);
   if (e.lunge > 0) {
     e.lunge -= dt;
@@ -19780,7 +19811,7 @@ function launchLab(n, boss = false) {
   splits = [];
   splitText = "";
   load(n);
-  if((n===3 || n===4) && !boss)world.userData.reel=true;
+  if(n>=3 && n<=6 && !boss)world.userData.reel=true;
   if (boss) {
     if (n === 12) {
       // The practice portal skips the Queen and village seals, not any act of the Choir.
@@ -20515,6 +20546,17 @@ function follow() {
       }
     }
   }
+  if(level===6){
+    const g=world.userData.gallery,k=g.view;
+    const fighting=smooth((g.edge-p.z+2)/7);
+    eyeY+=2.29*fighting;eyeZ+=1.3*fighting;gazeZ+=1.72*fighting;
+    if(k){
+      const center=g.pad.x+(p.x-g.pad.x)*.47;
+      eyeX+=(center-eyeX)*k;gazeX+=(center-gazeX)*k;
+      eyeY+=(16.4+thin*3.1-eyeY)*k;eyeZ+=(p.z+10.6-eyeZ)*k;
+      gazeZ+=(p.z+1.43-gazeZ)*k;gazeY+=(.36-gazeY)*k;
+    }
+  }
   camera.position.set(eyeX,eyeY,eyeZ);
   camera.lookAt(gazeX,gazeY,gazeZ);
   const tremor=shock*r*(1-f*.63);
@@ -20597,6 +20639,7 @@ function respawn() {
   resetView();
   lastX = tribunal?1:0;
   lastZ = tribunal?0:-1;
+  if(level===6)galleryReset(world.userData.gallery);
 }
 function hud() {
   $("life").max = lifeLimit();
@@ -24252,8 +24295,9 @@ function beastStep(e, dt, b, d) {
 
 function ashStep(e, dt) {
   const {a, q} = e, b = a.position, rig = a.userData.rig;
-  if (!inside(q, p.x, p.z, 0.25)) return;
-  const enraged = e.hp <= e.total * 0.5, dx = p.x - b.x, dz = p.z - b.z,
+  if (!inside(q, p.x, p.z, 0.25) && !(floor && floor.redPath===q.redPath)) return;
+  if(ashOrders(e,dt))return;
+  const enraged = e.command.phase===3, dx = p.x - b.x, dz = p.z - b.z,
     dist = hypot(dx, dz), f = sin(a.rotation.y), z = cos(a.rotation.y);
   const xBound = q.w * 0.5 - 1.48, zBound = q.d * 0.5 - 1.48;
   const move = (x, y) => {
@@ -24263,18 +24307,24 @@ function ashStep(e, dt) {
   e.timer -= dt;
   const braced = e.shieldUntil > time;
   e.shieldCue.visible = braced;
-  e.shield.position.z = braced ? 0.76 : 0.88;
+  e.shield.position.z = braced ? 0.76 : 0.97;
   const winding = e.ash === "windup";
   const load = winding ? clamp(1 - e.timer / e.maxAttack, 0, 1) : 0;
   const recover = e.ash === "recover" ? clamp(e.timer / e.recover, 0, 1) : 0;
-  rig.body.rotation.x = winding ? -0.11 * load : recover * 0.16;
+  const buck=e.bash?recover:0;
+  e.shield.position.x=-.26-(e.exposed>time?1.18:0);
+  e.shield.position.y=1.62-(e.exposed>time?.77:0);
+  e.shield.rotation.y=e.exposed>time?-1.26:e.bash?.46*load:-.14;
+  e.shield.position.z+=buck*.81;
+  for(let j=0;j<rig.tails.length;j++)rig.tails[j].rotation.x=.06+.06*recover+.035*sin(6*time-j);
+  rig.body.rotation.x = winding ? -0.16 * load : recover * 0.29;
   for (const l of rig.limbs) {
     l.hip.rotation.x = e.ash === "pursuit" && dist > 2.7 ? l.s * 0.54 * sin(time * 12.6) : l.s * 0.19;
     l.knee.rotation.x = 0.18 + load * 0.29;
     l.shoulder.rotation.x = -0.58 - load * 0.31 + recover * 0.16;
   }
-  e.spear.position.set(1.02, 1.38 - 0.14 * load, 0.16 - 0.61 * load + recover * 1.12);
-  e.spear.rotation.set(-0.10 + load * 0.15, e.sweep ? -load * 1.15 + recover * 1.36 : -0.08, 0);
+  e.spear.position.set(1.14, 1.49 - 0.14 * load, 0.16 - 0.61 * load + recover * 1.12);
+  e.spear.rotation.set(-0.10 + load * 0.15, e.sweep ? -load * 1.15 + recover * 1.36 : -.19+.88*buck, 0);
   if (winding) {
     if (e.mark && e.mark.material.transparent)
       e.mark.material.opacity = 0.52 + load * 0.45;
@@ -24282,19 +24332,20 @@ function ashStep(e, dt) {
     const mark = e.mark, sweep = e.sweep;
     const forwardDist = dx * f + dz * z, side = dx * z - dz * f;
     const hit = sweep ? dist < 4.5 && forwardDist > 0.26 * dist :
-      abs(side) < 1.02 && forwardDist >= -0.48 && forwardDist < 6.45;
+      abs(side) < (e.bash?1.68:1.02) && forwardDist >= -0.48 && forwardDist < 6.45;
     if (hit && p.y < q.y + 1.22 && p.y > q.y - 0.32) {
-      perfect();
-      hurt(sweep ? 3 : 2);
+      if(dash>0)e.exposed=time+1.02;
+      if(e.bash)redShove(f,z,7.2,2);
+      else{perfect();hurt(sweep ? 3 : 2);}
     }
     bossWake(mark.position, sweep ? "sweep" : "lane", 0xe7a576,
-      sweep ? 4.5 : 1.08, sweep ? 4.5 : 6.45, a.rotation.y);
+      sweep ? 4.5 : e.bash?1.68:1.08, sweep ? 4.5 : 6.45, a.rotation.y);
     world.remove(mark);
     mark.material.dispose();
     e.mark = null;
-    e.spearTravel = sweep ? 0 : 2.9;
+    e.spearTravel = sweep ? 0 : e.bash?4.65:2.9;
     e.ash = "recover";
-    e.recover = e.timer = sweep ? 1.1 : enraged ? 0.70 : 0.89;
+    e.recover = e.timer = e.exposed>time?1.2:sweep ? 1.1 : enraged ? 0.70 : 0.89;
     noiseSweep(sweep ? 1580 : 2320, 147, sweep ? 0.38 : 0.27, 0.23);
     strikeSound("iron", sweep ? 0.59 : 0.79, 0.32);
     return;
@@ -24320,13 +24371,15 @@ function ashStep(e, dt) {
     move(b.x + f * pace * dt, b.z + z * pace * dt);
   }
   if (dist > 6.7 || abs(bearing) > 0.28 || e.timer > 0) return;
-  e.sweep = (e.count++ % 3 === (enraged ? 1 : 2)) && dist < 4.9;
+  const beat=e.count++%3;
+  e.sweep=beat===2 && dist<4.9;
+  e.bash=beat===1;
   e.ash = "windup";
-  e.maxAttack = e.timer = e.sweep ? 0.81 : enraged ? 0.55 : 0.69;
-  const mark = e.mark = windMesh(world, e.sweep ? "sweep" : "lane", 0xbd784b);
+  e.maxAttack = e.timer = e.bash?.74:e.sweep ? 0.81 : enraged ? 0.55 : 0.69;
+  const mark = e.mark = windMesh(world, e.sweep ? "sweep" : "lane", e.bash?0xff4920:0xea9d48);
   mark.position.set(b.x, q.y + 0.095, b.z);
   mark.rotation.y = a.rotation.y;
-  mark.scale.set(e.sweep ? 4.5 : 1.05, 1, e.sweep ? 4.5 : 6.45);
+  mark.scale.set(e.sweep ? 4.5 : e.bash?1.7:1.05, 1, e.sweep ? 4.5 : 6.45);
   strikeSound("iron", e.sweep ? 0.55 : 0.69, 0.19);
 }
 function duelStep(e, dt) {
@@ -24403,6 +24456,13 @@ function locked() {
 }
 function step(dt) {
   if(bonusPortal){run+=dt;portalStep(dt);return;}
+  if(level===6 && world.userData.gallery.crush){
+    const r=world.userData.gallery;
+    r.crush=max(0,r.crush-dt);fallFade=.85*(1-r.crush/.4);
+    effects(dt);
+    if(!r.crush)respawn();
+    return;
+  }
   if(tribunal?.failed||court?.failed){
     const t=tribunal||court;
     t.failed=max(0,t.failed-dt);t.jolt=max(0,t.jolt-dt);
@@ -24596,6 +24656,7 @@ function step(dt) {
   pushOut();
   const startX = p.x,
     startZ = p.z;
+  if(level===6)redSlide(world.userData.gallery,dt);
   moveAlong("x", vx * dt);
   if(jungle)jungleFooting();
   moveAlong("z", vz * dt);
@@ -24703,6 +24764,10 @@ function step(dt) {
   if (mode !== "play") return;
   readBlade(dt);
   if(level===5)boneStep(world.userData.foundry,dt);
+  if(level===6){
+    galleryStep(world.userData.gallery,dt);
+    if(mode!=="play" || world.userData.gallery.crush)return;
+  }
   advanceGravewind(world.userData.gravewind,dt);
   plunder(dt);
   springPlates(dt);
@@ -24800,7 +24865,7 @@ function step(dt) {
       if (old) split(old);
       const entered=level===10?15:level===15?11:level+1;
       load(entered);
-      if(entered===3 || entered===4)world.userData.reel=true;
+      if(entered>=3 && entered<=6)world.userData.reel=true;
       const unlocked=rememberReached(entered);
       if (!old) {
         run = 0;
@@ -24943,7 +25008,7 @@ function openAudio() {
 }
 function start() {
   if (mode === "play" || mode==="opening") return;
-  $("replayWall").hidden=$("replayVesper").hidden=$("replayTasting").hidden=true;
+  $("replayAsh").hidden=$("replayMint").hidden=$("replayWall").hidden=$("replayVesper").hidden=$("replayTasting").hidden=true;
   openAudio();
   if (mode !== "pause" && labSession) {
     if (labSession.n) launchLab(labSession.n, labSession.boss);
@@ -25103,7 +25168,7 @@ onkeydown = (e) => {
     return;
   }
   if (mode !== "play" && (k === "Space" || k === "Enter") &&
-      e.target?.closest?.("#menu button, #replayWall, #replayVesper, #replayTasting")) return; // Let the focused button activate natively.
+      e.target?.closest?.("#menu button, #reels button")) return; // Let the focused button activate natively.
   if (["Space", "Enter", "ArrowDown", "ArrowUp"].includes(k))
     e.preventDefault();
   if (e.repeat) return;
@@ -25366,7 +25431,8 @@ function display() {
     follow();
     eyeShot=vesperEye(bossEye);
     let e = enemies.find((v) => v.boss);
-    $("boss").hidden = !e || (!otherCourt && !inside(e.vesper?vesperZone(e):goal, p.x, p.z, 0.25));
+    $("boss").hidden = !e || (!otherCourt && !inside(e.vesper?vesperZone(e):goal, p.x, p.z, 0.25) &&
+      !(e.command && floor?.redPath===goal.redPath));
     $("boss").dataset.frog = frog?"yes":"no";
     $("boss").dataset.hex = vesperCurse.kind;
     // Coarse UI updates; the in-world lamp remains continuously eased.
@@ -25404,8 +25470,7 @@ function display() {
                         : "Jump / Dash ring!"
                       : "Armored • Wait for split")
           : e.boss === 2
-            ? "Ash the Unbound • " + (e.ash === "windup" ? e.sweep ? "Sweep · Back off" : "Thrust · Dodge sideways" :
-              e.ash === "recover" ? "Flank now" : "Shielded · Strike his back")
+            ? "Ash the Unbound • " + generalCue(e)
             : e.vesper ? frog ? (eyeShot?"VESPER’S EYES · ":"FROG · ")+"Move + Jump · "+frogTime.toFixed(1)+"s"
             : vesperCurse.kind ? (vesperCurse.kind==="slow"?"LEAD FEET":"CROOKED COMPASS "+
               (vesperCurse.turn>0?"↻":"↺"))+" · "+vesperCurse.time.toFixed(1)+"s"
@@ -25641,7 +25706,7 @@ function display() {
   const beforeVesper=stalk && !stalk.done && bossEye?.vesper.phase===1 && bossEye.vesper.state==="idle" && !inside(belfryHall.stage,p.x,p.z,.12);
   for (const e of enemies)
     e.a.visible = !(e===bossEye && (eyeShot || beforeVesper)) &&
-      rangeXZ(e.a.position) < sight && (!e.q.loft || e.q.a.visible);
+      rangeXZ(e.a.position) < (e.command?18:e.drill?16:sight) && (!e.q.loft || e.q.a.visible);
   for (let w of blocks) {
     const height = w.seal ? 4.245 : w.y;
     const dz = w.z - p.z,
@@ -25683,6 +25748,11 @@ function display() {
     glow.distance=6.8;glow.intensity=29;glow.color.setHex(tribunal.mass?0xff3820:0xa6cdeb);
   }
   carillonLight();
+  if(level===6 && world.userData.gallery.run){
+    const pin=world.userData.gallery.roller;
+    glow.position.set(p.x,2.25,pin.position.z+3.4);
+    glow.color.setHex(0xff4414);glow.distance=9;glow.intensity=39;
+  }
   if(jungle && !jungle.rain.answered && rangeXZ(jungle.boss.a.position)<24){
     const e=jungle.boss,c=e.choir,b=e.a.position;
     glow.position.set(b.x+sin(e.a.rotation.y)*4,b.y+3.1,b.z+cos(e.a.rotation.y)*4);
@@ -25801,8 +25871,9 @@ function frame(now) {
     }
     if(mode==="play" && world.userData.reel){
       world.userData.reel=false;
-      if(level===4 ? !prologue.seenTasting() : !prologue.seenVesper()){
-        if(level===4)prologue.tasting();else prologue.belfry();
+      if(warrants[level]? !prologue.seenOrder(level) : level===4 ? !prologue.seenTasting() : !prologue.seenVesper()){
+        if(warrants[level])prologue.play(level);
+        else if(level===4)prologue.tasting();else prologue.belfry();
         requestAnimationFrame(frame);return;
       }
     }

@@ -944,6 +944,10 @@
         #reels {flex-direction:column; left:max(2px,env(safe-area-inset-left)); top:0}
         #reels button {font-size:11px; padding:0 6px}
       }
+      @media(max-width:690px) and (orientation:portrait){
+        #reels {flex-wrap:wrap; width:78%;left:max(5px,env(safe-area-inset-left))}
+        #reels button {font-size:12px;padding:0 7px;min-height:39px}
+      }
       @media(max-width:370px) and (orientation:portrait){
         #reels button {font-size:11px; padding:0 5px}
       }
@@ -1071,8 +1075,8 @@
       <nav><button id="wallMute">Mute</button><button id="wallPause">Pause</button><button id="skipWall">Skip ▸</button></nav>
     </section>
     <div id="veil">
-      <div id="reels"><button id="replayWall">▷ &nbsp; The Wall</button><button id="replayVesper">▷ &nbsp; Vesper</button><button id="replayTasting">▷ &nbsp; The Tasting</button></div>
-      <small id="buildVersion" aria-label="Version 118">v118</small>
+      <div id="reels"><button id="replayWall">▷ &nbsp; The Wall</button><button id="replayVesper">▷ &nbsp; Vesper</button><button id="replayTasting">▷ &nbsp; The Tasting</button><button id="replayMint">▷ &nbsp; Blood Money</button><button id="replayAsh">▷ &nbsp; Ash</button></div>
+      <small id="buildVersion" aria-label="Version 119">v119</small>
       <div id="menu">
         <div id="crest">✦</div>
         <h1 id="title"><span>Cask &amp;</span><span>Catacomb</span></h1>
@@ -1117,14 +1121,16 @@
     <script src="actors.js?v=13"></script>
     <script src="props.js?v=8"></script>
     <script src="flensing.js?v=108"></script>
-    <script src="opening.js?v=116"></script>
+    <script src="opening.js?v=119"></script>
     <script src="keepsakes.js?v=111"></script>
     <script src="registrar.js?v=112"></script>
     <script src="bindery.js?v=112"></script>
     <script src="flood.js?v=115"></script>
-    <script src="cellar.js?v=116"></script>
+    <script src="cellar.js?v=119"></script>
     <script src="swordplay.js?v=117"></script>
     <script src="boneworks.js?v=118"></script>
-    <script src="game.js?v=118"></script>
+    <script src="gallery.js?v=119"></script>
+    <script src="warrants.js?v=119"></script>
+    <script src="game.js?v=119"></script>
   </body>
 </html>

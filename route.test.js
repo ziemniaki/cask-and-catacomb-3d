@@ -489,10 +489,52 @@ function duelVesper(e) {
   check(mode==="play" && !enemies.includes(e));
 }
 
+function breakRanks(rank){
+  const before=held;held=false;
+  for(let i=0;i<2700 && mode==="play";i++){
+    const e=rank.filter(v=>v.hp>0).sort((a,b)=>gap(a.a.position)-gap(b.a.position))[0];
+    if(!e)break;
+    const b=e.a.position,q=e.q,d=gap(b),a=e.a.rotation.y;
+    const atBack=!shieldCovers(e,b,d);
+    let tx=b.x-1.6*sin(a),tz=b.z-1.6*cos(a);
+    if(atBack && d<2.6){
+      tx=b.x;tz=b.z;
+      if(attack<.03)action("heavy");
+    }else if(!atBack && d<4.2 && dc<=0 && floor){
+      joyX=(b.x-p.x)/(d||1);joyZ=(b.z-p.z)/(d||1);
+      if(inside(q,p.x+joyX*3.92,p.z+joyZ*3.92,-.42))action("dash");
+    }
+    const dx=clamp(tx,q.x-q.w/2+.38,q.x+q.w/2-.38)-p.x;
+    const dz=clamp(tz,q.z-q.d/2+.38,q.z+q.d/2-.38)-p.z;
+    joyX=dx/max(1.42,hypot(dx,dz));joyZ=dz/max(1.42,hypot(dx,dz));
+    const c=enemies.find(v=>v.command)?.command;
+    if(floor && (e.wind>0 && e.wind<.16 && !atBack || c?.volley && c.wait<.5 && c.wait>.2))action("jump");
+    step(.01);
+  }
+  joyX=joyZ=0;held=before;
+  check(rank.every(v=>v.hp<=0));
+}
+function rollingPin(r){
+  const hp=health;
+  for(let j=0;j<1100&&!r.done && mode==="play";j++){
+    const z=p.z-r.pad.z,dist=z<33?25-z:41-z;
+    const x=r.pad.x+(z<7?0:z<18?-2.4:z<26?0:z<35?2.4:z<43?0:z<52?-2.4:0);
+    joyX=clamp((x-p.x)*.46,-.57,.57);joyZ=1;
+    if(floor && dist<4.25 && dist>1.3)action("jump");
+    step(.01);
+  }
+  joyX=joyZ=0;
+  check(r.done && health===hp);
+}
 function duelAsh(ash) {
   const b = ash.a.position, q = ash.q;
   held = false;
   for (let i = 0; i < 5200 && mode === "play" && enemies.includes(ash); i++) {
+    if(ash.command.phase===2 && ash.command.escort.some(a=>a.hp>0)){
+      breakRanks(ash.command.escort);
+      continue;
+    }
+    if(ash.command.volley && ash.command.wait<.5 && ash.command.wait>.2 && floor)action("jump");
     const vx0 = p.x - b.x, vz0 = p.z - b.z, distance = hypot(vx0, vz0);
     const heading = Math.atan2(vx0, vz0);
     const turn = ash.a.rotation.y + pi - heading;
@@ -760,7 +802,16 @@ for (let n = 0; n < 14; n++) {
     check(route);
     for (let i=0;i<route.length;i++) {
       if (level !== n || mode !== "play") break;
-      go(route[i], n, true);
+      if(n===6){
+        const r=world.userData.gallery,dst=route[i];
+        if(dst===r.pad){
+          go(dst,n,true);rollingPin(r);i=route.indexOf(r.safe);
+          continue;
+        }
+        go(dst,n,true);
+        const gate=r.gates.find(g=>g.q===dst);
+        if(gate && !gate.open)breakRanks(gate.guards);
+      }else go(route[i], n, true);
       if(n===5 && route[i].foundry && !route[i].foundry.open)payBoneTithe(route[i].foundry);
       // Spend the extra detour for a visible cordial before the village duels.
       if(n===12 && level===n && floor?.village && health<=10){
@@ -4626,4 +4677,58 @@ function clearFlensing(){
   load(6);
   check(!world.userData.foundry && !enemies.some(e=>e.cast));
   console.log("Skull gates, mob damage, segmented hits, Saint split, retry, stampede and unload passed");
+}
+
+// The Red Gallery. These checks complement the stick-only campaign clear.
+{
+  start();load(6);held=false;health=12;joyX=joyZ=0;
+  const r=world.userData.gallery;
+  check(pathTo(p,goal).includes(r.pad) && r.belt.length===7 && r.gates.length===4);
+  checkpoint=r.under;respawn();p.z=r.spring.position.z;advance(2);
+  check(floor.net && !r.gates.at(-1).open && r.spring.visible);
+  action("jump");advance(143,()=>floor?.type==="bridge");
+  check(floor?.type==="bridge" && floor.y===4.88);
+  // A locked shield rush can put a stationary runner over the edge.
+  const gate=r.gates[1],ram=gate.guards[0],q=gate.q;
+  checkpoint=q;respawn();immune=0;
+  ram.a.position.set(q.x+1,0,q.z);
+  ram.a.rotation.y=pi/2;
+  p.set(q.x+3,0,q.z);
+  ram.cd=0;drillStep(ram,.01,ram.a.position,2,true);
+  check(ram.warn && ram.wind>0);
+  ram.wind=.001;advance(34);
+  check(health===11 && p.x>q.x+q.w/2 && !floor && p.y<0);
+  checkpoint=r.pad;respawn();
+  p.z+=1.72;
+  advance(120,()=>r.crush>0);
+  check(r.crush>0 && health===9 && !r.done);
+  advance(53);
+  check(floor===r.pad && !r.run && r.view>.2 && !r.crush && !r.done);
+  rollingPin(r);
+  advance(3);
+  check(r.gates[3].open && !fixtures.includes(r.gates[3].lock) && checkpoint===r.safe);
+  checkpoint=goal;respawn();
+  const a=enemies.find(e=>e.command),b=a.a.position;
+  a.timer=0;a.count=1;
+  ashStep(a,.01);
+  check(a.bash && a.ash==="windup");
+  dash=.09;a.timer=0;
+  const hp=health;
+  ashStep(a,.01);
+  check(health===hp && a.exposed>time && !shieldCovers(a,b,gap(b)) && !r.push);
+  a.hp=42;dash=0;
+  ashStep(a,.01);
+  const c=a.command,u=c.escort[0];
+  check(c.phase===2 && c.escort.length===2 && shieldCovers(a,b,gap(b)));
+  c.wait=.001;p.z=u.a.position.z;
+  ashStep(a,.01);
+  const lockedZ=c.wall.position.z;
+  p.z+=4;c.wait=.18;
+  ashStep(a,.01);
+  check(c.wall.position.z===lockedZ && u.drill.stun>time && health===hp);
+  for(const g of c.escort)g.hp=0;
+  ashStep(a,.01);
+  check(c.phase===3 && a.ash==="recover");
+  load(7);check(!world.userData.gallery);
+  console.log("Formation shove, roller catch, checkpoint, reverse sprint, perfect dash, crossfire and command phases passed");
 }

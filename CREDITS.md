@@ -101,3 +101,7 @@ The AI-generated texture atlas `keepsakes.webp` supplies the wedding portrait, t
 The film uses the in-game doll, metalwork, skulls and bell tower materials. The press, bound soul and articulated jaw were made for this scene. The original wordless performances and clockwork effects were generated with OpenAI Sound. The film mix in `registrar.mp3` adds layered pitch shifts, mechanical repeats, resonant bell strikes and room reflections. `vesper.mp3` holds the short gameplay cues.
 
 Vesper’s Bindery reuses the film’s press and the clockwork sounds from `vesper.mp3`. The conveyors, skull lifts and sealed volumes use original in-engine geometry and the existing Belfry textures.
+
+## The Dowager and the Red Gallery
+
+The three coronation portraits and the eagle in `dynasty.webp` were generated with OpenAI image generation for this game. The Mint and the Gallery use the same four-panel atlas. Blood Money and The King’s Hand use real-time scene geometry, the original wedding figures, the game’s knight and locally synthesized sound effects.

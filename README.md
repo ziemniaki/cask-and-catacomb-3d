@@ -43,6 +43,8 @@ The Mother remembers where you stood on each of three knocks. Leave those spots 
 
 ## Crown Vaults · The Wrong Saint
 
+**Blood Money** opens depth 5. At the Dowager’s mint, a silver coin, a line in a ledger and a brick tell you who paid for the wedding.
+
 The Mother used to count them. Now they weigh them.
 
 Three skull gates interrupt the furnace route. Each hall has a checkpoint at the entrance. Kills survive a fall. Once the gate sinks you can run for the next landing, or finish the room for 90 extra gold.
@@ -52,6 +54,22 @@ Three skull gates interrupt the furnace route. Each hall has a checkpoint at the
 - **The Wrong Saint** rises under the rib vault. You keep control through the reveal. Jump the expanding ring, break the Saint apart and kill eleven of the thirteen things inside him, including the crowned serpent.
 
 Beyond the Brass Throat, draw the Minotaur into a charge through the eight drovers. The bull can earn you their gold.
+
+## The Red Gallery · The King’s Hand
+
+Ash escorted the lovers into the cellar. The King’s executioner has since made general. Every soldier in the Gallery once faced him on the scaffold.
+
+Use **Blood Money** or **Ash** on the title screen to preview the two films. Each plays once on first full entry to its level, including in Casual. You can pause, mute or skip. Previews leave the first viewing intact. The boss shortcut goes straight to the ring.
+
+Take the left bridge after the Scalding Mile. The first three ranks guard the western stair. Red pikes commit to a narrow lane. Kiln shields mark a wider one and can throw you into the lava. Dash past them or jump the charge and attack their backs.
+
+Cross the portraits and drop to the eastern track. **Run down the screen.** Follow the coins around the broken floor and jump the two brass bars. The roller costs two hearts and sends you back to the start of the chase. At the bottom, turn left and run up the central aisle beneath the portraits.
+
+Ash fights in three stages.
+
+1. Flank his shield, or dash through a thrust, sweep or shield rush just as it lands. A perfect dodge opens his front for a counter.
+2. Break the two lieutenants protecting him. Stand level with one until the pikes lock onto your row, then jump. A caught lieutenant drops his guard.
+3. Ash attacks again while the side ranks keep firing. The outer ledges hold cordials and diamonds. Claim his blue sash when he falls.
 
 ## Things the wall gave back
 
@@ -191,7 +209,7 @@ The compass tracks a path to the next objective. Kill enemies with a floating wa
 
 - In the Ossuary, double jump onto the stained-glass pier beyond the first zombie. Follow the gold edges across the spine or take the lower aisle. The Smuggler’s Vault has a raised western quay and a low ferry approach. The Smuggler’s Vault and Crown Vaults hide keys behind turns.
 - The Last Belfry opens with swinging blades, retractable spikes and cracked slabs that fall after you land on them. Beyond the viaduct, the Hall of Traps combines the new gaps with shutters and boulders. The keeper’s high perch is an optional route and hides a diamond.
-- The Red Gallery and Orrery each have a different approach to the duel. Jump between moving lifts, avoid the rotating bars and use the outer walkways.
+- The Red Gallery doubles back through the parade ground. In the Orrery, jump between moving lifts, avoid the rotating bars and use the outer walkways.
 - Barrel Rot and the Astral Engine mix poison and ranged attacks. Take the high path through the Shadow Steps. Look for a luminous gold crown and a ring at the warden’s feet. The nameplate tracks distance and health. The Reliquary requires both wardens and the key.
 - On the way home, the Royal Portal and Last Crossing reward skipping landings with the double jump.
 

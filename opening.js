@@ -447,7 +447,21 @@ const prologue = (() => {
     try{return localStorage.getItem("cask-tasting-seen")==="1";}catch{return false;}
   }
   function tasting(){play("tasting");}
+  const witnessed=new Set();
+  function seenOrder(n){
+    const id=warrants[n].id;
+    if(witnessed.has(id))return true;
+    try{return localStorage.getItem("cask-"+id+"-seen")==="1";}catch{return false;}
+  }
   function show(t){
+    if(reel.film){
+      const cut=reel.film.length-2.85;
+      if(t<cut)reel.stage.draw(t);
+      $("wallFade").style.opacity=max(1-ease(t,0,.61),ease(t,cut-.16,cut));
+      $("wallTitle").style.opacity=ease(t,cut,cut+.47)*(1-ease(t,cut+2.17,cut+2.82));
+      caption(reel.film.lines,t);
+      return;
+    }
     if(reel.tasting){
       if(t<27.14)reel.stage.draw(t);
       $("wallFade").style.opacity=max(1-ease(t,0,.81),ease(t,27.04,27.14));
@@ -479,10 +493,11 @@ const prologue = (() => {
   }
   function finish(){
     if(!reel)return;
-    const {belfry,preview,tasting}=reel;
-    if(!preview && tasting)visitedTasting=true;
+    const {belfry,preview,tasting,film}=reel;
+    if(!preview && film)witnessed.add(film.id);
+    else if(!preview && tasting)visitedTasting=true;
     else if(!preview && belfry)visitedBelfry=true;
-    if(!preview)try{localStorage.setItem(tasting?"cask-tasting-seen":belfry?"cask-registrar-seen":seenKey,"1");}catch{}
+    if(!preview)try{localStorage.setItem(film?"cask-"+film.id+"-seen":tasting?"cask-tasting-seen":belfry?"cask-registrar-seen":seenKey,"1");}catch{}
     bed?.pause();bed?.dispose?.();bed=null;
     reel.stage.dispose();reel=null;
     $("opening").hidden=true;
@@ -499,7 +514,7 @@ const prologue = (() => {
       last=performance.now();
       return;
     }
-    $("replayWall").hidden=$("replayVesper").hidden=$("replayTasting").hidden=true;
+    $("replayAsh").hidden=$("replayMint").hidden=$("replayWall").hidden=$("replayVesper").hidden=$("replayTasting").hidden=true;
     mode="menu";
     labResetInput();
     start();
@@ -518,13 +533,14 @@ const prologue = (() => {
   }
   function belfry(){play(true);}
   function play(belfry=false){
+    const film=warrants[belfry];
     const tasting=belfry==="tasting",preview=!!belfry && mode==="menu";
     if(reel || (mode!=="menu" && !(belfry && mode==="play")))return;
     if(mode==="menu")openAudio();
     else {finishPhrase();registrar.stop();}
     $("ui").hidden=$("pause").hidden=true;
-    $("opening").setAttribute?.("aria-label",tasting?"The Tasting · Barrel Rot":belfry?"Dame Vesper · The Registrar":"The Wall · Opening film");
-    $("wallTitle").innerHTML=tasting?"Barrel Rot<small>The Tasting</small>":belfry?"Dame Vesper<small>Registrar of the Dead</small>":"Cask &amp; Catacomb<small>The Astral Heist</small>";
+    $("opening").setAttribute?.("aria-label",film?film.name+" · "+film.place:tasting?"The Tasting · Barrel Rot":belfry?"Dame Vesper · The Registrar":"The Wall · Opening film");
+    $("wallTitle").innerHTML=film?film.place+"<small>"+film.name+"</small>":tasting?"Barrel Rot<small>The Tasting</small>":belfry?"Dame Vesper<small>Registrar of the Dead</small>":"Cask &amp; Catacomb<small>The Astral Heist</small>";
     labResetInput();
     mode="opening";
     $("opening").hidden=false;
@@ -532,9 +548,9 @@ const prologue = (() => {
     $("wallPause").textContent="Pause";
     $("wallMute").textContent=muted?"Sound on":"Mute";
     $("wallLine").textContent="";
-    reel={belfry,preview,tasting,stage:tasting?tastingStage(player,songbird):belfry?registrarStage(clockwork):stage(),last:null,t:0,stall:0,rendered:-1,paused:false};
+    reel={belfry,preview,tasting,film,stage:film?warrantStage(film,player,songbird):tasting?tastingStage(player,songbird):belfry?registrarStage(clockwork):stage(),last:null,t:0,stall:0,rendered:-1,paused:false};
     show(0);
-    bed=tasting?(audio?tastingFoley():null):belfry && audio?registrar.soundtrack():new Audio(belfry?"registrar.mp3":"wall.mp3");
+    bed=film?(audio?warrantFoley(film):null):tasting?(audio?tastingFoley():null):belfry && audio?registrar.soundtrack():new Audio(belfry?"registrar.mp3":"wall.mp3");
     if(!bed){reel.silent=true;$("go").blur();return;}
     bed.muted=muted;
     const take=reel;
@@ -555,7 +571,7 @@ const prologue = (() => {
       }
     }
     if(reel.silent)reel.t+=dt;
-    if(reel.t>=(reel.tasting?30:reel.belfry?24:length)-.025){finish();return;}
+    if(reel.t>=(reel.film?reel.film.length:reel.tasting?30:reel.belfry?24:length)-.025){finish();return;}
     if(reel.t-reel.rendered>=1/30-.001){
       show(reel.t);reel.rendered=reel.t;
     }
@@ -572,6 +588,8 @@ const prologue = (() => {
     $("replayWall").onclick=()=>play();
     $("replayVesper").onclick=belfry;
     $("replayTasting").onclick=tasting;
+    $("replayMint").onclick=()=>play(5);
+    $("replayAsh").onclick=()=>play(6);
     $("skipWall").onclick=finish;
     $("wallPause").onclick=()=>pause(!reel.paused);
     $("wallMute").onclick=()=>{
@@ -580,5 +598,5 @@ const prologue = (() => {
       $("wallMute").textContent=muted?"Sound on":"Mute";
     };
   }
-  return {enter,frame,wire,pause,finish,play,songbird,belfry,seenVesper,tasting,seenTasting};
+  return {enter,frame,wire,pause,finish,play,songbird,belfry,seenVesper,tasting,seenTasting,seenOrder};
 })();
