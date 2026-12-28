@@ -144,14 +144,27 @@ The cat was lured below with a promise of wine and bricked in alive. The Faceles
 
 The Tavern’s west gallery climbs from the ledger loft to the Night Watch, an overlook above the cats. The east arch leads down to a cooper’s wake room. Both detours are optional. The Smuggler’s Vault uses plum slate, old copper, and amber lights. Beyond the drowned quay, the Lantern Spillway gives you five long run-ups separated by four jumps; follow the coins and jump at the brass lip. The same key still opens the gate at the far end.
 
+## The Astral Engine · Depth 8
+
+The dead enter in Vesper’s red books. The Engine keeps their names in circulation. Watch for Morrow’s wedding bird on the upper line.
+
+1. **Receiving Mouth.** Jump from the bell. The moving arrows show which way the belt carries you. Jump with it to keep some of that speed.
+2. **Sorting House.** Cross three alternating lanes. Watch for pressing dies, coffins and scissors. You can lure the Unfinished into the presses. Parry the Enumerator’s volleys.
+3. **Planetary Mill.** Seven outer platforms, five counter-rotating platforms and three inner ones circle the spindle. Ride north or cut through the centre. The two lower spring decks can rescue a missed transfer.
+4. **Aviary.** Climb past the hanging cages. Two narrow lifts shortcut the bends. Shake off an Escapement with a slash or double jump. Leave the Astronomer’s target under an enemy. Strike the Centrifuge when it slows.
+5. **Great Descent.** Run down the screen over twelve descending sections. After a crush, move off the middle refuge to restart the shredder.
+6. **Black Meridian.** Jump the red hand, stay below the blue hand and strike the exposed axle. Follow the Horologist onto the five detached plates. The ratchet warns of a reversal. Catch the pilot and pick up his key before entering the Docks.
+
+The route, machinery, actors and their local clock live in `astral.js`. The Engine uses the existing floor score. No extra downloads for audio or models are needed.
+
 ## The King’s tithe
 
-Three new routes cross the lava. The raised paths lead to a strongbox and a diamond. Finish without a fall before the timer expires for 350 bonus gold. The exit stays open if you miss the bonus. The longer route uses a separate personal-best clock so earlier times stay in browser storage.
+The kilns span lava and the Engine shaft. Raised paths and dangerous side belts hold treasure. Finish without a fall before the timer expires for 350 bonus gold. The exit stays open if you miss the bonus. The longer route uses a separate personal-best clock so earlier times stay in browser storage.
 
 | Depth | Kiln | Time |
 | --- | --- | --- |
 | −5 | The Brass Throat | 17 s |
-| −8 | The Molting Works | 15 s |
+| −8 | The Sorting House | 15 s |
 | −12 | The Last Tax | 13 s |
 
 Strike a crate or plunge beside it for 35 gold and a fresh dash. Walk close to a strongbox to open its lid, recover one HP, recharge your dash and take 175 base gold. Brother Seam waits on the west side of the Ossuary and Barrel Rot. The wall prisoners once served his abbess.
@@ -162,7 +175,7 @@ A pressure grate flashes for 440 ms before the spikes rise. Keep running, jump o
 
 ## The archer runs
 
-Follow the skull coins along the Bell Road, Vesper’s Viaduct, the Scalding Mile, Furnace Draft, the Flood Gates and the King’s Flight. These runs at depths 1, 3, 6, 8, 11 and 12 add 25 gaps. Take a running start along the brass strips. You can deflect a shot or dash between volleys. Jump sideways to raid an archer’s perch for a diamond. The start and midpoint of each run are checkpoints.
+Follow the skull coins along the Bell Road, Vesper’s Viaduct, the Scalding Mile, the Flood Gates and the King’s Flight. Take a running start along the brass strips. You can deflect a shot or dash between volleys. Jump sideways to raid an archer’s perch for a diamond. The start and midpoint of each run are checkpoints.
 
 Darkness spreads outward from the explorer. Lanterns bring the next span and distant archers into view. The Smuggler’s Vault has wet blue slate and timber quays. The coins carry the dead king’s profile.
 
@@ -210,7 +223,7 @@ The compass tracks a path to the next objective. Kill enemies with a floating wa
 - In the Ossuary, double jump onto the stained-glass pier beyond the first zombie. Follow the gold edges across the spine or take the lower aisle. The Smuggler’s Vault has a raised western quay and a low ferry approach. The Smuggler’s Vault and Crown Vaults hide keys behind turns.
 - The Last Belfry opens with swinging blades, retractable spikes and cracked slabs that fall after you land on them. Beyond the viaduct, the Hall of Traps combines the new gaps with shutters and boulders. The keeper’s high perch is an optional route and hides a diamond.
 - The Red Gallery doubles back through the parade ground. In the Orrery, jump between moving lifts, avoid the rotating bars and use the outer walkways.
-- Barrel Rot and the Astral Engine mix poison and ranged attacks. Take the high path through the Shadow Steps. Look for a luminous gold crown and a ring at the warden’s feet. The nameplate tracks distance and health. The Reliquary requires both wardens and the key.
+- Barrel Rot mixes poison and ranged attacks. Take the high path through the Shadow Steps. Look for a luminous gold crown and a ring at the warden’s feet. The nameplate tracks distance and health. The Reliquary requires both wardens and the key.
 - On the way home, the Royal Portal and Last Crossing reward skipping landings with the double jump.
 
 ## Combat
@@ -242,7 +255,7 @@ Finish a regular enemy with a heavy or dash attack to refresh Dash. Parry a skel
 | Ash Wraith | 15 | 29 | Watch your flank. It takes 0.3 seconds to materialize after a blink. Turn and strike before it rakes you. |
 | Minotaur | 34 | 50 | Lure it toward masonry. Dodge sideways once the red lane locks. A wall collision gives you 1.5 seconds of double damage. |
 
-Only the Minotaur at depth 8 carries a ward. You can run past the other two.
+The Chief Horologist holds the ward at depth 8. His pilot carries the Docks key.
 
 ## Chaining combat and traversal
 
@@ -322,7 +335,7 @@ For a quick rendering regression check, use a fixed 800 × 450 viewport at 1× p
 | Ossuary entrance | 359 → 164 | 132,453 → 65,673 |
 | Abbess arena | 256 → 197 | 111,583 → 35,055 |
 | First kiln platform on depth 5 | 186 → 109 | 115,929 → 32,153 |
-| Astral Engine entrance | 376 → 198 | 125,997 → 50,119 |
+| Astral Engine entrance (before the six-room rebuild) | 376 → 198 | 125,997 → 50,119 |
 
 ### Animation and browser regression checks
 

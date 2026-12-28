@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v121");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v122");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     await page.waitForFunction(()=>{
       const mat=masonry.find(bin=>bin.mesh.material.name==="Wall panel")?.mesh.material;
@@ -365,6 +365,21 @@ async function check(webgl) {
       return wind && readable && sweep && !bossWakes.length &&
         queen.snapRing.children[0].userData.wind === "circle";
     }), "Ash's textured telegraph and released wake render with a bounded mesh");
+    assert.ok(await page.evaluate(()=>{
+      load(8);
+      const h=world.userData.engine;
+      checkpoint=h.pier;respawn();display();
+      const island=h.rings[0][0],z=island.z;
+      for(let j=0;j<48;j++)step(.01);
+      display();
+      if(island.z===z || !island.a.visible || !h.wheels.some(a=>a.visible))return false;
+      checkpoint=h.top;respawn();p.z+=2.71;step(.01);display();
+      if(!h.alarm || !h.saw.visible)return false;
+      checkpoint=goal;respawn();step(.01);display();
+      if(!h.boss.awake || $("boss").hidden || door.visible || !h.sun.parent.visible)return false;
+      load(0);
+      return !world.userData.engine;
+    }),"Astral Engine · islands, grinder, Black Meridian and scene cleanup");
     await page.evaluate(() => {
       load(0);
       localStorage.removeItem(reachedKey);

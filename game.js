@@ -2836,6 +2836,7 @@ function contact(m, base, point) {
         continue;
       m.hit.add(e);
     }
+    if(e.clock && (!e.awake || e.slide>0 || (e.clock===1 && e.age%3.8<1.38 && !m.reflected))){strikeSound("iron",.78,.18);continue;}
     if(e.folk && villageFolkDodge(e,m))continue;
     if(e.choir?.state==="grasp"){
       graspBreak(e);continue;
@@ -2928,6 +2929,7 @@ function contact(m, base, point) {
         ? dmg * (m.counter ? 1.35 : 1.2)
         : dmg * (e.vesper && !m.reflected ? e.vesper.state==="open"?1.53:.46 : 1);
     e.hp -= dealt;
+    if(e.clock)clockHit(e);
     if(e.command?.phase===1)e.hp=max(42,e.hp);
     if(e.choir?.phase===1)e.hp=max(e.total*.5,e.hp);
     if(e.choir?.phase===2)e.hp=max(e.total*.235,e.hp);
@@ -3013,6 +3015,7 @@ function contact(m, base, point) {
       e.mire.brood.clutch.visible=false;
       health=min(13,health+3);dc=0;
     }
+    if(e.mill)millDeath(e);
     if(e.vesper)vesperCleanup(e,true);
     if(e.command)dismissOrder(e.command);
     if(e.maul){
@@ -6385,7 +6388,7 @@ function sweep(q) {
 }
 // Route over accessible cells. Breakable seals and jumps cost more than walking.
 function navDistance(a, q) {
-  return gapAt(a, q) + (q.redPath || q.ch === "=" || q.under || q.spire || q.coastZone || q.swamp || q.jungle || q.reliquary || q.belfryHall ? abs((a.y ?? 0) - q.y) : 0);
+  return gapAt(a, q) + (q.mill!=null || q.redPath || q.ch === "=" || q.under || q.spire || q.coastZone || q.swamp || q.jungle || q.reliquary || q.belfryHall ? abs((a.y ?? 0) - q.y) : 0);
 }
 function pathTo(from, to) {
   const start = platforms.reduce((u, v) =>
@@ -6441,6 +6444,10 @@ function linkMap() {
     a.edges = [];
     for (let b of platforms) {
       if (a === b) continue;
+      if(a.mill!=null || b.mill!=null){
+        if(a.links?.includes(b))a.edges.push({to:b,cost:8});
+        continue;
+      }
       if(a.redPath || b.redPath){
         if(a.links?.includes(b))a.edges.push({to:b,cost:gapAt(a,b)+1});
         continue;
@@ -7849,7 +7856,7 @@ function depths() {
   const k = pitKind = level === 12 ? 1 : d < 0 ? 4 : d, cellar = k === 4;
   pitY = pitDepth(level);
   if(jungle){jungleDeepWater(pitY);return;}
-  if (level === 7) return; // A failure altitude, not a physical floor.
+  if (level === 7 || level===8) return; // A failure altitude, not a physical floor.
   const y = pitY, pool = group(world);
   pool.name = cellar ? "Wine cellar floor" : "Lethal floor";
   const mat = surfaceMaterial(level === 2 ? vaultFlood : (pits[k] ?? boards));
@@ -7905,7 +7912,7 @@ function depths() {
 }
 function hitPool(surface = pitY) {
   sinkHeight=surface;
-  const k = pitKind, abyss = level === 7 || !!(rootfall && p.z>16) || !!jungle?.rain?.realm.active;
+  const k = pitKind, abyss = level === 7 || level===8 || !!(rootfall && p.z>16) || !!jungle?.rain?.realm.active;
   if (crucible?.start && !crucible.paid && p.z < crucible.z)
     crucible.fell = true;
   sinking = abyss ? voidDrop : hazardLengths[k];
@@ -7946,7 +7953,7 @@ function hitPool(surface = pitY) {
 }
 function sinkStep(dt) {
   sinking = max(0, sinking - dt);
-  const k = pitKind, abyss = level === 7 || !!(rootfall && p.z>16) || !!jungle?.rain?.realm.active;
+  const k = pitKind, abyss = level === 7 || level===8 || !!(rootfall && p.z>16) || !!jungle?.rain?.realm.active;
   const t = 1 - sinking / (abyss ? voidDrop : hazardLengths[k]);
   time += dt;
   effects(dt);
@@ -8337,7 +8344,6 @@ const runs = {
   1: ["The Bell Road", [0, 0, 0]],
   3: ["Vesper’s Viaduct", [0, -1, -1, 0]],
   6: ["The Scalding Mile", [0, 1, 1, 0, -1, 0]],
-  8: ["Furnace Draft", [0, -1, 0, 1, 0]],
   11: ["The Flood Gates", [0, 1, 0, -1, -1, 0]],
 };
 function gauntlet(n, edge) {
@@ -18825,7 +18831,7 @@ function buildDepth(n, duel) {
 // Sweep one component at a time. Never eject toward the interior seam
 // between adjacent blocks. Lifts use the same sweep as a dash.
 function blocksBody(q, y) {
-  if(q.type==="bier" || q.rung!=null || q.springDeck)return false;
+  if((q.mill!=null && q.travel) || q.type==="bier" || q.rung!=null || q.springDeck)return false;
   return (!q.choirIsland || jungle?.rain?.realm.active) && !q.belfrySlab?.down && !q.spireMotion && q.y > y + 0.06 &&
     (q.bottom == null || q.bottom < y + 2.25) && !(jungle && jungleStepBody(q,y));
 }
@@ -18935,6 +18941,7 @@ function markWarden(e) {
 const trackingPoint = new T.Vector3();
 function showWarden() {
   const tag = $("warden");
+  if(level===8 && (gap(goal)>20 || world.userData.engine.boss.awake)){tag.hidden=true;return;}
   if(level===5 && boneStatus(world.userData.foundry,tag))return;
   if(level===6 && world.userData.gallery.view>.1){tag.hidden=true;return;}
   const e =
@@ -18952,7 +18959,7 @@ function showWarden() {
   e.seal.position.y = e.seal.userData.baseHeight + sin(time * 3.6) * 0.105;
   e.seal.rotation.y = -e.a.rotation.y;
   const name =
-    e.folk || e.mire?.brood ? e.a.name : e.boss === 4
+    e.clock || e.folk || e.mire?.brood ? e.a.name : e.boss === 4
       ? e.phase === 2
         ? e.frenzy
           ? "Broodmother • Frenzy"
@@ -19003,6 +19010,7 @@ function showWarden() {
 }
 
 function objective() {
+  if(level===8)return millObjective(world.userData.engine);
   if(level===6){
     const task=galleryObjective(world.userData.gallery);
     if(task)return task;
@@ -19986,7 +19994,7 @@ function load(n, lobby = false, enteringBonus = false) {
     portal(platform(0, 0, -11, 8, 6));
     place(0,0,-8.51,1.36,"Speedrun · Cross the gate to start the clock.");
   } else {
-    const end = n === 9 ? buildHarbor(start) : n === 11 ? rootSwamp.goal : n === 12 ? jungle.court : buildDepth(n, duel);
+    const end = n===8 ? buildEngine(start) : n === 9 ? buildHarbor(start) : n === 11 ? rootSwamp.goal : n === 12 ? jungle.court : buildDepth(n, duel);
     if(n===11)start=buildRootfall(start);
     if (n === 4) pickup(end, "heal", 0, 8.2).reserveAtFull = true;
     else if (n === 7) pickup(end, "heal", 0, 0.66);
@@ -20096,7 +20104,7 @@ function load(n, lobby = false, enteringBonus = false) {
       if (q) crate(q, Math.sign(q.x) * 1.24, -1.1, true);
     }
   }
-  if (!labHall && !tribunal && !court && n !== 9 && n !== 11 && n !== 12) {
+  if (!labHall && !tribunal && !court && n !== 8 && n !== 9 && n !== 11 && n !== 12) {
     crossingBeasts(n);
     decorateRoom();
     dressRelics(n);
@@ -20114,7 +20122,7 @@ function load(n, lobby = false, enteringBonus = false) {
   navigationAt = -1;
   linkMap();
   if (!labHall && !tribunal && !court) {
-    if (n !== 9 && n !== 11 && n !== 12) { nave(); scenery(); }
+    if (n !== 8 && n !== 9 && n !== 11 && n !== 12) { nave(); scenery(); }
     depths();
     illumination(n);
   }
@@ -20559,6 +20567,29 @@ function follow() {
       gazeZ+=(p.z+1.43-gazeZ)*k;gazeY+=(.36-gazeY)*k;
     }
   }
+  if(level===8){
+    const h=world.userData.engine,k=h.down,duel=smooth((22-gap(goal))/9);
+    const wide=smooth((38-abs(p.z+131))/12);
+    eyeY=camY+8.8+thin*3+wide*2;
+    eyeZ=v.z+10.2+thin*2;
+    gazeY=camY+1.7;
+    gazeZ=v.z-3.4+clamp(vz*.34,-.9,5);
+    if(duel){
+      const lock=h.boss.awake?.42:0;
+      const fx=p.x+(h.boss.a.position.x-p.x)*lock;
+      const fz=p.z+(h.boss.a.position.z-p.z)*lock;
+      eyeX+=(fx-eyeX)*duel;gazeX+=(fx-gazeX)*duel;
+      eyeY+=(goal.y+9.1+thin*6+3*h.high-eyeY)*duel;
+      eyeZ+=(fz+14.2+thin*3-eyeZ)*duel;
+      gazeY+=(goal.y+2.42-gazeY)*duel;
+      gazeZ+=(fz-.98-gazeZ)*duel;
+    }
+    if(k){
+      eyeX+=(p.x-eyeX)*k;gazeX+=(p.x-gazeX)*k;
+      eyeY+=(p.y+17.6+thin*3-eyeY)*k;eyeZ+=(p.z+10.2-eyeZ)*k;
+      gazeZ+=(p.z+1.12-gazeZ)*k;gazeY+=(p.y-1.6-gazeY)*k;
+    }
+  }
   camera.position.set(eyeX,eyeY,eyeZ);
   camera.lookAt(gazeX,gazeY,gazeZ);
   const tremor=shock*r*(1-f*.63);
@@ -20641,6 +20672,7 @@ function respawn() {
   resetView();
   lastX = tribunal?1:0;
   lastZ = tribunal?0:-1;
+  if(level===8)millReset(world.userData.engine);
   if(level===6)galleryReset(world.userData.gallery);
 }
 function hud() {
@@ -21423,6 +21455,10 @@ function illumination(n) {
   rim.intensity = 2.16;
   scene.fog.color.setHex(air);
   torch.color.setHex(n===3?0xffab68:0xffa456);
+  if(n===8){
+    sun.color.setHex(0xdac6ef);rim.color.setHex(0x8292ff);vaultLight.color.setHex(0xbc9ec3);
+    levelLantern();return;
+  }
   if (n === 9) {
     sun.color.setHex(0xb9c5c7);
     sun.intensity=1.19;
@@ -22798,6 +22834,7 @@ const monsterProfiles = {
 };
 const monsterBank = new Map(), monsterChannels = new Set();
 function monsterVoice(e) {
+  if(e.mill)return e.clock?(e.clock===3?"grinfolk":"meridian"):e.mill==="escapement"?"tick":e.mill==="enumerator"?"thread":e.mill==="astronomer"?"wraith":"bones";
   if(e.cast)return e.cast.type==="saint"?"porter":e.cast.type==="snake"?"reaper":"bones";
   if(e.flay)return e.king?"ash":e.wing?"razor":e.big?"porter":"grinfolk";
   if(e.folk)return "grinfolk";
@@ -24414,6 +24451,7 @@ function ashStep(e, dt) {
   strikeSound("iron", e.sweep ? 0.55 : 0.69, 0.19);
 }
 function duelStep(e, dt) {
+  if(e.mill)return millFight(e,dt);
   if(e.cast)return boneDuel(e,dt);
   if(e.flay)return flayStep(e,dt);
   if(e.courtGuard && (jungle.boss.choir.phase===2 || !jungle.boss.choir.entered || jungle.rain.answered))return;
@@ -24557,6 +24595,7 @@ function step(dt) {
   dashWindow = dash > 0 ? max(dashWindow, 0.45) : max(0, dashWindow - dt);
   grace -= dt;
   buffer -= dt;
+  if(level===8)millMotion(world.userData.engine,dt);
   if(tribunal)royalClock(dt);
   if(court)windCourt(dt);
   if(rootfall && rootfallMotion(rootfall,dt))return;
@@ -24724,7 +24763,7 @@ function step(dt) {
     if (
       !q.submerged && (!q.choirIsland || jungle?.rain?.realm.active) &&
       (!belfryHall || belfrySupport(q,p.x,p.z,.109)) && inside(q, p.x, p.z, 0.109) &&
-      old >= (q.spireMotion || q.type==="bier" ? min(q.prevY, q.y) : q.y) - 0.002 &&
+      old >= (q.travel || q.spireMotion || q.type==="bier" ? min(q.prevY, q.y) : q.y) - 0.002 &&
       (!floor || q.y > floor.y)
     ) {
       if (vy <= 0 && p.y <= q.y) {
@@ -24779,6 +24818,13 @@ function step(dt) {
       noiseSweep(330,93,.22,.11);
       return;
     }
+  }
+  if(level===8){
+    const h=world.userData.engine;
+    if(floor)h.takeoff=floor.y;
+    if(!floor && !below && p.y<max(pitY,h.takeoff-8)){hitPool(p.y);return;}
+    millStep(h,dt);
+    if(mode!=="play")return;
   }
   const water=jungle && villageWaterHeight(jungle,p.x,p.z);
   const realm=jungle?.rain?.realm;
@@ -24837,7 +24883,7 @@ function step(dt) {
     if(jungle && abs(l.q.z-p.z)>34){l.a.visible=false;continue;}
     if(jungle)l.a.visible=true;
     b.x = l.q.x + l.dx;
-    if (l.q.spireMotion) b.z = l.q.z + l.dz;
+    if (l.q.spireMotion || l.q.travel) b.z = l.q.z + l.dz;
     b.y = l.q.y + (l.lift || 0) + 0.92 + 0.14 * sin(time * 4 + b.z);
     twirlPickup(l,b);
     if (l.reserveAtFull && health >= lifeLimit()) continue;
@@ -25449,6 +25495,7 @@ function display() {
     scene.fog.density=.098-.027*reach-.019*nave;
     scene.fog.color.setHex(nave>.42?0x29323a:0x2b2034);
   }
+  if(level===8){scene.fog.density=.036+.053*smooth((p.z+32)/25)+.09*fallFade;scene.fog.color.setHex(0x151128).lerp(voidBlack,fallFade);}
   for (const animate of motion) animate(time);
   $("memory").hidden = mode !== "play" || whisper <= 0 || !!floor?.bell;
   if (mode === "menu") {
@@ -25461,8 +25508,8 @@ function display() {
   } else {
     follow();
     eyeShot=vesperEye(bossEye);
-    let e = enemies.find((v) => v.boss);
-    $("boss").hidden = !e || (!otherCourt && !inside(e.vesper?vesperZone(e):goal, p.x, p.z, 0.25) &&
+    let e = enemies.find((v) => v.boss || v.clock);
+    $("boss").hidden = e?.clock ? !e.awake||gap(goal)>19 : !e || (!otherCourt && !inside(e.vesper?vesperZone(e):goal, p.x, p.z, 0.25) &&
       !(e.command && floor?.redPath===goal.redPath));
     $("boss").dataset.frog = frog?"yes":"no";
     $("boss").dataset.hex = vesperCurse.kind;
@@ -25477,7 +25524,7 @@ function display() {
       const coreOpen = e.vesper?.state==="open" || (e.boss === 4 && e.state === "open") || e.choir?.state==="open" || (e.maul?.state==="open" && e.maul.open>.63);
       const coreCue = coreOpen ? "yes" : "no";
       if ($("boss").dataset.coreOpen !== coreCue) $("boss").dataset.coreOpen = coreCue;
-      let txt =
+      let txt = e.clock ? millCue(e) :
         e.boss === 4
           ? (e.phase === 2
               ? e.frenzy
@@ -25558,7 +25605,7 @@ function display() {
         trial.lock?"Bait the hand · Strike when pinned":"Left · Longer opening   /   Right · Heal 2";
     }else if(rootfall?.ride){
       const s=rootfall.s+15;target={x:rootX(s),y:rootY(s),z:rootZ(s)};
-    } else if (!labHall && !court && !tribunal && mazeMist<.2) target = guide(target);
+    } else if (level!==8 && !labHall && !court && !tribunal && mazeMist<.2) target = guide(target);
     let hint =
       poison > 0
         ? "Poison • Jump clear"
@@ -25666,7 +25713,7 @@ function display() {
     else if(rootfall?.ride || rootfall?.fall)hint="";
     const pursuit=level===3 && !bossHud ? stalkHint() : "";
     if(pursuit)hint=pursuit;
-    if (sinking) hint = level === 7 ? "" : level === 9 ? "Drowned docks" : sinkNames[pitKind];
+    if (sinking) hint = level === 7 || level===8 ? "" : level === 9 ? "Drowned docks" : sinkNames[pitKind];
     if(tribunal)hint=royalHint();
     if(court)hint=courtHint();
     if (hint !== lastMobileHint) {
@@ -25708,7 +25755,7 @@ function display() {
     (compactHud() && (!$("boss").hidden || !$("memory").hidden || !$("toast").hidden ||
       !$("hint").hidden));
   if (!banner.hidden) banner.style.opacity = clamp(titleTime / 0.28, 0, 1);
-  const voidScreen = (level === 7 || otherCourt || (rootfall && p.z>5)) && (sinking || rootfall?.fall || fallFade > 0.2);
+  const voidScreen = (level === 7 || level===8 || otherCourt || (rootfall && p.z>5)) && (sinking || rootfall?.fall || fallFade > 0.2);
   $("ui").style.opacity = voidScreen ? "0" : "";
   $("bearing").hidden = !!court || !!tribunal || voidScreen || mazeMist>.2 || !!rootfall?.ride || labHall || (!banner.hidden && compactHud()) ||
     (level===9 && !$("boss").hidden && $("boss").dataset.brine==="yes");
@@ -25727,13 +25774,14 @@ function display() {
       q.a.visible =
         rangeXZ(q) < sight &&
         (p.y + 2.25 >= q.bottom || q.z < p.z - 5.3 || abs(q.x - p.x) > 4);
+  if(level===8)millDraw(world.userData.engine);
   // The triptych belongs to the upper walk only. Unlike the batched walls
   // it must leave the entire lower camera corridor clear, including retries.
   if(level===6){
     const g=world.userData.gallery,deck=g.portraits;
     deck.visible=!g.done && p.y>3.32 && p.z>deck.position.z-3.1 && gap(deck.position)<28;
   }
-  door.visible = rangeXZ(door.position) < sight && !world.userData.vat?.active;
+  door.visible = (level!==8||world.userData.engine.dead) && rangeXZ(door.position) < sight && !world.userData.vat?.active;
   for (const { a } of chests) a.visible = rangeXZ(a.position) < sight;
   for (const a of casks) a.visible = rangeXZ(a.position) < sight;
   for (const l of loot)
@@ -25804,7 +25852,7 @@ function display() {
     glow.intensity=19;glow.distance=8;
   }
   camera.fov =
-    mode === "menu" ? 48 : court?60+clamp((1-camera.aspect)*21,0,13):tribunal?49: eyeShot ? (portrait?64:58) : min(76,55+clamp((0.94-camera.aspect)*30,0,17)+view.frog*6+view.vine*4);
+    mode === "menu" ? 48 : court?60+clamp((1-camera.aspect)*21,0,13):tribunal?49: eyeShot ? (portrait?64:58) : min(76,(level===8?63:55)+clamp((0.94-camera.aspect)*30,0,17)+view.frog*6+view.vine*4);
   camera.updateProjectionMatrix();
   if(!otherCourt)drawScenery(sight);
   belfryHall?.bindery.draw(time,field);

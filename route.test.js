@@ -514,6 +514,75 @@ function breakRanks(rank){
   joyX=joyZ=0;held=before;
   check(rank.every(v=>v.hp<=0));
 }
+function millJump(dst){
+  const h=world.userData.engine,src=floor;
+  if(src===dst)return;
+  held=false;
+  const drop=dst.chute||dst===h.rest;
+  let jumped=false;
+  for(let i=0;i<340&&level===8&&mode==="play";i++){
+    if(floor===dst)break;
+    const u=millPose(dst,h.t+(floor?.73:clamp((vy+Math.sqrt(max(0,vy*vy+52*(p.y-dst.y))))/26,.02,.57)));
+    const x=u.x-p.x-vx*.051,z=u.z-p.z-vz*.051,len=hypot(x,z);
+    joyX=x/max(1.34,len);joyZ=z/max(1.34,len);
+    if(!jumped&&floor){
+      const edgeX=src.w/2-(p.x-src.x)*Math.sign(x),edgeZ=src.d/2-(p.z-src.z)*Math.sign(z);
+      if(len<9.5||min(edgeX,edgeZ)<1.36||drop){
+        action("jump");jumped=true;
+      }
+    }else if(!floor&&jumps===1&&vy<1&&!drop&&len>1.3)action("jump");
+    step(.01);
+    if(sinking||floor&&floor!==src&&floor!==dst&&jumped)break;
+  }
+  joyX=joyZ=0;
+  if(floor!==dst)console.log("miss",src?.mill,dst.mill,dst.x,dst.y,dst.z,p.toArray(),floor?.mill,health,h.t);
+  check(floor===dst);
+}
+function millCross(row,exit=false){
+  const h=world.userData.engine;
+  let best;
+  for(let i=0;i<1800;i++){
+    let dist=Infinity;
+    for(const q of row){
+      const u=millPose(q,h.t+1);
+      const d=hypot(p.x-u.x,p.z-u.z);
+      if(exit&&(u.z>-135||row.length===7&&u.x<-4))continue;if(d<dist){dist=d;best=q;}
+    }
+    if(dist<(best===goal||best?.arena?13.5:10.25))break;
+    step(.01);
+  }
+  millJump(best);
+}
+function runMill(){
+  const h=world.userData.engine;
+  for(const q of h.route.slice(1)){
+    if(q===h.hub)for(const row of h.rings)millCross(row);
+    if(q===h.far){
+      go(h.hub,8);
+      for(const row of h.rings.slice().reverse())millCross(row,true);
+      millCross([q]);
+    }else if(q===goal){
+      millCross(h.sat);millCross([goal]);
+    }else millJump(q);
+  }
+  check(h.finished&&h.answer&&h.record&&h.touched);
+  const e=h.boss;
+  held=true;
+  for(let i=0;i<7200&&!h.dead&&mode==="play";i++){
+    if(e.slide>0){joyX=joyZ=0;step(.01);continue;}
+    if(e.clock>=2&&floor!==e.q&&floor){
+      millCross([e.q]);held=true;
+    }
+    const b=e.a.position,d=max(1,gap(b));
+    joyX=(b.x-p.x)/d;joyZ=(b.z-p.z)/d;
+    if(e.clock===3&&d<3.6&&attack<=0)action("heavy");
+    step(.01);
+  }
+  console.log("The Astral Engine · Six sections, grinding wheel, three forms",health,h.t.toFixed(2));
+  check(h.dead&&mode==="play");
+  joyX=joyZ=0;
+  advance(40);
+}
 function rollingPin(r){
   const hp=health;
   for(let j=0;j<2300&&!r.done && mode==="play";j++){
@@ -792,6 +861,7 @@ for (let n = 0; n < 14; n++) {
   }
   if (n===9) { fightMedusa(floor); clearLoadingWharf(); }
   if(n===11)slideRoots();
+  if(n===8)runMill();
   for (let cycle = 0; cycle < 16 && level === n && mode === "play"; cycle++) {
     const enemy = enemies.find((e) => e.ward || e.boss);
     const target =
@@ -1531,16 +1601,17 @@ check(health === cellarHP && floor === checkpoint);
 console.log(
   "Five bridge hazards, room checkpoints and safe cellar rescue passed",
 );
+// Exercise the Minotaur in isolation now that the Engine has its own keeper.
 load(8);
 health = 12;
-const bull = enemies.find((e) => e.beast === "bull");
+const bull=haunt(goal,true,true);
 check(bull.hp === 34 && bull.coins === 50 && bull.ward);
 floor = goal;
-p.set(0, 0, goal.z + 4);
+p.set(goal.x,goal.y,goal.z+4);
 advance(46);
 check(bull.state === "lower" && bull.mark);
 const heading = bull.ax;
-p.x = 3.5;
+p.x = goal.x+3.5;
 advance(55);
 check(bull.state === "charge" && !bull.mark && bull.ax === heading);
 advance(90, () => bull.state === "stunned");
@@ -1785,7 +1856,7 @@ for (let n of Object.keys(runs).filter(n=>+n!==11)) {
   advance(55);
   check(health === 10 && floor === bank);
 }
-console.log("Five archer runs, drops and checkpoint returns passed");
+console.log("Archer runs, drops and checkpoint returns passed");
 // Confirm a single visible cap across each Vault pier. Compare the rendered
 // instance transforms, including the scale applied to the pier parent.
 load(2);
@@ -1992,7 +2063,7 @@ for (const n of [5, 8]) {
   respawn();
   const way = pathTo(p, last);
   check(way.some((q, i) => i > 0 && gapAt(way[i - 1], q) > tile * 1.49));
-  for (const q of way) go(q, n);
+  for (const q of way) n===8 ? millJump(q) : go(q,n);
   check(
     !crucible.fell && crucible.paid && time - crucible.start <= crucible.limit,
   );
@@ -4734,4 +4805,26 @@ function clearFlensing(){
   check(c.phase===3 && a.ash==="recover");
   load(7);check(!world.userData.gallery);
   console.log("Formation shove, roller catch, checkpoint, reverse sprint, perfect dash, crossfire and command phases passed");
+}
+
+// The Astral Engine replaces the old straight Furnace Draft.
+{
+  start();load(8);held=false;health=12;
+  const h=world.userData.engine;
+  check(h.rings.map(row=>row.length).join()==="7,5,3" && h.sat.length===5 && h.chute.length===12);
+  check(h.belts.length>=20 && h.boss.ward && enemies.some(e=>e.mill==="enumerator"&&e.q.travel));
+  checkpoint=h.hub;respawn();
+  floor=h.rings[1][0];const q=floor;p.set(q.x+.52,q.y,q.z);
+  advance(50);
+  check(floor===q && abs(p.x-q.x-.52)<.001 && abs(p.y-q.y)<.001 && abs(p.z-q.z)<.001);
+  floor=null;p.set(0,pitY-.2,0);vy=-10;immune=0;
+  advance(5);check(sinking>0);advance(165,()=>!sinking);
+  check(floor===h.hub && health===10);
+  checkpoint=h.top;respawn();joyZ=1;
+  advance(60,()=>h.alarm);joyZ=0;
+  check(h.alarm);const beforeCrush=health;advance(250,()=>!h.alarm);
+  check(floor===h.top && health===beforeCrush-2 && !h.saw.visible);
+  checkpoint=h.chute[5];respawn();advance(5);const rested=health;advance(140);
+  check(!h.alarm && health===rested);
+  console.log("Engine · orbital carry, abyss recovery, grinder catch and restart passed");
 }
