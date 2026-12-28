@@ -953,6 +953,30 @@
       #cinema h2 {font:normal clamp(23px,4vw,36px)/1.1 Georgia;margin:0 0 6px}
       #filmCount {font:normal 12px Georgia;letter-spacing:.14em;text-transform:uppercase;color:#d9ae80}
       #cinema button {touch-action:manipulation;min-height:44px;font:normal 14px Georgia;letter-spacing:normal;text-transform:none}
+      #cinema #openCast {color:#ffd593;border:1px solid #825c3f;background:#33131a;margin-left:auto;padding:3px 12px}
+      #openCast small {display:block;font:10px Georgia;letter-spacing:.08em;text-transform:uppercase;color:#f69e80}
+      @media(max-width:480px){
+        #cinema header {gap:4px} #filmCount {font-size:10px;letter-spacing:.035em}
+        #cinema header button,#cinema #openCast {padding:2px 6px;font-size:13px}
+        #cinema h2 {font-size:20px}
+      }
+      #portraits {position:fixed;inset:0;z-index:7;color:#ffd69c;touch-action:none;font:15px Georgia,serif;
+        background:radial-gradient(ellipse at center,transparent 50%,#060108b5 95%)}
+      #portraits:not([hidden]) {display:grid;grid-template-rows:auto 1fr auto}
+      #portraits header,#portraits nav {display:flex;align-items:center;justify-content:space-between;gap:6px}
+      #portraits header,#portraits footer {padding:4px max(8px,env(safe-area-inset-right)) 4px max(8px,env(safe-area-inset-left))}
+      #portraits header {padding-top:max(4px,env(safe-area-inset-top));background:linear-gradient(#0a0509,transparent)}
+      #portraits footer {text-align:center;padding-bottom:max(4px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#090405)}
+      #portraits span {display:block;text-shadow:0 1px 3px #000;letter-spacing:.17em;font-size:12px}
+      #portraits nav {width:min(430px,100%);margin:5px auto 0}
+      #portraits button,#castChoice {font:normal 16px Georgia,serif;color:#f6d69d;background:#1a0b10ec;
+        border:1px solid #946342;border-radius:2px;letter-spacing:normal;text-transform:none;
+        height:44px;min-width:44px;padding:0 10px;touch-action:manipulation}
+      #portraits nav button {font-size:29px}
+      #portraits header button {font-size:14px;width:95px}
+      #castChoice {min-width:0;flex:1;text-align:center;text-align-last:center}
+      #castDrag {cursor:grab;touch-action:none}
+      #castDrag:active {cursor:grabbing}
       #filmBack {color:#f6dfb4;border-color:#96754b;background:#150d0ecc}
       #filmList {padding:2.5%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:max-content;align-content:start;gap:10px;
         overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
@@ -1130,16 +1154,33 @@
       <div id="filmProgress"></div><div id="filmTime" hidden></div>
       <nav><button id="wallMute">Mute</button><button id="wallPause">Pause</button><button id="skipWall">Skip ▸</button></nav>
     </section>
+    <section id="portraits" aria-label="Cast portraits" hidden>
+      <header>
+        <button id="castBack">‹ Films</button>
+        <span id="castIndex"></span>
+        <button id="castZoom">Close-up</button>
+      </header>
+      <div id="castDrag" tabindex="0" role="group" aria-label="Turn figure by dragging or using the left and right arrow keys"></div>
+      <footer>
+        <span>Drag to turn</span>
+        <nav>
+          <button id="castPrev" aria-label="Previous portrait">‹</button>
+          <select id="castChoice" aria-label="Choose a portrait"></select>
+          <button id="castNext" aria-label="Next portrait">›</button>
+        </nav>
+      </footer>
+    </section>
     <dialog id="cinema" aria-labelledby="filmTitle">
       <header>
         <div><h2 id="filmTitle">Film Gallery</h2><small id="filmCount"></small></div>
+        <button id="openCast">Cast <small>spoilers</small></button>
         <button id="filmBack">Back to title</button>
       </header>
       <div id="filmList"></div>
     </dialog>
     <div id="veil">
       <div id="reels"><button id="openFilms"><span aria-hidden="true">▷</span>Film Gallery</button></div>
-      <small id="buildVersion" aria-label="Version 126">v126</small>
+      <small id="buildVersion" aria-label="Version 127">v127</small>
       <div id="menu">
         <div id="crest">✦</div>
         <h1 id="title"><span>Cask &amp;</span><span>Catacomb</span></h1>
@@ -1193,20 +1234,21 @@
     <script src="actors.js?v=13"></script>
     <script src="props.js?v=8"></script>
     <script src="flensing.js?v=108"></script>
-    <script src="cinema.js?v=126"></script>
-    <script src="opening.js?v=126"></script>
+    <script src="cinema.js?v=127"></script>
+    <script src="cast.js?v=127"></script>
+    <script src="opening.js?v=127"></script>
     <script src="keepsakes.js?v=111"></script>
     <script src="registrar.js?v=126"></script>
     <script src="bindery.js?v=112"></script>
     <script src="flood.js?v=115"></script>
-    <script src="cellar.js?v=126"></script>
+    <script src="cellar.js?v=127"></script>
     <script src="swordplay.js?v=117"></script>
     <script src="boneworks.js?v=118"></script>
     <script src="gallery.js?v=121"></script>
-    <script src="warrants.js?v=126"></script>
-    <script src="astral.js?v=123"></script>
+    <script src="warrants.js?v=127"></script>
+    <script src="astral.js?v=127"></script>
     <script src="pages.js?v=125"></script>
     <script src="library.js?v=125"></script>
-    <script src="game.js?v=126"></script>
+    <script src="game.js?v=127"></script>
   </body>
 </html>

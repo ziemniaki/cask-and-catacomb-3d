@@ -29,6 +29,12 @@ Choose **Read now** or **Keep for later** in the Tavern and Casual. Timed runs c
 
 Run `node library.test.cjs` and `node pages.test.cjs` with the same server and Playwright setup as the browser tests.
 
+## Cast portraits · v127
+
+Choose **Film Gallery → Cast (spoilers)** on the title or pause screen. The exhibition reveals all 22 designs immediately. Drag to turn a figure, switch to **Close-up**, or choose a different era from the list. Keyboard users can focus the figure and turn it with the arrow keys. Escape returns to the films. Viewing the cast leaves film unlocks and the current run intact.
+
+For film scenes, call `storyCast.make(parent, id)` with an id from `storyCast.entries`. Stage the root `a`, direct the head and torso, and call `pose?.(seconds)` for the moving parts. Each actor belongs to its own scene. Dispose of its instanced meshes when the scene ends. The models reuse the game's materials and share the wedding bird's gears, Ash's regalia, the Horologist's key and the Choir's mask with their existing scenes. Run `node cast.test.cjs` with the browser test setup below.
+
 ## Film Gallery · v126
 
 Open **Film Gallery** on the title screen or from Pause. The Wall is always available. The other six films unlock as you reach their levels. The gallery honours earlier level progress and films already watched or skipped in the campaign. Replaying a film returns you to the gallery. Close it to return to the title or the same paused run.

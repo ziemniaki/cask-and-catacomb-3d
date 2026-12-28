@@ -64,13 +64,14 @@ const prologue = (() => {
     for(const s of [-1,1])ring(winder,gold,s*.022,.095,0,.045);
     return {bird,body,beak,wings,winder,gears};
   }
-    function player(g,kind){
+    function player(g,kind,era="wedding"){
       const {ring,stud}=clockwork([]);
       const a=group(g), torso=group(a,0,1.04,0), head=group(torso,0,.56,.05);
       const m=kind==="morrow", host=kind==="host", cloak=m?0x510c14:0x343542;
       ball(torso,cloak,0,.128,0,.63,.77,.41);
       ball(torso,cloak,0,.332,0,.79,.34,.45);
-      tip(torso,cloak,0,-.335,-.068,.92,1.6,.59);
+      const short=m&&era==="thief";
+      tip(torso,cloak,0,short?-.074:-.335,-.068,.92,short?.92:1.6,.59);
       cyl(torso,m?brass:hide,0,.389,.036,.51,.144,.48);
       for(const s of [-1,1]){
         ball(torso,cloak,s*.28,.195,.024,.241,.412,.267).rotation.z=s*.31;
@@ -110,7 +111,8 @@ const prologue = (() => {
         stud(mask,0,.173,.257,.065);
       }
       batch(mask);
-      return {a,torso,head};
+      const actor={a,torso,head};
+      return m?storyCast.dress(actor,era):actor;
     }
   function stage(){
     const set=new T.Scene();
@@ -186,6 +188,8 @@ const prologue = (() => {
     // Three ceremonial masks. Only the two thieves wear the little ear rings.
     const dance=group(set,0,0,-.65), thief=player(dance,"thief"), morrow=player(dance,"morrow"),
       host=player(set,"host"), left=goblet(hall,-.285,1.03,.22), right=goblet(hall,.285,1.03,.22);
+    // The pair of clasped hands below takes the place of her winding hand.
+    morrow.glove.visible=false;
     const wine=ball(hall,0x670409,0,1.044,.22,1,.006,1);
     for(const s of [-1,1]){
       const arm=group(dance,s*.32,1.22,.215);
@@ -256,6 +260,7 @@ const prologue = (() => {
       }
       stud(monk,0,1.24,.37,.14);
       mesh(monk,gem,0xffcb76,0,1.24,.412,.062,.105,.074,false);
+      storyCast.insignia(monk,s<0,1.74,.407);
       batch(monk);brethren.push(monk);
     }
     const chapel=group(monks);
@@ -339,6 +344,7 @@ const prologue = (() => {
         actor.head.rotation.x=t<10?.019+.12*sin(2*t+i):.19+(i?.88*fall:.12*cos(3*t));
         actor.head.rotation.z=s*(t<10?.112*sin(t*1.2):.28*fall);
       }
+      morrow.wind(calmCamera||t>=10?0:t);
       host.a.position.set(0,t<21?0:.092,t<21?-1.35:-.581);
       host.head.rotation.z=.125*sin(t*1.5);
       host.head.rotation.x=.053+.16*ease(t,27,28.6);

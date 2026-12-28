@@ -16411,8 +16411,9 @@ function choirHand(parent,s){
   choirCarving(g,0,.03,.472,.65,.69,.19,0,true);
   batch(g);return g;
 }
-function spawnJungleChoir(j){
-  const q=j.court,a=group(world,q.x,q.y,q.z-4.9),body=group(a,0,.24,0),
+function choirFigure(a){
+  courtPaint();
+  const body=group(a,0,.24,0),
     wings=[],mask=[],throat=group(body,0,1.42,1.93),ribs=group(body),
     crown=group(body,0,5.25,.04),jaw=group(body,0,1.64,.77),
     keel=group(body,0,3.57,1.37),eyes=[];
@@ -16513,15 +16514,19 @@ function spawnJungleChoir(j){
     }
   }
   batch(crown);batch(ribs);batch(jaw);batch(keel);batch(throat);
+  return {body,wings,throat,mask,brow,chin,keel,jaw,split:0,eyes,lamp};
+}
+function spawnJungleChoir(j){
+  const q=j.court,a=group(world,q.x,q.y,q.z-4.9),figure=choirFigure(a);
   const mark=windMesh(world,"lane",0xc89758),sigil=windMesh(world,"circle",0xc89758),
     reedWave=windMesh(world,"circle",0xef9d59,true);
   const lineMaterial=new T.MeshBasicMaterial({color:0xff9f40,side:T.DoubleSide});
   lineMaterial.onBeforeCompile=radialFog;
   const waveLine=new T.Mesh(choirWaveLine,lineMaterial);
   waveLine.position.set(q.x,q.y+.075,q.z);world.add(waveLine);
-  mark.visible=sigil.visible=throat.visible=reedWave.visible=waveLine.visible=false;
+  mark.visible=sigil.visible=figure.throat.visible=reedWave.visible=waveLine.visible=false;
   const e={a,q,boss:5,hp:79,total:79,flash:0,mark,choir:{
-    body,wings,throat,sigil,reedWave,waveLine,mask,brow,chin,keel,jaw,split:0,eyes,lamp,
+    ...figure,sigil,reedWave,waveLine,
     steps:makeChoirEcho(q,2),hands:[choirHand(a,-1),choirHand(a,1)],
     phase:1,entered:false,state:"listen",t:1.04,count:0,hit:false,kind:"lane",echo:false,realmOpening:0,lastSide:0,
     aim:new T.Vector3(),ax:0,az:1,len:0,rad:3.25,ringPrev:0,ringRadius:0,fromX:0,fromZ:0,hopX:0,hopZ:0}};
@@ -25256,6 +25261,10 @@ onkeydown = (e) => {
     return;
   }
   if(mode==="opening"){
+    if(!$("portraits").hidden){
+      if(k==="Escape"){e.preventDefault();prologue.finish();}
+      return;
+    }
     if(k==="KeyP" || k==="KeyM"){
       if(!e.repeat)$(k==="KeyP"?"wallPause":"wallMute").click();
       return;

@@ -88,6 +88,7 @@ function createCinema(catalogue){
     $("filmBack").textContent=mode==="pause"?"Back to pause":"Back to title";
     dialog.showModal();
     grid.scrollTop=previous;
+    if(focusId==="cast")focus=$("openCast");
     (focus||grid.firstChild).focus({preventScroll:true});
   }
   function caption(t){
@@ -101,6 +102,7 @@ function createCinema(catalogue){
   }
   function draw(){
     const {film,t}=take;
+    if(film.id==="cast"){take.stage.draw(t);take.rendered=t;return;}
     const fade=(a,b)=>smooth((t-a)/(b-a));
     // Short, titleless encounters can supply just a stage and a duration.
     const end=film.card?.[0]??film.length;
@@ -126,7 +128,7 @@ function createCinema(catalogue){
     carillonMist.value.w=takeFog;
     seed=priorSeed;
     originLight.value.copy(light);
-    $("opening").hidden=true;
+    $("portraits").hidden=$("opening").hidden=true;
     $("icons").hidden=false;
     mode=previous;
     labResetInput();
@@ -149,7 +151,7 @@ function createCinema(catalogue){
     track.play().catch(()=>{if(take===current && !current.paused)current.silent=true;});
   }
   function pause(value){
-    if(!take || take.paused===value)return;
+    if(!take || take.film.id==="cast" || take.paused===value)return;
     take.paused=value;
     take.last=null;
     $("wallPause").textContent=value?"Resume":"Pause";
@@ -171,6 +173,13 @@ function createCinema(catalogue){
     labResetInput();
     mode="opening";
     $("ui").hidden=$("pause").hidden=$("icons").hidden=$("veil").hidden=true;
+    if(film.id==="cast"){
+      $("portraits").hidden=false;
+      $("castBack").focus({preventScroll:true});
+      take.silent=true;
+      draw();
+      return true;
+    }
     $("opening").hidden=false;
     $("opening").setAttribute?.("aria-label",film.name);
     $("wallTitle").textContent=film.heading||film.place||"";
@@ -211,6 +220,11 @@ function createCinema(catalogue){
   }
   function wire(){
     $("openFilms").onclick=()=>gallery();
+    $("openCast").onclick=()=>{
+      $("cinema").close();
+      play({id:"cast",length:Infinity,build:portraitStage},"gallery");
+    };
+    $("castBack").onclick=finish;
     $("filmBack").onclick=()=>$("cinema").close();
     $("skipWall").onclick=finish;
     $("wallPause").onclick=()=>pause(!take.paused);

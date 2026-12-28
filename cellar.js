@@ -428,12 +428,8 @@ function tastingStage(player,songbird){
   });
   mesh(label,gem,0x8e111b,.48,-.26,.07,.155,.31,.082);
   batch(tun);
-  const thief=player(set,"thief"),seam=group(set),mask=group(seam,0,1.81,.16);
+  const thief=player(set,"thief"),{a:seam,head:mask}=storyCast.brother(set);
   thief.a.rotation.y=1.21;
-  tip(seam,stitched,0,.85,0,1.5,1.91,1.2);
-  muzzle(mask,maw,tendon,0,0,0,.72,.93,.69);
-  for(const s of [-1,1])tip(mask,ivory,s*.22,.47,0,.14,.6).rotation.z=-s*.39;
-  muzzle(seam,iris,tendon,0,1,.37,.52,.48,.39);
   const hand=group(set),grip=group(set),arm=cyl(set,hide,0,0,0,.18),
     sleeve=cyl(set,stitched,0,0,0,.24),up=new T.Vector3(0,1,0),delta=new T.Vector3();
   ball(hand,steel,0,0,0,.23,.22,.21);

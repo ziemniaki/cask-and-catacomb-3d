@@ -370,26 +370,8 @@ function warrantStage(film,player,songbird){
     };
   }
   function kingsHand(){
-    const ash=group(set),rig=knight(ash,0x4c2025,0x3f3b39),e={a:ash};
-    ashKnight(e,rig,true);batch(rig.head);
-    const mask=ashJaw(rig.head);
-    // Sabatons for the low tracking shot. The left spur is a nail from the wall.
-    for(const {foot,knee,s} of rig.limbs){
-      foot.clear();
-      relicPart(foot,round,"iron",0,-.01,.047,.263,.194,.403);
-      for(let j=0;j<4;j++){
-        relicPart(foot,round,j===1?"amber":"iron",0,.023-.02*j,.11+.059*j,
-          .287-.038*j,.164-.017*j,.215);
-      }
-      relicPart(foot,gem,"nick",0,-.015,.332,.105,.069,.235);
-      relicPart(foot,cone,"amber",0,.022,-.195,.089,s>0?.31:.11,.089).rotation.x=-pi/2;
-      for(let i=0;i<3;i++){
-        relicPart(knee,tube,"amber",0,-.107-.105*i,0,.24,.048,.24);
-        relicPart(knee,gem,"nick",s*.119,-.107-.105*i,.031,.047,.073,.06);
-      }
-      batch(foot);
-    }
-    const bird=songbird(set),thief=player(set,"thief"),morrow=player(set,"morrow");
+    const {a:ash,rig,e,mask}=storyCast.general(set);
+    const bird=songbird(set),thief=player(set,"thief"),morrow=player(set,"morrow","thief");
     const ranks=[];
     for(const s of [-1,1])for(let j=0;j<5;j++){
       const troop=group(set,3.36*s,0,6.66-j*2.48);
@@ -457,6 +439,7 @@ function warrantStage(film,player,songbird){
       morrow.a.visible=recall || doorway;
       morrow.a.position.set(-.66,0,doorway?1:1.04);
       morrow.a.rotation.y=doorway?pi:0;
+      morrow.wind(t*motion);
       morrow.head.rotation.set(0,-.59*E(t,25,28),0);
       filmReaction(morrow,t,28.27,-.28,.19,1.42);
       bird.bird.visible=t>=15.8 && t<31.75;

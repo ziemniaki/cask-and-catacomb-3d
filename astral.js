@@ -660,6 +660,18 @@ function millKey(parent){
   for(let i=0;i<3;i++)relicPart(key,cube,"nick",.15,-.93+.26*i,0,.38,.14,.14);
   return key;
 }
+function horologistFigure(a){
+  const pilot=group(a);
+  const head=boneHead(pilot,0,.97,0,1.5);
+  mesh(head,hoop,brass,.086,.061,.205,.168);
+  mesh(head,hoop,steel,.086,.061,.253,.123);
+  for(let i=0;i<6;i++)ball(head,brass,.18,.04-.052*i,.17,.027);
+  relicPart(pilot,cone,"rag",0,.44,0,.81,.96,.72);
+  relicPart(pilot,cone,"iron",0,1.56,0,.51,.89,.57).rotation.z=-.34;
+  for(const s of [-1,1])relicPart(pilot,gem,"bone",s*.34,.57,.21,.16,.69,.15).rotation.z=s*.61;
+  const key=millKey(pilot);key.position.set(.68,.73,0);
+  return {pilot,key,head};
+}
 function makeHorologist(h){
   const q=h.center,a=group(world,q.x,q.y,q.z),frame=group(a),booth=group(frame,0,3.66,0);
   const e=h.boss={a,q,clock:1,mill:"keeper",hp:57,total:57,coins:135,ward:true,flash:0,freeze:0,frame,cd:0,age:0};
@@ -678,12 +690,9 @@ function makeHorologist(h){
   box(booth,oak,-.6,.49,.49,.76,.12,.43);
   box(booth,oak,-.6,.28,.49,.12,.5,.13);
   lamp(booth,.77,0);
-  const pilot=e.pilot=group(a,0,3.8,.24);
-  boneHead(pilot,0,.97,0,1.5);
-  relicPart(pilot,cone,"rag",0,.44,0,.81,.96,.72);
-  relicPart(pilot,cone,"iron",0,1.56,0,.51,.89,.57).rotation.z=-.34;
-  for(const s of [-1,1])relicPart(pilot,gem,"bone",s*.34,.57,.21,.16,.69,.15).rotation.z=s*.61;
-  e.key=millKey(pilot);e.key.position.set(.68,.73,0);
+  const {pilot,key}=horologistFigure(a);
+  e.pilot=pilot;e.key=key;
+  e.pilot.position.set(0,3.8,.24);
   e.key.visible=false;
   e.pend=group(frame,0,3.03,-.74);
   relicPart(e.pend,tube,"amber",0,-1.7,0,.12,3.4,.12);boneHead(e.pend,0,-3.22,0,2.12);
