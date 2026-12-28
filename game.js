@@ -4838,12 +4838,20 @@ function ashKnight(e, rig, film=false) {
   const a = e.a;
   rig.a.scale.set(1.86, 1.68, 1.65);
   rig.blade.clear();
-  rig.head.clear();
-  ashFace(rig.head);
+  const face = group(rig.head, 0, 0.065, 0.33);
+  relicPart(face, round, "iron", 0, 0.004, 0.013, 0.60, 0.51, 0.24);
+  relicPart(face, gem, "iron", 0, -0.14, 0.067, 0.43, 0.52, 0.23);
+  relicPart(face, gem, "iron", 0, -0.032, 0.17, 0.12, 0.39, 0.075);
   for (const l of rig.limbs) {
     const plate = relicPart(l.shoulder, round, "iron", l.s * 0.061, 0.02, 0.017, 0.63, 0.39, 0.62);
     plate.rotation.z = l.s * 0.25;
   }
+  for (const x of [-0.121, 0.121]) {
+    box(face, ink, x, 0.035, 0.116, 0.164, 0.048, 0.024, false).rotation.z = -x * 1.7;
+    box(face, 0xb75027, x, 0.036, 0.131, 0.097, 0.019, 0.012, false).rotation.z = -x * 1.7;
+    relicPart(rig.head, cone, "iron", x * 1.79, 0.31, -0.03, 0.18, 0.56, 0.21).rotation.z = -x * 2.2;
+  }
+  ashFace(rig.head);
   relicPart(rig.body, cube, "iron", 0, 0.39, -0.245, 0.64, 0.7, 0.16);
   // A burnt, split reliquary on the back reads as the open seam.
   for (let j=-2; j<=2; j++)
@@ -5919,6 +5927,7 @@ function enemy(q, boss = 0) {
     const rig = a.userData.rig;
     if (boss === 2) ashKnight(e, rig);
     batch(rig.head);
+    if(boss===2)e.mask=ashJaw(rig.head);
     batch(rig.blade);
   }
   enemies.push(e);
@@ -24289,6 +24298,7 @@ function beastStep(e, dt, b, d) {
 function ashStep(e, dt) {
   const {a, q} = e, b = a.position, rig = a.userData.rig;
   if (!inside(q, p.x, p.z, 0.25) && !(floor && floor.redPath===q.redPath)) return;
+  giveOrder(e.mask,time,e.command.phase===2?.8:e.ash==="windup"?1-e.timer/e.maxAttack:0);
   if(ashOrders(e,dt))return;
   const enraged = e.command.phase===3, dx = p.x - b.x, dz = p.z - b.z,
     dist = hypot(dx, dz), f = sin(a.rotation.y), z = cos(a.rotation.y);

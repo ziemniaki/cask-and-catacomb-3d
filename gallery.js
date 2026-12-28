@@ -481,39 +481,79 @@ function drillStep(e,dt,b,d,seen){
   strikeSound("iron",k.bash?.49:1.27,.14);
 }
 
-// A single moulded surface keeps the stitched lips and asymmetric scar
-// continuous across the cheekbones in the close shots of the warrant.
-let ashSkin,ashMould;
+// The King took his voice. The order bell hangs inside the lower mandible.
+// Keep the original knight's split mask, nasal, visor and swept crown.
+let ashSteel;
 function ashFace(head){
-  if(!ashSkin){
-    ashSkin=[0xfff1de,0xd4b998].map(color=>{
-      const mat=new T.MeshBasicMaterial({color:0x502e20});
-      mat.userData.dynasty=color;
-      mat.userData.patina=true;
-      mat.onBeforeCompile=radialFog;
-      return mat;
+  if(!ashSteel){
+    ashSteel=[,0xffdbac,0xe4c3b0].map(color=>{
+      const m=new T.MeshLambertMaterial({color:0x584039,flatShading:true});
+      m.userData.dynasty=color;
+      m.userData.patina=true;
+      m.onBeforeCompile=radialFog;
+      return m;
     });
-    jungleAtlas("ash.webp",ashSkin,[256,128]);
-    ashMould=new T.PlaneGeometry(1,1,16,16);
-    const pos=ashMould.attributes.position;
-    for(let i=0;i<pos.count;i++){
-      const u=pos.getX(i)*2,v=pos.getY(i)*2;
-      const nose=.103*Math.exp(-32*u*u-9*(v-.09)**2);
-      const brow=.034*Math.exp(-60*(v-.63)**2);
-      pos.setXYZ(i,.408*u*(1-.18*max(0,-v)),.02+.48*v,.51-.30*u*u-.095*v*v+nose+brow);
-    }
-    ashMould.computeVertexNormals();
+    // Skip the portrait cell. Only stamped brass and corroded iron are sampled.
+    jungleAtlas("ash.webp",ashSteel,[0,128,128]);
   }
-  relicPart(head,round,"iron",0,.055,-.01,.795,.94,.76);
-  head.add(new T.Mesh(ashMould,ashSkin[0]));
+  function forge(geo,id,x,y,z,w,h,d){
+    const part=new T.Mesh(geo,ashSteel[id]);
+    part.position.set(x,y,z);part.scale.set(w,h,d);head.add(part);
+    return part;
+  }
+  forge(round,2,0,.135,.04,.68,.56,.67);
   for(const s of [-1,1]){
-    const cheek=new T.Mesh(galleryPanel || (galleryPanel=new T.PlaneGeometry()),ashSkin[1]);
-    cheek.position.set(s*.375,-.094,.035);
-    cheek.rotation.y=s*1.48;
-    cheek.scale.set(.39,.55,1);
-    head.add(cheek);
-    relicPart(head,gem,"nick",s*.377,-.13,.207,.06,.65,.082).rotation.z=-s*.12;
+    forge(round,1,s*.282,.015,.151,.156,.52,.414).rotation.z=-s*.18;
+    forge(gem,2,s*.206,-.064,.318,.24,.46,.244).rotation.z=-s*.44;
+    relicPart(head,gem,"nick",s*.211,-.06,.412,.068,.36,.078).rotation.z=-s*.53;
+    relicPart(head,round,"iron",s*.139,.1,.433,.343,.193,.141).rotation.z=s*.31;
+    relicPart(head,gem,"nick",s*.155,.181,.484,.396,.083,.118).rotation.z=s*.31;
+    relicPart(head,gem,"amber",s*.147,.207,.471,.43,.128,.139).rotation.z=s*.31;
+    // Broken upper teeth jut out under the beak.
+    for(let i=0;i<3;i++){
+      const fang=relicPart(head,cone,"bone",s*(.061+i*.044),-.088+i*.009,.498-i*.021,.048,.118+.053*((i+(s>0?1:0))%3),.065);
+      fang.rotation.z=pi+s*.21;
+    }
   }
+  // Three witnesses share one socket. A pair of crossed nails seals the other.
+  for(const [x,y,r] of [[-.157,.12,.038],[-.098,.097,.022],[-.192,.076,.018]]){
+    relicPart(head,round,"cordial",x,y,.499,2.77*r,2.61*r,.057);
+    relicPart(head,hoop,"amber",x,y,.526,2.18*r,2.18*r,.084);
+    mesh(head,round,0xe7390c,x,y,.522,2*r,1.77*r,.027,false);
+    mesh(head,gem,0xffeca3,x,y,.537,.57*r,1.39*r,.023,false);
+  }
+  for(const s of [-1,1])
+    relicPart(head,gem,"nick",.141,.106,.521+s*.011,.067,.232,.053).rotation.z=s*.83;
+  relicPart(head,gem,"nick",0,.109,.526,.112,.44,.157).rotation.x=-.24;
+  relicPart(head,gem,"iron",0,.246,.419,.27,.39,.166);
+  relicPart(head,hoop,"amber",0,.288,.494,.173,.181,.159);
+  relicPart(head,gem,"cordial",0,.288,.498,.121,.157,.089);
+  relicPart(head,round,"iron",0,-.157,.399,.362,.31,.173);
+  mesh(head,round,0x170306,0,-.16,.464,.297,.264,.063,false);
+}
+function ashJaw(head){
+  const jaw=group(head,0,-.086,.164);
+  for(const s of [-1,1]){
+    relicPart(jaw,round,"amber",s*.286,0,0,.136,.139,.129);
+    relicPart(jaw,gem,"iron",s*.202,-.081,.141,.174,.173,.53).rotation.y=-s*.56;
+    for(let i=0;i<3;i++){
+      const x=.056+i*.041;
+      relicPart(jaw,cone,"bone",s*x,-.128,.406-i*.018,.045,.086+i*.029,.055).rotation.z=-s*.25;
+    }
+  }
+  relicPart(jaw,round,"iron",0,-.187,.344,.353,.142,.199);
+  relicPart(jaw,gem,"nick",0,-.226,.404,.267,.16,.099);
+  batch(jaw);
+  const bell=group(head,0,-.062,.53);
+  relicPart(bell,hoop,"amber",0,-.032,0,.056,.076,.069);
+  relicPart(bell,cone,"amber",0,-.091,0,.084,.093,.083);
+  mesh(bell,round,0xff6a19,0,-.147,0,.038,.045,.039,false);
+  return {jaw,bell};
+}
+function giveOrder(mask,t,force){
+  mask.jaw.rotation.x=.064+.061*sin(3*t)+force*.33;
+  mask.jaw.position.z=.164+.13*force;
+  mask.bell.rotation.z=(.1+.63*force)*sin(t*12);
 }
 
 // Ash's insignia: the Dowager's eagle, a split sun crest, three execution

@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v120");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v121");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     await page.waitForFunction(()=>{
       const mat=masonry.find(bin=>bin.mesh.material.name==="Wall panel")?.mesh.material;
@@ -340,12 +340,15 @@ async function check(webgl) {
       resize();
       display();
       const mark = ash.mark;
+      const rest=ash.mask.jaw.rotation.x;
+      if(ashSteel[0] || !ash.mask.bell.parent)return false;
       const wind = mark?.userData.wind === "lane" && mark.geometry.attributes.position.count < 320 &&
         (renderer.isWebGLRenderer ? mark.material.map === swatches[54].map : !!mark.geometry.userData.rgb);
       const readable = document.getElementById("boss").textContent.includes("Dodge sideways");
       ash.timer = 0;
       ashStep(ash, 0.01);
       display();
+      if(ash.mask.jaw.rotation.x<=rest)return false;
       const sweep = bossWakes.length === 1 && bossWakes[0].a.userData.wind === "lane";
       ash.hp=42;ashStep(ash,.01);display();
       const c=ash.command,r=world.userData.gallery;

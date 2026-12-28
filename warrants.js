@@ -186,6 +186,7 @@ function warrantStage(film,player,songbird){
   function kingsHand(){
     const ash=group(set),rig=knight(ash,0x4c2025,0x3f3b39),e={a:ash};
     ashKnight(e,rig,true);batch(rig.head);
+    const mask=ashJaw(rig.head);
     // Sabatons for the low tracking shot. The left spur is a nail from the wall.
     for(const {foot,knee,s} of rig.limbs){
       foot.clear();
@@ -246,6 +247,7 @@ function warrantStage(film,player,songbird){
         l.foot.rotation.x=.39*lift-l.hip.rotation.x-l.knee.rotation.x;
         l.shoulder.rotation.x=-.83+l.s*.18*walk;
       }
+      giveOrder(mask,t*motion,motion*(.82*call+.69*E(t,36,39)));
       rig.head.rotation.x=.24*bow+.35*call-.41*E(t,35,36.6);
       rig.head.rotation.y=-.34*call+.23*E(t,36,39);
       e.shield.position.set(-.31-.49*call,1.54-.25*call,.93);
@@ -289,7 +291,7 @@ function warrantStage(film,player,songbird){
       else if(t<28.04)shot(1.94,2.01,6.17,0,2.14,.28,47);
       else if(t<31.75)shot(-1.97,1.57,3.26,-.59,1.56,1.06,36);
       else if(t<35.98)shot(.27,2.53,5.52,0,2.29,-1.96,48);
-      else if(t<41.04)shot(-.83+.91*motion*E(t,36,41),3.12,4.43-.8*motion*E(t,36,41),0,3.63,1.5,36);
+      else if(t<41.04)shot(-.83+.91*motion*E(t,36,41),3.12,6.23-.67*motion*E(t,36,41),0,3.29,1.5,36);
       else shot(0,.93,9.97-2.1*kneel*motion,0,1.86,.62,60);
     };
   }
