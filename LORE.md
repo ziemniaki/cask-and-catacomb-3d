@@ -21,7 +21,7 @@ Use [history](#history) to establish what a character could have lived through. 
 
 **The Astral Reliquary** is the Crown’s portable instrument for directing intercepted returns. **The Astral Engine** does the work at scale. Taking the instrument disrupts the Crown’s control. The Wheel keeps turning. This distinction explains why the cat still has a journey to make after the theft.
 
-**Amontillado** is the one deliberate literary name we retain. The Cask Mother prepares a final vintage for an identified target. At death the enchantment permanently bars that person’s return. The wine can stupefy both drinkers while the binding singles out Morrow. The Crown also chains and walls her in because an earlier intervention might still animate her body. The fragment separated years before the poisoning remains in the King.
+**Amontillado** is the one deliberate literary name we retain. The Cask Mother prepares a final vintage for an identified target. At death the enchantment permanently bars that person’s return. The commission names Morrow, but the poison works identically on both lovers. It blocks reincarnation. A brief chance of emergency revival remains while the dying person is still within reach. The Crown also chains and walls her in because an earlier intervention might still animate her body. The fragment separated years before the poisoning remains in the King.
 
 **The jungle** is a living place with households, commerce and an ancient sanctuary. The temple gives physical access to the Keeper. The Crown built its installations along the sacred roots that reach the sanctuary. People can walk between these places. No soul has to travel to the jungle to die.
 
@@ -57,7 +57,13 @@ Morrow hides as a thief. She falls in love with another thief, steals gold with 
 
 The Dowager finds her. A gentleman hires the couple to open his cellar. Ash escorts them down. The accounts allow a hundred crowns for Morrow’s death. The cat is included in the cost of the bricks. They drink, wake chained and communicate through the masonry. Three taps ask *Are you there?* One answers *Always.*
 
-On the third night something scratches back. The monks recover the cat. Morrow dies beyond recovery. This is the last event in her own life. Every subsequent appearance has a source in an earlier life, a surviving fragment, a witness, a record or an imitation.
+On the third night something scratches back. The monks have time for a single experimental revival. They save the husband. By the time they finish, Morrow is beyond their reach. Their later lie concerns the promise to retrieve her. Their claim that they could save only one is true.
+
+**Behind the screen, for staging only.** Two ordinary cats were in the cellar. The monks killed both and used both bodies for that one procedure. This is how the husband acquired his feline form. Earlier references to “the cat” identify the protagonist retrospectively. Keep his pre-rescue features obscured and reserve the clear feline silhouette for waking. The procedure interrupts dying before the connection is lost. It cannot retrieve a soul later. Leave the reason for choosing him unresolved.
+
+Never have dialogue, documents, captions or a flashback spell out what happened to the animals. Allow separate clues, such as two sets of paw prints in the dust and an unfamiliar twitch of an ear on waking. Keep Frida and Zuza out of these clues.
+
+Morrow dies in the cellar. This is the last event in her own life. Every subsequent appearance has a source in an earlier life, a surviving fragment, a witness, a record or an imitation.
 
 ### The Order’s bargain
 
@@ -176,4 +182,4 @@ Use the world’s own language in dialogue, props, documents and interface text.
 - Has the cat lived before? The number of gameplay retries supplies no evidence.
 - Which ending, if either, is merciful?
 
-Keep the uncertainty here. The marriage was real, the senior monks knew, the poison worked, the divine guardian dies and the player’s choice changes the fate of the Wheel.
+Keep the uncertainty here. The marriage was real, the senior monks knew, the wine affected both equally, the rescue window allowed one revival, the divine guardian dies and the player’s choice changes the fate of the Wheel.
