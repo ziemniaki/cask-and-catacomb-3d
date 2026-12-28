@@ -4826,5 +4826,9 @@ function clearFlensing(){
   check(floor===h.top && health===beforeCrush-2 && !h.saw.visible);
   checkpoint=h.chute[5];respawn();advance(5);const rested=health;advance(140);
   check(!h.alarm && health===rested);
+  const guard=enemies.find(e=>e.mill==="unfinished" && e.q.kiln);
+  check(guard && enemies.some(e=>e.mill==="enumerator" && e.q.kiln));
+  checkpoint=guard.q;respawn();immune=3;p.x+=1.2;p.z=guard.a.position.z-1.6;advance(45);
+  check(h.close>.8);action("jump");advance(24);check(h.close<.2);
   console.log("Engine · orbital carry, abyss recovery, grinder catch and restart passed");
 }

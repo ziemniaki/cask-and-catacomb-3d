@@ -146,11 +146,13 @@ The Tavern’s west gallery climbs from the ledger loft to the Night Watch, an o
 
 ## The Astral Engine · Depth 8
 
+The Lens plays on first entry to the Engine. Low Tide follows on first entry to the Drowned Docks. Both films are skippable and replayable from the title screen.
+
 The dead enter in Vesper’s red books. The Engine keeps their names in circulation. Watch for Morrow’s wedding bird on the upper line.
 
-1. **Receiving Mouth.** Jump from the bell. The moving arrows show which way the belt carries you. Jump with it to keep some of that speed.
+1. **Receiving Mouth.** Jump from the bell. The horns of each brass crescent point in the direction of travel. Jump with it to keep some of that speed.
 2. **Sorting House.** Cross three alternating lanes. Watch for pressing dies, coffins and scissors. You can lure the Unfinished into the presses. Parry the Enumerator’s volleys.
-3. **Planetary Mill.** Seven outer platforms, five counter-rotating platforms and three inner ones circle the spindle. Ride north or cut through the centre. The two lower spring decks can rescue a missed transfer.
+3. **Planetary Mill.** Seven outer platforms, five counter-rotating platforms and three inner ones circle the spindle. Stay on the outer ring to bypass the spindle, or cross the two inner rings for a checkpoint and a memory. The two lower spring decks can rescue a missed transfer.
 4. **Aviary.** Climb past the hanging cages. Two narrow lifts shortcut the bends. Shake off an Escapement with a slash or double jump. Leave the Astronomer’s target under an enemy. Strike the Centrifuge when it slows.
 5. **Great Descent.** Run down the screen over twelve descending sections. After a crush, move off the middle refuge to restart the shredder.
 6. **Black Meridian.** Jump the red hand, stay below the blue hand and strike the exposed axle. Follow the Horologist onto the five detached plates. The ratchet warns of a reversal. Catch the pilot and pick up his key before entering the Docks.

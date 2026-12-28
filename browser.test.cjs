@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v122");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v123");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     await page.waitForFunction(()=>{
       const mat=masonry.find(bin=>bin.mesh.material.name==="Wall panel")?.mesh.material;
@@ -1768,7 +1768,7 @@ async function checkRegistrar(){
       };
     });
     await page.goto(process.argv[2]||"http://localhost:8000/");
-    for(const [id,n,title] of [["replayMint",5,"Blood Money"],["replayAsh",6,"The King’s Hand"]]){
+    for(const [id,n,title] of [["replayMint",5,"Blood Money"],["replayAsh",6,"The King’s Hand"],["replayLens",8,"The Lens"],["replayTide",9,"Low Tide"]]){
       await page.tap("#"+id);
       assert.ok(await page.evaluate(title=>mode==="opening" && $("wallTitle").textContent.includes(title),title));
       await page.waitForFunction(()=>galleryPaint.every(m=>m.map && m.userData.pixels),null,{polling:100});
@@ -1858,7 +1858,8 @@ async function checkRegistrar(){
     }
     await page.tap("#acceptBlade");
     assert.ok(await page.evaluate(()=>mode==="play" && !held && !cuts.length && $("awakening").hidden));
-    for(const n of [5,6]){
+    for(const n of [5,6,8,9]){
+      if(n===8)await page.evaluate(()=>load(7));
       await page.evaluate(()=>{
         floor=goal;p.copy(door.position);enemies=[];loot=[];wardens=hitStop=0;
         frame(last+12);
@@ -1872,7 +1873,7 @@ async function checkRegistrar(){
       assert.ok(await page.evaluate(n=>mode==="play" && prologue.seenOrder(n),n));
       assert.deepEqual(await page.evaluate(()=>[level,time,run,goldCount,health]),before.slice(1));
     }
-    console.log("The Mint and Ash · title preview, entry, seen flags, pause and skip passed");
+    console.log("The Mint, Ash, Lens and Low Tide · title preview, entry, seen flags, pause and skip passed");
     await page.evaluate(()=>{load(1);enemies.length=0;});
     for(const k of ["heavy","hit","heavy"])await page.tap("#"+k);
     assert.ok(await page.evaluate(()=>{

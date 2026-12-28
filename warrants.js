@@ -24,6 +24,22 @@ const warrants={
     [31.99,35.63,"“The door the dead come back through.”"],
     [36.1,40.93,"“She opened it once before. That’s why they wanted her dead.”"],
     [41.09,43.04,"“First rank. Kneel.”"],
+  ]},
+  8:{name:"The Lens",place:"Astral Engine",id:"lens",length:25,lines:[
+    [.72,4.2,"At the top of the observatory, the stairs ran out."],
+    [4.6,7.63,"Morrow used to knock three times."],
+    [8.36,11.51,"I always knocked once in reply."],
+    [12,15.32,"This time the glass answered."],
+    [16,21.64,"All those stars we’d counted. They were teeth on a wheel."],
+  ]},
+  9:{name:"Low Tide",place:"Drowned Docks",id:"tide",length:32,lines:[
+    [.71,4.02,"Three knocks from inside the sun."],
+    [4.54,8.29,"The little man’s key was wet."],
+    [9.01,12.65,"I could taste the salt through my teeth."],
+    [13.3,17.4,"The tide came in through the lock."],
+    [18.12,22.58,"Every coffin had a bell, in case the passenger woke."],
+    [23.07,25.86,"Only one was ringing."],
+    [26.1,28.96,"Three times. Then it waited."],
   ]}
 };
 
@@ -48,7 +64,21 @@ function warrantFoley(film){
     strike(t+.026,482,.88,.18);
     strike(t+.25,81,1.33,.16,.13);
   };
-  if(film===warrants[5]){
+  if(film===warrants[8]||film===warrants[9]){
+    const sea=film===warrants[9],at=sea?1.26:5.22,open=sea?8.7:11.86;
+    for(let i=0;i<3;i++)strike(at+.52*i,sea?76:454,.61,.54,.16);
+    if(!sea)strike(8.81,91,2.4,.74,.07);
+    for(let i=0;i<17;i++)strike(open-1.6+i*.094,290-9*i,.28,.16,.13);
+    clang(open);
+    if(sea){
+      for(let i=0;i<sr*20;i++){
+        const t=i/sr;
+        air+=.11*(noise()-air);
+        out[11*sr+i]+=air*(.21+.18*sin(1.7*t-1.57)+.4*Math.exp(-((t-4)**2)));
+      }
+      for(const t of [26.26,26.86,27.46])strike(t,663,1.66,.47);
+    }else for(let i=0;i<13;i++)strike(14+i*.59,52,1.14,.36,.15);
+  }else if(film===warrants[5]){
     for(let i=0;i<10;i++)strike(.44+i*.43,1030+210*noise(),.48,.21,.17);
     for(const t of [4.74,6.12,7.50,23.45,27.03])clang(t);
     for(let i=0;i<26;i++)strike(12.55+i*.062,120+80*noise(),.16,.071,.68);
@@ -75,7 +105,9 @@ function warrantStage(film,player,songbird){
     rim=new T.DirectionalLight(0xffd5a5,2.1);
   rim.position.set(-4,7,3);back.position.set(1,4,-3.6);
   set.add(new T.HemisphereLight(0xebd2c2,0xa4482b,.97),lamp,back,rim);
-  for(let i=-5;i<=5;i++){
+  const priorMist=harborMist.value;
+  const passage=film===warrants[8]||film===warrants[9];
+  if(!passage)for(let i=-5;i<=5;i++){
     box(hall,basalt,0,-.17,i*2,16,.32,1.996);
     box(hall,carpet,0,.001,i*2,3.8,.025,1.999);
     for(const s of [-1,1]){
@@ -86,7 +118,7 @@ function warrantStage(film,player,songbird){
       }
     }
   }
-  for(const s of [-1,0,1]){
+  if(!passage)for(const s of [-1,0,1]){
     box(hall,basalt,s*5,3,-7.3,5,11,1);
     royalPanel(hall,1+s,s*5,3.8,-6.69,4.3,5.08,true);
   }
@@ -96,11 +128,169 @@ function warrantStage(film,player,songbird){
     camera.position.set(x,y,z);camera.updateProjectionMatrix();aim.set(tx,ty,tz);
     camera.lookAt(aim);originLight.value.copy(aim);
   }
-  const actor=mint?bloodMoney():kingsHand();
+  const actor=passage?crossing():mint?bloodMoney():kingsHand();
   batch(hall);
   return {draw(t){actor(t);renderer.render(set,camera);},dispose(){
+    if(passage)harborMist.value=priorMist;
     set.traverse(a=>{if(a.isInstancedMesh)a.dispose();});
   }};
+  function crossing(){
+    const sea=film===warrants[9],unlock=sea?8.7:11.86;
+    const thief=player(set,"thief"),bird=songbird(set),key=millKey(set);
+    const arch=group(hall),dial=group(set,0,3.3,0),shutters=[],beyond=group(set);
+    const iris=millEye(set,0,3.3,.14,2.38),wheels=[],rafts=[];
+    set.background.setHex(0x080516);set.fog.color.setHex(0x120e25);set.fog.density=.039;
+    rim.color.setHex(0xabbaff);back.color.setHex(sea?0x55bbff:0xff3209);
+    for(let i=0;i<8;i++){
+      box(hall,i%2?widowStar:basalt,0,-.17,i*1.7+.85,6,.34,1.699);
+      for(const s of [-1,1])box(hall,brass,s*2.7,.01,i*1.7+.85,.1,.06,1.69);
+    }
+    for(const s of [-1,1]){
+      box(arch,basalt,s*9,4,0,9,23,1);
+      cyl(arch,steel,s*4.74,4,.65,1.14,18);
+      for(let j=0;j<7;j++){
+        cyl(arch,brass,s*4.74,j*1.4,.65,1.46,.28);
+        boneHead(arch,s*4.74,j*1.4+.58,1.18,1.46);
+      }
+    }
+    for(let i=0;i<24;i++){
+      const a=i*pi/12,x=sin(a),y=cos(a);
+      box(arch,basalt,7.17*x,3.3+7.17*y,0,2.1,7.58,.92).rotation.z=-a;
+      relicPart(dial,gem,i%3?"amber":"bone",3.44*x,3.44*y,.76,.19,i%3?.55:1.04,.28).rotation.z=-a;
+      if(i%2)continue;
+      const petal=group(set,0,3.3,0);
+      relicPart(petal,cone,"iron",0,1.68,.17,2.04,3.74,.58).rotation.z=pi;
+      relicPart(petal,gem,"amber",0,2.55,.53,.27,1.38,.14);
+      batch(petal);shutters.push(petal);
+    }
+    for(const r of [6.24,7.46,8.35])relicPart(arch,hoop,r>8?"iron":"amber",0,3.3,.49,r,r,5);
+    batch(dial);
+    const swell=group(beyond),surf=group(beyond),foam=group(beyond),moon=group(beyond,0,5,-29);
+    const flash=group(beyond);
+    const disc=cyl(moon,sea?0xffead1:0xff651e,0,0,0,8,.6,8,false);
+    disc.rotation.x=pi/2;
+    if(sea){
+      moon.position.set(1,6,-23);
+      mesh(moon,hoop,0xe2cbae,0,0,.33,8.5,8.5,.4,false);
+      for(let i=0;i<42;i++){
+        const a=i*2*pi/42;
+        mesh(flash,gem,i%3?0x729ba0:0xcad4c4,sin(a)*2.65,3+cos(a)*2.65,-i%5,.13,.25,1.9,false);
+      }
+      batch(flash);
+    }
+    if(!sea){
+      ball(moon,0x100718,.41,.42,.3,8.64,8.64,1,false);
+      for(let i=0;i<11;i++){
+        const s=i%2?1:-1;
+        wheels.push(millWheel(beyond,s*(5+i%3*3),i%4*3-2,-6-i*2.3,3+i%3));
+      }
+      for(let j=0;j<3;j++){
+        const orbit=group(beyond,0,-1+j*2,-20);
+        for(let i=0;i<9;i++){
+          const a=i*pi*2/9,r=7+3*j,g=group(orbit,r*cos(a),0,r*sin(a));
+          box(g,widowStar,0,0,0,3.6,.64,3.6);
+          relicPart(g,cone,"iron",0,-1.85,0,3.4,3.22,3.4).rotation.x=pi;
+          boneHead(g,0,.79,0,1.8);
+        }
+        batch(orbit);rafts.push(orbit);
+      }
+      box(surf,basalt,0,-.3,-4,5,.6,8.1);
+      for(let i=0;i<210;i++)ball(surf,0xf5c880,24*sin(i*31),13*cos(i*7),-20-i%16,.057,.057,.057,false);
+    }else{
+      box(swell,0x193446,0,-1.04,-18,75,.62,53);
+      for(let i=0;i<80;i++)box(foam,i%4?0x4f7681:0xabc5bd,13*sin(i*17),-.67+(i%7)*.016,-i*.34,1+i%4,.028,.076);
+      for(let j=0;j<12;j++){
+        box(surf,boards,0,-.19,-.75-j*1.5,3.53,.39,1.47);
+        for(const s of [-1,1])cyl(surf,oak,s*1.81,-.55,-.75-j*1.5,.34,2.65);
+      }
+      const fleet=group(surf,0,1.65,0);
+      harborWreck(-10,-16,1.11,true,1.28,fleet);
+      harborWreck(10,-18,-1.06,false,1.59,fleet);
+      harborWreck(-7,-27,.76,false,1.84,fleet);
+      for(let n=0;n<28;n++){
+        const x=(n%2?1:-1)*(3+n%6),z=-13-n*.62;
+        cyl(surf,oak,x,.1,z,.23,2.1+sin(n)*1.62).rotation.z=.22*cos(n);
+      }
+      for(let i=0;i<8;i++){
+        const c=group(beyond,(i%2?1:-1)*(3.45+i%3),-.24,-8-i*1.76);
+        box(c,oak,0,0,0,1.31,.68,2.81);
+        box(c,boards,0,.38,0,1.42,.13,2.93);
+        for(const s of [-1,1])box(c,brass,0,.08,s*.86,1.44,.78,.12);
+        cyl(c,steel,0,1,-.82,.076,1.28);
+        box(c,brass,0,1.6,-.54,.1,.11,.68);
+        const bell=group(c,0,1.56,-.27);
+        relicPart(bell,cone,"amber",0,-.22,0,.46,.54,.46);
+        relicPart(bell,round,"nick",0,-.5,0,.15,.15,.15);
+        relicPart(bell,hoop,"amber",0,-.449,0,.49,.49,.8).rotation.x=pi/2;
+        mesh(bell,gem,0xffac43,0,-.52,0,.11,.22,.11,false);
+        if(!i){
+          boneHead(c,0,.47,.74,.72);
+          for(let k=0;k<4;k++)relicPart(c,tube,"bone",-.48+k*.087,.46,.31,.06,.37,.06).rotation.x=-.48;
+        }
+        c.userData.bell=bell;rafts.push(c);
+      }
+    }
+    batch(surf);batch(foam);
+    return t=>{
+      const open=E(t,unlock,unlock+3),go=E(t,sea?13:15,sea?20:21.8);
+      const turn=E(t,7.1,8.7),pull=E(t,unlock,unlock+1.6);
+      const hit=max(0,1-abs(t-(sea?1.78:5.74)-.52*clamp(Math.round((t-(sea?1.78:5.74))/.52),-1,1))*6);
+      iris.parent.visible=pull<1;iris.parent.scale.setScalar(1-.999*pull);
+      iris.scale.y=.12+.88*E(t,sea?1:8.81,sea?2:9.23);
+      iris.parent.position.z=.14+.095*hit;
+      dial.rotation.z=.12*t+open*pi;
+      shutters.forEach((g,i)=>{
+        const a=i*pi/6+open*.52;
+        g.rotation.z=-a;g.position.set(3.75*open*sin(a),3.3+3.75*open*cos(a),0);
+      });
+      key.visible=sea&&t>3.99&&pull<1;
+      key.rotation.set(1.36,-1.23+turn*pi*.68,0,"XYZ");
+      key.position.set(0,3.31,5.2-2.1*E(t,4,7)-2*pull);
+      thief.a.position.set(-.71+.44*go,.04+sin(go*pi)*.47,5.8-2.27*E(t,0,4)-10.06*go);
+      thief.a.rotation.y=pi+.22*motion*sin(t*2)*(1-open);
+      thief.head.rotation.x=-.44+.49*open;
+      thief.torso.rotation.x=.17*sin(go*pi);
+      bird.bird.position.set(-.39+.65*open,1.76+1.52*E(t,2,5)+.1*sin(t*6),4.82-2.55*E(t,1,5)-hit*.18-10.7*go);
+      bird.bird.position.x+=sea?-1.07*(1-go):0;
+      bird.bird.rotation.y=1.28;bird.beak.rotation.z=-.42*hit;
+      bird.winder.rotation.y=t*6;
+      bird.wings.forEach((g,i)=>g.rotation.x=(i?1:-1)*(.87+.77*sin(28*t)));
+      for(const [g,v] of bird.gears)g.rotation.z=t*v;
+      lamp.position.set(-1,4,4-9*go);lamp.intensity=11+4*hit+22*sin(open*pi);
+      back.position.set(1,3,-2-7*go);
+      wheels.forEach((g,i)=>g.rotation.z=t*(i%2?-.15:.23));
+      rafts.forEach((g,i)=>{
+        if(!sea){g.rotation.y=t*(i%2?-.18:.16);return;}
+        g.position.y=-.23+.082*sin(2*t+i);g.rotation.z=.07*sin(t*2+i);
+        g.userData.bell.rotation.z=i===0&&t>26.12?.91*sin((t-26.12)*pi/.6)*Math.exp(-max(0,t-27.52)*3):0;
+      });
+      if(sea){
+        const tide=E(t,10,16);
+        harborMist.value=tide*.89;
+        const surge=E(t,11.1,15.8);
+        flash.visible=surge>0&&surge<1;
+        flash.position.z=surge*11;flash.position.y=-3.6*surge*surge;
+        flash.scale.setScalar(.24+surge*1.23);
+        flash.rotation.z=surge;
+        lamp.position.lerp(rafts[0].position,E(t,21,24));
+        lamp.position.y+=2.1*E(t,21,24);
+        // Keep the pier fixed as the breakers overtop the gate.
+        swell.position.y=1.58*sin(tide*pi);
+        foam.position.set(.56*sin(t),swell.position.y+.06*sin(t*2),3.8*tide);
+        set.fog.color.setRGB(.012+.23*tide,.007+.31*tide,.028+.33*tide);
+        set.background.copy(set.fog.color);
+        set.fog.density=.039+.026*tide;
+      }
+      if(t<4)shot(2.7*motion,1.12,12-t*.58,0,3.1,0,51);
+      else if(sea && t<9)shot(-4.3,4.27,5.84,0,3.32,key.position.z+.13,37);
+      else if(t<8.35)shot(-2.51,3.86,4,-.23,3.31,2,24);
+      else if(t<unlock+1.1)shot(.3,3.45,6.54,0,3.3,.7,41);
+      else if(t<(sea?18:19))shot(-1.25*motion*(1-go),2.27+go,9.3-11*go,0,2.48,-3-8*go,53);
+      else if(!sea)shot(2+motion*(t-19),3.4+motion*(t-19)*1.13,-1.14,0,1,-17,62);
+      else if(t<23)shot(1.13,1.12+(t-18)*.49,-1.6,0,1,-13,55);
+      else shot(-1.23,1.63,-5.7,-3.45,1.01,-8,40-14*E(t,23,28)*motion);
+    };
+  }
   function bloodMoney(){
     const table=group(hall,0,.93,0),hammer=group(set),press=group(set);
     box(table,oak,0,0,0,5.76,.39,2.82);

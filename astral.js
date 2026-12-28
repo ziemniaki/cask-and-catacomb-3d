@@ -27,8 +27,26 @@ function millEye(g,x,y,z,r){
   mesh(iris,gem,0xffdb82,-r*.15,r*.1,r*.19,r*.13,r*.15,r*.06,false);
   a.remove(iris);batch(a);a.add(iris);return iris;
 }
+let lunarSeal,moonGold;
+function millMoon(){
+  if(lunarSeal)return lunarSeal;
+  const pos=[],uv=[],idx=[];
+  for(let i=0;i<=12;i++){
+    const t=i*pi/12,x=1.12*cos(t);
+    for(const z of [.32-.83*sin(t),.32-.55*sin(t)]){
+      pos.push(x,0,z);uv.push(.5+.43*x,.5+.91*z);
+    }
+    const j=i*2;
+    if(i)idx.push(j-2,j,j-1,j,j+1,j-1);
+  }
+  lunarSeal=new T.BufferGeometry();
+  lunarSeal.setAttribute("position",new T.Float32BufferAttribute(pos,3));
+  lunarSeal.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  lunarSeal.setIndex(idx);lunarSeal.computeVertexNormals();
+  return lunarSeal;
+}
 function buildEngine(start){
-  const h=world.userData.engine={sample:{},dials:[],chains:[],cargo:[],high:0,t:0,carryX:0,carryZ:0,route:[start],motion:[],belts:[],traps:[],wheels:[],eyes:[],scenes:[],rings:[],birds:[],advance:0,alarm:false,finished:false};
+  const h=world.userData.engine={close:0,frameX:0,frameZ:0,sample:{},dials:[],chains:[],cargo:[],high:0,t:0,carryX:0,carryZ:0,route:[start],motion:[],belts:[],traps:[],wheels:[],eyes:[],scenes:[],rings:[],birds:[],advance:0,alarm:false,finished:false};
   start.links=[];start.mill=0;
   function link(a,b){a.links.push(b);b.links.push(a);}
   function deck(x,y,z,w=6,d=6,side=false){
@@ -61,7 +79,18 @@ function buildEngine(start){
     for(let i=0;i<n-1;i++){
       const z=q.pitch*(i+1)-q.d/2;
       box(q.track,boards,0,0,z,q.w-.33,.09,q.pitch-.052);
-      for(const s of [-1,1])box(q.track,speed>0?0xcf6430:0xc9a96f,s*.54,.054,z,1.29,.025,.13,false).rotation.y=Math.sign(speed)*s*.47;
+      const seal=group(q.track,0,.059,z);
+      seal.rotation.y=speed>0?0:pi;
+      // Horns and the drop of blood point down the moving line.
+      if(!moonGold){
+        moonGold=relicMaterial("amber").clone();
+        moonGold.emissive.setHex(0x93532c);
+        moonGold.onBeforeCompile=radialFog;
+      }
+      seal.add(new T.Mesh(millMoon(),moonGold));
+      mesh(seal,gem,0xfcac46,0,.006,-.078,.47,.02,.37,false);
+      mesh(seal,gem,0x310e0a,0,.019,-.078,.099,.009,.29,false);
+      mesh(seal,gem,0xdf411b,0,0,.357,.14,.018,.32,false);
     }
     batch(q.track);
     for(const s of [-1,1])relicPart(q.a,tube,"iron",0,-.29,s*q.d/2,.67,q.w,.67).rotation.z=pi/2;
@@ -114,7 +143,7 @@ function buildEngine(start){
   belt(deck(0,1.1,-21,8,13),-3.5);
   belt(deck(-3,2.3,-34,6,9),-4.1);
   belt(deck(3,3.35,-43,7,8),-3.6);
-  place(0,0,-4,3.5,"Receiving Mouth · Ride the arrows. Jump with the belt.");
+  place(0,0,-4,3.5,"Receiving Mouth · Follow the crescent horns. Jump with the belt.");
   h.eyes.push(millEye(world,9,5,-29,4.7));
   const mouth=refuge(deck(0,4.5,-52,17,8),"The Sorting House");
   mouth.kiln=true;
@@ -126,16 +155,19 @@ function buildEngine(start){
       const q=deck(6.32*i,5.5+j*1.28,-62-j*10,5.8,8.5,i!==best);
       q.kiln=true;belt(q,i===best?-4.6:i===0?-2.8:2.7);
       if(i!==best)link(q,row[0]);
-      row.push(q);pickup(q,i===best?"coin":"diamond",0,2.41);
+      row.push(q);pickup(q,i===best?"coin":"diamond",i===best?0:i*1.72,i===best?2.41:-2.93);
       if(i===best && j===1)q.save=true;
       if(i===-best && i && j===0){vent(q,true);q.furnaceVent=true;}
       else if(i!==best||j===2)trap(q,(j+i)%2?"press":"shear",j+i*.52);
     }
     lanes.push(row);
   }
-  for(let i=0;i<lanes.length;i++)returnLine(h,lanes[i][i%2+1],.13+i*.38);
+  for(let i=0;i<lanes.length;i++)returnLine(h,lanes[i][i===3?1:i%2+1],.13+i*.38);
   returnLine(h,h.route[3],.22);
-  millFoe(lanes[1][1],"unfinished");millFoe(lanes[3][2],"enumerator");
+  // The return belts feed the guards onto the near lip, outside the sweep.
+  // Starting at centre used to shred both before the player could see them.
+  for(const [q,role] of [[lanes[1][1],"unfinished"],[lanes[3][2],"enumerator"]])
+    millFoe(q,role,q.x,q.z+3.26);
   const pier=h.pier=refuge(deck(0,10.36,-100,13,7),"Planetary Mill · Reach the spindle");
   pier.kiln=true;
   // Board the south rim, move inward, then leave by the north rim.
@@ -357,6 +389,7 @@ function millDraw(h){
   h.sun.parent.position.y=h.crown.position.y=18-12*smooth((-p.z-100)/7);
 }
 function millReset(h){
+  h.close=h.frameX=h.frameZ=0;
   h.takeoff=checkpoint.y;h.drain=h.carryX=h.carryZ=0;h.alarm=false;h.saw.visible=false;
   h.down=checkpoint===h.top||checkpoint===h.rest||checkpoint.chute?1:0;
   h.advance=checkpoint.mill;
@@ -366,6 +399,23 @@ function millStep(h,dt){
   const t=h.t;
   millCargo(h);
   h.high+=((h.boss.clock===2?1:0)-h.high)*(1-Math.exp(-dt*3));
+  // Keep the landing in view on takeoff. Frame both fighters on solid footing.
+  let nearest=6.9,target=null;
+  if(floor && !calmCamera && h.down<.05 && !h.boss.awake){
+    for(const e of enemies){
+      if(!e.mill||e.hp<=0||e.clock||e.scrapped)continue;
+      const b=e.a.position,d=gap(b);
+      if(d<nearest && abs(b.y-p.y)<3.2){target=b;nearest=d;}
+    }
+  }
+  const focus=smooth((6.9-nearest)/3.1);
+  h.close+=(focus-h.close)*(1-Math.exp(-dt*(focus>h.close?5:9)));
+  if(target){
+    const k=1-Math.exp(-dt*8);
+    h.frameX+=((target.x-p.x)*.45-h.frameX)*k;
+    h.frameZ+=((target.z-p.z)*.44-h.frameZ)*k;
+  }
+  if(floor===h.far && !h.touched)story("I’d slipped past the spindle. It was still turning.");
   if(floor===h.hub||floor===h.far)h.touched=true;
   if(floor?.mill!=null)h.advance=floor.mill;
   if(floor?.save && floor.label && h.last!==floor){
@@ -603,6 +653,13 @@ function millFight(e,dt){
 }
 
 // The room on the neck and its occupant separate in the last act.
+function millKey(parent){
+  const key=group(parent);
+  relicPart(key,hoop,"amber",0,1.41,0,.94,.94,1.2);
+  relicPart(key,tube,"amber",0,.05,0,.18,2.1,.18);
+  for(let i=0;i<3;i++)relicPart(key,cube,"nick",.15,-.93+.26*i,0,.38,.14,.14);
+  return key;
+}
 function makeHorologist(h){
   const q=h.center,a=group(world,q.x,q.y,q.z),frame=group(a),booth=group(frame,0,3.66,0);
   const e=h.boss={a,q,clock:1,mill:"keeper",hp:57,total:57,coins:135,ward:true,flash:0,freeze:0,frame,cd:0,age:0};
@@ -626,10 +683,7 @@ function makeHorologist(h){
   relicPart(pilot,cone,"rag",0,.44,0,.81,.96,.72);
   relicPart(pilot,cone,"iron",0,1.56,0,.51,.89,.57).rotation.z=-.34;
   for(const s of [-1,1])relicPart(pilot,gem,"bone",s*.34,.57,.21,.16,.69,.15).rotation.z=s*.61;
-  e.key=group(pilot,.68,.73,0);
-  relicPart(e.key,hoop,"amber",0,1.41,0,.94,.94,1.2);
-  relicPart(e.key,tube,"amber",0,.05,0,.18,2.1,.18);
-  for(let i=0;i<3;i++)relicPart(e.key,cube,"nick",.15,-.93+.26*i,0,.38,.14,.14);
+  e.key=millKey(pilot);e.key.position.set(.68,.73,0);
   e.key.visible=false;
   e.pend=group(frame,0,3.03,-.74);
   relicPart(e.pend,tube,"amber",0,-1.7,0,.12,3.4,.12);boneHead(e.pend,0,-3.22,0,2.12);

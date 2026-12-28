@@ -8723,8 +8723,8 @@ function harborCord(a,x,y,z,xx,yy,zz,r=.075) {
   const line=cyl(a,0x5d5145,(x+xx)/2,(y+yy)/2,(z+zz)/2,r,down.length());
   line.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),down.normalize());
 }
-function harborWreck(x,z,yaw,wreck,scale=1) {
-  const a=group(stat,x,harborWaterY+.91,z);
+function harborWreck(x,z,yaw,wreck,scale=1,parent=stat) {
+  const a=group(parent,x,harborWaterY+.91,z);
   a.rotation.set(wreck?-.15:.045,yaw,wreck?.29:-.09);
   a.scale.setScalar(scale);
   const hull=mesh(a,harborHull,0x644032,0,0,0,4.55,1.9,14.4);
@@ -19821,7 +19821,7 @@ function launchLab(n, boss = false) {
   splits = [];
   splitText = "";
   load(n);
-  if(n>=3 && n<=6 && !boss)world.userData.reel=true;
+  if((n===3 || n===4 || warrants[n]) && !boss)world.userData.reel=true;
   if (boss) {
     if (n === 12) {
       // The practice portal skips the Queen and village seals, not any act of the Choir.
@@ -20574,6 +20574,15 @@ function follow() {
     eyeZ=v.z+10.2+thin*2;
     gazeY=camY+1.7;
     gazeZ=v.z-3.4+clamp(vz*.34,-.9,5);
+    const close=h.close*(1-k)*(1-duel);
+    if(close){
+      const cx=p.x+h.frameX,cz=p.z+h.frameZ;
+      eyeX+=(cx-eyeX)*close;gazeX+=(cx-gazeX)*close;
+      eyeZ+=(cz+6.1+thin*1.9-eyeZ)*close;
+      eyeY+=(camY+4.4+thin*1.8-eyeY)*close;
+      gazeY+=(camY+1.05-gazeY)*close;
+      gazeZ+=(cz-.62-gazeZ)*close;
+    }
     if(duel){
       const lock=h.boss.awake?.42:0;
       const fx=p.x+(h.boss.a.position.x-p.x)*lock;
@@ -24942,7 +24951,7 @@ function step(dt) {
       if (old) split(old);
       const entered=level===10?15:level===15?11:level+1;
       load(entered);
-      if(entered>=3 && entered<=6)world.userData.reel=true;
+      if(entered===3 || entered===4 || warrants[entered])world.userData.reel=true;
       const unlocked=rememberReached(entered);
       if (!old) {
         run = 0;
@@ -25085,7 +25094,7 @@ function openAudio() {
 }
 function start() {
   if (mode === "play" || mode==="opening") return;
-  $("replayAsh").hidden=$("replayMint").hidden=$("replayWall").hidden=$("replayVesper").hidden=$("replayTasting").hidden=true;
+  $("replayLens").hidden=$("replayTide").hidden=$("replayAsh").hidden=$("replayMint").hidden=$("replayWall").hidden=$("replayVesper").hidden=$("replayTasting").hidden=true;
   openAudio();
   if (mode !== "pause" && labSession) {
     if (labSession.n) launchLab(labSession.n, labSession.boss);
@@ -25833,6 +25842,11 @@ function display() {
     glow.distance=6.8;glow.intensity=29;glow.color.setHex(tribunal.mass?0xff3820:0xa6cdeb);
   }
   carillonLight();
+  if(level===8 && world.userData.engine.close>.01){
+    const h=world.userData.engine;
+    glow.position.set(p.x+h.frameX,p.y+2.35,p.z+h.frameZ+.69);
+    glow.distance=6.2;glow.intensity=19*h.close;glow.color.setHex(0xf6bd83);
+  }
   if(level===6 && world.userData.gallery.run){
     const pin=world.userData.gallery.roller;
     glow.position.set(p.x,2.25,pin.position.z+3.4);

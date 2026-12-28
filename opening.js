@@ -514,7 +514,7 @@ const prologue = (() => {
       last=performance.now();
       return;
     }
-    $("replayAsh").hidden=$("replayMint").hidden=$("replayWall").hidden=$("replayVesper").hidden=$("replayTasting").hidden=true;
+    $("replayLens").hidden=$("replayTide").hidden=$("replayAsh").hidden=$("replayMint").hidden=$("replayWall").hidden=$("replayVesper").hidden=$("replayTasting").hidden=true;
     mode="menu";
     labResetInput();
     start();
@@ -589,6 +589,8 @@ const prologue = (() => {
     $("replayVesper").onclick=belfry;
     $("replayTasting").onclick=tasting;
     $("replayMint").onclick=()=>play(5);
+    $("replayLens").onclick=()=>play(8);
+    $("replayTide").onclick=()=>play(9);
     $("replayAsh").onclick=()=>play(6);
     $("skipWall").onclick=finish;
     $("wallPause").onclick=()=>pause(!reel.paused);
