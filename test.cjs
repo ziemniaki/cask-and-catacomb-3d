@@ -45,6 +45,7 @@ vm.runInNewContext(
     fs.readFileSync("props.js", "utf8") +
     fs.readFileSync("flood.js", "utf8") +
     fs.readFileSync("flensing.js", "utf8") +
+    fs.readFileSync("cinema.js", "utf8") +
     fs.readFileSync("opening.js", "utf8") +
     fs.readFileSync("keepsakes.js", "utf8") +
     fs.readFileSync("registrar.js", "utf8") +

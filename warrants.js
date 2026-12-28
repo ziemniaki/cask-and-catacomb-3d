@@ -17,13 +17,13 @@ const warrants={
     [4.58,8.44,"Ash the Unbound. The King’s executioner."],
     [8.8,12.66,"Every man he hanged came back under his command."],
     [13.02,16.35,"That was how he made general."],
-    [17.02,19.65,"“You kept her bird.”"],
-    [20.4,23.63,"“You carried the bricks.”"],
-    [24.12,27.56,"“I gave you three nights to get out.”"],
-    [28.2,31.43,"“What did she open, Ash?”"],
-    [31.99,35.63,"“The door the dead come back through.”"],
-    [36.1,40.93,"“She opened it once before. That’s why they wanted her dead.”"],
-    [41.09,43.04,"“First rank. Kneel.”"],
+    [17.02,19.65,"“You kept her bird.”","Ash"],
+    [20.4,23.63,"“You carried the bricks.”","The thief"],
+    [24.12,27.56,"“I gave you three nights to get out.”","Ash"],
+    [28.2,31.43,"“What did she open, Ash?”","The thief"],
+    [31.99,35.63,"“The door the dead come back through.”","Ash"],
+    [36.1,40.93,"“She opened it once before. That’s why they wanted her dead.”","Ash"],
+    [41.09,43.04,"“First rank. Kneel.”","Ash"],
   ]},
   8:{name:"The Lens",place:"Astral Engine",id:"lens",length:25,lines:[
     [.72,4.2,"At the top of the observatory, the stairs ran out."],
@@ -99,7 +99,7 @@ function warrantFoley(film){
 }
 
 function warrantStage(film,player,songbird){
-  const set=new T.Scene(),hall=group(set),aim=new T.Vector3(),mint=film===warrants[5];
+  const set=new T.Scene(),hall=group(set),mint=film===warrants[5];
   set.background=new T.Color(0x0b0406);set.fog=new T.FogExp2(0x180708,.06);
   const lamp=new T.PointLight(0xff9a52,8,11),back=new T.PointLight(0xff1a0c,33,19),
     rim=new T.DirectionalLight(0xffd5a5,2.1);
@@ -123,11 +123,7 @@ function warrantStage(film,player,songbird){
     royalPanel(hall,1+s,s*5,3.8,-6.69,4.3,5.08,true);
   }
   const E=(t,a,b)=>smooth((t-a)/(b-a)),motion=calmCamera?0:1;
-  function shot(x,y,z,tx,ty,tz,fov){
-    camera.fov=360/pi*Math.atan(Math.tan(fov*pi/360)*max(1,1.14/camera.aspect));
-    camera.position.set(x,y,z);camera.updateProjectionMatrix();aim.set(tx,ty,tz);
-    camera.lookAt(aim);originLight.value.copy(aim);
-  }
+  const shot=filmCamera(1.14);
   const actor=passage?crossing():mint?bloodMoney():kingsHand();
   batch(hall);
   return {draw(t){actor(t);renderer.render(set,camera);},dispose(){
@@ -454,11 +450,15 @@ function warrantStage(film,player,songbird){
       thief.a.visible=recall || t>=15.8 && t<24;
       thief.a.position.set(recall?.86:-.78,0,recall?1.18:4.19);
       thief.a.rotation.y=recall?0:2.79;
-      thief.head.rotation.x=recall?0:-.32;
+      thief.head.rotation.set(recall?0:-.32,0,0);
+      thief.torso.rotation.z=morrow.torso.rotation.z=0;
+      filmReaction(thief,t,19.5,-.29,.21);
+      filmReaction(thief,t,27.62,.39,-.16,.94);
       morrow.a.visible=recall || doorway;
       morrow.a.position.set(-.66,0,doorway?1:1.04);
       morrow.a.rotation.y=doorway?pi:0;
-      morrow.head.rotation.y=-.59*E(t,25,28);
+      morrow.head.rotation.set(0,-.59*E(t,25,28),0);
+      filmReaction(morrow,t,28.27,-.28,.19,1.42);
       bird.bird.visible=t>=15.8 && t<31.75;
       bird.bird.scale.setScalar(recall?1:1.47);
       bird.bird.position.set(-.53,1.54+.71*call+.082*sin(t*5),recall?1.5:4.23-1.58*call);
@@ -476,10 +476,10 @@ function warrantStage(film,player,songbird){
       else if(t<8.6)shot(1.46-.87*motion*E(t,4.42,8.6),1.24,7.25,0,2.61,ash.position.z,43);
       else if(t<12.84)shot(0,4.61,10.5-2.51*motion*E(t,8.7,12.83),0,1.37,.1,62);
       else if(t<15.88)shot(-.91,2.23,4.57,0,3.63,1.31,35);
-      else if(t<19.94)shot(1.18,2.05,4.08,-.41,2.4,2.53,41);
-      else if(t<23.99)shot(-1.86,1.69,2.57,-.78,1.67,4.07,34);
+      else if(t<19.94)shot.move(t,15.88,19.94,[1.18,2.05,4.08,-.41,2.4,2.53,41],[.84,2.24,3.83,-.53,2.38,2.65,33]);
+      else if(t<23.99)shot.move(t,19.94,23.6,[-1.86,1.69,2.57,-.78,1.67,4.07,34],[-1.42,1.68,2.89,-.78,1.64,4.14,29]);
       else if(t<28.04)shot(1.94,2.01,6.17,0,2.14,.28,47);
-      else if(t<31.75)shot(-1.97,1.57,3.26,-.59,1.56,1.06,36);
+      else if(t<31.75)shot.move(t,28.04,31.75,[-1.97,1.57,3.26,-.59,1.56,1.06,36],[-1.73,1.65,2.74,-.65,1.66,1.07,29]);
       else if(t<35.98)shot(.27,2.53,5.52,0,2.29,-1.96,48);
       else if(t<41.04)shot(-.83+.91*motion*E(t,36,41),3.12,6.23-.67*motion*E(t,36,41),0,3.29,1.5,36);
       else shot(0,.93,9.97-2.1*kneel*motion,0,1.86,.62,60);

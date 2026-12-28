@@ -939,17 +939,42 @@
         color:#ebcf9f; letter-spacing:.055em; border:0; background:#08050866;
         touch-action:manipulation;
       }
-      #reels {display:flex;position:absolute; left:max(14px,env(safe-area-inset-left)); top:max(10px,env(safe-area-inset-top));z-index:2}
-      @media(max-height:500px) and (orientation:landscape){
-        #reels {flex-direction:column; left:max(2px,env(safe-area-inset-left)); top:0}
-        #reels button {font-size:11px; min-height:min(44px,13vh); padding:0 6px}
-      }
-      @media(max-width:690px) and (orientation:portrait){
-        #reels {flex-wrap:wrap; width:78%;left:max(5px,env(safe-area-inset-left))}
-        #reels button {font-size:12px;padding:0 7px;min-height:39px}
-      }
-      @media(max-width:370px) and (orientation:portrait){
-        #reels button {font-size:11px; padding:0 5px}
+      #reels {position:absolute;left:max(12px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));z-index:2}
+      #reels button {font:normal 14px Georgia;min-height:44px;letter-spacing:.045em;border:1px solid #825c3f;
+        background:linear-gradient(140deg,#311614ed,#0c080afa);color:#f2d6a2;padding:0 14px}
+      #reels button span {color:#dc9961;margin-right:6px}
+      #cinema {width:min(920px,94vw);max-width:96vw;max-height:92vh;max-height:92dvh;
+        border:4px double #957045;padding:0;color:#f6dfb4;background:radial-gradient(ellipse at 40% -50%,#57171a,#190e12 65%,#0b090f);
+        box-shadow:0 16px 70px #000;font:normal 16px Georgia,serif}
+      #cinema[open]{display:flex;flex-direction:column}
+      #cinema::backdrop{background:#040207db}
+      #cinema header {display:flex;align-items:center;justify-content:space-between;
+        gap:10px;padding:clamp(10px,2vh,20px) 2.7%;border-bottom:1px solid #95704588}
+      #cinema h2 {font:normal clamp(23px,4vw,36px)/1.1 Georgia;margin:0 0 6px}
+      #filmCount {font:normal 12px Georgia;letter-spacing:.14em;text-transform:uppercase;color:#d9ae80}
+      #cinema button {touch-action:manipulation;min-height:44px;font:normal 14px Georgia;letter-spacing:normal;text-transform:none}
+      #filmBack {color:#f6dfb4;border-color:#96754b;background:#150d0ecc}
+      #filmList {padding:2.5%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:max-content;align-content:start;gap:10px;
+        overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+      #filmList button {padding:0 12px 0 0;display:grid;grid-template-columns:32% 1fr auto;
+        align-items:center;text-align:left;gap:12px;color:#ffe4b9;border-color:#866141;
+        background:linear-gradient(105deg,#441f1f,#1e1010)}
+      #filmList img,#filmList .filmSeal {display:grid;place-items:center;aspect-ratio:16/10;width:100%;height:auto;
+        object-fit:cover;border-right:1px solid #96613680;pointer-events:none}
+      #filmList strong {display:block;font:normal clamp(16px,2.1vw,21px)/1.11 Georgia;padding-bottom:5px}
+      #filmList small {color:#e5ad7f;font:normal 11px/1.3 Georgia;letter-spacing:.04em;margin:5px 0}
+      #filmList button>span:last-child {color:#dfb077;white-space:pre;font-size:13px}
+      #filmList button:disabled {background:#0d090bb0;border-color:#60463888;color:#baa897}
+      #filmList button:disabled small {color:#ad9380}
+      #filmList .filmSeal {color:#c39b73;font-size:18px;position:relative;
+        background:repeating-linear-gradient(45deg,#462c290f 0 3px,#211517 3px 4px),radial-gradient(ellipse,#48221d,#160e12)}
+      .filmSeal:before {content:"";position:absolute;transform:rotate(45deg);width:29px;height:29px;border:1px solid #a4774d80;outline:1px solid #a4774d40;outline-offset:3px}
+      #cinema button:enabled:hover,#cinema button:focus-visible,#reels button:focus-visible {outline:1px solid #ffce87;background:#582020}
+      @media(max-width:739px){#filmList{grid-template-columns:1fr;gap:7px} #filmList button{gap:9px;padding-right:9px}}
+      @media(max-height:500px){
+        #filmList img,#filmList .filmSeal{height:56px;aspect-ratio:auto}
+        #cinema header{padding:5px 2.5%} #cinema h2{font-size:23px;margin:0 0 3px} #filmList{padding:10px}
+        #reels{left:auto;right:max(12px,env(safe-area-inset-right));top:auto;bottom:32px}
       }
       #opening {position:fixed;inset:0;z-index:6;touch-action:none;--bar:8vh;
         color:#efdbb9;font-family:Georgia,serif;font-weight:normal;
@@ -957,17 +982,21 @@
       #opening:before,#opening:after {content:"";position:absolute;left:0;right:0;height:var(--bar);background:#040204}
       #opening:before {top:0} #opening:after {bottom:0}
       #wallFade {position:absolute;inset:0;background:#040204;opacity:1}
-      #wallTitle,#wallLine {position:absolute;width:100%;text-align:center;z-index:1;opacity:0}
+      #wallTitle,#filmCaption {position:absolute;width:100%;text-align:center;z-index:1;opacity:0}
       #wallTitle {top:50%;transform:translateY(-50%);font-size:clamp(23px,6vmin,54px);
         color:#dfb478;letter-spacing:.13em;text-transform:uppercase;text-shadow:0 0 30px #a63617}
       #wallTitle small {font-size:.43em;letter-spacing:.48em;display:block;margin:1.55em 0;color:#cb9679}
-      #wallLine {bottom:max(4vh,calc(var(--bar) - 1.8em));padding:1em 7vw;
+      #filmCaption {bottom:max(4vh,calc(var(--bar) - 1.8em));padding:1em 7vw;
         font-size:clamp(15px,3.8vmin,27px);line-height:1.3;
         text-shadow:0 1px 3px #000,0 1px 6px #000,0 0 12px #000;background:linear-gradient(transparent,#03010496 55%,transparent)}
+      #opening:focus{outline:none}
+      #wallSpeaker{color:#efbd81;text-transform:uppercase;letter-spacing:.16em;font:normal 12px Georgia;margin-bottom:5px}
+      #filmProgress{position:absolute;height:2px;bottom:0;left:0;right:0;background:#e6b471;z-index:2;transform-origin:left}
+      #filmTime{position:absolute;top:max(14px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));color:#efc997;font:13px Georgia;z-index:2}
       #opening nav {position:absolute;top:env(safe-area-inset-top);right:max(6px,env(safe-area-inset-right));z-index:2}
       #opening button {font-size:12px;color:#c6a889}
       #opening #skipWall {color:#f2dcb2;letter-spacing:.14em}
-      @media(max-aspect-ratio:4/5){#opening{--bar:22vh}#wallLine{font-size:18px}}
+      @media(max-aspect-ratio:4/5){#opening{--bar:22vh}#filmCaption{font-size:18px}}
       #technique {
         position:absolute;bottom:15%;left:50%;transform:translateX(-50%);
         pointer-events:none; font:normal small-caps clamp(14px,3.8vmin,22px) Georgia,serif;
@@ -1094,15 +1123,23 @@
         <button id="acceptBlade">Take the blade</button>
       </article>
     </section>
-    <section id="opening" aria-label="The Wall · Opening film" hidden>
+    <section id="opening" tabindex="-1" aria-label="The Wall · Opening film" hidden>
       <div id="wallFade"></div>
       <div id="wallTitle">Cask &amp; Catacomb<small>The Astral Heist</small></div>
-      <div id="wallLine"></div>
+      <div id="filmCaption"><div id="wallSpeaker"></div><div id="wallLine"></div></div>
+      <div id="filmProgress"></div><div id="filmTime" hidden></div>
       <nav><button id="wallMute">Mute</button><button id="wallPause">Pause</button><button id="skipWall">Skip ▸</button></nav>
     </section>
+    <dialog id="cinema" aria-labelledby="filmTitle">
+      <header>
+        <div><h2 id="filmTitle">Film Gallery</h2><small id="filmCount"></small></div>
+        <button id="filmBack">Back to title</button>
+      </header>
+      <div id="filmList"></div>
+    </dialog>
     <div id="veil">
-      <div id="reels"><button id="replayWall">▷ &nbsp; The Wall</button><button id="replayVesper">▷ &nbsp; Vesper</button><button id="replayTasting">▷ &nbsp; The Tasting</button><button id="replayMint">▷ &nbsp; Blood Money</button><button id="replayAsh">▷ &nbsp; Ash</button><button id="replayLens">▷ &nbsp; The Lens</button><button id="replayTide">▷ &nbsp; Low Tide</button></div>
-      <small id="buildVersion" aria-label="Version 125">v125</small>
+      <div id="reels"><button id="openFilms"><span aria-hidden="true">▷</span>Film Gallery</button></div>
+      <small id="buildVersion" aria-label="Version 126">v126</small>
       <div id="menu">
         <div id="crest">✦</div>
         <h1 id="title"><span>Cask &amp;</span><span>Catacomb</span></h1>
@@ -1156,19 +1193,20 @@
     <script src="actors.js?v=13"></script>
     <script src="props.js?v=8"></script>
     <script src="flensing.js?v=108"></script>
-    <script src="opening.js?v=123"></script>
+    <script src="cinema.js?v=126"></script>
+    <script src="opening.js?v=126"></script>
     <script src="keepsakes.js?v=111"></script>
-    <script src="registrar.js?v=112"></script>
+    <script src="registrar.js?v=126"></script>
     <script src="bindery.js?v=112"></script>
     <script src="flood.js?v=115"></script>
-    <script src="cellar.js?v=119"></script>
+    <script src="cellar.js?v=126"></script>
     <script src="swordplay.js?v=117"></script>
     <script src="boneworks.js?v=118"></script>
     <script src="gallery.js?v=121"></script>
-    <script src="warrants.js?v=123"></script>
+    <script src="warrants.js?v=126"></script>
     <script src="astral.js?v=123"></script>
     <script src="pages.js?v=125"></script>
     <script src="library.js?v=125"></script>
-    <script src="game.js?v=125"></script>
+    <script src="game.js?v=126"></script>
   </body>
 </html>

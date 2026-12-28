@@ -3,16 +3,13 @@
 // The Wall. One short reel, staged in world units. The actors, scenery and
 // camera belong only to the reel. The waiting Tavern never advances a tick.
 const prologue = (() => {
-  const length=56, seenKey="cask-wall-seen";
-  let visitedBelfry=false;
-  let reel=null, bed=null;
   const lines=[
     [1,4.7,"Morrow made this bird for our wedding."],
     [5.35,9.65,"We stole the gold together."],
     [10.45,14.4,"A gentleman hired us to open his cellar."],
     [15,18.3,"He paid us in Amontillado."],
     [21.15,25.6,"When I woke, the chains were already cold."],
-    [26,29.4,"“Have a pleasant evening.”"],
+    [26,29.4,"“Have a pleasant evening.”","The gentleman"],
     [30.5,34.3,"Three taps meant “Are you there?”"],
     [34.85,37.45,"One meant “Always.”"],
     [38.5,41.55,"On the third night, I stopped scratching."],
@@ -295,15 +292,9 @@ const prologue = (() => {
     // Candle bases and the dust are static meshes or single instance buffers.
     const dust=new T.InstancedMesh(gem,surfaceMaterial(0xe4ab69,false),soot.length);
     sparks.clear();sparks.add(dust);dust.frustumCulled=false;
-    const aim=new T.Vector3();
+    const shot=filmCamera(1.18);
     function draw(t){
       const narrow=camera.aspect<1.2;
-      function shot(x,y,z,tx,ty,tz,fov){
-        camera.fov=2*Math.atan(Math.tan(fov*pi/360)*max(1,1.18/camera.aspect))*180/pi;
-        camera.updateProjectionMatrix();camera.position.set(x,y,z);
-        aim.set(tx,ty,tz);camera.lookAt(aim);
-        originLight.value.copy(aim);
-      }
       const kiss=ease(t,6.6,9.3), fall=ease(t,22,25.9);
       hall.visible=t<10 || t>=14.5&&t<21;
       lock.visible=t>=10&&t<14.5;
@@ -427,178 +418,37 @@ const prologue = (() => {
     [.65,4.24,"The dead came here to have their names struck out."],
     [4.57,7.99,"Vesper liked to hear them ask."],
     [8.52,11.65,"So she kept bringing them back."],
-    [19.57,21.76,"“You. I crossed you out.”"],
+    [19.57,21.76,"“You. I crossed you out.”","Dame Vesper"],
   ];
-  function seenVesper(){
-    if(visitedBelfry)return true;
-    try{return localStorage.getItem("cask-registrar-seen")==="1";}catch{return false;}
-  }
-  let visitedTasting=false;
   const cellarLines=[
     [.85,4.19,"The whole cellar breathed in its sleep."],
     [4.85,6.54,"Vesper’s handwriting."],
-    [7.03,9.12,"Are you there?"],
-    [11.53,14.61,"Brother Seam  ·  “Don’t teach her the answer.”"],
-    [18.06,19.5,"Always."],
+    [7.03,9.12,"Are you there?","The cask"],
+    [11.53,14.61,"“Don’t teach her the answer.”","Brother Seam"],
+    [18.06,19.5,"Always.","The cask"],
     [22.65,25.24,"She’d been practising."],
   ];
-  function seenTasting(){
-    if(visitedTasting)return true;
-    try{return localStorage.getItem("cask-tasting-seen")==="1";}catch{return false;}
+  // Build descriptors lazily. Several stage factories load after this file.
+  function catalogue(){
+    return [
+      {id:"wall",name:"The Wall",heading:"Cask & Catacomb",subtitle:"The Astral Heist",
+        length:56,lines,build:stage,sound:()=>new Audio("wall.mp3"),
+        fadeIn:.8,fadeOut:.27,card:[51.52,51.53,52.74,54.86,55.94],
+        blackout:f=>max(f(20.33,21)*(1-f(21,21.98)),f(29.52,29.92)*(1-f(30.22,31)),
+          f(39.88,41.55)*(1-f(42.4,42.95)),f(47.59,48)*(1-f(48,48.55)))},
+      {id:"registrar",name:"Dame Vesper",subtitle:"Registrar of the Dead",heading:"Dame Vesper",
+        level:3,entry:true,place:"Last Belfry",length:24,lines:registerLines,
+        build:()=>registrarStage(clockwork),sound:()=>audio?registrar.soundtrack():new Audio("registrar.mp3"),
+        fadeIn:.62,fadeOut:.06,card:[21.86,21.92,22.26,23.41,23.98]},
+      {id:"tasting",name:"The Tasting",level:4,entry:true,place:"Barrel Rot",length:30,lines:cellarLines,
+        build:()=>tastingStage(player,songbird),sound:()=>audio?tastingFoley():null,
+        fadeIn:.81,fadeOut:.1,card:[27.14,27.22,27.73,29.28,29.96]},
+      ...Object.entries(warrants).map(([level,film])=>{
+        const cut=film.length-2.85;
+        return {...film,level:Number(level),entry:true,build:()=>warrantStage(film,player,songbird),
+          sound:()=>audio?warrantFoley(film):null,card:[cut,cut,cut+.47,cut+2.17,cut+2.82]};
+      })
+    ];
   }
-  function tasting(){play("tasting");}
-  const witnessed=new Set();
-  function seenOrder(n){
-    const id=warrants[n].id;
-    if(witnessed.has(id))return true;
-    try{return localStorage.getItem("cask-"+id+"-seen")==="1";}catch{return false;}
-  }
-  function show(t){
-    if(reel.film){
-      const cut=reel.film.length-2.85;
-      if(t<cut)reel.stage.draw(t);
-      $("wallFade").style.opacity=max(1-ease(t,0,.61),ease(t,cut-.16,cut));
-      $("wallTitle").style.opacity=ease(t,cut,cut+.47)*(1-ease(t,cut+2.17,cut+2.82));
-      caption(reel.film.lines,t);
-      return;
-    }
-    if(reel.tasting){
-      if(t<27.14)reel.stage.draw(t);
-      $("wallFade").style.opacity=max(1-ease(t,0,.81),ease(t,27.04,27.14));
-      $("wallTitle").style.opacity=ease(t,27.22,27.73)*(1-ease(t,29.28,29.96));
-      caption(cellarLines,t);
-      return;
-    }
-    if(reel.belfry){
-      if(t<21.86)reel.stage.draw(t);
-      $("wallFade").style.opacity=max(1-ease(t,0,.62),ease(t,21.8,21.86));
-      $("wallTitle").style.opacity=ease(t,21.92,22.26)*(1-ease(t,23.41,23.98));
-      caption(registerLines,t);
-      return;
-    }
-    if(t<51.52 && (t<41.55 || t>=42.4))reel.stage.draw(t);
-    caption(lines,t);
-    $("wallFade").style.opacity=max(1-ease(t,0,.8),ease(t,20.33,21)*(1-ease(t,21,21.98)),
-      ease(t,29.52,29.92)*(1-ease(t,30.22,31)),ease(t,39.88,41.55)*(1-ease(t,42.4,42.95)),
-      ease(t,47.59,48)*(1-ease(t,48,48.55)),ease(t,51.25,51.52));
-    $("wallTitle").style.opacity=ease(t,51.53,52.74)*(1-ease(t,54.86,55.94));
-  }
-  function caption(cues,t){
-    const line=cues.find(([a,b])=>t>=a&&t<b);
-    if(reel.line!==line){
-      $("wallLine").textContent=line?.[2]||"";
-      reel.line=line;
-    }
-    $("wallLine").style.opacity=line?min(ease(t,line[0],line[0]+.22),1-ease(t,line[1]-.23,line[1])):0;
-  }
-  function finish(){
-    if(!reel)return;
-    const {belfry,preview,tasting,film}=reel;
-    if(!preview && film)witnessed.add(film.id);
-    else if(!preview && tasting)visitedTasting=true;
-    else if(!preview && belfry)visitedBelfry=true;
-    if(!preview)try{localStorage.setItem(film?"cask-"+film.id+"-seen":tasting?"cask-tasting-seen":belfry?"cask-registrar-seen":seenKey,"1");}catch{}
-    bed?.pause();bed?.dispose?.();bed=null;
-    reel.stage.dispose();reel=null;
-    $("opening").hidden=true;
-    $("icons").hidden=false;
-    if(belfry){
-      mode=preview?"menu":"play";
-      $("veil").hidden=!preview;
-      $("ui").hidden=$("pause").hidden=preview;
-      labResetInput();
-      if(!preview){
-        clockAt=performance.now()-run*1000;
-        resetView();
-      }
-      last=performance.now();
-      return;
-    }
-    $("replayLens").hidden=$("replayTide").hidden=$("replayAsh").hidden=$("replayMint").hidden=$("replayWall").hidden=$("replayVesper").hidden=$("replayTasting").hidden=true;
-    mode="menu";
-    labResetInput();
-    start();
-  }
-  function pause(value){
-    if(!reel || reel.paused===value)return;
-    reel.paused=value;
-    reel.last=null;
-    $("wallPause").textContent=value?"Resume":"Pause";
-    if(value)bed?.pause();
-    else if(bed && !reel.silent){
-      const take=reel;
-      if(reel.belfry)audio?.resume();
-      bed.play().catch(()=>{if(reel===take)reel.silent=true;});
-    }
-  }
-  function belfry(){play(true);}
-  function play(belfry=false){
-    const film=warrants[belfry];
-    const tasting=belfry==="tasting",preview=!!belfry && mode==="menu";
-    if(reel || (mode!=="menu" && !(belfry && mode==="play")))return;
-    if(mode==="menu")openAudio();
-    else {finishPhrase();registrar.stop();}
-    $("ui").hidden=$("pause").hidden=true;
-    $("opening").setAttribute?.("aria-label",film?film.name+" · "+film.place:tasting?"The Tasting · Barrel Rot":belfry?"Dame Vesper · The Registrar":"The Wall · Opening film");
-    $("wallTitle").innerHTML=film?film.place+"<small>"+film.name+"</small>":tasting?"Barrel Rot<small>The Tasting</small>":belfry?"Dame Vesper<small>Registrar of the Dead</small>":"Cask &amp; Catacomb<small>The Astral Heist</small>";
-    labResetInput();
-    mode="opening";
-    $("opening").hidden=false;
-    $("icons").hidden=$("veil").hidden=true;
-    $("wallPause").textContent="Pause";
-    $("wallMute").textContent=muted?"Sound on":"Mute";
-    $("wallLine").textContent="";
-    reel={belfry,preview,tasting,film,stage:film?warrantStage(film,player,songbird):tasting?tastingStage(player,songbird):belfry?registrarStage(clockwork):stage(),last:null,t:0,stall:0,rendered:-1,paused:false};
-    show(0);
-    bed=film?(audio?warrantFoley(film):null):tasting?(audio?tastingFoley():null):belfry && audio?registrar.soundtrack():new Audio(belfry?"registrar.mp3":"wall.mp3");
-    if(!bed){reel.silent=true;$("go").blur();return;}
-    bed.muted=muted;
-    const take=reel;
-    bed.play().catch(()=>{if(reel===take)take.silent=true;});
-    $("go").blur();
-  }
-  function frame(now){
-    if(!reel || reel.paused)return;
-    const dt=reel.last===null?0:min(.25,(now-reel.last)/1000);
-    reel.last=now;
-    // Use the soundtrack as master, but don't trap the player on a stalled
-    // request, a blocked decoder or a phone running without audio.
-    if(!reel.silent){
-      if(bed.currentTime>reel.t){reel.t=bed.currentTime;reel.stall=0;}
-      else reel.stall+=dt;
-      if(reel.stall>1.5 || bed.error || bed.ended){
-        bed.pause();reel.silent=true;
-      }
-    }
-    if(reel.silent)reel.t+=dt;
-    if(reel.t>=(reel.film?reel.film.length:reel.tasting?30:reel.belfry?24:length)-.025){finish();return;}
-    if(reel.t-reel.rendered>=1/30-.001){
-      show(reel.t);reel.rendered=reel.t;
-    }
-  }
-  function enter(){
-    if(mode==="menu"){
-      let seen=false;
-      try{seen=localStorage.getItem(seenKey)==="1";}catch{}
-      if(!seen)return play();
-    }
-    start();
-  }
-  function wire(){
-    $("replayWall").onclick=()=>play();
-    $("replayVesper").onclick=belfry;
-    $("replayTasting").onclick=tasting;
-    $("replayMint").onclick=()=>play(5);
-    $("replayLens").onclick=()=>play(8);
-    $("replayTide").onclick=()=>play(9);
-    $("replayAsh").onclick=()=>play(6);
-    $("skipWall").onclick=finish;
-    $("wallPause").onclick=()=>pause(!reel.paused);
-    $("wallMute").onclick=()=>{
-      $("sound").onclick();
-      if(bed)bed.muted=muted;
-      $("wallMute").textContent=muted?"Sound on":"Mute";
-    };
-  }
-  return {enter,frame,wire,pause,finish,play,songbird,belfry,seenVesper,tasting,seenTasting,seenOrder};
+  return {...createCinema(catalogue),songbird,player,clockwork};
 })();

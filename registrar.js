@@ -185,12 +185,8 @@ function registrarStage(clockwork){
 
   const puppet=group(set,0,.02,0), doll=vesperDoll(puppet,false,true);
   const {head,spring,crank,lid,heart,eyes,jaw}=doll;
-  const aim=new T.Vector3(),strokes=[8.4,9.91,11.02];
-  function shot(x,y,z,tx,ty,tz,fov){
-    camera.fov=2*Math.atan(Math.tan(fov*pi/360)*max(1,1.15/camera.aspect))*180/pi;
-    camera.position.set(x,y,z);camera.updateProjectionMatrix();
-    aim.set(tx,ty,tz);camera.lookAt(aim);originLight.value.copy(aim);
-  }
+  const strokes=[8.4,9.91,11.02];
+  const shot=filmCamera(1.15);
   function draw(t){
     const drift=calmCamera?0:1, u=E(t,.32,4.3), rear=E(t,11.68,14.55);
     const rising=E(t,14.44,14.72), laugh=E(t,14.57,14.83)*(1-E(t,19.22,19.36));
@@ -247,7 +243,7 @@ function registrarStage(clockwork){
       redLight.position.set(.92,1.82,1);redLight.intensity=4+2*jerk;
     }else{
       key.position.set(-.67,2.27,1.38);key.intensity=1.38;
-      shot(.15,2.84,1.98-.26*snap*drift,0,2.69,.55,39);
+      shot.move(t,19.36,21.59,[.15,2.84,1.98,0,2.69,.55,39],[.05,2.76,1.76,0,2.69,.55,35]);
     }
     renderer.render(set,camera);
   }

@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v125");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v126");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     await page.waitForFunction(()=>{
       const mat=masonry.find(bin=>bin.mesh.material.name==="Wall panel")?.mesh.material;
@@ -1653,9 +1653,10 @@ async function checkFallenTouch() {
     await page.tap("#skipWall");
     assert.ok(await page.evaluate(()=>mode==="play" && level===0 && !run && $("opening").hidden));
     await page.reload();
-    await page.tap("#replayWall");
+    await page.tap("#openFilms");
+    await page.tap("#film-wall");
     await page.keyboard.press("Escape");
-    assert.ok(await page.evaluate(()=>mode==="play" && !run && level===0));
+    assert.ok(await page.evaluate(()=>mode==="menu" && $("cinema").open && !run && level===0));
     await page.reload();
     await page.tap("#go");
     assert.ok(await page.evaluate(()=>mode==="play" && !run && level===0));
@@ -1768,21 +1769,25 @@ async function checkRegistrar(){
       };
     });
     await page.goto(process.argv[2]||"http://localhost:8000/");
-    for(const [id,n,title] of [["replayMint",5,"Blood Money"],["replayAsh",6,"The King’s Hand"],["replayLens",8,"The Lens"],["replayTide",9,"Low Tide"]]){
+    // An older save can have unlocked the levels before the films existed.
+    await page.evaluate(()=>furthestReached=9);
+    await page.tap("#openFilms");
+    for(const [id,n,title] of [["film-mint",5,"Blood Money"],["film-general",6,"The King’s Hand"],["film-lens",8,"The Lens"],["film-tide",9,"Low Tide"]]){
       await page.tap("#"+id);
       assert.ok(await page.evaluate(title=>mode==="opening" && $("wallTitle").textContent.includes(title),title));
       await page.waitForFunction(()=>galleryPaint.every(m=>m.map && m.userData.pixels),null,{polling:100});
       await page.tap("#skipWall");
       assert.ok(await page.evaluate(n=>mode==="menu" && !prologue.seenOrder(n),n));
     }
-    await page.tap("#replayTasting");
+    await page.tap("#film-tasting");
     assert.ok(await page.evaluate(()=>mode==="opening" && $("wallTitle").textContent.includes("The Tasting")));
     await page.tap("#skipWall");
     assert.ok(await page.evaluate(()=>mode==="menu" && !prologue.seenTasting() && !prologue.seenVesper()));
-    await page.tap("#replayVesper");
+    await page.tap("#film-registrar");
     assert.ok(await page.evaluate(()=>mode==="opening" && $("wallTitle").textContent.includes("Vesper")));
     await page.tap("#skipWall");
     assert.ok(await page.evaluate(()=>mode==="menu" && !prologue.seenVesper()));
+    await page.tap("#filmBack");
     await page.tap("#go");
     await page.tap("#skipWall");
     await page.evaluate(()=>{

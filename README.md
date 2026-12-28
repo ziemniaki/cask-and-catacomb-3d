@@ -29,15 +29,23 @@ Choose **Read now** or **Keep for later** in the Tavern and Casual. Timed runs c
 
 Run `node library.test.cjs` and `node pages.test.cjs` with the same server and Playwright setup as the browser tests.
 
+## Film Gallery · v126
+
+Open **Film Gallery** on the title screen or from Pause. The Wall is always available. The other six films unlock as you reach their levels. The gallery honours earlier level progress and films already watched or skipped in the campaign. Replaying a film returns you to the gallery. Close it to return to the title or the same paused run.
+
+Tap the playback controls or press P to pause, M to mute and Escape to skip. Space skips unless a playback button has focus. Switching apps pauses the film. The line above each subtitle identifies the speaker. Pause to see the elapsed time. The campaign clock excludes cinematics.
+
+The gallery loads small WebP stills captured from the game. A single stage is built on demand. The catalogue in `opening.js` supplies cues, stage and audio factories to `cinema.js`. For a brief in-level scene queue `prologue.interrupt(film, done)` during a simulation step. Give the scene a stable id, name, length in seconds, a build function returning draw and dispose, and optional timed lines with speaker names. The callback runs on completion or skip. A previously completed scene returns false. Keep mandatory rewards and checkpoints independent of that callback. Run `node cinema.test.cjs` with the same setup as the browser tests.
+
 ## The Wall · opening film
 
-Choose **Enter the Tavern** to see the 56-second prologue on your first visit. Use **Skip**, Space or Esc at any point. Pause and mute are available during the film. Switching away pauses it. After you watch or skip it, your browser remembers. Select **▷ The Wall** on the title screen to watch it again. The clock stays at zero until you cross the Tavern gate.
+Choose **Enter the Tavern** to see the 56-second prologue on your first visit. Use **Skip**, Space or Esc at any point. Pause and mute are available during the film. Switching away pauses it. After you watch or skip it, your browser remembers. Select **The Wall** in the gallery to watch it again. The clock stays at zero until you cross the Tavern gate.
 
 The prologue runs locally in the same Three.js and Canvas renderers as the game. The camera, cast and stage are in opening.js. The film only requests wall.mp3 on playback. Its four-note call uses the three bells of the Bone Choir, with the first pitch repeated as an answer. The gameplay and Tavern scores are unchanged.
 
 ## Dame Vesper · Registrar of the Dead
 
-Choose **▷ Vesper** beside **The Wall** to preview the 24-second film and return to the title. It plays automatically on first entering the full Last Belfry, including through Casual. A boss shortcut goes straight to the fight. Pause, mute and skip work as in the opening. The run clock, inventory and enemies wait for the film. Watching the preview leaves the automatic showing intact.
+Choose **Dame Vesper** in the gallery to replay the 24-second film. It plays automatically on first entering the full Last Belfry, including through Casual. A boss shortcut goes straight to the fight. Pause, mute and skip work as in the opening. The run clock, inventory and enemies wait for the film. Watching the preview leaves the automatic showing intact.
 
 Listen for Vesper in the shafts. The sound of her winding up follows her position. The film and the climb share her laugh, vocal breaks and the clanks of the press. The game slices and repitches the calls independently of gameplay randomness. The Vault preloads the two small audio files for the crossing. The film can continue silently if decoding fails.
 
@@ -49,7 +57,7 @@ Look to the right of the first pendulum. A skull slides under the teeth of the p
 
 ## Barrel Rot · The Tasting
 
-Choose **▷ The Tasting** on the title screen to preview the 30-second film. It plays once on the first full entry to Barrel Rot in either mode. The boss shortcut skips it. The game freezes the run clock and inventory while it plays. The knocks and the bird’s escapement are generated locally when the film starts.
+Choose **The Tasting** in the gallery to replay the 30-second film. It plays once on the first full entry to Barrel Rot in either mode. The boss shortcut skips it. The game freezes the run clock and inventory while it plays. The knocks and the bird’s escapement are generated locally when the film starts.
 
 The two banks of the Breathing Tuns meet at the decanting table. Follow the left walkway over the gas grates or double-jump across the right rafters for a diamond. Turn right above the open vats and follow the coins down to the Widow’s Press.
 
@@ -73,7 +81,7 @@ Beyond the Brass Throat, draw the Minotaur into a charge through the eight drove
 
 Ash escorted the lovers into the cellar. The King’s executioner has since made general. Every soldier in the Gallery once faced him on the scaffold.
 
-Use **Blood Money** or **Ash** on the title screen to preview the two films. Each plays once on first full entry to its level, including in Casual. You can pause, mute or skip. Previews leave the first viewing intact. The boss shortcut goes straight to the ring.
+Choose **Blood Money** or **The King’s Hand** in the gallery. Each plays once on first full entry to its level, including in Casual. You can pause, mute or skip. Previews leave the first viewing intact. The boss shortcut goes straight to the ring.
 
 Take the left bridge after the Scalding Mile. The first three ranks guard the western stair. Red pikes commit to a narrow lane. Kiln shields mark a wider one and can throw you into the lava. Dash past them or jump the charge and attack their backs.
 
@@ -160,7 +168,7 @@ The Tavern’s west gallery climbs from the ledger loft to the Night Watch, an o
 
 ## The Astral Engine · Depth 8
 
-The Lens plays on first entry to the Engine. Low Tide follows on first entry to the Drowned Docks. Both films are skippable and replayable from the title screen.
+The Lens plays on first entry to the Engine. Low Tide follows on first entry to the Drowned Docks. Both films are skippable and replayable in the gallery.
 
 The dead enter in Vesper’s red books. The Engine keeps their names in circulation. Watch for Morrow’s wedding bird on the upper line.
 

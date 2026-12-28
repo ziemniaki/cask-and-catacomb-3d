@@ -383,7 +383,7 @@ function filmTrack(track){
 }
 
 function tastingStage(player,songbird){
-  const set=new T.Scene(),hall=group(set),rows=[],aim=new T.Vector3();
+  const set=new T.Scene(),hall=group(set),rows=[];
   set.background=new T.Color(0x07080a);set.fog=new T.FogExp2(0x111309,.087);
   const lamp=new T.PointLight(0xffa64c,5,8),red=new T.PointLight(0xff3814,0,20),
     rim=new T.DirectionalLight(0x91bc95,2.38);
@@ -451,11 +451,7 @@ function tastingStage(player,songbird){
   mother.rotation.z=pi;
   const breathe=motherEffigy(mother);
   const E=(t,a,b)=>smooth((t-a)/(b-a));
-  function shot(x,y,z,tx,ty,tz,fov){
-    camera.fov=360/pi*Math.atan(Math.tan(fov*pi/360)*max(1,1.16/camera.aspect));
-    camera.position.set(x,y,z);camera.updateProjectionMatrix();aim.set(tx,ty,tz);
-    camera.lookAt(aim);originLight.value.copy(aim);
-  }
+  const shot=filmCamera(1.16);
   function draw(t){
     const walk=E(t,.16,4.46),reachOut=E(t,8.8,11.06),grab=E(t,10.72,11.04),pull=E(t,11,11.44),
       pop=E(t,14.85,16.71),peck=E(t,17.73,17.92)*(1-E(t,17.94,18.3)),

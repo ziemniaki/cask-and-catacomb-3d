@@ -68,7 +68,7 @@ function resize() {
   applyResolution();
   renderer.setSize(innerWidth, innerHeight);
 }
-onresize = resize;
+onresize = () => { resize(); prologue.redraw(); };
 resize();
 const sun = new T.DirectionalLight(0xa7c8e3, 2.26);
 sun.position.set(-6, 10, 5);
@@ -19821,7 +19821,7 @@ function launchLab(n, boss = false) {
   splits = [];
   splitText = "";
   load(n);
-  if((n===3 || n===4 || warrants[n]) && !boss)world.userData.reel=true;
+  if(!boss)prologue.queueEntry(n);
   if (boss) {
     if (n === 12) {
       // The practice portal skips the Queen and village seals, not any act of the Choir.
@@ -24956,7 +24956,7 @@ function step(dt) {
       if (old) split(old);
       const entered=level===10?15:level===15?11:level+1;
       load(entered);
-      if(entered===3 || entered===4 || warrants[entered])world.userData.reel=true;
+      prologue.queueEntry(entered);
       const unlocked=rememberReached(entered);
       if (!old) {
         run = 0;
@@ -25021,6 +25021,7 @@ $("guide").innerHTML = touch
 $("acceptBlade").onclick=acceptBlade;
 function menu(state) {
   folios.menuButton(state==="pause");
+  $("reels").hidden=state!=="pause" && state!=="menu";
   $("bladeGuide").hidden=state!=="pause";
   $("bladeFormsGuide").hidden=!awakened;
   registrar.stop();
@@ -25100,7 +25101,7 @@ function openAudio() {
 }
 function start() {
   if (mode === "play" || mode==="opening") return;
-  $("replayLens").hidden=$("replayTide").hidden=$("replayAsh").hidden=$("replayMint").hidden=$("replayWall").hidden=$("replayVesper").hidden=$("replayTasting").hidden=true;
+  $("reels").hidden=true;
   openAudio();
   if (mode !== "pause" && labSession) {
     if (labSession.n) launchLab(labSession.n, labSession.boss);
@@ -25245,7 +25246,7 @@ function action(k) {
   }
 }
 onkeydown = (e) => {
-  if ($("folio").open) return;
+  if ($("folio").open || $("cinema").open) return;
   let k = e.code;
   if(mode==="awakening"){
     if(["Space","Enter","Escape"].includes(k)){
@@ -25255,7 +25256,11 @@ onkeydown = (e) => {
     return;
   }
   if(mode==="opening"){
-    if(k==="Escape" || k==="Space" || k==="Enter" && !e.target?.closest?.("#opening button")){
+    if(k==="KeyP" || k==="KeyM"){
+      if(!e.repeat)$(k==="KeyP"?"wallPause":"wallMute").click();
+      return;
+    }
+    if(k==="Escape" || ((k==="Space" || k==="Enter") && !e.target?.closest?.("#opening button"))){
       e.preventDefault();
       if(!e.repeat)prologue.finish();
     }
@@ -25979,12 +25984,8 @@ function frame(now) {
       dt -= h;
     }
     if(mode==="play" && world.userData.reel){
-      world.userData.reel=false;
-      if(warrants[level]? !prologue.seenOrder(level) : level===4 ? !prologue.seenTasting() : !prologue.seenVesper()){
-        if(warrants[level])prologue.play(level);
-        else if(level===4)prologue.tasting();else prologue.belfry();
-        requestAnimationFrame(frame);return;
-      }
+      prologue.consume();
+      requestAnimationFrame(frame);return;
     }
     if (level && mode === "play") syncClock();
   } else if (mode === "menu") time += dt;
@@ -26120,6 +26121,8 @@ function createRenderer() {
     let projected = new Float32Array(4096);
     const pack = (r, g, b) =>
       0xff000000 | min(255, r) | (min(255, g) << 8) | (min(255, b) << 16);
+    let filmScene=null;
+    const filmTint=new T.Color(0xffe6d3),filmFog=[12,7,10];
     function draw(o, matrix, f) {
       mv.multiplyMatrices(camera.matrixWorldInverse, matrix);
       const e = mv.elements,
@@ -26160,20 +26163,22 @@ function createRenderer() {
       }
 
       // One lighting sample per object for the software renderer.
-      const m = matrix.elements,
-        dx = m[12] - p.x,
-        dz = m[14] - p.z,
-        dy = m[13] - p.y;
+      // Films are staged around their own camera target, even on a replay
+      // opened hundreds of units from the origin of the paused level.
+      const m = matrix.elements, anchor=filmScene?originLight.value:p,
+        dx = m[12] - anchor.x,
+        dz = m[14] - anchor.z,
+        dy = m[13] - anchor.y;
       const r = Math.max(0, Math.hypot(dx, dz, dy - 0.9) - 2.5);
-      const fog = mat.fog ? 1 - 0.985 * Math.exp(-((r * scene.fog.density) ** 2)) : 0;
-      const [fr,fg,fb] = level===9 ? coastFogRGB : level===3 && belfryHall ? carillonAir.rgb:jungle?jungle.fog:rootfall ? rootFogRGB :darkFogRGB;
+      const fog = mat.fog ? 1 - 0.985 * Math.exp(-((r * (filmScene||scene).fog.density) ** 2)) : 0;
+      const [fr,fg,fb] = filmScene?filmFog:level===9 ? coastFogRGB : level===3 && belfryHall ? carillonAir.rgb:jungle?jungle.fog:rootfall ? rootFogRGB :darkFogRGB;
       const warm = mat.isMeshBasicMaterial
         ? 0
         : clamp(1 - (dx * dx + dz * dz + dy * dy) / (torch.distance ** 2), 0, 1) *
           (torch.intensity / 23);
-      const tint = sun.color;
-      const wash=level===3 && !mat.isMeshBasicMaterial ? max(carillonAir.light,carillonAir.alarm*.87)*.58:0;
-      const night=jungle && !jungle.rain.realm.active && !mat.isMeshBasicMaterial;
+      const tint = filmScene?filmTint:sun.color;
+      const wash=!filmScene && level===3 && !mat.isMeshBasicMaterial ? max(carillonAir.light,carillonAir.alarm*.87)*.58:0;
+      const night=!filmScene && jungle && !jungle.rain.realm.active && !mat.isMeshBasicMaterial;
       const flame=night?clamp(1-hypot(m[12]-glow.position.x,m[14]-glow.position.z)/6,0,1)*min(1,glow.intensity/14):0;
       const kr = (night?.37+.57*flame:.76) + 0.24 * tint.r + 0.34 * warm - wash*(1-tint.r),
         kg = (night?.37+.22*flame:.76) + 0.24 * tint.g + 0.15 * warm - wash*(1-tint.g),
@@ -26306,6 +26311,7 @@ function createRenderer() {
         zbuf = new Float32Array(w * h);
       },
       render(scene, camera) {
+        filmScene=mode==="opening"?scene:null;
         scene.updateMatrixWorld();
         camera.updateMatrixWorld();
         zbuf.fill(0);
@@ -26324,6 +26330,7 @@ function createRenderer() {
             (i + 1) * w,
           );
         }
+        if(filmScene)pixels.fill(pack(...filmFog));
         let f = (camera.projectionMatrix.elements[5] * h) / 2;
         scene.traverseVisible((o) => {
           if (!o.isMesh || o === sky) return;
@@ -26335,6 +26342,7 @@ function createRenderer() {
             }
           } else draw(o, o.matrixWorld, f);
         });
+        filmScene=null;
         ctx.putImageData(img, 0, 0);
       },
     };
