@@ -63,11 +63,11 @@ Use **Blood Money** or **Ash** on the title screen to preview the two films. Eac
 
 Take the left bridge after the Scalding Mile. The first three ranks guard the western stair. Red pikes commit to a narrow lane. Kiln shields mark a wider one and can throw you into the lava. Dash past them or jump the charge and attack their backs.
 
-Cross the portraits and drop to the eastern track. **Run down the screen.** Follow the coins around the broken floor and jump the two brass bars. The roller costs two hearts and sends you back to the start of the chase. At the bottom, turn left and run up the central aisle beneath the portraits.
+Climb the staggered balconies, cross the portraits and drop to the eastern track. **Run down the screen.** Follow the coins through nineteen sections. Jump five brass bars, hop the broken spans and steer around the skull barricades. The roller costs two hearts. At the halfway checkpoint your dash recharges. After a retry, move down to restart the roller. At the bottom, turn left and take the stepped central aisle beneath the portrait bridge.
 
 Ash fights in three stages.
 
-1. Flank his shield, or dash through a thrust, sweep or shield rush just as it lands. A perfect dodge opens his front for a counter.
+1. Flank his shield, or dash through a thrust, sweep or shield rush just as it lands. Ash can pivot to catch a flank. Expect a return sweep at close range or another thrust farther out. A perfect dodge interrupts the combination and opens his front for a counter.
 2. Break the two lieutenants protecting him. Stand level with one until the pikes lock onto your row, then jump. A caught lieutenant drops his guard.
 3. Ash attacks again while the side ranks keep firing. The outer ledges hold cordials and diamonds. Claim his blue sash when he falls.
 

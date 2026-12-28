@@ -2658,7 +2658,7 @@ const shieldImpact = new T.Vector3();
 function shieldCovers(e, b, d, source=p) {
   // Ash's shield binds to the two lieutenants. A perfect evasion or a
   // volley striking a lieutenant creates a short, visible frontal opening.
-  if(e.command?.phase===2)return true;
+  if(e.command?.phase===2 || e.slip>0)return true;
   if((e.exposed>time && e.command) || e.drill?.stun>time)return false;
   return (source.x-b.x)*sin(e.a.rotation.y)+(source.z-b.z)*cos(e.a.rotation.y)>=-.5*d;
 }
@@ -4838,18 +4838,11 @@ function ashKnight(e, rig, film=false) {
   const a = e.a;
   rig.a.scale.set(1.86, 1.68, 1.65);
   rig.blade.clear();
-  const face = group(rig.head, 0, 0.065, 0.33);
-  relicPart(face, round, "iron", 0, 0.004, 0.013, 0.60, 0.51, 0.24);
-  relicPart(face, gem, "iron", 0, -0.14, 0.067, 0.43, 0.52, 0.23);
-  relicPart(face, gem, "iron", 0, -0.032, 0.17, 0.12, 0.39, 0.075);
+  rig.head.clear();
+  ashFace(rig.head);
   for (const l of rig.limbs) {
     const plate = relicPart(l.shoulder, round, "iron", l.s * 0.061, 0.02, 0.017, 0.63, 0.39, 0.62);
     plate.rotation.z = l.s * 0.25;
-  }
-  for (const x of [-0.121, 0.121]) {
-    box(face, ink, x, 0.035, 0.116, 0.164, 0.048, 0.024, false).rotation.z = -x * 1.7;
-    box(face, 0xb75027, x, 0.036, 0.131, 0.097, 0.019, 0.012, false).rotation.z = -x * 1.7;
-    relicPart(rig.head, cone, "iron", x * 1.79, 0.31, -0.03, 0.18, 0.56, 0.21).rotation.z = -x * 2.2;
   }
   relicPart(rig.body, cube, "iron", 0, 0.39, -0.245, 0.64, 0.7, 0.16);
   // A burnt, split reliquary on the back reads as the open seam.
@@ -24345,7 +24338,7 @@ function ashStep(e, dt) {
     e.mark = null;
     e.spearTravel = sweep ? 0 : e.bash?4.65:2.9;
     e.ash = "recover";
-    e.recover = e.timer = e.exposed>time?1.2:sweep ? 1.1 : enraged ? 0.70 : 0.89;
+    e.recover = e.timer = e.exposed>time?1.1:sweep?.82:e.bash||e.second?.74:.39;
     noiseSweep(sweep ? 1580 : 2320, 147, sweep ? 0.38 : 0.27, 0.23);
     strikeSound("iron", sweep ? 0.59 : 0.79, 0.32);
     return;
@@ -24357,6 +24350,18 @@ function ashStep(e, dt) {
       e.spearTravel -= glide;
     }
     if (e.timer <= 0) {
+      if(e.recover<1 && !e.bash && !e.sweep && !e.second && dist<5.4){
+        e.second=true;
+        a.rotation.y=Math.atan2(dx,dz);
+        e.ash="windup";e.maxAttack=e.timer=enraged?.36:.46;
+        e.sweep=dist<3.6;
+        e.mark=windMesh(world,e.sweep?"sweep":"lane",0xff671f);
+        e.mark.position.set(b.x,q.y+.095,b.z);e.mark.rotation.y=a.rotation.y;
+        e.mark.scale.set(e.sweep?4.5:1.05,1,e.sweep?4.5:6.45);
+        strikeSound("iron",1.16,.33);
+        return;
+      }
+      e.second=false;
       e.ash = "pursuit";
       e.timer = enraged ? 0.30 : 0.46;
     }
@@ -24364,10 +24369,26 @@ function ashStep(e, dt) {
   }
   const miss = Math.atan2(dx, dz) - a.rotation.y;
   const bearing = Math.atan2(sin(miss), cos(miss));
-  const turn = enraged ? 1.91 : 1.58;
+  // Step across a circling attacker's line and square the shield again.
+  // Leave the direction fixed throughout each actual thrust and recovery.
+  if(e.timer<=.25 && dist<4.8 && abs(bearing)>.83 && !(e.stepAt>time)){
+    e.stepAt=time+(enraged?1.28:1.75);
+    e.slip=.21;e.side=Math.sign(bearing);
+    strikeSound("iron",1.33,.24);
+  }
+  if(e.slip>0){
+    e.slip-=dt;
+    move(b.x+(z*e.side*7-f*8)*dt,b.z-(f*e.side*7+z*8)*dt);
+    a.rotation.y+=clamp(bearing,-dt*10,dt*10);
+    e.shield.rotation.y=e.side*.52;
+    rig.body.rotation.z=-e.side*.18;
+    return;
+  }
+  rig.body.rotation.z=0;
+  const turn = enraged ? 3.61 : 2.93;
   a.rotation.y += clamp(bearing, -turn * dt, turn * dt);
   if (dist > 2.68 && abs(bearing) < 0.68) {
-    const pace = enraged ? 4.6 : 3.65;
+    const pace = enraged ? 6.4 : 5.2;
     move(b.x + f * pace * dt, b.z + z * pace * dt);
   }
   if (dist > 6.7 || abs(bearing) > 0.28 || e.timer > 0) return;
@@ -25696,6 +25717,12 @@ function display() {
       q.a.visible =
         rangeXZ(q) < sight &&
         (p.y + 2.25 >= q.bottom || q.z < p.z - 5.3 || abs(q.x - p.x) > 4);
+  // The triptych belongs to the upper walk only. Unlike the batched walls
+  // it must leave the entire lower camera corridor clear, including retries.
+  if(level===6){
+    const g=world.userData.gallery,deck=g.portraits;
+    deck.visible=!g.done && p.y>3.32 && p.z>deck.position.z-3.1 && gap(deck.position)<28;
+  }
   door.visible = rangeXZ(door.position) < sight && !world.userData.vat?.active;
   for (const { a } of chests) a.visible = rangeXZ(a.position) < sight;
   for (const a of casks) a.visible = rangeXZ(a.position) < sight;

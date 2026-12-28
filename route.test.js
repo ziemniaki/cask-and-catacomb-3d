@@ -516,11 +516,12 @@ function breakRanks(rank){
 }
 function rollingPin(r){
   const hp=health;
-  for(let j=0;j<1100&&!r.done && mode==="play";j++){
-    const z=p.z-r.pad.z,dist=z<33?25-z:41-z;
-    const x=r.pad.x+(z<7?0:z<18?-2.4:z<26?0:z<35?2.4:z<43?0:z<52?-2.4:0);
-    joyX=clamp((x-p.x)*.46,-.57,.57);joyZ=1;
-    if(floor && dist<4.25 && dist>1.3)action("jump");
+  for(let j=0;j<2300&&!r.done && mode==="play";j++){
+    const z=p.z-r.pad.z;
+    const next=r.belt[clamp(Math.floor((z-2)/8),0,18)];
+    const x=z>54&&z<68?25:z>118&&z<132?19:next.x;
+    joyX=clamp((x-p.x)*.46,-.62,.62);joyZ=1;
+    if(floor && [25,41,53,62,89,105,117,126,145].some(a=>a-z<4.2&&a-z>1.3))action("jump");
     step(.01);
   }
   joyX=joyZ=0;
@@ -4683,7 +4684,7 @@ function clearFlensing(){
 {
   start();load(6);held=false;health=12;joyX=joyZ=0;
   const r=world.userData.gallery;
-  check(pathTo(p,goal).includes(r.pad) && r.belt.length===7 && r.gates.length===4);
+  check(pathTo(p,goal).includes(r.pad) && r.belt.length===19 && r.gates.length===4);
   checkpoint=r.under;respawn();p.z=r.spring.position.z;advance(2);
   check(floor.net && !r.gates.at(-1).open && r.spring.visible);
   action("jump");advance(143,()=>floor?.type==="bridge");
@@ -4704,6 +4705,8 @@ function clearFlensing(){
   check(r.crush>0 && health===9 && !r.done);
   advance(53);
   check(floor===r.pad && !r.run && r.view>.2 && !r.crush && !r.done);
+  checkpoint=r.mid;respawn();advance(120);
+  check(floor===r.mid && !r.run && health===9);
   rollingPin(r);
   advance(3);
   check(r.gates[3].open && !fixtures.includes(r.gates[3].lock) && checkpoint===r.safe);

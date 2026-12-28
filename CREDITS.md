@@ -105,3 +105,5 @@ Vesper’s Bindery reuses the film’s press and the clockwork sounds from `vesp
 ## The Dowager and the Red Gallery
 
 The three coronation portraits and the eagle in `dynasty.webp` were generated with OpenAI image generation for this game. The Mint and the Gallery use the same four-panel atlas. Blood Money and The King’s Hand use real-time scene geometry, the original wedding figures, the game’s knight and locally synthesized sound effects.
+
+Ash’s scarred face and eagle cheek guards in `ash.webp` were generated with OpenAI image generation for the game. The relief mesh is shared by the Gallery and the film.

@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v119");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v120");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     await page.waitForFunction(()=>{
       const mat=masonry.find(bin=>bin.mesh.material.name==="Wall panel")?.mesh.material;
@@ -349,6 +349,8 @@ async function check(webgl) {
       const sweep = bossWakes.length === 1 && bossWakes[0].a.userData.wind === "lane";
       ash.hp=42;ashStep(ash,.01);display();
       const c=ash.command,r=world.userData.gallery;
+      checkpoint=r.under;respawn();display();if(r.portraits.visible)return false;
+      checkpoint=r.path.find(q=>q.springDeck);respawn();display();if(!r.portraits.visible)return false;
       if(c.escort.length!==2 || !galleryPaint[3].map)return false;
       checkpoint=r.pad;respawn();p.z+=2;
       for(let j=0;j<30;j++)step(.01);

@@ -158,37 +158,67 @@ function redGallery(edge){
       royalPanel(wall,i,0,4.18,0,4.55,5.51,true);
     }
   }
-  const high=lay(W,91,9,10,4.88);high.save=true;
+  // Staggered balconies climb to two exposed duelling platforms.
+  for(let i=0;i<12;i++){
+    const dx=[0,-3,-5,-3,1,4,4,1,-2,-5,-3,0][i];
+    const y=4.88+[0,1,2,2,1,0,0,1,2,2,1,0][i]*1.12;
+    const q=lay(W+dx,90+i*8,i%3===2?11:6.6,8,y);
+    if(i===2||i===8)marshalGuard(q,1,0,i===8);
+    if(i===5||i===10){q.save=true;pickup(q,"heal").reserveAtFull=true;}
+    else pickup(q,i%3===2?"diamond":"coin",i%3===2?-3:0);
+    if(i%3===2){
+      galleryStandard(stat,q.x-6,q.z,-1,y);
+      const pier=group(stat,q.x+7.3,y,q.z);
+      cyl(pier,basalt,0,-3,0,2.4,14);
+      royalPanel(pier,Math.floor(i/3),-.96,2,1,3.8,4.7,true).rotation.y=-.83;
+    }
+  }
+  r.portraits=group(world,0,0,edge-187);
+  const high=lay(W,187,9,10,4.88);high.save=true;
   pickup(high,"heal").reserveAtFull=true;
   for(let i=-2;i<=2;i++){
-    const q=lay(i*7,91,7,5.6,4.88,"bridge");
+    const q=lay(i*7,187,7,5.6,4.88,"bridge");
     if(!i)q.springDeck=true;
     pickup(q,"coin");
-    if(abs(i)<2)royalPanel(stat,i+1,i*7,7.56,q.z-3.63,4.72,5.27,true);
+    if(abs(i)<2)royalPanel(r.portraits,i+1,i*7,7.56,-3.63,4.72,5.27,true);
   }
-  place(0,4.88,edge-91,4.3,"The Dowager. Elected for life, eleven times.");
-  const lip=lay(E,91,9,10,4.88);
+  batch(r.portraits);
+  place(0,4.88,edge-187,4.3,"The Dowager. Elected for life, eleven times.");
+  const lip=lay(E,187,9,10,4.88);
   place(E,4.88,lip.z,3.76,"Drop down · Run toward the screen");
   // A dropped flag starts the ratchet only when the runner leaves the safe end.
-  const pad=r.pad=lay(E,81,12,10);
+  const pad=r.pad=lay(E,177,12,10);
   pad.save=true;
   r.roller=ironRoll(world);
   r.roller.position.set(E,2.13,pad.z-5.3);
   r.roller.visible=false;
-  r.belt=[];
-  for(let j=0;j<7;j++){
-    const offset=[0,-3.22,0,3.22,0,-3.22,0][j];
-    const q=lay(E+offset,72-j*8,j%2?5.36:11.8,8);
+  r.belt=[];r.hurdles=[];
+  const lanes=[0,-1,0,1,0,-1,0,0,1,0,0,-1,0,1,0,0,-1,0,0];
+  for(let j=0;j<lanes.length;j++){
+    const offset=3.22*lanes[j],broken=j===6||j===14;
+    const q=lay(E+offset,168-j*8,offset?5.36:11.8,broken?4:8);
     r.belt.push(q);
-    for(const dz of [2,-2])pickup(q,"coin",0,dz);
-    if(j%2){
+    if(j===9)r.mid=q;
+    for(const dz of [1.5,-1.5])pickup(q,"coin",0,dz);
+    if(offset){
       const cut=group(stat,E-Math.sign(offset)*3.61,0,q.z);
       for(let i=-2;i<=2;i++){
         const s=group(cut,i*.73,.15,.47*sin(i*3));
         relicPart(s,cone,"iron",0,-1.2,0,.61,2.61,.62);
         belfryPart(s,cone,"oldCut",0,.01,0,.28,.69,.27);
       }
-    }else if(j===2||j===4){
+    }else if(broken){
+      box(stat,brass,E,.043,q.z,11.8,.08,.2);
+      pickup(q,"diamond");loot.at(-1).lift=1.5;
+    }else if(j===7||j===15){
+      const side=j===7?1:-1;
+      const fork=platform(E-side*2.9,2.32,q.z,5.9,1.3,"bridge");
+      fork.redPath=q.redPath;fork.links=[q];q.links.push(fork);
+      for(let i=-2;i<=2;i++)boneHead(fork.a,i,.34,0,1.43);
+      batch(fork.a);
+      pickup(q,"diamond",side*3,0);
+    }else if([2,4,10,12,17].includes(j)){
+      r.hurdles.push(pad.z*-1+q.z);
       const block=platform(E,1.23,q.z,11.8,1.16,"bridge");
       block.redPath=q.redPath;block.links=[q];q.links.push(block);
       box(block.a,brass,0,.04,0,11.81,.078,.2);
@@ -196,8 +226,8 @@ function redGallery(edge){
       batch(block.a);pickup(block,"diamond");
     }
   }
-  for(let i=0;i<8;i++)for(const s of [-1,1]){
-    const z=edge-77+i*8;
+  for(let i=0;i<20;i++)for(const s of [-1,1]){
+    const z=edge-173+i*8;
     box(stat,basalt,E+s*6.53,-1.33,z,.57,4.68,8);
     box(stat,brass,E+s*6.53,1.05,z,.71,.18,8);
     if(i%2===0)galleryStandard(stat,E+s*7,z,s);
@@ -224,7 +254,17 @@ function redGallery(edge){
     for(const dz of [-3,1])pickup(q,"coin",0,dz);
     for(const s of [-1,1])if(j%2===0)galleryStandard(stat,x+s*5.7,q.z,s);
   }
-  const under=r.under=lay(0,94,8,12);
+  for(let j=0;j<12;j++){
+    const x=[0,3,4,2,-2,-4,-1,2,4,2,-2,0][j];
+    const q=lay(x,92+j*8,j%4===2?11:6,8,[0,1,2,1][j%4]*1.17);
+    if(j%4===2){
+      marshalGuard(q,j===6?-1:2,0,j!==6);
+      galleryStandard(stat,x-6,q.z,-1,q.y);
+      pickup(q,"diamond",-3.7,0);
+    }else if(j===4||j===8){q.save=true;pickup(q,"heal").reserveAtFull=true;}
+    else pickup(q,"coin");
+  }
+  const under=r.under=lay(0,190,8,12);
   under.save=true;
   // Dropping off the portraits must not bypass the eastern track. Until
   // the drum falls, this plate launches the runner back onto the bridge.
@@ -232,10 +272,10 @@ function redGallery(edge){
   const lock=r.gates.at(-1);
   lock.release=true;
   lock.g.scale.y=1.61;
-  r.spring=group(world,0,.057,edge-91);
+  r.spring=group(world,0,.057,edge-187);
   launchPlate(r.spring,3.52);batch(r.spring);
   pickup(under,"heal").reserveAtFull=true;
-  const ring=r.ring=lay(0,111,15.4,22);
+  const ring=r.ring=lay(0,207,15.4,22);
   for(const s of [-1,1]){
     for(const k of [-1,1]){
       const shelf=platform(s*9.1,0,ring.z+k*6.8,2.8,5.3,"crypt");
@@ -286,7 +326,11 @@ function galleryReset(r){
   r.push=0;r.run=false;r.view=0;r.crush=0;
   r.roller.visible=false;
   r.roller.position.set(r.pad.x,2.13,r.pad.z-5.3);
-  if(checkpoint===r.pad && !r.done){
+  if(checkpoint===r.mid && !r.done){
+    r.travel=r.mid.z-r.pad.z-7;r.beat=0;r.view=1;
+    r.roller.position.z=r.pad.z+r.travel;r.roller.visible=true;
+  }
+  if((checkpoint===r.pad||checkpoint===r.mid) && !r.done){
     hero.a.rotation.y=0;lastZ=1;
   }
 }
@@ -320,7 +364,7 @@ function galleryStep(r,dt){
     }
     return;
   }
-  const pad=r.pad,z=p.z-pad.z,enter=abs(p.x-pad.x)<7 && z>=-5.01 && z<66;
+  const pad=r.pad,z=p.z-pad.z,enter=abs(p.x-pad.x)<7 && z>=-5.01 && z<162;
   const target=enter||r.run?1:0;
   r.view+=(target-r.view)*(1-Math.exp(-dt*7));
   if(!r.run && enter && z<19){
@@ -332,8 +376,13 @@ function galleryStep(r,dt){
       strikeSound("iron",.4,.51);
     }
   }
+  // On a retry let the runner take a breath before the second ratchet trips.
+  if(!r.run && checkpoint===r.mid && z>r.mid.z-pad.z+.65)r.run=true;
   if(!r.run)return;
-  if(z>=61.14 && abs(p.x-pad.x)<6.16 && p.y>-.4){
+  if(z>79 && z<86 && floor===r.mid && checkpoint!==r.mid){
+    checkpoint=r.mid;dc=0;say("Halfway · Dash ready");
+  }
+  if(z>=157.14 && abs(p.x-pad.x)<6.16 && p.y>-.4){
     r.run=false;r.done=true;
     checkpoint=r.safe;
     strikeSound("iron",.32,.56);
@@ -343,11 +392,12 @@ function galleryStep(r,dt){
     return;
   }
   // Its ratchet accelerates on the straight. A dash buys real distance.
-  r.travel+=dt*(9.03+1.47*smooth((r.travel+5)/52)+clamp((z-r.travel-6)*1.32,0,4));
+  r.travel+=dt*(8.92+1.07*smooth((r.travel+5)/150)+clamp((z-r.travel-6)*1.32,0,4));
   r.roller.rotation.x=(r.travel+5.4)/2.14;
   // The drum rides the rails up and over each low hurdle.
   r.roller.position.z=pad.z+r.travel;
-  r.roller.position.y=2.13+1.23*max(smooth(1-abs(r.travel-25)/3.3),smooth(1-abs(r.travel-41)/3.3));
+  r.roller.position.y=2.13;
+  for(const z of r.hurdles)r.roller.position.y+=1.23*smooth(1-abs(r.travel-z)/3.3);
   if((r.beat-=dt)<=0){
     r.beat=.33-.07*smooth(r.travel/50);
     strikeSound("iron",.38+.09*sin(r.travel),.19);
@@ -431,6 +481,41 @@ function drillStep(e,dt,b,d,seen){
   strikeSound("iron",k.bash?.49:1.27,.14);
 }
 
+// A single moulded surface keeps the stitched lips and asymmetric scar
+// continuous across the cheekbones in the close shots of the warrant.
+let ashSkin,ashMould;
+function ashFace(head){
+  if(!ashSkin){
+    ashSkin=[0xfff1de,0xd4b998].map(color=>{
+      const mat=new T.MeshBasicMaterial({color:0x502e20});
+      mat.userData.dynasty=color;
+      mat.userData.patina=true;
+      mat.onBeforeCompile=radialFog;
+      return mat;
+    });
+    jungleAtlas("ash.webp",ashSkin,[256,128]);
+    ashMould=new T.PlaneGeometry(1,1,16,16);
+    const pos=ashMould.attributes.position;
+    for(let i=0;i<pos.count;i++){
+      const u=pos.getX(i)*2,v=pos.getY(i)*2;
+      const nose=.103*Math.exp(-32*u*u-9*(v-.09)**2);
+      const brow=.034*Math.exp(-60*(v-.63)**2);
+      pos.setXYZ(i,.408*u*(1-.18*max(0,-v)),.02+.48*v,.51-.30*u*u-.095*v*v+nose+brow);
+    }
+    ashMould.computeVertexNormals();
+  }
+  relicPart(head,round,"iron",0,.055,-.01,.795,.94,.76);
+  head.add(new T.Mesh(ashMould,ashSkin[0]));
+  for(const s of [-1,1]){
+    const cheek=new T.Mesh(galleryPanel || (galleryPanel=new T.PlaneGeometry()),ashSkin[1]);
+    cheek.position.set(s*.375,-.094,.035);
+    cheek.rotation.y=s*1.48;
+    cheek.scale.set(.39,.55,1);
+    head.add(cheek);
+    relicPart(head,gem,"nick",s*.377,-.13,.207,.06,.65,.082).rotation.z=-s*.12;
+  }
+}
+
 // Ash's insignia: the Dowager's eagle, a split sun crest, three execution
 // nails through the shield. The short mantle leaves his rear seam exposed.
 function generalRegalia(e,rig){
@@ -442,11 +527,6 @@ function generalRegalia(e,rig){
         .152,.46+i*.099,.086);
       blade.rotation.z=-s*(.53+.053*i);
     }
-    for(let j=0;j<3;j++){
-      relicPart(helm,gem,"nick",s*(.11+.045*j),-.17,.455-.035*j,.056,.28-.035*j,.08);
-    }
-    mesh(helm,gem,0xff3614,s*.105,.101,.489,.137,.048,.045,false).rotation.z=s*.31;
-    relicPart(helm,gem,"nick",s*.15,.16,.454,.398,.088,.12).rotation.z=s*.32;
     const plate=group(rig.body,s*.422,.6,-.04);
     for(let i=0;i<3;i++){
       relicPart(plate,round,"iron",s*.057*i,.09-i*.108,0,.68,.34,.83);
@@ -462,7 +542,7 @@ function generalRegalia(e,rig){
   }
   for(let i=-2;i<=2;i++)
     relicPart(helm,gem,"rag",0,.44+.084*i,-.12-.143*i,.28,.45,.53).rotation.x=.53;
-  relicPart(helm,cone,"nick",0,.26,.427,.117,.55,.13);
+
   const seal=group(rig.body,0,.46,-.39);
   mesh(seal,gem,0xff4a17,0,0,0,.23,.69,.14,false);
   mesh(seal,hoop,brass,0,0,-.055,.43,.66,.42);
@@ -559,6 +639,8 @@ function generalCue(e){
   const c=e.command;
   if(c.volley && c.line.visible)return "Crossed pikes · Jump";
   if(c.phase===2)return "Break the guard · "+c.escort.filter(u=>u.hp>0).length+" left";
+  if(e.slip>0)return "Pivot · Hold your strike";
+  if(e.second && e.ash==="windup")return e.sweep?"Return sweep · Jump":"Second point · Sidestep";
   if(e.ash==="windup")return e.bash?"Shield rush · Sidestep":e.sweep?"Sweep · Jump":"Thrust · Dodge sideways";
   if(e.ash==="recover")return e.exposed>time?"Staggered · Strike now":"Flank now";
   return c.phase===3?"Last order · Watch the flanks":"Shielded · Strike his back";
