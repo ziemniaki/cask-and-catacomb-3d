@@ -20118,6 +20118,7 @@ function load(n, lobby = false, enteringBonus = false) {
   if (!labHall) { keepsakes.dress(n); folios.dress(n); }
   landings = [...fixtures.filter(q=>!q.belfryShutter && !q.curtain), ...lofts, ...platforms, ...nets,
     ...belfrySlabs.filter(h=>h.parent).map(h=>h.q)];
+  if(world.userData.library)landings.push(world.userData.library.flight);
   extent = measureLevel();
   navigationAt = -1;
   linkMap();
@@ -21984,6 +21985,7 @@ function taproom(home) {
   // Suspended memorial above the cellar.
   pane(0, 3.22, -15.69, 6.8, 6.8);
   tavernWings(home);
+  archiveRoom.build();
   tavernWatch();
   tavernThreshold();
 }
@@ -22573,7 +22575,7 @@ function tavern() {
   // behind the arrival point. Keep the raised cellar galleries and gate route.
   for (const side of [-1, 1]) {
     // The east bay opens onto the cooper's stair, instead of a wall or a fake door.
-    const stretches = side < 0 ? [[2.15, 8.98]] : [[-1.08, 2.52], [5.14, 3.0]];
+    const stretches = side < 0 ? [[-.38,3.92],[5.06,3.16]] : [[-1.08, 2.52], [5.14, 3.0]];
     for (const [z, d] of stretches) {
       box(stat, 0x343032, side * 11.91, 2.05, z, 0.34, 4.1, d);
       keepClear(side * 11.91, z, 0.34, d, 4.1);
@@ -24755,6 +24757,7 @@ function step(dt) {
     }else p.x=clamp(p.x,-2.8,343);
     p.z=vz=0;
   }else if(!court)catchLip(x, z);
+  if(world.userData.library)archiveRoom.footing(world.userData.library,startX,startZ);
   let old = p.y;
   vy -= (jungle?.rain?.realm.grasp?.active?22:26) * dt;
   p.y += vy * dt;
@@ -25205,6 +25208,7 @@ function action(k) {
     return true;
   }
   if(frogTime>0 && k!=="jump")return;
+  if (k === "heavy" && archiveRoom.near()) {folios.atDesk();return true;}
   if (k === "heavy" && useCooperDoor()) return true;
   if (labHall && (k === "heavy" || k === "hit")) {
     const gate = nearLabGate();
@@ -25696,7 +25700,8 @@ function display() {
     const gate=labHall?nearLabGate():null;
     $("labBossStart").hidden = !labBossGate(gate);
     const enterPrompt=caskActive || (gate && casualAvailable(gate.n));
-    const heavyLabel=enterPrompt?"ENTER":"HEAVY";
+    const readingHint=archiveRoom.hint();
+    const heavyLabel=archiveRoom.near()?"READ":enterPrompt?"ENTER":"HEAVY";
     if($("heavy").textContent!==heavyLabel)$("heavy").textContent=heavyLabel;
     if(caskActive)hint=touch?"Casual • Tap Enter":"Casual • Press L to enter";
     else if(!labSession && level===0 &&
@@ -25729,6 +25734,7 @@ function display() {
     if (sinking) hint = level === 7 || level===8 ? "" : level === 9 ? "Drowned docks" : sinkNames[pitKind];
     if(tribunal)hint=royalHint();
     if(court)hint=courtHint();
+    if(readingHint)hint=readingHint;
     if (hint !== lastMobileHint) {
       lastMobileHint = hint;
       mobileHintAge = 0;
@@ -25743,7 +25749,7 @@ function display() {
       const blocked = bossHud || !memory.hidden || !toast.hidden ||
         (!urgent && levelBanner > 1.2);
       if (blocked) mobileHintAge = 0;
-      if (blocked || (!urgent && !labHall && !caskActive && !floor?.hubRoom?.startsWith("Cooper’s stair") && mobileHintAge > 1.6)) hint = "";
+      if (blocked || (!urgent && !readingHint && !labHall && !caskActive && !floor?.hubRoom?.startsWith("Cooper’s stair") && mobileHintAge > 1.6)) hint = "";
     }
     $("hint").hidden = !hint;
     $("wound").style.opacity = stagger * 2;
@@ -25770,7 +25776,7 @@ function display() {
   if (!banner.hidden) banner.style.opacity = clamp(titleTime / 0.28, 0, 1);
   const voidScreen = (level === 7 || level===8 || otherCourt || (rootfall && p.z>5)) && (sinking || rootfall?.fall || fallFade > 0.2);
   $("ui").style.opacity = voidScreen ? "0" : "";
-  $("bearing").hidden = !!court || !!tribunal || voidScreen || mazeMist>.2 || !!rootfall?.ride || labHall || (!banner.hidden && compactHud()) ||
+  $("bearing").hidden = (!!world.userData.library && p.x<-11) || !!court || !!tribunal || voidScreen || mazeMist>.2 || !!rootfall?.ride || labHall || (!banner.hidden && compactHud()) ||
     (level===9 && !$("boss").hidden && $("boss").dataset.brine==="yes");
   for (const q of lofts) {
     // Cut away overhead decking as the camera passes underneath.

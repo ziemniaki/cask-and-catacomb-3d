@@ -15,13 +15,19 @@ A single-player, third-person platform adventure. Start at the Tavern, greet Fri
 
 Use your shadow to judge landings. Red floors mark incoming attacks. Jump clear or dash through them, then close in during recovery for 1.5× damage. Walk onto each blue relic to unlock the portal. A fall into a dungeon pit costs 2 HP. Landing on a lower deck is free. Side passages hold optional 500-gold diamonds. The best successful haul stays in this browser.
 
-## Loose pages · v124
+## Library of the Unreturned · v125
+
+In the Tavern, follow the little open books left, past the bar. At the end of the wooden passage turn towards the bottom of the screen and follow the curved stairs around the eye. Walk up the red carpet. Tap **Read** or press **L** beside the chained book. The shelf behind the desk fills as you recover pages. Empty catalogue entries give the level where you can look for each missing leaf.
+
+To leave, follow the carpet back down the screen, walk around the stair and turn right into the Tavern. You can also use Pause → Return to checkpoint. The library and its route are optional. No jumps, spending or unlocks are required.
+
+## Loose pages
 
 Walk up to a floating sheet to keep it. Look just behind you on the left in the Tavern, then explore the first side landings in the Ossuary, Smuggler’s Vault and Last Belfry. Four pages are available so far.
 
 Choose **Read now** or **Keep for later** in the Tavern and Casual. Timed runs collect pages without stopping. Open **Pause → Pages** anywhere, including back at the Tavern. A star marks unread entries. Use Tab and Enter or tap an action. Escape closes the reader. Collection progress stays in this browser across modes, deaths and restarts. If storage is unavailable, the reader warns that progress lasts only for this session.
 
-Run `node pages.test.cjs` with the same server and Playwright setup as the browser tests.
+Run `node library.test.cjs` and `node pages.test.cjs` with the same server and Playwright setup as the browser tests.
 
 ## The Wall · opening film
 

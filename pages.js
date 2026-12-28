@@ -160,20 +160,68 @@ By order of Dame Vesper`}
       else start();
     }
   }
+  // Ink stamps from the four collections. Reuse them on the index and leaf.
+  const stamps={
+    order:"M5 31Q16 3 27 31L22 29Q16 25 10 29ZM10 26Q16 14 22 26Q16 32 10 26M16 3V9M10 6L12 10M22 6L20 10",
+    letter:"M3 9H29V26H3ZM3 10L16 21L29 10M3 26L12 18M29 26L20 18M13 18A3 3 0 1 0 19 18A3 3 0 1 0 13 18",
+    diary:"M3 24L10 15Q12 10 19 12Q22 4 26 10L31 12L26 14Q23 27 11 22ZM6 22L17 16L13 21M15 24V28M20 23V28M11 28H24M23 10V12",
+    register:"M4 10L12 15L16 6L20 15L28 10L25 22H7ZM7 26H25M11 18V20M16 17V20M21 18V20"
+  };
+  function stamp(kind){
+    const ns="http://www.w3.org/2000/svg";
+    const icon=document.createElementNS(ns,"svg"), line=document.createElementNS(ns,"path");
+    icon.setAttribute("viewBox","0 0 32 32");
+    icon.setAttribute("aria-hidden","true");
+    line.setAttribute("d",stamps[kind] || stamps.letter);
+    icon.appendChild(line);
+    return icon;
+  }
+  let browsing=false;
   function view(s){
     save(s.id,true);
     menuButton(true);
-    show(s.author,s.title,s.text,[[returnToPlay?"Continue":"All pages",returnToPlay?close:list]]);
+    show(s.author+" · "+number(s),s.title,s.text,
+      browsing?[["All pages",list]]:[["Continue",close]]);
+    $("folioTitle").prepend(stamp(s.kind));
+  }
+  function number(s){
+    return "Leaf "+String(sheets.indexOf(s)+1).padStart(2,"0");
   }
   function list(){
-    const links=sheets.filter(s=>found.has(s.id)).map(s=>[
-      (read.has(s.id)?"":"✦  ")+s.title,()=>view(s)
-    ]);
+    browsing=true;
+    const unread=found.size-read.size;
     show("Library of the Unreturned","Recovered pages",
-      links.length ? "✦  Unread" : "Approach a floating page to keep it here.",
-      [...links,["Back to pause",close]]);
+      found.size+" / "+sheets.length+" collected  ·  "+unread+" unread",
+      [[returnToPlay?"Leave desk":"Back to pause",close]]);
+    const index=document.createElement("div");
+    index.id="folioIndex";
+    for(const author of new Set(sheets.map(s=>s.author))){
+      const heading=document.createElement("h3");
+      heading.textContent=author;
+      index.appendChild(heading);
+      for(const s of sheets.filter(s=>s.author===author)){
+        const button=document.createElement("button"), known=found.has(s.id);
+        button.disabled=!known;
+        button.append(stamp(s.kind),number(s)+"  ·  "+(known?s.title:"Missing — "+names[s.level]));
+        if(known && !read.has(s.id)){
+          const flag=document.createElement("small");
+          flag.textContent="Unread";button.appendChild(flag);
+        }
+        button.onclick=()=>view(s);
+        index.appendChild(button);
+      }
+    }
+    $("folioText").appendChild(index);
+    index.querySelector("button:enabled")?.focus({preventScroll:true});
+  }
+  function atDesk(){
+    menu("pause");
+    $("veil").hidden=true;
+    returnToPlay=true;
+    list();
   }
   function open(s){
+    browsing=false;
     returnToPlay=true;
     show("Page found · "+s.author,s.title,s.text.split("\n").find(line=>line.length>12),
       [["Read now",()=>view(s)],["Keep for later",close]]);
@@ -185,5 +233,5 @@ By order of Dame Vesper`}
     b.onclick=list;
     $("folio").oncancel=e=>{e.preventDefault();close();};
   }
-  return {dress,step,menuButton};
+  return {dress,step,menuButton,atDesk,sheets,has:id=>found.has(id)};
 })();

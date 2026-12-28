@@ -1019,6 +1019,15 @@
         touch-action:manipulation;color:#ffe7b7;text-shadow:none;background:#482327;border:1px solid #4f2816;border-radius:3px;padding:8px 14px;margin:0}
       #folioActions button:last-child:not(:only-child) {color:#371a16;background:#f8e4ba80}
       #folioActions button:focus-visible {outline:3px solid #963515;outline-offset:2px}
+      #folio svg {width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:1.55;flex:none}
+      #folioTitle svg {display:block;margin:auto;color:#862d1e}
+      #folioIndex h3 {font:bold 12px Georgia;letter-spacing:.07em;color:#722718;text-transform:uppercase;margin:16px 0 4px}
+      #folioIndex button {display:flex;align-items:center;gap:8px;min-height:44px;width:100%;margin:0;padding:4px;
+        border:0;border-bottom:1px solid #63332366;border-radius:0;text-shadow:none;text-transform:none;text-align:left;
+        color:#36171c;font:normal 16px Georgia;letter-spacing:normal;background:#ffedc555;touch-action:manipulation}
+      #folioIndex button:disabled {background:transparent;color:#644b37}
+      #folioIndex button:enabled:hover,#folioIndex button:focus-visible {background:#ffeeca}
+      #folioIndex small {margin-left:auto;background:#74231b;color:#ffe9b7;padding:4px;font:12px Georgia}
     </style>
   </head>
   <body>
@@ -1093,7 +1102,7 @@
     </section>
     <div id="veil">
       <div id="reels"><button id="replayWall">▷ &nbsp; The Wall</button><button id="replayVesper">▷ &nbsp; Vesper</button><button id="replayTasting">▷ &nbsp; The Tasting</button><button id="replayMint">▷ &nbsp; Blood Money</button><button id="replayAsh">▷ &nbsp; Ash</button><button id="replayLens">▷ &nbsp; The Lens</button><button id="replayTide">▷ &nbsp; Low Tide</button></div>
-      <small id="buildVersion" aria-label="Version 124">v124</small>
+      <small id="buildVersion" aria-label="Version 125">v125</small>
       <div id="menu">
         <div id="crest">✦</div>
         <h1 id="title"><span>Cask &amp;</span><span>Catacomb</span></h1>
@@ -1101,6 +1110,7 @@
         <p id="story">Steal the Astral Reliquary. Make it back alive.</p>
         <div id="modeHelp" aria-label="Game modes">
           <div><b>Speedrun</b> · Take the main gate for the full timed run.</div>
+          <div><b>Library</b> · Follow the open books left to the reading desk.</div>
           <div><b>Casual</b> · Find the cask down the right stairs. Replay levels you’ve reached in Speedrun, untimed.</div>
         </div>
         <button id="go">Enter the Tavern</button
@@ -1157,7 +1167,8 @@
     <script src="gallery.js?v=121"></script>
     <script src="warrants.js?v=123"></script>
     <script src="astral.js?v=123"></script>
-    <script src="pages.js?v=124"></script>
-    <script src="game.js?v=124"></script>
+    <script src="pages.js?v=125"></script>
+    <script src="library.js?v=125"></script>
+    <script src="game.js?v=125"></script>
   </body>
 </html>
