@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v131");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v132");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     await page.waitForFunction(()=>{
       const mat=masonry.find(bin=>bin.mesh.material.name==="Wall panel")?.mesh.material;
@@ -1651,6 +1651,7 @@ async function checkFallenTouch() {
     assert.equal(await page.locator("#wallPause").textContent(),"Resume");
     await page.tap("#wallPause");
     await page.tap("#skipWall");
+    await page.tap("#skipWall");
     assert.ok(await page.evaluate(()=>mode==="play" && level===0 && !run && $("opening").hidden));
     await page.reload();
     await page.tap("#openFilms");
@@ -1789,6 +1790,7 @@ async function checkRegistrar(){
     assert.ok(await page.evaluate(()=>mode==="menu" && !prologue.seenVesper()));
     await page.tap("#filmBack");
     await page.tap("#go");
+    await page.tap("#skipWall");
     await page.tap("#skipWall");
     await page.evaluate(()=>{
       load(2);

@@ -14,7 +14,7 @@ async function check(webgl){
     const shot=async label=>{
       if(process.env.SHOTS)await page.screenshot({path:"/tmp/"+label+webgl+".jpg"});
     };
-    assert.equal(await page.textContent("#buildVersion"),"v131");
+    assert.equal(await page.textContent("#buildVersion"),"v132");
     await page.evaluate(()=>display());
     await shot("title");
     await page.tap("#openFilms");
@@ -25,6 +25,15 @@ async function check(webgl){
     assert(await page.evaluate(()=>$("cinema").open && mode==="menu" && !localStorage.getItem("cask-wall-seen")));
     await page.keyboard.press("Escape");
     await page.tap("#go");
+    await page.tap("#skipWall");
+    assert.equal(await page.getAttribute("#opening","aria-label"),"The Bargain");
+    await page.tap("#skipWall");
+    assert(await page.evaluate(()=>mode==="play" && !run && level===0));
+    // A save from before the Tavern reel must get the promise once.
+    await page.evaluate(()=>localStorage.removeItem("cask-bargain-seen"));
+    await page.reload();
+    await page.tap("#go");
+    assert.equal(await page.getAttribute("#opening","aria-label"),"The Bargain");
     await page.tap("#skipWall");
     // Previously skipped films unlock even with a damaged level record.
     await page.evaluate(()=>localStorage.setItem("cask-general-seen","1"));
@@ -38,7 +47,7 @@ async function check(webgl){
     const state=()=>page.evaluate(()=>[mode,run,time,level,health,goldCount,checkpoint.x,checkpoint.z,...p.toArray()]);
     const before=await state();
     await page.tap("#openFilms");
-    assert.equal(await page.locator("#filmList button:enabled").count(),2);
+    assert.equal(await page.locator("#filmList button:enabled").count(),3);
     await page.tap("#film-general");
     await page.keyboard.press("p");
     assert.equal(await page.textContent("#wallPause"),"Resume");
@@ -51,7 +60,7 @@ async function check(webgl){
     await page.tap("#filmBack");
     await page.evaluate(()=>furthestReached=9);
     await page.tap("#openFilms");
-    assert.equal(await page.locator("#filmList button:enabled").count(),7);
+    assert.equal(await page.locator("#filmList button:enabled").count(),8);
     await page.waitForFunction(()=>[...document.querySelectorAll("#filmList img")].every(i=>i.naturalWidth>0),null,{polling:100});
     await shot("films");
     await page.setViewportSize({width:375,height:812});

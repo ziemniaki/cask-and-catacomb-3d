@@ -22621,7 +22621,7 @@ function tavern() {
     tavernMonk(-10.22, 5.68, 1.16, "Brother Flint",
       "They call us the Faceless. We heard you behind the new bricks. Three nights you scratched.");
     tavernMonk(10.22, 5.68, -1.18, "Sister Sable",
-      "I left the blade by your bed. The one who bricked you in still has the Reliquary.");
+      "Bring us the Lich King’s Astral Reliquary. We promised you Morrow, and a promise binds us.");
   }
   for (let s of [-1, 1]) {
     let a = group(stat, s * tastingX, 1.1, tastingZ);

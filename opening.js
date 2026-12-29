@@ -103,6 +103,120 @@ const prologue = (() => {
       batch(mask);
       return {a,torso,head};
     }
+  function survivor(set){
+    const {ring}=clockwork([]);
+    const wake=group(set), catHead=group(wake,0,1.5,0), eyes=[];
+    muzzle(catHead,veilFace,stitched,0,0,0,.465,.505,.487);
+    for(const s of [-1,1]){
+      const a=group(catHead,s*.138,.189,-.03);
+      a.rotation.z=-s*(s>0?.48:.23);
+      tip(a,stitched,0,.072,0,.194,s>0?.26:.34,.16);
+      tip(a,hide,0,.067,.039,.127,.212,.088);
+      const eye=mesh(catHead,gem,0xffd26a,s*.123,.117,.208,.075,.05,.014,false);
+      eye.rotation.z=s*.26;
+      eyes.push(eye);
+    }
+    ring(catHead,gold,.225,.228,-.037,.091);
+    cyl(wake,0x781223,0,1.247,0,.461,.14,.461);
+    ball(wake,stitched,0,1.024,-.015,.798,.43,.472);
+    return {wake,catHead,eyes};
+  }
+  const bargainLines=[
+    [.55,3.8,"“Where’s my wife? Where’s Morrow?”"],
+    [4,8.35,"“You both drank the same wine. We had time to save one of you.”","Brother Seam"],
+    [8.7,11.45,"“Then how do I bring her back?”"],
+    [11.9,15.95,"“Steal the Astral Reliquary from the Lich King.”","Senior monk"],
+    [16.2,19.65,"“Bring it here and we’ll bring Morrow back.”","Senior monk"],
+    [20,22.15,"“You promise?”"],
+    [22.65,24.65,"“I promise.”","Senior monk"],
+    [26,29.3,"I took her bird. I left the gold."]
+  ];
+  function bargain(){
+    const set=new T.Scene(),room=group(set),shot=filmCamera(.89);
+    set.background=new T.Color(0x100b12);
+    set.fog=new T.FogExp2(0x1d0d15,.124);
+    const fire=new T.PointLight(0xffaa62,6,6),rim=new T.DirectionalLight(0x8dbbfa,2.1);
+    rim.position.set(1,3,-4);
+    set.add(new T.HemisphereLight(0xffddbe,0x79394a,.81),fire,rim);
+    fire.position.set(-.34,1.98,.83);
+    const {ring}=clockwork([]);
+    for(let i=-6;i<=6;i++){
+      box(room,oak,.77*i,-.06,0,.758,.119,9);
+      for(let j=0;j<9;j++)box(room,j%3?0x443336:0x503d3c,.79*i+.395*(j%2),j*.46,-3,.776,.447,.42);
+      box(room,oak,.29*i,.94,.18,.283,.14,1.18);
+    }
+    for(const s of [-1,1]){
+      arch(room,s*1.72,0,-2.61,1.21,2.42);
+      box(room,oak,s*2.85,1.9,-1.47,.31,4,.34);
+      for(let i=0;i<5;i++){
+        const x=s*(1.3+.116*i),h=.14+.26*abs(sin(i+1));
+        cyl(room,ivory,x,1.01+h/2,.08,.094,h);
+        tip(room,0xffca71,x,1.09+h,.08,.066,.176,.066,false);
+        for(let j=0;j<=i;j++)cyl(room,brass,s*(.63+i*.096),1.024+j*.023,.49,.108,.021);
+      }
+    }
+    box(room,0x6b1421,0,1.012,.18,1.18,.014,1.176);
+    box(room,oak,0,.59,.65,3.55,.59,.11);
+    for(const s of [-1,1])box(room,oak,s*1.52,.46,.54,.23,.92,.26);
+    for(let i=0;i<3;i++)for(let j=0;j<=i*2;j++){
+      const x=.21+i*.13,z=.19+.037*(i%2),y=1.035+j*.027;
+      cyl(room,gold,x,y,z,.126,.024);
+      ring(room,0xffca64,x,y+.013,z,.097).rotation.x=pi/2;
+    }
+    ring(room,gold,.34,1.047,.36,.105).rotation.x=pi/2;
+    batch(room);
+    const {wake,catHead,eyes}=survivor(set);
+    wake.position.set(-.81,.12,-.33);wake.rotation.y=.62;
+    eyes.forEach(o=>o.scale.y=.043);
+    const seam=storyCast.brother(set),elder=storyCast.make(set,"elder");
+    seam.a.position.set(.03,-.05,-1.32);
+    elder.a.position.set(.89,0,-.52);elder.a.rotation.y=-.63;
+    const {bird,body,beak,winder,wings,gears}=songbird(set);
+    const vision=group(set,0,8,0);
+    for(let i=0;i<3;i++)relicPart(vision,hoop,"iron",0,0,0,1.72,1.72,1.72).rotation.y=i*pi/3;
+    relicPart(vision,gem,"amber",0,0,0,.84,1.46,.84);
+    relicPart(vision,gem,"nick",0,.08,.31,.12,.86,.21);
+    for(let i=0;i<32;i++){
+      const a=i*pi/16;
+      mesh(vision,gem,brass,1.13*sin(a),1.13*cos(a),-.4,.046,i%4?.14:.47,.06).rotation.z=-a;
+    }
+    batch(vision);
+    const paw=group(set);
+    ball(paw,stitched,0,0,0,.25,.13,.21);
+    for(let i=0;i<4;i++)ball(paw,hide,.05+i*.039,0,.084,.053,.069,.17).rotation.y=.52;
+    cyl(paw,stitched,-.21,0,-.16,.172,.56).rotation.set(.63,0,-1.19);
+    batch(paw);
+    return {draw(t){
+      const cut=t>=11.68&&t<16.1;
+      vision.visible=cut;
+      vision.rotation.y=.44+(t-12)*(calmCamera?0:.68);
+      fire.position.y=cut?8.6:1.98;
+      fire.intensity=5.4+.22*sin(t*16);
+      catHead.rotation.set(.28-.46*ease(t,.51,2)+.24*ease(t,24,26),-.32+.53*ease(t,8,10),.07);
+      seam.head.rotation.y=-.47+.93*ease(t,10,12);
+      seam.head.rotation.x=.52*ease(t,16.9,19.65);
+      elder.head.rotation.y=-.36+.44*ease(t,21.5,23);
+      elder.head.rotation.x=.09+.32*(ease(t,22.55,23.14)-ease(t,23.14,24));
+      const lift=ease(t,26.61,27.75),reach=ease(t,25.46,26.61);
+      bird.position.set(-.09-.76*lift,1.021+.22*lift,.27-.47*lift);
+      paw.position.set(bird.position.x-.113-.53*(1-reach),bird.position.y+.085,bird.position.z-.074);
+      paw.visible=t>=25;
+      const tap=[.32,.82,1.32,27.95].reduce((v,a)=>v+Math.exp(-((t-a)**2)/.008),0);
+      body.rotation.z=.25*tap;beak.rotation.z=.37*tap;
+      wings.forEach((w,i)=>w.rotation.x=(i?1:-1)*(.39+.41*tap));
+      winder.rotation.y=t*1.7;
+      gears.forEach(([g,r])=>g.rotation.z=r*t);
+      if(t<4)shot.move(t,0,4,[.18,1.45,3.8,0,1.52,-.32,41],[-.27,1.48,3.32,-.13,1.52,-.32,41]);
+      else if(t<8.55)shot(-.37,1.62,.9,.03,1.66,-1.25,36);
+      else if(t<11.68 || t>=19.86&&t<22.41)shot(.14,1.56,.932,-.81,1.58,-.32,33);
+      else if(cut)shot.move(t,11.68,16.1,[0,8,4.87,0,8,0,38],[.32,8.15,4.14,0,8,0,38]);
+      else if(t<19.86)shot(-.18,1.68,1.86,.51,1.69,-.74,39);
+      else if(t<25)shot(.17,1.74,.81,.89,1.91,-.52,36);
+      else shot(.61,1.67,1.84,.18,1.14,.25,36);
+      renderer.render(set,camera);
+    },dispose(){set.traverse(o=>{if(o.isInstancedMesh)o.dispose();});}};
+  }
+
   function stage(){
     const set=new T.Scene();
     set.background=new T.Color(0x08070b);
@@ -227,6 +341,7 @@ const prologue = (() => {
       if(s<0)ring(hand,brass,0,-.004,.044,.052);
       batch(hand);return o;
     }
+    const ash=storyCast.make(set,"executioner");
     const hands=[gauntlet(-1),gauntlet(1)];
     const scars=group(hatch);
     for(let i=0;i<4;i++)box(scars,0x510c14,.112+i*.037,-.22,.202,.012,.44,.009).rotation.z=.085;
@@ -265,20 +380,7 @@ const prologue = (() => {
     ball(lantern,0xffcb73,0,0,0,.149,.283,.148,false);
     ring(lantern,brass,0,.24,0,.14);
     batch(lantern);
-    const wake=group(set), catHead=group(wake,0,1.5,0), eyes=[];
-    muzzle(catHead,veilFace,stitched,0,0,0,.465,.505,.487);
-    for(const s of [-1,1]){
-      const a=group(catHead,s*.138,.189,-.03);
-      a.rotation.z=-s*(s>0?.48:.23);
-      tip(a,stitched,0,.072,0,.194,s>0?.26:.34,.16);
-      tip(a,hide,0,.067,.039,.127,.212,.088);
-      const eye=mesh(catHead,gem,0xffd26a,s*.123,.117,.208,.075,.05,.014,false);
-      eye.rotation.z=s*.26;
-      eyes.push(eye);
-    }
-    ring(catHead,gold,.225,.228,-.037,.091);
-    cyl(wake,0x781223,0,1.247,0,.461,.14,.461);
-    ball(wake,stitched,0,1.024,-.015,.798,.43,.472);
+    const {wake,catHead,eyes}=survivor(set);
     for(let i=0;i<66;i++){
       const o=mesh(sparks,gem,i%3?0xbc7544:0xf5c898,0,0,0,.003+i%5*.0016,.009,.004,false);
       soot.push(o);
@@ -334,7 +436,12 @@ const prologue = (() => {
         actor.head.rotation.z=s*(t<10?.112*sin(t*1.2):.28*fall);
       }
       morrow.wind(calmCamera||t>=10?0:t);
-      host.a.position.set(0,t<21?0:.092,t<21?-1.35:-.581);
+      ash.a.visible=t>=27.43 && t<30;
+      const shift=ease(t,27.43,28.27);
+      ash.a.position.set(-.84*(1-shift),.092,-.64);
+      ash.head.rotation.x=.22*ease(t,28.27,29.3);
+      if(t>=26)host.a.visible=t<28.27;
+      host.a.position.set(0,t<21?0:.092+.88*shift,t<21?-1.35:-.581);
       host.head.rotation.z=.125*sin(t*1.5);
       host.head.rotation.x=.053+.16*ease(t,27,28.6);
       const spill=ease(t,18.64,19.28);
@@ -431,6 +538,9 @@ const prologue = (() => {
         fadeIn:.8,fadeOut:.27,card:[51.52,51.53,52.74,54.86,55.94],
         blackout:f=>max(f(20.33,21)*(1-f(21,21.98)),f(29.52,29.92)*(1-f(30.22,31)),
           f(39.88,41.55)*(1-f(42.4,42.95)),f(47.59,48)*(1-f(48,48.55)))},
+      {id:"bargain",name:"The Bargain",place:"Tavern",length:30,lines:bargainLines,
+        build:bargain,sound:()=>audio?warrantFoley({id:"bargain",length:30}):null,
+        fadeOut:.67,blackout:f=>max(f(11.44,11.68)*(1-f(11.68,12)),f(15.85,16.1)*(1-f(16.1,16.33)))},
       {id:"registrar",name:"Dame Vesper",subtitle:"Registrar of the Dead",heading:"Dame Vesper",
         level:3,entry:true,place:"Last Belfry",length:24,lines:registerLines,
         build:()=>registrarStage(clockwork),sound:()=>audio?registrar.soundtrack():new Audio("registrar.mp3"),

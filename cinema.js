@@ -44,7 +44,7 @@ function createCinema(catalogue){
   }
   function watched(id){return seen.has(id)||flag(id,"seen");}
   function available(f){
-    return f.id==="wall" || discovered.has(f.id) || watched(f.id) ||
+    return f.id==="wall" || f.id==="bargain" || discovered.has(f.id) || watched(f.id) ||
       flag(f.id,"discovered") || (f.entry && f.level<=furthestReached);
   }
   function gallery(focusId){
@@ -59,7 +59,7 @@ function createCinema(catalogue){
       const badge=document.createElement("span"), detail=document.createElement("span");
       button.disabled=!open;
       button.id="film-"+f.id;
-      number.textContent=(f.level?"Level "+f.level:"Prologue")+(open && f.level?"  ·  "+f.place:"");
+      number.textContent=(f.level?"Level "+f.level:f.place||"Prologue")+(open && f.level?"  ·  "+f.place:"");
       title.textContent=open?f.name:"Undiscovered";
       detail.append(number,title);
       if(open){
@@ -139,7 +139,7 @@ function createCinema(catalogue){
       return;
     }
     mark(film.id,"seen");
-    if(source==="intro"){start();return;}
+    if(source==="intro"){enter();return;}
     $("ui").hidden=$("pause").hidden=false;
     clockAt=last-run*1000;
     done?.();
@@ -215,7 +215,8 @@ function createCinema(catalogue){
     if(take.t-take.rendered>=1/30-.001)draw();
   }
   function enter(){
-    if(mode==="menu" && !watched("wall"))play(all()[0],"intro");
+    const next=mode==="menu" && all().find(f=>(f.id==="wall"||f.id==="bargain") && !watched(f.id));
+    if(next)play(next,"intro");
     else start();
   }
   function wire(){

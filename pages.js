@@ -46,7 +46,36 @@ On his return he must identify the person immediately in front of him and the pe
 
 Where all three have died, the clerk shall accept a drawing of the back of the first gentleman’s head.
 
-By order of Dame Vesper`}
+By order of Dame Vesper`},
+    {id:"table",level:0,x:2.55,y:0,z:1.55,kind:"diary",
+      author:"Morrow’s diaries",title:"The short leg",
+      text:`We cut a little off the long leg. Then the other three were too long.
+
+By midnight we had a very good table for sitting on the floor.
+
+He put our last gold piece under the short leg and filled two cups to the brim. Neither spilled a drop.
+
+Tomorrow we have to steal something. I won’t let him spend the leg.`},
+    {id:"lime",level:1,x:-3.85,y:0,z:-6.15,kind:"letter",
+      author:"Anonymous fragments",title:"The mason’s daughter",
+      text:`My father came home with a brick in his coat.
+
+The man with the axe had counted them twice. He made Father take one out again and leave a hole at the height of a man’s eyes.
+
+I asked what the hole was for.
+
+“So the gentleman could say good night.”`},
+    {id:"cups",level:2,x:4.4,y:0,z:-6.4,kind:"order",
+      author:"Correspondence of the Order",title:"A second place",
+      text:`Brother Flint,
+
+Set two places for him again tonight. When I took the other cup away yesterday he went down to the kitchen and washed one himself.
+
+He has asked me to tell him what to say to his wife when we bring her back.
+
+I said he might begin by telling her where he has been.
+
+Seam`}
   ];
   const found = new Set(), read = new Set();
   const key = id => "cask-folio-v1-" + id;
@@ -141,11 +170,15 @@ By order of Dame Vesper`}
     $("folioText").textContent=body;
     $("folioWarning").hidden=!volatile;
     const actions=$("folioActions");
+    // A touch on READ can release over Leave desk when the index fills the screen.
+    // Only accept pointer clicks that began on this set of buttons.
+    let pressed=null;
+    actions.onpointerdown=e=>{pressed=e.target;};
     actions.replaceChildren();
     for(const [label,action] of buttons){
       const button=document.createElement("button");
       button.textContent=label;
-      button.onclick=action;
+      button.onclick=e=>{if(!e.detail || pressed===button)action();};
       actions.appendChild(button);
     }
     if(!reader.open)reader.showModal();

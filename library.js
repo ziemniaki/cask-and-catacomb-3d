@@ -153,12 +153,14 @@ const archiveRoom = (() => {
     const bindings=[];
     const shelf=group(decor,desk.x,-depth,-9.6);
     box(shelf,dark,0,1.45,0,4.65,2.9,.27);
-    for(let i=0;i<=4;i++)box(shelf,oak,-2.2+i*1.1,1.46,.28,.14,2.92,.68);
+    const pitch=4.4/folios.sheets.length;
+    for(let i=0;i<=folios.sheets.length;i++)box(shelf,oak,-2.2+i*pitch,1.46,.28,.14,2.92,.68);
     for(const y of [.23,2.7])box(shelf,brass,0,y,.33,4.8,.11,.86);
     folios.sheets.forEach((s,i)=>{
-      const binding=group(room,desk.x-1.65+i*1.1,-depth+1.36,-9.18);
+      const binding=group(room,desk.x-2.2+(i+.5)*pitch,-depth+1.36,-9.18);
       binding.name=s.title;
-      box(binding,[0x31695c,0x985434,wine,0x41306d][i],0,0,0,.78,2,.56);
+      binding.scale.x=pitch/1.1;
+      box(binding,[0x31695c,0x985434,wine,0x41306d][i%4],0,0,0,.78,2,.56);
       for(const y of [-.83,-.65,.65,.83])box(binding,brass,0,y,.31,.77,.069,.061);
       mesh(binding,gem,wax,0,0,.34,.34,.68,.11,false);
       bindings.push([s.id,binding]);

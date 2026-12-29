@@ -15,7 +15,7 @@ async function check(webgl) {
     await page.goto(process.argv[2] || "http://localhost:8000/");
     const tap = label=>page.getByRole("button",{name:label}).tap();
     const walk = async (n,casual=false)=>page.evaluate(({n,casual})=>{
-      if(!n)start();
+      if(!n && mode!=="play")start();
       else if(casual){
         labSession={};furthestReached=3;launchLab(n);
       }else load(n);
@@ -59,12 +59,16 @@ async function check(webgl) {
     assert.equal(await page.evaluate(()=>mode),"pause");
     await page.keyboard.press("Escape");
     assert.equal(await walk(3),"play");
+    assert.equal(await walk(0),"pause");
+    await tap("Keep for later");
+    assert.equal(await walk(1),"play");
+    assert.equal(await walk(2),"play");
     assert.deepEqual(await page.evaluate(()=>{
       menu("lost"); start();
       return [0,1,2,3].map(n=>{load(n);return world.userData.folios.length});
     }),[0,0,0,0]);
     assert.deepEqual(errors,[]);
-    console.log(webgl?"WebGL":"Canvas","four pickups, pause, touch, speedrun, Casual, reload and death passed");
+    console.log(webgl?"WebGL":"Canvas","seven pickups, pause, touch, speedrun, Casual, reload and death passed");
   }finally{await browser.close();}
 }
 (async()=>{await check(false);await check(true)})().catch(err=>{console.error(err);process.exitCode=1});

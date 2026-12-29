@@ -64,7 +64,13 @@ function warrantFoley(film){
     strike(t+.026,482,.88,.18);
     strike(t+.25,81,1.33,.16,.13);
   };
-  if(film===warrants[8]||film===warrants[9]){
+  if(film.id==="bargain"){
+    for(const t of [.32,.82,1.32,27.95])strike(t,617,.39,.39,.14);
+    for(let i=0;i<18;i++)strike(11.72+i*.24,112+8*i,.46,.17,.24);
+    strike(16.08,54,2.1,.42,.1);
+    strike(26.63,153,.44,.28,.41);
+    strike(26.74,748,.64,.19);
+  }else if(film===warrants[8]||film===warrants[9]){
     const sea=film===warrants[9],at=sea?1.26:5.22,open=sea?8.7:11.86;
     for(let i=0;i<3;i++)strike(at+.52*i,sea?76:454,.61,.54,.16);
     if(!sea)strike(8.81,91,2.4,.74,.07);

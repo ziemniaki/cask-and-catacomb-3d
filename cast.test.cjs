@@ -17,7 +17,7 @@ async function check(webgl){
     const state=()=>page.evaluate(()=>[mode,run,time,level,health,goldCount,seed,...p.toArray(),
       localStorage.getItem("cask-wall-seen"),world.children.length,enemies.length]);
     await page.evaluate(()=>display());
-    assert.equal(await page.textContent("#buildVersion"),"v131");
+    assert.equal(await page.textContent("#buildVersion"),"v132");
     const menu=await state();
     await page.tap("#openFilms");
     await shot("gallery");
@@ -88,6 +88,7 @@ async function check(webgl){
     assert.deepEqual(await state(),menu);
     await page.tap("#filmBack");
     await page.tap("#go");
+    await page.tap("#skipWall");
     await page.tap("#skipWall");
     await page.evaluate(()=>{load(2);goldCount=83;health=8;menu("pause");display();});
     const pause=await state();

@@ -23,7 +23,7 @@ To leave, follow the carpet back down the screen, walk around the stair and turn
 
 ## Loose pages
 
-Walk up to a floating sheet to keep it. Look just behind you on the left in the Tavern, then explore the first side landings in the Ossuary, Smuggler’s Vault and Last Belfry. Four pages are available so far.
+Walk up to a floating sheet to keep it. Look just behind you on the left in the Tavern, then explore the first side landings in the Ossuary, Smuggler’s Vault and Last Belfry. Seven pages are available. Look on both sides of the Tavern, the Ossuary and the Smuggler’s Vault.
 
 Choose **Read now** or **Keep for later** in the Tavern and Casual. Timed runs collect pages without stopping. Open **Pause → Pages** anywhere, including back at the Tavern. A star marks unread entries. Use Tab and Enter or tap an action. Escape closes the reader. Collection progress stays in this browser across modes, deaths and restarts. If storage is unavailable, the reader warns that progress lasts only for this session.
 
@@ -41,7 +41,7 @@ For film scenes, call `storyCast.make(parent, id)` with an id from `storyCast.en
 
 ## Film Gallery · v126
 
-Open **Film Gallery** on the title screen or from Pause. The Wall is always available. The other six films unlock as you reach their levels. The gallery honours earlier level progress and films already watched or skipped in the campaign. Replaying a film returns you to the gallery. Close it to return to the title or the same paused run.
+Open **Film Gallery** on the title screen or from Pause. The Wall and The Bargain are always available. The other six films unlock as you reach their levels. The gallery honours earlier level progress and films already watched or skipped in the campaign. Replaying a film returns you to the gallery. Close it to return to the title or the same paused run.
 
 Tap the playback controls or press P to pause, M to mute and Escape to skip. Space skips unless a playback button has focus. Switching apps pauses the film. The line above each subtitle identifies the speaker. Pause to see the elapsed time. The campaign clock excludes cinematics.
 
@@ -49,7 +49,7 @@ The gallery loads small WebP stills captured from the game. A single stage is bu
 
 ## The Wall · opening film
 
-Choose **Enter the Tavern** to see the 56-second prologue on your first visit. Use **Skip**, Space or Esc at any point. Pause and mute are available during the film. Switching away pauses it. After you watch or skip it, your browser remembers. Select **The Wall** in the gallery to watch it again. The clock stays at zero until you cross the Tavern gate.
+Choose **Enter the Tavern** to see the 56-second prologue followed by The Bargain, a 30-second conversation with the monks on your first visit. Use **Skip**, Space or Esc at any point. Pause and mute are available during the film. Switching away pauses it. Your browser remembers each film separately. Older saves that saw The Wall start with The Bargain. Select **The Wall** in the gallery to watch it again. The clock stays at zero until you cross the Tavern gate.
 
 The prologue runs locally in the same Three.js and Canvas renderers as the game. The camera, cast and stage are in opening.js. The film only requests wall.mp3 on playback. Its four-note call uses the three bells of the Bone Choir, with the first pitch repeated as an answer. The gameplay and Tavern scores are unchanged.
 
