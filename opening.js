@@ -72,20 +72,16 @@ const prologue = (() => {
       ball(torso,cloak,0,.332,0,.79,.34,.45);
       const short=m&&era==="thief";
       tip(torso,cloak,0,short?-.074:-.335,-.068,.92,short?.92:1.6,.59);
-      cyl(torso,m?brass:hide,0,.389,.036,.51,.144,.48);
+      cyl(torso,m?brass:hide,0,m?.304:.389,.036,m?.394:.51,m?.079:.144,m?.346:.48);
       for(const s of [-1,1]){
         ball(torso,cloak,s*.28,.195,.024,.241,.412,.267).rotation.z=s*.31;
         box(torso,brass,s*.132,.22,.191,.035,.444,.033).rotation.z=-s*.63;
         mesh(torso,gem,steel,s*.33,.3,.06,.254,.123,.423);
       }
       stud(torso,0,.129,.232,.124);
+      if(m)return storyCast.dress({a,torso,head},era);
       const mask=group(head);
       ball(mask,cloak,0,.07,-.055,.563,.641,.519);
-      if(m)for(let i=-4;i<=4;i++){
-        const s=i*.31;
-        ball(mask,hide,.231*sin(s),-.097,-.218*cos(s),.131,.641,.156);
-        stud(mask,.239*sin(s),-.288,-.224*cos(s),.059);
-      }
       ball(mask,ink,0,.045,.089,.445,.507,.315);
       if(host){
         muzzle(mask,skullTone,boneTone,0,.04,.148,.39,.488,.33);
@@ -94,25 +90,18 @@ const prologue = (() => {
           stud(mask,i*.072,.554-.021*abs(i),.196-.013*i*i,.045);
         }
       }else{
-        // A gilt beak and long split feathers for Morrow, soot-black veil for him.
-        const metal=m?0xe5cc92:steel;
+        const metal=steel;
         for(const s of [-1,1]){
           mesh(mask,gem,metal,s*.108,.115,.218,.323,.187,.134).rotation.z=s*.26;
           ball(mask,ink,s*.091,.094,.267,.119,.052,.025).rotation.z=s*.23;
           ball(mask,0xffcd86,s*.085,.091,.279,.024,.014,.014,false);
-          ring(mask,brass,s*.215,-.04,.094,m?.116:.069);
-          if(m){
-            for(let i=0;i<5;i++)mesh(mask,gem,i%2?brass:ivory,s*(.173+i*.022),.163+i*.027,.187-i*.014,
-              .069,.186+i*.03,.049).rotation.z=-s*(.55+i*.116);
-            mesh(mask,gem,brass,s*.212,-.134,.094,.036,.088,.036);
-          }
+          ring(mask,brass,s*.215,-.04,.094,.069);
         }
-        mesh(mask,gem,m?gold:ink,0,-.019,.244,m?.154:.349,m?.323:.28,m?.297:.092).rotation.x=m?-.52:0;
+        mesh(mask,gem,ink,0,-.019,.244,.349,.28,.092);
         stud(mask,0,.173,.257,.065);
       }
       batch(mask);
-      const actor={a,torso,head};
-      return m?storyCast.dress(actor,era):actor;
+      return {a,torso,head};
     }
   function stage(){
     const set=new T.Scene();

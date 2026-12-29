@@ -41,15 +41,13 @@ const storyCast=(()=>{
   }
   function dress(actor,era){
     const {torso,head}=actor;
+    features(head,era,0x191523);
+    head.position.set(0,.622,.091);
+    head.scale.set(1.11,1.08,1.04);
     if(era==="wedding"){
       for(const s of sides){
-        // A scalloped veil and gilt wing combs frame the existing wedding mask.
-        for(let i=0;i<5;i++){
-          ball(head,0xf2d295,s*(.168+.031*i),.327-.037*i,.159,.044);
-          cut(head,i%2?0xf9db99:0xc79552,s*(.224+.022*i),.269+i*.019,.158-i*.022,
-            .071,.16+.044*i,.052,-s*(.441+i*.092));
+        for(let i=0;i<5;i++)
           ball(torso,0xffde9c,s*(.03+.032*i),.117+.011*i*i,.235,.029);
-        }
         cut(head,0xbe9776,s*.319,-.172,.019,.101,.98,.081,s*.194);
       }
       for(let i=-5;i<=5;i++){
@@ -64,11 +62,7 @@ const storyCast=(()=>{
         cyl(torso,night,s*.155,-.64,0,.235,.77);
         ball(torso,hide,s*.155,-.947,.07,.247,.199,.39);
       }
-      ball(head,night,0,.141,-.104,.651,.663,.561);
-      ball(head,night,0,-.116,.197,.506,.214,.218);
       for(let i=0;i<4;i++)cut(head,night,.244+i*.074,-.197-i*.073,-.16,.135,.468,.096,.76);
-      for(const s of sides)cut(head,night,s*.239,.262,.18,.38,.119,.122,s*.41);
-      tip(head,night,0,.359,-.24,.461,.56).rotation.x=-.87;
       for(let i=0;i<3;i++)box(torso,brass,.28+i*.038,.03,.219,.019,.41,.023).rotation.z=.22*i;
       ball(torso,hide,.302,-.039,.212,.211,.218,.193);
       cyl(torso,hide,0,-.077,0,.67,.092,.529);
@@ -77,7 +71,7 @@ const storyCast=(()=>{
   }
   // Painted tiles use the same flipped, nearest-sampled pixels on both renderers.
   // Shared resources survive replays. Only the actor's instances are disposable.
-  let pigments,cloth,lining,pleats,oculus,eyePaint;
+  let backing,pigments,cloth,lining,pleats,oculus,eyePaint;
   const profiles=new Map();
   function wardrobe(){
     if(pigments)return;
@@ -95,18 +89,22 @@ const storyCast=(()=>{
       surface.specular.setHex(0);
       surface.emissive.setHex(0x736974);
     }
-    jungleAtlas("memories.webp",pigments,[128,128,128,128]);
+    backing=new T.MeshLambertMaterial({color:0x41242c,side:T.DoubleSide});
+    backing.onBeforeCompile=radialFog;
+    jungleAtlas("memories.webp?v=130",pigments,[128,128,128,128]);
     lining=[0xffedcd,0xffdda3,0xffb3bc,0xe3cfb6].map(paint);
     cloth=new Map();
     function dye(c,source,tint){
       const m=paint(tint);
       // The atlas may still be loading when the first shot begins.
+      if(c===0xece5d2)m.emissive.setHex(0x756775);
       m.userData.source=source;
       cloth.set(surfaceMaterial(c,true),m);
     }
     for(const c of [wine,0x510c14])dye(c,lining[2],0xffcac1);
     for(const c of [night,0x343338,ink])dye(c,lining[1],0x827c98);
     for(const c of [peacock,0x538580])dye(c,lining[3],0x55a7a4);
+    dye(0xece5d2,lining[3],0xf3edff);
     for(const c of [0xd5b794,0xe9ce9d,0xbe9776])dye(c,lining[3],0xffebcc);
     for(const c of [0x631c0b,0x351b1b,0x261e28,0x361a1a])dye(c,lining[2],0xb58d62);
     jungleAtlas("regalia.webp",lining,[128,128,128,128],source=>{
@@ -148,15 +146,160 @@ const storyCast=(()=>{
     });
     return actor;
   }
-  // The face is a continuous surface. Each profile controls the jaw, bridge,
-  // cheekbones and hollows. The top quarter of the painted tile holds the eyes.
-  function features(head,era,hair){
+  // Hard edges and shallow relief keep the silhouettes readable at game scale.
+  // The face tiles carry brushwork. The beak, feathers, inner faces and peeled
+  // layers have their own depth and outline, even at grazing angles.
+  let feather,voices;
+  function plume(g,color,x,y,z,w,h,d,r,twist=0){
+    feather??=grid(8,6,(u,v)=>{
+      const a=2*pi*u,r=.5*(1-v)*(.11+1.94*Math.sqrt(v));
+      return [r*sin(a)+.32*v*v,v-.5,r*cos(a)-.36*v*v,u,v];
+    });
+    const o=mesh(g,feather,color,x,y,z,w,h,d);
+    o.rotation.set(0,twist,r);
+    return o;
+  }
+  function nightbird(g,era){
+    const dark=0x17121c,blue=0x292335;
+    // The bird looks towards the surviving eye. Keep the gold pivot and
+    // three diagonal flecks legible across the different periods.
+    const bird=group(g,-.11,.083,.167);
+    ball(bird,0x100d15,-.011,0,0,.207,.153,.113);
+    cut(bird,0x100d15,-.046,-.057,0,.127,.225,.081,-.38);
+    const beak=tip(bird,0x100d15,.089,-.033,.036,.061,.14,.065);
+    beak.rotation.set(0,-.32,-1.85);
+    ball(bird,0xefaf48,.012,.008,.063,.043,.043,.024,false);
+    ball(bird,0xffedac,.018,.014,.076,.013,.013,.01,false);
+    for(let i=0;i<6;i++){
+      const tilt=.81+i*.342;
+      plume(g,i%2?dark:blue,-.249-.026*sin(tilt),.072+.151*cos(tilt),.082-i*.023,
+        .169,.383+.072*cos(i*3),.119,tilt,.25);
+    }
+    for(const s of sides)for(let i=0;i<4;i++){
+      const a=s*(.218+i*.02);
+      plume(g,i%2?blue:dark,a,.058-.034*i,-.126+i*.031,.179,.49-i*.014,.165,pi-s*(.18+i*.102),s*.32);
+    }
+    for(let i=0;i<3;i++){
+      const x=.164-i*.033;
+      cut(g,0xe6b553,x,.006-.029*i,.132+i*.019,.024,.029,.015,-.17);
+    }
+    if(era==="wedding")for(let i=0;i<5;i++)
+      plume(g,i%2?0xd4a652:0xffdd94,-.223,.232+i*.017,.094,.069,.33+i*.029,.058,.61+i*.172);
+    if(era==="engineer"||era==="thief"){
+      const goggles=group(g,0,.247,.115);
+      goggles.rotation.z=.123;
+      for(const s of sides){
+        const lens=group(goggles,.128*s,0,0);
+        lens.rotation.y=s*.34;
+        ball(lens,dark,0,0,0,.244,.212,.163);
+        ring(lens,0xac7025,0,0,.081,.19);
+        ring(lens,0xedd17d,0,0,.092,.166);
+        ball(lens,0x51573e,0,0,.073,.155,.137,.029);
+        cut(lens,0xe8c578,-.037,.033,.091,.012,.068,.009,-.58);
+      }
+      box(goggles,brass,0,.006,.097,.073,.033,.042);
+    }
+  }
+  function witnesses(g,era){
+    if(!voices){
+      voices=sides.map(s=>{
+        const mat=new T.MeshLambertMaterial({color:0xffdfce,emissive:0x73656e,side:T.DoubleSide});
+        mat.userData.crypt=true;mat.onBeforeCompile=radialFog;
+        // A stepped contour follows the nose, lips and chin in each tile.
+        const profile=s<0?[.424,.426,.407,.38,.395,.306,.348,.372,.38,.377,.407,.46]:
+          [.582,.588,.605,.621,.634,.718,.669,.632,.592,.58,.555,.537];
+        const geo=grid(7,11,(u,v,i,j)=>{
+          const border=profile[j],k=s<0?u:1-u;
+          const x=border*(1-k)+(s<0?.703:.263)*k;
+          const z=.032*sin(pi*k)+.009*cos(v*5*pi)-.034*k;
+          return [(x-.5)*.274,(v-.5)*.202,z,x,.156+.798*v];
+        });
+        return {mat,geo};
+      });
+      jungleAtlas("voices.webp",[,,voices[0].mat,voices[1].mat],[0,0,96,96]);
+    }
+    for(const [i,s] of sides.entries()){
+      const old=era==="decay"||era==="throne";
+      const recess=group(g,s*.117,old?-.032:-.008,.132);
+      recess.rotation.y=s*.255;
+      recess.rotation.z=-s*(old?.25:.088);
+      const {geo,mat}=voices[i];
+      ball(recess,0x140c19,0,-.012,0,.159,.294,.096);
+      effigy(recess,geo,mat,0,-.011,.069);
+      // The bright lip of the fracture rises in front of the smaller face.
+      for(let j=0;j<3;j++)
+        cut(recess,j===1?0xceb581:0x997651,s*(.081+.008*sin(j*3)),.092-.089*j,.038,
+          .019,.153,.039,s*(j===0?.09:-.42));
+      cut(recess,0x511725,-s*.029,.122,.063,.012,.157,.022,s*.18);
+    }
+  }
+  function coronet(head,n){
+    const g=group(head,0,.221,0);
+    const h=.198+n*.056;
+    for(let i=0;i<10;i++){
+      const a=i*pi/5,branch=group(g,.228*sin(a),0,.211*cos(a));
+      branch.rotation.y=a;
+      const height=h*(i%2?.84:1.26);
+      const spike=tip(branch,0xc89542,0,.44*height,.034,.094,height,.047);
+      spike.rotation.x=.27;
+      cut(branch,0xf6d084,0,.753*height,.061,.056,.147,.033);
+      for(const s of sides){
+        cut(branch,0xdda744,s*.041,.053,0,.047,.16,.037,s*.527);
+        cut(branch,0xbe8939,s*.057,.007,-.009,.105,.038,.06,s*.11);
+      }
+    }
+    cut(g,0x8e2220,0,-.017,.252,.047,.175,.038);
+    batch(g);
+  }
+  function dowagerMasks(head,n){
     wardrobe();
+    const g=group(head);
+    // Each shell has a painted front, a dark lining and an independent
+    // pivot. The receding faces stay visible under the raised cheek edge.
+    const layers=n===0?2:3;
+    for(let i=layers-1;i>=0;i--){
+      const mask=group(g,-.097+.143*i,.039-.037*i,.112-.115*i);
+      mask.rotation.set(.016*i,-.454+.19*i,-.011-.112*i);
+      if(n===2&&i===2){
+        boneHead(mask,.015,-.006,.014,.854);
+        continue;
+      }
+      const old=i>0;
+      const shell=profile(old?"ruff":"veil");
+      const size=1-i*.077;
+      effigy(mask,shell,pigments[old?3:2],0,0,0,size,size,1);
+      effigy(mask,shell,backing,0,0,-.018,size*1.056,size*1.024,1);
+      if(i===0){
+        cyl(mask,0x821524,.113,-.171,.166,.012,.274,.012);
+        ball(mask,0x8d1221,.113,-.317,.166,.053,.079,.053);
+        ball(mask,0xffd5a5,.106,-.303,.193,.013,.013,.008,false);
+      }
+    }
+    ball(g,0xece5d2,.048,.161,-.126,.645,.516,.522);
+    for(let i=0;i<6;i++){
+      const lock=group(g,.054+.19*sin(i*1.19),.238+.141*cos(i*1.19),-.082-.032*i);
+      lock.rotation.z=i*1.14;
+      ball(lock,0xece5d2,0,.082,-.016,.364,.326,.298);
+      plume(lock,0xece5d2,0,.135,.117,.291,.488,.122,-1.178);
+    }
+    const crown=group(g,-.074,.243,.141);
+    crown.rotation.z=.193;
+    for(let i=-3;i<=3;i++){
+      const a=i*.417;
+      const t=tip(crown,0xd9a549,.217*sin(a),.046+.023*cos(a),.153*cos(a),.059,.208-.024*abs(i));
+      t.rotation.z=-a*.588;
+      cut(crown,0xcea252,.217*sin(a),.004,.162*cos(a),.136,.045,.047);
+    }
+    ball(crown,0x891627,0,.053,.189,.067,.108,.055);
+    batch(g);
+  }
+  function profile(era){
     const [tile,jaw,nose,hollow,cheek]={
+      wedding:[0,.84,.9,.82,.78],thief:[0,.84,.9,.82,.78],
       engineer:[0,.90,.85,.67,.67],artisan:[0,.77,1.12,.93,1],
       rebel:[0,1.08,.93,1.1,1.14],pretender:[0,.85,1.23,1.31,1.34],
       young:[1,1.06,1.08,.91,.89],sovereign:[1,1.14,1.28,1.35,1.21],
-      decay:[1,1.12,1.22,1.15,1.17],veil:[2,.88,.95,.77,1.04],ruff:[3,.76,1.22,1.41,1.28]
+      throne:[1,.8,1.19,1.29,1.17],decay:[1,1.12,1.22,1.15,1.17],veil:[2,.88,.95,.77,1.04],ruff:[3,.76,1.22,1.41,1.28]
     }[era];
     if(!profiles.has(era)){
       // From chin to brow. The tip of the nose, lip ridges and brow project
@@ -171,9 +314,7 @@ const storyCast=(()=>{
       ];
       profiles.set(era,grid(24,rows.length-1,(u,v,i,j)=>{
         const [y,w,d,t]=rows[j];
-        // Peel one half of the same monarch away along a ragged edge.
-        const edge=era==="decay"?.97+.084*sin(j*4.3)+.26*v:2;
-        const x=u*edge-1,q=abs(x);
+        const x=u*2-1,q=abs(x);
         const mound=(at,spread)=>Math.exp(-(((q-at)/spread)**2));
         const bone=1+(jaw-1)*clamp((.02-y)*4,0,1);
         let z=.014+(d-.014)*Math.sqrt(1-q*q);
@@ -189,37 +330,54 @@ const storyCast=(()=>{
         const fall=tile===3?.021*mound(.59,.26)*sin(pi*v):0;
         const mouth=Math.exp(-((y+.132)**2)/.003);
         const fitted=x*(1-.241*mouth*(1-q*q));
+        if(tile===1){
+          // Sink the cheeks behind the two small profiles. The uneven top
+          // lips of the recesses split the brow below the crown.
+          const f=clamp((.178-y)*13,0,1)*clamp((y+.196)*17,0,1);
+          const split=clamp((q-.316-.043*sin(37*y))*15,0,1);
+          z-=.097*split*f;
+          return [x*w*bone*(.897+.12*v),1.2*y,z,.5+x*.491,1-t];
+        }
+        if(tile>1){
+          z+=(tile===2?.063:.022)*mound(0,.154)*Math.exp(-((y+.049)**2)/.0012);
+          z+=.031*mound(0,.376)*Math.exp(-((y+.201)**2)/.00078);
+        }
         return [x*w*bone,y-fall,z,.5+fitted*.494,1-t];
       }));
     }
+    return profiles.get(era);
+  }
+  function features(head,era,hair){
+    wardrobe();
+    const king=["young","sovereign","decay","throne"].includes(era);
     const face=group(head);
-    const skin=effigy(face,profiles.get(era),pigments[tile],0,0,0);
-    if(era==="decay"){
-      skin.scale.set(1.09,1.073,1.183);
-      skin.position.set(0,-.018,.06);
-      for(let i=0;i<5;i++){
-        const thread=cut(face,tendon,-.142+i*.027,-.179,.233,.021,.205+.09*sin(i),.046);
-        thread.rotation.x=-.19;
+    effigy(face,profile(era),pigments[king?1:0],0,0,0);
+    if(king){
+      ball(face,0x20161f,0,.016,-.086,.452,.526,.349);
+      cyl(face,hide,0,-.183,0,.238,.297,.209);
+      for(const s of sides){
+        cut(face,0xe3bd80,s*.209,-.033,.013,.067,.305,.123,-s*.098);
+        cut(face,0xb98a52,s*.179,-.176,.062,.047,.212,.058,-s*.514);
+      }
+      witnesses(face,era);
+      if(era==="decay"||era==="throne"){
+        for(const s of sides)for(let i=0;i<3;i++)
+          cut(face,i%2?tendon:ivory,s*(.093+i*.022),-.245+i*.018,.082,.022,.224,.029,s*.091);
       }
       batch(face);
       return;
     }
+    nightbird(face,era);
     ball(face,hair,0,.054,-.096,.485,.585,.389);
     ball(face,hair,0,.22,-.028,.457,.246,.414);
     cyl(face,hide,0,-.183,.025,.253,.25,.209);
     for(const s of sides){
       ball(face,hide,s*.202,.014,-.011,.052,.125,.076);
       ring(face,brass,s*.211,-.051,.012,.057);
-      for(let i=0;i<5;i++){
-        const lock=cut(face,hair,s*(.184+.009*i),.151-i*.032,-.054+i*.019,.089,.336+i*.047,.152,-s*(.355-i*.096));
-        lock.rotation.x=.52-i*.163;
-      }
     }
-    for(let i=-5;i<=5;i++){
-      const u=i*.187;
-      const fringe=cut(face,hair,.211*sin(u),.222-.029*abs(u),.157*cos(u),
-        .098,.111+.031*cos(i*7.1),.093,u*.26);
-      fringe.rotation.y=u;
+    for(let i=0;i<4;i++){
+      const bang=plume(face,i%2?0x231e29:0x191522,-.065-i*.046,.202-i*.021,.146-i*.026,.126,.31,.095,1.097);
+      bang.rotation.x=-.096;
     }
     if(era==="artisan"){
       for(let j=0;j<3;j++){
@@ -283,31 +441,25 @@ const storyCast=(()=>{
         if(i%2===0)muzzle(shard,iris,tendon,0,-.22,.14,.125,.213,.118);
         splinters.push(shard);
       }
-      boneHead(head,0,0,0,1.12);
+      features(head,"pretender",0x211920);
       for(const s of sides){
-        const half=group(head,s*.132,.07,.269);
-        cut(half,ivory,0,0,0,.288,.202,.123,s*.31);
-        cut(half,ink,0,0,.062,.157,.052,.04,s*.31);
-        cut(half,gold,-s*.068,-.122,.023,.085,.281,.115,-s*.19);
+        const half=group(head,s*.221,.065,.17);
+        cut(half,ivory,0,0,0,.097,.292,.061,s*.31);
+        cut(half,gold,-s*.018,-.122,.023,.042,.207,.051,-s*.19);
         splinters.push(half);
       }
       clasp(actor);
       actor.pose=t=>{
         actor.wind(t);
         splinters.forEach((g,i)=>{g.rotation.y=.33*sin(i+t);
-          g.position.z=(i<9?0:.289)+.068*cos(i*2+t*1.3);});
+          g.position.z=(i<9?0:.17)+.068*cos(i*2+t*1.3);});
       };
       return actor;
     }
     if(young){
       head.scale.set(1.09,1,.97);
-      features(head,era,0x351b1b);
-      ball(head,hide,0,.234,-.048,.621,.319,.526);
+      features(head,era,0x191521);
       for(const s of sides){
-        ball(head,ink,s*.127,.203,.196,.231,.207,.12);
-        ring(head,brass,s*.127,.203,.26,.173);
-        ball(head,peacock,s*.129,.205,.26,.134,.141,.032);
-        ball(head,0x361a1a,s*.242,-.041,-.131,.232,.349,.229);
         cyl(torso,night,s*.144,-.499,0,.224,.635);
         ball(torso,hide,s*.144,-.747,.061,.291,.205,.38);
         ball(torso,stitched,s*.301,.161,0,.261,.589,.246).rotation.z=s*.29;
@@ -323,7 +475,7 @@ const storyCast=(()=>{
       cyl(wrench,brass,.09,0,.039,.052,.704).rotation.z=-.38;
       ring(wrench,brass,.215,.338,.039,.158);
     }else if(royal){
-      features(head,era,0x631c0b);
+      features(head,era,0x241c29);
       head.scale.set(.967,1.063,1);
       mantle(torso,peacock,.37);
       tip(torso,peacock,0,-.616,0,1.06,1.17,.77);
@@ -332,7 +484,7 @@ const storyCast=(()=>{
         const u=.246*i;
         cut(torso,i%2?brass:ivory,.516*sin(u),.572,-.27*cos(u),.135,.895,.08,-u*.53);
       }
-      for(let i=0;i<5;i++)ball(head,0x631c0b,.204,.248+i*.066,-.114,.43-i*.043,.218,.37);
+      for(let i=0;i<5;i++)ball(head,0x241c29,.204,.248+i*.066,-.114,.43-i*.043,.218,.37);
       for(let i=0;i<9;i++)ring(head,brass,.208,.004-i*.045,.028,.071);
       const caliper=group(torso,.422,.024,.27);
       for(const s of sides)cut(caliper,brass,.093*s,0,0,.057,.816,.06,-s*.28);
@@ -345,7 +497,7 @@ const storyCast=(()=>{
         cyl(torso,hide,s*.192,-.642,.064,.224,.588);
         ball(torso,ink,s*.192,-.892,.131,.253,.16,.347);
       }
-      ball(head,wine,0,-.151,.083,.614,.238,.37);
+      ball(head,wine,0,-.204,.052,.548,.161,.342);
       for(let i=0;i<8;i++){
         ball(head,ivory,-.198,.209-.09*i,-.107,.194-.012*i,.171,.179);
         cut(torso,wine,.166+i*.059,.14-.109*i,-.254,.34,.587,.084,-.53);
@@ -364,7 +516,7 @@ const storyCast=(()=>{
           cut(torso,i%2?brass:night,s*(.302+i*.078),.577-i*.034,-.162,.184,1.287-i*.12,.196,-s*(.12+i*.141));
           cut(torso,brass,s*(.164+i*.077),-.662,.443-.009*i*i,.059,1.037,.064,s*.162);
         }
-        cut(head,brass,s*.097,-.112,.232,.083,.346,.084,-s*.46);
+        cut(head,brass,s*.189,-.106,.084,.031,.246,.044,-s*.36);
       }
     }
     return clasp(actor);
@@ -469,16 +621,9 @@ const storyCast=(()=>{
     const n=["young","sovereign","decay","throne"].indexOf(era);
     const actor=figure(parent,1.59+.097*n),{a,head,torso}=actor;
     mantle(torso,wine,.375+.082*n,n===0);
-    if(n===0)features(head,era,hide);
-    if(n===1){
-      features(head,era,ink);
-      for(let i=-3;i<=3;i++)cut(head,night,i*.05,-.179,.125,.082,.561-.089*abs(i),.105,-i*.081);
-    }
-    if(n>=2){
-      boneHead(head,0,-.024,.018,1.14);
-      if(n===2)features(head,era,ink);
-    }
-    diadem(head,12,.213+.139*n);
+    features(head,era,ink);
+    coronet(head,n);
+    head.scale.set(1+n*.044,1+n*.023,1);
     if(n===0){
       for(const s of sides){
         cyl(torso,night,s*.152,-.647,0,.234,.708);
@@ -551,8 +696,7 @@ const storyCast=(()=>{
     mantle(torso,silk,[.301,.482,.343][n]);
     tip(torso,silk,0,-.514,0,[1.179,1.514,.94][n],1.203,1.026);
     brocade(torso,-.514,[.5895,.757,.47][n],1.203,.513,n===0?0xfcdeaa:0x391923);
-    if(n===2)boneHead(head,0,-.009,0,1.148);
-    else features(head,era,n?0x514036:hide);
+    dowagerMasks(head,n);
     if(n===0){
       for(const s of sides)for(let i=0;i<5;i++){
         cut(head,i%2?ivory:silk,s*(.244+i*.023),-.163,-.112+i*.041,.109,1.167-i*.084,.144,s*.194);
@@ -563,8 +707,7 @@ const storyCast=(()=>{
         cut(torso,i%2?wine:brass,.531*sin(r),.418+.091*abs(r),-.33*cos(r),.182,n===1?.554:.687,.133,-r*.55);
       }
     }
-    diadem(head,16,.311);
-    if(n===2)cut(head,wine,.103,-.021,.239,.027,.221,.029,.071);
+
     for(let strand=0;strand<3;strand++)for(let i=-9;i<=9;i++){
       const u=i*.136;
       ball(torso,ivory,.329*sin(u),.296-(.258+.066*strand)*cos(u),.314*cos(u)+.015,.043);

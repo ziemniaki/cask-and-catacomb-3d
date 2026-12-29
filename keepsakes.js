@@ -14,7 +14,7 @@ const keepsakes = (() => {
         mat.onBeforeCompile=radialFog;
         return mat;
       });
-      jungleAtlas("keepsakes.webp",paint,[256,128,128,256]);
+      jungleAtlas("keepsakes.webp?v=130",paint,[256,128,128,256]);
     }
     const a=new T.Mesh(panel,paint[id]);
     g.add(a);a.position.set(x,y,z);a.scale.set(w,h,1);

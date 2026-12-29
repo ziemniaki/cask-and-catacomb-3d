@@ -12,7 +12,7 @@ function royalPanel(parent,i,x,y,z,w,h,frame=false){
       mat.onBeforeCompile=radialFog;
       return mat;
     });
-    jungleAtlas("dynasty.webp?v=129",galleryPaint,[256,256,256,128]);
+    jungleAtlas("dynasty.webp?v=130",galleryPaint,[256,256,256,128]);
   }
   const g=group(parent,x,y,z),art=new T.Mesh(galleryPanel,galleryPaint[i]);
   g.add(art);art.scale.set(w,h,1);

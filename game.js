@@ -3156,7 +3156,7 @@ function royalMaterials(){
       sovereignSkin.map=map;sovereignSkin.userData.pixels=px;
       sovereignSkin.color.setHex(0xffffff);sovereignSkin.needsUpdate=true;
     };
-    img.src="sovereign.webp";
+    img.src="sovereign.webp?v=130";
   }
   // The head, hands, knees and ribcage stand proud of a recessed apse.
   // Cancel the baseline perspective expansion at the reference viewpoint.

@@ -17,11 +17,11 @@ async function check(webgl){
     const state=()=>page.evaluate(()=>[mode,run,time,level,health,goldCount,seed,...p.toArray(),
       localStorage.getItem("cask-wall-seen"),world.children.length,enemies.length]);
     await page.evaluate(()=>display());
-    assert.equal(await page.textContent("#buildVersion"),"v129");
+    assert.equal(await page.textContent("#buildVersion"),"v130");
     const menu=await state();
     await page.tap("#openFilms");
     await shot("gallery");
-    const atlas=page.waitForResponse(r=>r.url().endsWith("/memories.webp"));
+    const atlas=page.waitForResponse(r=>r.url().endsWith("/memories.webp?v=130"));
     await page.tap("#openCast");
     assert.ok((await atlas).ok());
     // Ensure the sculpted surfaces and the software renderer share the new paint.
@@ -36,6 +36,21 @@ async function check(webgl){
       });
       return painted;
     },null,{polling:200});
+    // Count painted layers after instancing, including both profiles inside the King.
+    await page.waitForFunction(()=>{
+      function paintedLayers(id,size){
+        const g=new T.Group();
+        storyCast.make(g,id);
+        let count=0;
+        g.traverse(o=>{
+          if(o.isMesh && o.material.map && o.material.userData.pixels?.length===size*size*4 &&
+            o.geometry.attributes.position.count===(size===96?8*12:25*17))count+=o.isInstancedMesh?o.count:1;
+          if(o.isInstancedMesh)o.dispose();
+        });
+        return count;
+      }
+      return paintedLayers("sovereign",96)===2 && paintedLayers("ruff",128)===3;
+    },null,{polling:250});
     assert.equal(await page.locator("#castChoice option").count(),22);
     await page.tap("#castPrev");
     await step();
