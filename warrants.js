@@ -377,7 +377,8 @@ function warrantStage(film,player,songbird){
           head.rotation.y=motion*(-.32+.51*E(t,8.55,12.45));
         });
         lamp.position.set(-1.16,4.38,-3.22);
-        lamp.intensity=4.5;
+        lamp.intensity=3.65;
+        back.intensity=3.2;
         shot(.09,3.76,-2.324,0,3.73,-4.41,34);
       }else if(t<20.74){
         const near=E(t,13,19)*motion;

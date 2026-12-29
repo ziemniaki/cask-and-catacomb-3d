@@ -29,11 +29,11 @@ Choose **Read now** or **Keep for later** in the Tavern and Casual. Timed runs c
 
 Run `node library.test.cjs` and `node pages.test.cjs` with the same server and Playwright setup as the browser tests.
 
-## Cast portraits · v128
+## Cast portraits · v129
 
 The three Dowager studies follow one patron through different bodies. Her pearls and the blood beneath one eye connect the portraits hanging in the Vaults. The Level 5 film **Blood Money** explains what she sells and who paid for the murder.
 
-The actors use sculpted profiles with 128-pixel face maps from `effigies.webp` and the existing dynasty portraits. The fourth tile wraps the moving eye at the centre of the Eightfold Mouth in the exhibition. The garment folds use the royal cloth, stone and iron textures from `regalia.webp`.
+The living faces use sculpted profiles and 128-pixel oil studies from `memories.webp`. Morrow loses one eye in the blue shadow, the King wears a stroke of soot across both eyes and the Dowager keeps her single red tear. The portraits hanging in the Vaults use the matching `dynasty.webp` paintings. The last tile of `effigies.webp` wraps the eye at the centre of the Eightfold Mouth. The garment folds use `regalia.webp`.
 
 Choose **Film Gallery → Cast (spoilers)** on the title or pause screen. The exhibition reveals all 22 designs immediately. Drag to turn a figure, switch to **Close-up**, or choose a different era from the list. Keyboard users can focus the figure and turn it with the arrow keys. Escape returns to the films. Viewing the cast leaves film unlocks and the current run intact.
 

@@ -14,7 +14,7 @@ async function check(webgl){
     const shot=async label=>{
       if(process.env.SHOTS)await page.screenshot({path:"/tmp/"+label+webgl+".jpg"});
     };
-    assert.equal(await page.textContent("#buildVersion"),"v128");
+    assert.equal(await page.textContent("#buildVersion"),"v129");
     await page.evaluate(()=>display());
     await shot("title");
     await page.tap("#openFilms");

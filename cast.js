@@ -77,7 +77,7 @@ const storyCast=(()=>{
   }
   // Painted tiles use the same flipped, nearest-sampled pixels on both renderers.
   // Shared resources survive replays. Only the actor's instances are disposable.
-  let pigments,cloth,lining,pleats,oculus;
+  let pigments,cloth,lining,pleats,oculus,eyePaint;
   const profiles=new Map();
   function wardrobe(){
     if(pigments)return;
@@ -87,18 +87,16 @@ const storyCast=(()=>{
       mat.onBeforeCompile=radialFog;
       return mat;
     };
-    pigments=[0xffeddb,0xf8ece7,0xffeee2,0xffe8ce].map(paint);
-    jungleAtlas("effigies.webp",pigments.slice(),[128,128,128,192]);
-    lining=[0xffedcd,0xffdda3,0xffb3bc,0xe3cfb6].map(paint);
-
-    // The second body uses the portrait already hanging in the Crown Vaults.
-    const portraits=[0xffeeee,0xffeddb,0xd4c19b,0xffe4af].map(paint);
-    jungleAtlas("dynasty.webp",portraits,[64,128,64,64]);
-    pigments.push(portraits[1]);
+    // A stroke carries the expression. Let the hollow beneath it turn with
+    // the head, without adding a glossy second eye or a second set of lips.
+    pigments=[0xfff8ec,0xe4eeff,0xfff6fb,0xffe6d9].map(paint);
     for(const surface of pigments){
       surface.flatShading=false;
-      surface.emissive.setHex(0x573736);
+      surface.specular.setHex(0);
+      surface.emissive.setHex(0x736974);
     }
+    jungleAtlas("memories.webp",pigments,[128,128,128,128]);
+    lining=[0xffedcd,0xffdda3,0xffb3bc,0xe3cfb6].map(paint);
     cloth=new Map();
     function dye(c,source,tint){
       const m=paint(tint);
@@ -158,7 +156,7 @@ const storyCast=(()=>{
       engineer:[0,.90,.85,.67,.67],artisan:[0,.77,1.12,.93,1],
       rebel:[0,1.08,.93,1.1,1.14],pretender:[0,.85,1.23,1.31,1.34],
       young:[1,1.06,1.08,.91,.89],sovereign:[1,1.14,1.28,1.35,1.21],
-      decay:[1,1.12,1.22,1.15,1.17],veil:[2,.88,.95,.77,1.04],ruff:[4,.76,1.22,1.41,1.28]
+      decay:[1,1.12,1.22,1.15,1.17],veil:[2,.88,.95,.77,1.04],ruff:[3,.76,1.22,1.41,1.28]
     }[era];
     if(!profiles.has(era)){
       // From chin to brow. The tip of the nose, lip ridges and brow project
@@ -179,16 +177,19 @@ const storyCast=(()=>{
         const mound=(at,spread)=>Math.exp(-(((q-at)/spread)**2));
         const bone=1+(jaw-1)*clamp((.02-y)*4,0,1);
         let z=.014+(d-.014)*Math.sqrt(1-q*q);
-        z+=mound(0,.387)*[0,0,0,.014,.006,.02,.004,0,0,0,0,0,0,0,0,0,0][j];
-        z+=nose*[0,0,0,0,0,0,.019,.083,.086,.061,.039,.028,.022,.018,.009,0,0][j]*mound(0,j<9?.191:.139);
-        z+=cheek*.036*mound(.59,.312)*Math.exp(-((y-.011)**2)/.0012);
-        z-=hollow*.023*mound(.49,.211)*Math.exp(-((y-.077)**2)/.00044);
-        z-=hollow*.018*mound(.71,.193)*Math.exp(-((y+.086)**2)/.0025);
+        z+=.42*mound(0,.45)*[0,0,0,.014,.006,.02,.004,0,0,0,0,0,0,0,0,0,0][j];
+        z+=.79*nose*[0,0,0,0,0,0,.019,.083,.086,.061,.039,.028,.022,.018,.009,0,0][j]*mound(0,j<9?.191:.139);
+        z+=cheek*.026*mound(.59,.312)*Math.exp(-((y-.011)**2)/.0012);
+        z-=hollow*.015*mound(.49,.317)*Math.exp(-((y-.077)**2)/.00044);
+        z-=hollow*.012*mound(.71,.193)*Math.exp(-((y+.086)**2)/.0025);
         if(era==="rebel"&&x<0)z-=.022*mound(.38,.31);
-        const old=tile===4;
+        // Morrow's left contour recedes into the blue ground. The Dowager's
+        // older face sags slightly along the direction of the painted tear.
+        if(tile===0&&x<0)z-=.016*mound(.54,.32);
+        const fall=tile===3?.021*mound(.59,.26)*sin(pi*v):0;
         const mouth=Math.exp(-((y+.132)**2)/.003);
         const fitted=x*(1-.241*mouth*(1-q*q));
-        return [x*w*bone,y,z,old?.5+fitted*.248:.5+fitted*.494,1-(old?.225+t*.399:t)];
+        return [x*w*bone,y-fall,z,.5+fitted*.494,1-t];
       }));
     }
     const face=group(head);
@@ -207,9 +208,6 @@ const storyCast=(()=>{
     ball(face,hair,0,.22,-.028,.457,.246,.414);
     cyl(face,hide,0,-.183,.025,.253,.25,.209);
     for(const s of sides){
-      // A tiny catchlight sits in each socket. The painted pupil stays on the relief.
-      const glint=tile===4?.084:.102;
-      ball(face,0xecc88e,s*glint,.079,.153-.023*hollow,.007,.005,.009,false);
       ball(face,hide,s*.202,.014,-.011,.052,.125,.076);
       ring(face,brass,s*.211,-.051,.012,.057);
       for(let i=0;i<5;i++){
@@ -222,9 +220,6 @@ const storyCast=(()=>{
       const fringe=cut(face,hair,.211*sin(u),.222-.029*abs(u),.157*cos(u),
         .098,.111+.031*cos(i*7.1),.093,u*.26);
       fringe.rotation.y=u;
-    }
-    if(tile===0){
-      for(let i=0;i<3;i++)ball(face,0xd29b50,.178-i*.016,.013-.026*i,.119+.002*i,.014);
     }
     if(era==="artisan"){
       for(let j=0;j<3;j++){
@@ -598,7 +593,14 @@ const storyCast=(()=>{
       return [2.023*x*Math.sqrt(1-.48*y*y),1.807*y*Math.sqrt(1-.48*x*x),
         .813-.777*r,.5+.483*x,.5+.483*y];
     });
-    effigy(eye,oculus,pigments[3],0,0,0);
+    if(!eyePaint){
+      eyePaint=new T.MeshPhongMaterial({color:0xffe8ce,shininess:7,specular:0x191414,emissive:0x573736});
+      eyePaint.userData.crypt=true;
+      eyePaint.onBeforeCompile=radialFog;
+      // Only the fourth tile is in use. The other three are the retired faces.
+      jungleAtlas("effigies.webp",[,,,eyePaint],[0,0,0,192]);
+    }
+    effigy(eye,oculus,eyePaint,0,0,0);
     ball(eye,0xffe6a3,-.24,.33,.803,.109,.123,.065,false);
     ball(eye,0xffb565,-.156,.22,.821,.037,.044,.035,false);
     for(let i=0;i<32;i++){

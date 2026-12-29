@@ -17,11 +17,11 @@ async function check(webgl){
     const state=()=>page.evaluate(()=>[mode,run,time,level,health,goldCount,seed,...p.toArray(),
       localStorage.getItem("cask-wall-seen"),world.children.length,enemies.length]);
     await page.evaluate(()=>display());
-    assert.equal(await page.textContent("#buildVersion"),"v128");
+    assert.equal(await page.textContent("#buildVersion"),"v129");
     const menu=await state();
     await page.tap("#openFilms");
     await shot("gallery");
-    const atlas=page.waitForResponse(r=>r.url().endsWith("/effigies.webp"));
+    const atlas=page.waitForResponse(r=>r.url().endsWith("/memories.webp"));
     await page.tap("#openCast");
     assert.ok((await atlas).ok());
     // Ensure the sculpted surfaces and the software renderer share the new paint.
