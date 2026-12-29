@@ -217,7 +217,42 @@ You may keep the earrings. I can still feel the weight of them.`},
 
 The mason has entered the husband as a second commission.
 
-Strike out that line. He fits behind the same wall.`}
+Strike out that line. He fits behind the same wall.`},
+    {id:"commissioned",level:6,post:"start",x:3.3,kind:"letter",
+      author:"Ash’s campaign journal",title:"Sitting for the painter",
+      text:`He asked what I wanted in the background. I said the men.
+
+He put them on their knees, which made me look taller. I told him to stand them up.
+
+He has painted the ropes out. Now they look like volunteers.`},
+    {id:"alias",level:6,post:"foot",x:-3.3,kind:"register",
+      author:"The Royal Register",title:"Executions · corrections",
+      text:`Morrow, locksmith. Warrant served. Fee paid to Ash.
+
+Morrow, bell founder. Warrant served. Fee withheld as a duplicate.
+
+The general has sent us two sets of teeth in separate envelopes. Release the second fee.`},
+    {id:"hinge",level:6,post:"high",x:-2.7,kind:"letter",
+      author:"Ash’s campaign journal",title:"On the scaffold",
+      text:`She asked me to hold the little pot while she worked on the hinge.
+
+There was a queue on the stairs. I could hear the next man laughing.
+
+I should have hurried her. Instead I moved a little to the left so she could see what she was doing.`},
+    {id:"vacancy",level:6,post:"lip",x:2.8,kind:"order",
+      author:"The Order’s letters",title:"A report from the cellar",
+      text:`We found one pin on the floor, just under the husband’s wrist. The end was bright where something had scraped along it.
+
+Brother Seam says it was loose enough to pull out by hand.
+
+I asked him whether it had been loose before we took the wall down. He put it in his pocket.`},
+    {id:"muster",level:6,post:"under",x:-2.6,kind:"letter",
+      author:"Ash’s campaign journal",title:"The last man in the file",
+      text:`The King raised a finger. The whole company knelt except the last man.
+
+I thought, at last, one of them has refused.
+
+A nail through his boot had caught between two boards. I had it out with the point of my sword. Down he went.`}
   ];
   const found = new Set(), read = new Set();
   const key = id => "cask-folio-v1-" + id;
@@ -280,6 +315,10 @@ Strike out that line. He fits behind the same wall.`}
   }
   function dress(n) {
     world.userData.folios=sheets.filter(s=>s.level===n && !found.has(s.id)).map(s=>{
+      if(s.post){
+        const q=world.userData.gallery[s.post];
+        return model({...s,x:q.x+s.x,z:q.z,y:q.y});
+      }
       if(s.hall!==undefined){
         const q=world.userData.foundry.halls[s.hall][s.landing];
         return model({...s,z:q.z,y:q.y});

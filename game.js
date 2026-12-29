@@ -3017,7 +3017,7 @@ function contact(m, base, point) {
     }
     if(e.mill)millDeath(e);
     if(e.vesper){vesperCleanup(e,true);prologue.afterVesper();}
-    if(e.command)dismissOrder(e.command);
+    if(e.command){dismissOrder(e.command);prologue.afterAsh();}
     if(e.maul){
       world.remove(e.maul.wash);
       e.maul.wash.material.dispose();

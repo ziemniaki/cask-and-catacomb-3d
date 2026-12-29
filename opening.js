@@ -609,6 +609,21 @@ const prologue = (() => {
           [26.4,28.46,"“Morrow made it for me.”"],
           [28.85,32.31,"“She was still making them?”","The Dowager"]
         ]},
+      {id:"acquaintance",name:"An Old Acquaintance",level:6,place:"After Ash",length:43,
+        build:()=>acquaintanceStage(survivor),sound:()=>audio?warrantFoley({id:"acquaintance",length:43}):null,
+        fadeOut:.92,lines:[
+          [.54,3.8,"“How many times did you kill her?”"],
+          [4.08,7.44,"“I stopped counting when she started greeting me by name.”","Ash"],
+          [7.82,11.31,"“Once she came up the steps with a little pot of oil.”","Ash"],
+          [11.69,15.46,"“She couldn’t bear the squeak of the trapdoor.”","Ash"],
+          [15.92,18.75,"“You knew her before the scaffold?”"],
+          [19.08,22.64,"“We drew our wages at the same window.”","Ash"],
+          [23,26.83,"“I kept the poor away from the King’s machines.”","Ash"],
+          [27.15,29.52,"“She helped build them.”","Ash"],
+          [30.02,33.81,"“Did the King himself order you to kill her?”"],
+          [34.14,37.76,"“I’ve hardly heard him speak in three hundred years.”","Ash"],
+          [40.35,42.57,"“He doesn’t need to.”","Ash"]
+        ]},
       ...Object.entries(warrants).map(([level,film])=>{
         const cut=film.length-2.85;
         return {...film,level:Number(level),entry:true,build:()=>warrantStage(film,player,songbird),

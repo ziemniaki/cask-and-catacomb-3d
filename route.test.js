@@ -597,6 +597,8 @@ function rollingPin(r){
   check(r.done && health===hp);
 }
 function duelAsh(ash) {
+  // This pilot advances step() without frame(), so retire the pending entrance film.
+  if(world.userData.reel?.film.id==="general")world.userData.reel=null;
   const b = ash.a.position, q = ash.q;
   held = false;
   for (let i = 0; i < 5200 && mode === "play" && enemies.includes(ash); i++) {
@@ -636,6 +638,7 @@ function duelAsh(ash) {
   }
   joyX = joyZ = 0;
   check(!enemies.includes(ash) && mode === "play" && health > 0);
+  check(world.userData.reel?.film.id==="acquaintance");
   held = true;
 }
 function duelMaul(e) {

@@ -182,9 +182,15 @@ function redGallery(edge){
     pickup(q,"coin");
     if(abs(i)<2)royalPanel(r.portraits,i+1,i*7,7.56,-3.63,4.72,5.27,true);
   }
+  for(const s of [-1,1]){
+    const panel=group(r.portraits,s*14,7.43,-3.6);
+    panel.rotation.y=-s*.18;
+    militaryPortrait(panel,s>0);
+  }
   batch(r.portraits);
   place(0,4.88,edge-187,4.3,"The Dowager. Elected for life, eleven times.");
   const lip=lay(E,187,9,10,4.88);
+  Object.assign(r,{foot,high,lip});
   place(E,4.88,lip.z,3.76,"Drop down · Run toward the screen");
   // A dropped flag starts the ratchet only when the runner leaves the safe end.
   const pad=r.pad=lay(E,177,12,10);
@@ -531,7 +537,7 @@ function ashFace(head){
   relicPart(head,round,"iron",0,-.157,.399,.362,.31,.173);
   mesh(head,round,0x170306,0,-.16,.464,.297,.264,.063,false);
 }
-function ashJaw(head){
+function ashJaw(head,merge=true){
   const jaw=group(head,0,-.086,.164);
   for(const s of [-1,1]){
     relicPart(jaw,round,"amber",s*.286,0,0,.136,.139,.129);
@@ -543,7 +549,7 @@ function ashJaw(head){
   }
   relicPart(jaw,round,"iron",0,-.187,.344,.353,.142,.199);
   relicPart(jaw,gem,"nick",0,-.226,.404,.267,.16,.099);
-  batch(jaw);
+  if(merge)batch(jaw);
   const bell=group(head,0,-.062,.53);
   relicPart(bell,hoop,"amber",0,-.032,0,.056,.076,.069);
   relicPart(bell,cone,"amber",0,-.091,0,.084,.093,.083);
@@ -689,5 +695,29 @@ function dismissOrder(c){
   if(c.wall){
     c.wall.traverse(a=>{if(a.isInstancedMesh)a.dispose();});
     c.line.material.dispose();world.remove(c.wall,c.line);
+  }
+}
+
+// Hammered funeral portraits flanking the Dowager's painted bridge.
+function militaryPortrait(g,marshal){
+  box(g,oak,0,0,-.32,4.87,5.67,.42);
+  box(g,marshal?0x4b1015:0x25212b,0,0,-.06,4.48,5.24,.12);
+  for(const s of [-1,1]){
+    box(g,brass,s*2.28,0,.03,.13,5.48,.21);
+    box(g,brass,0,s*2.65,.03,4.62,.12,.21);
+    for(const k of [-1,1])mesh(g,gem,ivory,s*2.28,k*2.6,.18,.27,.39,.18);
+  }
+  mesh(g,hoop,brass,0,.57,.07,3.48,3.72,.31);
+  const bust=group(g,0,.63,.24);
+  bust.scale.set(3.43,3.43,1.02);
+  if(marshal){ashFace(bust);ashJaw(bust,false);}
+  else{
+    boneHead(bust,0,0,0,1.28);
+    cyl(bust,steel,0,.26,0,.76,.26);
+    for(let j=0;j<4;j++)mesh(bust,hoop,hide,0,-.34-j*.038,.02,.51,.51,.091).rotation.x=1.38;
+  }
+  for(const s of [-1,1]){
+    ball(g,steel,s*1.03,-1.7,.32,1.91,1.31,.65);
+    for(let j=0;j<3;j++)mesh(g,gem,brass,s*(.63+j*.36),-1.72,.67,.22,.66,.23);
   }
 }

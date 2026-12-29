@@ -15,14 +15,14 @@ const warrants={
   6:{name:"The King’s Hand",place:"The Red Gallery",id:"general",length:46,lines:[
     [.72,4.12,"I knew that walk. I’d followed it down to the cellar."],
     [4.58,8.44,"Ash the Unbound. The King’s executioner."],
-    [8.8,12.66,"Every man he hanged came back under his command."],
+    [8.8,12.66,"The men he hanged still marched at his command."],
     [13.02,16.35,"That was how he made general."],
     [17.02,19.65,"“You kept her bird.”","Ash"],
     [20.4,23.63,"“You carried the bricks.”","The thief"],
-    [24.12,27.56,"“I gave you three nights to get out.”","Ash"],
-    [28.2,31.43,"“What did she open, Ash?”","The thief"],
-    [31.99,35.63,"“The door the dead come back through.”","Ash"],
-    [36.1,40.93,"“She opened it once before. That’s why they wanted her dead.”","Ash"],
+    [24.12,27.56,"“I left a pin loose. You had three nights.”","Ash"],
+    [28.2,31.43,"“Why did they want her dead?”","The thief"],
+    [31.99,35.63,"“She opened the King’s gate to the dead.”","Ash"],
+    [36.1,40.93,"“Anyone could come back. Even those who couldn’t pay.”","Ash"],
     [41.09,43.04,"“First rank. Kneel.”","Ash"],
   ]},
   8:{name:"The Lens",place:"Astral Engine",id:"lens",length:25,lines:[
@@ -64,7 +64,16 @@ function warrantFoley(film){
     strike(t+.026,482,.88,.18);
     strike(t+.25,81,1.33,.16,.13);
   };
-  if(film.id==="eleven"){
+  if(film.id==="acquaintance"){
+    strike(.17,84,1.52,.38,.16);
+    for(const t of [8.14,8.98,9.82])strike(t,101,.71,.22,.21);
+    for(let i=0;i<16;i++)strike(11.84+.038*i,413+12*i,.15,.058,.28);
+    strike(14.03,838,.41,.13);
+    for(const t of [19.44,20.06,20.35])strike(t,980,.48,.21,.23);
+    for(let i=0;i<19;i++)strike(23+i*.288,124+(i%3)*13,.19,.16,.34);
+    strike(38.56,697,.39,.19,.18);
+    for(let i=0;i<8;i++)strike(39.35+.062*i,73+14*i,1,.29,.26);
+  }else if(film.id==="eleven"){
     for(let i=0;i<10;i++)strike(.65+.73*i,109+4*i,.81,.21,.23);
     for(let i=0;i<13;i++)strike(19.79+i*.099,683+231*(i%2),.08,.14,.35);
     for(const t of [21.37,21.98,22.59])strike(t,417,.38,.46,.12);
@@ -613,6 +622,146 @@ function elevenStage(songbird){
     else if(t<22.65)shot(-.52,1.38,-5.01,-.57,1.19,-6.29,38);
     else if(t<26.28)shot.move(t,22.65,26.28,[.24,1.35,-4.48,0,1.5,-7.13,38],[-.21,1.55,-4.85,0,1.5,-7.13,38]);
     else shot.move(t,26.28,33,[-.57,1.72,-5.32,0,1.72,-7.42,36],[-.19,1.76,-5.7,0,1.77,-7.18,38]);
+    renderer.render(set,camera);
+  },dispose(){set.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}};
+}
+
+// Ash's testimony. Three rooms share a clock, but no actors or props from
+// the live fight. Cut from the trap hinge to the artisan’s brass escapement.
+function acquaintanceStage(survivor){
+  const set=new T.Scene(),shot=filmCamera(.96);
+  set.background=new T.Color(0x100710);
+  set.fog=new T.FogExp2(0x130813,.062);
+  const lamp=new T.PointLight(0xffaf69,7,9),rim=new T.DirectionalLight(0xc3caed,1.77);
+  rim.position.set(-3,6,2);
+  set.add(lamp,rim,new T.HemisphereLight(0xfde5cb,0x752039,1.01));
+  const arena=group(set),memory=group(set),court=group(set);
+  const floorboards=group(arena);
+  for(let i=-6;i<=6;i++){
+    box(floorboards,basalt,.69*i,-.13,0,.68,.26,11);
+    box(floorboards,0x511320,i*.69,3,-2.62+.09*sin(i),.71,7,.24);
+  }
+  for(const s of [-1,1])royalPanel(floorboards,3,2.52*s,2.58,-2.31,2.28,3.54,true);
+  batch(floorboards);
+  const ash=storyCast.general(arena),{wake,catHead}=survivor(arena);
+  ash.a.rotation.y=-.32;
+  ash.e.spear.visible=ash.e.shield.visible=false;
+  wake.position.set(-1.23,.1,2.13);wake.rotation.y=2.58;
+  const planks=group(memory);
+  for(let i=-5;i<=5;i++){
+    box(planks,oak,i*.47,-.12,0,.456,.23,4);
+    box(planks,steel,i*.48,2,-1.62,.092,4.2,.12);
+  }
+  for(const s of [-1,1])box(planks,oak,s*1.72,1.68,-.52,.25,3.8,.31);
+  box(planks,oak,0,3.44,-.52,4.14,.29,.34);
+  cyl(planks,hide,-.91,2.94,-.52,.054,1.04);
+  mesh(planks,hoop,hide,-.91,2.03,-.52,.56,.91,.74);
+  const hatch=group(planks,0,.036,1.38);
+  box(hatch,ink,0,0,0,2.56,.065,1.2);
+  for(let i=-3;i<=3;i++)box(hatch,oak,i*.34,.046,0,.315,.046,1.04);
+  for(let i=-2;i<=2;i++){
+    cyl(hatch,i%2?steel:brass,i*.142,.106,-.53,.125,.129).rotation.z=pi/2;
+    box(hatch,brass,i*.142,.079,-.53+.129*(i%2?1:-1),.101,.031,.32);
+  }
+  batch(planks);
+  const worker=storyCast.make(memory,"engineer"),oil=group(memory);
+  worker.a.position.set(-.19,0,-.08);
+  cyl(oil,brass,0,.095,0,.228,.186);
+  ball(oil,0x42594e,0,.184,0,.229,.147,.225);
+  mesh(oil,hoop,brass,.112,.129,0,.152,.156,.085);
+  tip(oil,brass,-.153,.211,0,.097,.349,.089).rotation.z=1.42;
+  const drop=mesh(memory,gem,0xffb637,0,0,0,.045,.086,.045,false);
+  const workshop=group(set),wall=group(workshop);
+  royalPanel(wall,3,0,1.96,-1.57,2.96,3.58,true);
+  const maker=storyCast.make(workshop,"artisan");
+  const wheels=[];
+  for(const s of [-1,1]){
+    for(let i=0;i<4;i++)cyl(wall,steel,s*(.67+i*.24),1.81,-.97,.156,4.26);
+    for(let i=0;i<3;i++){
+      const wheel=group(workshop,s*(.93+.26*(i%2)),.49+i*.91,-.44);
+      mesh(wheel,hoop,brass,0,0,0,.887,.887,.44);
+      for(let j=0;j<12;j++){
+        const a=pi*j/6;
+        box(wheel,brass,.47*sin(a),.47*cos(a),0,.081,.121,.136).rotation.z=-a;
+        if(j<3)box(wheel,steel,0,0,.03,.063,.87,.067).rotation.z=a*2;
+      }
+      mesh(wheel,gem,0xb41f28,0,0,.08,.23,.23,.13);
+      batch(wheel);wheels.push({wheel,rate:s*(i%2?1:-1)});
+    }
+  }
+  const till=group(wall,0,.79,.53);
+  box(till,oak,0,-.17,0,3.76,.36,.78);
+  for(const s of [-1,1])for(let i=0;i<5;i++)
+    cyl(till,s<0?brass:gold,s*.38,.049+i*.042,.15,.279,.041);
+  batch(wall);
+  const king=storyCast.make(court,"throne");
+  king.a.scale.setScalar(4);
+  box(court,basalt,0,-.18,7,21,.36,28);
+  const ranks=[];
+  for(let i=0;i<4;i++)for(const s of [-1,1]){
+    const trooper=group(court,s*(1.53+.16*i),0,7.63+i*1.55);
+    trooper.rotation.y=pi+.29*s;
+    const trunk=group(trooper,0,1.01,0);
+    boneHead(trunk,0,.96,0,1.27);
+    for(let j=0;j<5;j++)ball(trunk,boneTone,0,.13+j*.128,0,.53+.065*j,.105,.44);
+    box(trunk,0x751727,0,.32,-.29,.87,1.1,.053);
+    mesh(trunk,gem,brass,0,.36,-.336,.24,.63,.1);
+    cyl(trunk,steel,.51,.74,0,.083,3.44);
+    tip(trunk,brass,.51,2.55,0,.21,.56,.2);
+    batch(trunk);
+    const legs=[-1,1].map(side=>{
+      const hip=group(trooper,side*.174,1.01,0),knee=group(hip,0,-.48,0);
+      cyl(hip,boneTone,0,-.24,0,.135,.48);
+      cyl(knee,steel,0,-.24,0,.144,.48);
+      ball(knee,steel,0,-.48,.06,.22,.14,.31);
+      return {hip,knee,side};
+    });
+    ranks.push({trunk,legs,i});
+  }
+  const E=(t,a,b)=>smooth((t-a)/(b-a));
+  return {draw(t){
+    memory.visible=t>=7.65&&t<15.72;
+    workshop.visible=t>=18.96&&t<29.79;
+    court.visible=t>=33.98;
+    arena.visible=!(memory.visible||workshop.visible||court.visible);
+    lamp.position.set(-.42,arena.visible?3.6:2.1,arena.visible?3.03:1.88);
+    lamp.intensity=arena.visible?10:4;
+    ash.pose(t);ash.rig.body.rotation.x=.22+.093*sin(t*1.25);
+    ash.head.rotation.y=-.13+.16*sin(.68*t);
+    ash.head.rotation.x=.23-.23*E(t,4.06,5.2);
+    giveOrder(ash.mask,t,t>4&&t<7.54?.54+.35*sin(t*15):0);
+    catHead.rotation.x=-.46+.15*sin(t*2);
+    const bend=E(t,8.36,11.44),pour=E(t,12.32,13.87)-E(t,14.4,15.46);
+    worker.a.position.y=-.29*bend;worker.torso.rotation.x=.75*bend;
+    worker.wind(t);worker.head.rotation.x=.22;
+    oil.position.set(.38-.11*bend,.88-.43*bend,.36+.51*bend);
+    oil.rotation.z=.92*pour;
+    drop.visible=t>=13.86&&t<14.22;
+    drop.position.set(-.075,.34-.171*E(t,13.86,14.22),.87);
+    maker.wind(t-18.96);maker.head.rotation.y=.43*sin(t*.72);
+    for(const {wheel,rate} of wheels)wheel.rotation.z=t*.86*rate;
+    if(court.visible){
+      lamp.position.set(-3.16,4.53,5.25);lamp.intensity=17;
+      king.pose(1.893*E(t,37.83,38.69)+1.893*E(t,38.78,39.12));
+      for(const {trunk,legs,i} of ranks){
+        const down=E(t,39.01+i*.063,39.41+i*.063);
+        trunk.rotation.x=down*.68;trunk.position.y=1.01-.46*down;
+        for(const {hip,knee,side} of legs){
+          hip.position.y=trunk.position.y;
+          hip.rotation.x=side<0?-1.52*down:0;knee.rotation.x=1.52*down;
+        }
+      }
+    }
+    if(t<3.96||t>=15.72&&t<18.96||t>=29.79&&t<33.98)
+      shot(-.44,1.96,.79,-1.23,1.67,2.13,39);
+    else if(t<7.65)shot.move(t,4,7.65,[-2.13,2.28,4.42,-.19,3.14,.72,37],[-1.53,2.69,3.53,-.19,3.14,.74,37]);
+    else if(t<11.63)shot.move(t,7.65,11.63,[-1.24,1.74,4.24,0,1.32,0,45],[.32,1.44,3.36,0,.96,.29,41]);
+    else if(t<15.72)shot(.52,.61,1.95,.1,.38,.86,39);
+    else if(t<22.84)shot.move(t,18.96,22.84,[.2,1.23,2.49,0,.93,.58,36],[0,1.18,2.13,0,.93,.58,38]);
+    else if(t<29.79)shot.move(t,22.84,29.79,[0,1.36,3.96,0,1.41,0,42],[.44,1.65,2.21,0,1.65,0,39]);
+    else if(t<37.8)shot.move(t,34,37.8,[0,1.57,17.2,0,5.2,0,45],[-.65,2.51,13.7,0,6.49,0,43]);
+    else if(t<39.05)shot(-1.72,3.64,4.83,-3.15,3.41,3.24,38);
+    else shot(0,1.44,18.4,0,3.8,1.6,45);
     renderer.render(set,camera);
   },dispose(){set.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}};
 }
