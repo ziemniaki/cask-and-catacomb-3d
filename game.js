@@ -3048,6 +3048,7 @@ function contact(m, base, point) {
       hud();
       chest(e.q, 0, -4.5);
       pickup(e.q, "diamond", 0, -1.8);
+      prologue.afterMother();
       say("The Broodmother dissolves • " + 450 * mult() + " gold");
     } else if (e.choir) {
       hushRainCourt(jungle);
@@ -25991,7 +25992,7 @@ function display() {
 }
 let last = performance.now();
 function frame(now) {
-  if(mode==="play" && world.userData.revelation)revealBlade();
+  if(mode==="play" && world.userData.revelation && !world.userData.reel)revealBlade();
   if(mode==="opening"){last=now;prologue.frame(now);requestAnimationFrame(frame);return;}
   if (renderer.isWebGLRenderer && mode === "play")
     resolution.sample(now - last);

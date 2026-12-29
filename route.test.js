@@ -2159,6 +2159,7 @@ dashWindow = 0.4;
 slam(goal);
 check(
   !enemies.includes(mother17) &&
+    world.userData.reel?.film.id==="sealed" &&
     !loot.some((l) => l.kind === "gift") &&
     relic17 === relics,
 );

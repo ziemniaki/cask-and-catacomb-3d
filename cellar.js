@@ -14,6 +14,16 @@ function rotCask(parent,x,y,z,size,hung=true){
 }
 
 function rotWorks(edge){
+  world.userData.rotEdge=edge;
+  for(const s of [-1,1]){
+    const ward=group(stat,s*8,0,edge-9);
+    ward.rotation.y=-s*.48;
+    spareFrame(ward);
+    const vat=group(stat,s*4,0,edge-62);
+    vat.rotation.y=-s*.28;
+    memoryTun(vat);
+  }
+  place(0,0,edge-57,4,"The receiving ward • A different face in every tun.");
   // Depth from the lip of the vestibule. Both banks rejoin at the decanting table.
   function deck(x,start,end,w,y=0,type="stone"){
     const q=platform(x,y,edge-(start+end)/2,w,end-start,type);
@@ -357,6 +367,8 @@ function tastingFoley(){
   knock(11.04,89,.47,.29);
   for(let j=0;j<19;j++)knock(14.86+j*.137,720+410*noise(),.089,.049);
   knock(17.92,417,.58,.35);knock(17.927,165,.31,.52);
+  // The casks repeat the brass bird’s exact attack, then fall out of tune.
+  for(let i=0;i<6;i++)knock(19.62+i*.071,417-i*i*8,.37,.45);
   knock(19.62,62,.59,1.98);
   for(let j=0;j<64;j++)knock(19.64+(j/64)**2*1.2,110+77*noise(),.077,1.31);
   for(let j=0;j<32;j++)knock(22.8+j*.123,82+43*noise(),.14,.8);
@@ -380,6 +392,14 @@ function filmTrack(track){
     },
     dispose(){level.disconnect();}
   };
+}
+
+function splitSeal(seal){
+  // A broken wax impression of the wedding bird.
+  mesh(seal,gem,0xffbc53,0,0,.077,.2,.11,.041,false);
+  ball(seal,0xffbc53,.072,.054,.072,.088,.084,.033,false);
+  mesh(seal,gem,0xffbc53,-.068,.046,.078,.073,.15,.043,false).rotation.z=.62;
+  for(const k of [-1,1])box(seal,ink,-.042,k*.087,.099,.022,.202,.015).rotation.z=k*.32;
 }
 
 function tastingStage(player,songbird){
@@ -426,7 +446,10 @@ function tastingStage(player,songbird){
         .048,hypot(dx*.068,dy*.078)+.012,.022,.013,false).rotation.z=Math.atan2(dy*.078,dx*.068);
     }
   });
-  mesh(label,gem,0x8e111b,.48,-.26,.07,.155,.31,.082);
+  const wax=group(label,.48,-.21,.09);
+  wax.scale.setScalar(.79);
+  ball(wax,0xa01421,0,0,0,.39,.384,.1);
+  splitSeal(wax);
   batch(tun);
   const thief=player(set,"thief"),{a:seam,head:mask}=storyCast.brother(set);
   thief.a.rotation.y=1.21;
@@ -486,7 +509,7 @@ function tastingStage(player,songbird){
       rows[i].rotation.z=.011*sin(2*t+i)+.061*reply*(i%2?1:-1);
     }
     mother.visible=t>19;
-    breathe(t,.6*reveal+.25*sin(14*t),.11*sin(t*2));
+    breathe(t,.84*reply+.6*reveal+.25*sin(14*t),.11*sin(t*2));
     lamp.position.set(-.28,2.35,1.94);lamp.intensity=4.75+knock*3+peck*2+12*reply;
     red.position.set(.66,8.97,.87);red.intensity=5+reveal*132;
     set.fog.density=.092-.055*reveal;
@@ -500,4 +523,167 @@ function tastingStage(player,songbird){
     renderer.render(set,camera);
   }
   return {draw,dispose(){set.traverse(o=>{if(o.isInstancedMesh)o.dispose();});}};
+}
+
+// A receiving ward. The same hinged skeleton and brass anatomy plate
+// stand on the walk into the fermenters and inside the locked room.
+function spareFrame(g){
+  box(g,oak,0,1.94,-.44,2.01,3.88,.23);
+  mesh(g,hoop,brass,0,3,-.25,1.38,1.48,.65);
+  muzzle(g,skullTone,stitched,0,3.1,0,.68,.86,.61);
+  cyl(g,tendon,0,1.98,0,.18,1.84);
+  mesh(g,gem,0x821724,0,2.14,.11,.44,.69,.36);
+  ball(g,stitched,0,1.32,0,.73,.43,.48);
+  for(const s of [-1,1]){
+    cyl(g,stitched,s*.2,.75,0,.26,1.18).rotation.z=.085*s;
+    cyl(g,stitched,s*.67,1.97,0,.18,1.34).rotation.z=.12*s;
+    for(const y of [1.32,2.52])mesh(g,hoop,brass,s*.66,y,0,.31,.38,.38).rotation.x=pi/2;
+    for(let i=0;i<6;i++){
+      const h=2.54-.15*i;
+      box(g,ivory,s*.31,h,.16,.53-.043*i,.066,.09).rotation.z=s*.32;
+      mesh(g,gem,brass,s*(.56-.022*i),h+.08,.19,.085,.14,.12);
+    }
+    for(let j=0;j<4;j++)cyl(g,ivory,s*(.64+.055*j),1.2,0,.04,.32-.038*j);
+  }
+  // An engraved diagram with the incision and three reference marks.
+  box(g,brass,1.55,2.35,-.3,1.11,1.91,.12);
+  box(g,0xe3bd81,1.55,2.35,-.21,1,1.8,.064);
+  mesh(g,hoop,ink,1.55,2.95,-.14,.23,.29,.12);
+  for(const s of [-1,1]){
+    box(g,ink,1.55+s*.13,1.93,-.14,.039,.62,.03).rotation.z=s*.14;
+    box(g,ink,1.55+s*.23,2.48,-.14,.039,.58,.03).rotation.z=s*.27;
+    for(let j=0;j<5;j++)box(g,ink,1.55+s*.093,2.71-.091*j,-.14,.15,.035,.03).rotation.z=s*.31;
+  }
+  for(let i=0;i<4;i++)box(g,0x9a1820,1.55,2.77-i*.18,-.11,.043,.115,.036);
+  for(let i=0;i<3;i++)box(g,ink,1.93,2.76-i*.29,-.13,.14,.024,.027);
+}
+function memoryTun(g){
+  rotCask(g,0,0,0,2.26,false);
+  mesh(g,hoop,brass,0,1.34,1.13,1.49,1.49,.68);
+  ball(g,0x401124,0,1.34,1.11,1.46,1.46,.3);
+  for(let i=-1;i<=1;i++){
+    const face=muzzle(g,i?skullTone:deadTone,stitched,i*.384,1.37-.19*i*i,1.26,.48,.74,.43);
+    face.rotation.z=-i*.42;
+  }
+  cyl(g,brass,0,.51,1.3,.14,.53).rotation.x=pi/2;
+}
+
+// The sealed stock is staged apart from the common tuns. Only the central
+// bottle turns far enough to identify the person it was made for.
+function sealedStage(survivor){
+  const set=new T.Scene(),shot=filmCamera(.93),room=group(set);
+  set.background=new T.Color(0x0d0710);
+  set.fog=new T.FogExp2(0x190b13,.065);
+  const amber=new T.PointLight(0xff9b54,8,7),rim=new T.DirectionalLight(0x89d7be,2.4);
+  rim.position.set(-4,6,-3);
+  set.add(amber,rim,new T.HemisphereLight(0xffe6ce,0x87314b,.87));
+  for(let i=-9;i<=9;i++){
+    box(room,oak,i*.62,-.13,0,.61,.26,9);
+    box(room,ivy,i*.62,2.8,-3.3,.61,6,.45);
+  }
+  for(const s of [-1,1]){
+    const frame=group(room,s*2.7,0,-1.62);
+    frame.rotation.y=-s*.27;
+    if(s<0)spareFrame(frame);else memoryTun(frame);
+    for(let i=0;i<5;i++){
+      const chain=group(room,s*(1.85+i*.59),4,-2.36);
+      for(let j=0;j<7;j++)mesh(chain,hoop,brass,0,.39*j+.18*sin(i),0,.29,.51,.36).rotation.y=j%2;
+    }
+  }
+  box(room,oak,0,.64,-1.54,3.54,1.29,1.51);
+  for(const y of [.13,1.22])box(room,brass,0,y,-.77,3.61,.086,.093);
+  for(let i=-4;i<=4;i++)mesh(room,gem,brass,i*.386,.66,-.771,.16,.63,.084);
+  batch(room);
+  const gate=group(set,0,0,.31);
+  for(let i=-10;i<=10;i++)cyl(gate,steel,i*.47,2,0,.11,4.7);
+  for(const y of [.32,1.94,3.65])box(gate,steel,0,y,0,10,.21,.18);
+  mesh(gate,hoop,brass,0,2.14,.21,.61,.79,.28);
+  box(gate,brass,0,1.76,.24,.63,.53,.26);
+  mesh(gate,gem,ink,0,1.76,.39,.17,.32,.045);
+  batch(gate);
+  const {wake,catHead}=survivor(set);
+  wake.position.set(.03,.11,1.67);wake.rotation.y=3.23;
+  const back=group(set);
+  for(let i=-5;i<=5;i++)box(back,oak,i*.63,2.1,3.8,.61,4.2,.36);
+  batch(back);
+  const bubbles=Array.from({length:15},()=>mesh(set,gem,0xffac65,0,0,0,.039,.066,.039,false));
+  const rack=group(set,0,1.31,-1.35);
+  const flasks=[-1,0,1].map(s=>{
+    const a=group(rack,s*1.04,0,0),glass=s?0x28493e:0x452332;
+    cyl(a,glass,0,.53,0,.77,1.04);
+    ball(a,glass,0,1.01,0,.77,.53,.77);
+    cyl(a,glass,0,1.39,0,.25,.61);
+    for(const y of [.06,.21,.92,1.64])cyl(a,brass,0,y,0,y>1?.33:.79,.055);
+    cyl(a,0x9d1928,0,1.74,0,.32,.18);
+    for(let i=-2;i<=2;i++)mesh(a,gem,0x951420,.053*i,1.64,.123,.062,.27+.12*cos(i*4),.072);
+    for(const k of [-1,1]){
+      box(a,brass,k*.108,1.21,.31,.023,.55,.033).rotation.z=k*.34;
+      box(a,0x936140,k*.319,.568,.277,.047,.61,.04);
+    }
+    const seal=group(a,0,1.03,.403);
+    ball(seal,0x961325,0,0,0,.39,.384,.1);
+    mesh(seal,hoop,0xe95239,0,0,.047,.303,.302,.073);
+    if(!s){
+      splitSeal(seal);
+    }else mesh(seal,s<0?gem:hoop,brass,0,0,.073,.13,.21,.044);
+    if(s){
+      box(a,0xc1a478,0,.56,.395,.62,.56,.024);
+      for(const y of [.33,.77])box(a,ink,0,y,.411,.56,.017,.012);
+      for(let j=-2;j<=2;j++){
+        box(a,ink,j*.091,.51,.415,.021,.12+.065*sin(j+s),.013).rotation.z=.28*s;
+        box(a,ink,j*.091,.55,.416,.075,.016,.013).rotation.z=s*.62;
+      }
+      mesh(a,gem,0x781223,0,.686,.42,.072,.089,.02);
+    }
+    batch(a);
+    return a;
+  });
+  const canvas=document.createElement("canvas");
+  canvas.width=canvas.height=256;
+  const ctx=canvas.getContext("2d");
+  ctx.translate(0,256);ctx.scale(1,-1);
+  ctx.fillStyle="#e9c48e";ctx.fillRect(0,0,256,256);
+  for(let i=0;i<3400;i++){
+    ctx.fillStyle=i%2?"#52142a13":"#fff7dd29";
+    ctx.fillRect(128+128*sin(i*31),128+128*cos(i*i*3),3,3);
+  }
+  ctx.strokeStyle="#682630";ctx.lineWidth=3;
+  ctx.strokeRect(6,7,244,242);ctx.strokeRect(11,12,234,232);
+  ctx.textAlign="center";ctx.fillStyle="#561926";
+  ctx.font="bold 33px serif";ctx.fillText("Amontillado",128,70,215);
+  ctx.fillRect(47,94,162,3);ctx.fillStyle="#2e1821";
+  ctx.font="bold 48px serif";ctx.fillText("MORROW",128,159,216);
+  ctx.font="bold 24px serif";ctx.fillText("◆   I   ◆",128,217);
+  const px=new Uint8Array(ctx.getImageData(0,0,256,256).data.buffer);
+  const map=new T.DataTexture(px,256,256);
+  map.colorSpace=T.SRGBColorSpace;map.magFilter=map.minFilter=T.NearestFilter;map.needsUpdate=true;
+  const mat=new T.MeshBasicMaterial({map});
+  mat.userData.pixels=px;mat.userData.patina=true;
+  const label=new T.Mesh(new T.PlaneGeometry(.66,.592),mat);
+  label.position.set(0,.558,.402);flasks[1].add(label);
+  return {draw(t){
+    gate.position.y=4.8*smooth((t-.86)/2.54);
+    back.visible=t>=28;
+    wake.visible=t<4.42 || t>=28;
+    catHead.rotation.x=.22-.33*smooth((t-28)/2);
+    catHead.rotation.y=.39*smooth((t-28)/2);
+    amber.position.set(t<4.42?-.8:t<8.72?-2: t<12.97?2:.5,2.82,t>=28?.25:.63);
+    for(const [i,b] of bubbles.entries()){
+      const u=(i*.373+t*.39)%1;
+      b.position.set(2.42+.41*sin(37*i+u*3),.86+u*1.28,-.04+.12*cos(3*u+i));
+      b.scale.setScalar(.061*sin(pi*u));
+    }
+    flasks[0].rotation.y=-.59;flasks[2].rotation.y=.59;
+    flasks[1].rotation.y=pi*(1-smooth((t-21.4)/3.35));
+    if(t<4.42)shot.move(t,0,4.42,[1.52,2.41,6.12,0,1.8,.34,41],[.58,2.26,4.4,0,1.9,0,45]);
+    else if(t<8.72)shot.move(t,4.42,8.72,[-1.88,2.71,4,-2.16,2,-1.62,42],[-2.55,2.58,2.18,-2.27,2.4,-1.48,39]);
+    else if(t<12.97)shot.move(t,8.72,12.97,[1.42,1.93,2.97,2.46,1.48,-.5,39],[2.25,1.31,2,2.36,1.4,-.48,38]);
+    else if(t<21)shot.move(t,13,21,[.65,2.98,3.88,0,2.19,-1.35,40],[-.25,2.38,3.41,0,2.15,-1.35,39]);
+    else if(t<28)shot.move(t,21,28,[-.14,2.21,1.43,0,2.17,-1,36],[0,2.04,.97,0,2.09,-1,32]);
+    else shot.move(t,28,32,[-.57,1.73,.12,.02,1.61,1.67,39],[-.48,1.82,.48,.02,1.65,1.67,38]);
+    renderer.render(set,camera);
+  },dispose(){
+    label.geometry.dispose();map.dispose();mat.dispose();
+    set.traverse(o=>{if(o.isInstancedMesh)o.dispose()});
+  }};
 }

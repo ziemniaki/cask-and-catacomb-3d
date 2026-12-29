@@ -45,7 +45,7 @@ function createCinema(catalogue){
   function watched(id){return seen.has(id)||flag(id,"seen");}
   function available(f){
     return f.id==="wall" || f.id==="bargain" || discovered.has(f.id) || watched(f.id) ||
-      flag(f.id,"discovered") || (f.id==="seventy" && furthestReached>=4) || (f.entry && f.level<=furthestReached);
+      flag(f.id,"discovered") || (f.id==="sealed" && furthestReached>=5) || (f.id==="seventy" && furthestReached>=4) || (f.entry && f.level<=furthestReached);
   }
   function gallery(focusId){
     if(mode!=="menu" && mode!=="pause")return;
@@ -250,6 +250,7 @@ function createCinema(catalogue){
   }
   return {wire,frame,finish,pause,enter,consume,queueEntry:n=>queue(entry(n)),
     afterVesper:()=>queue(all().find(f=>f.id==="seventy")),
+    afterMother:()=>queue(all().find(f=>f.id==="sealed")),
     interrupt:(film,done)=>mode==="play" && queue(film,done),
     seenVesper:()=>watched("registrar"),seenTasting:()=>watched("tasting"),
     seenOrder:n=>watched(entry(n).id),redraw:()=>{if(take)draw();}};

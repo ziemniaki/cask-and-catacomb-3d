@@ -152,7 +152,37 @@ If a tall woman with a burn on her cheek asks to use the privy, go with her. Cou
 
 562. Ferryman. Two fine hands. Kept the left one in my pocket.
 
-I folded the slip twice and put it back in the lining of my coat. He likes to hold that hand.`}
+I folded the slip twice and put it back in the lining of my coat. He likes to hold that hand.`},
+    {id:"sternum",level:4,x:-6,y:0,depth:5,kind:"letter",
+      author:"Physicians’ notes",title:"Plate IV · The hinge",
+      text:`Open the chest along the dotted line. The brass hooks go on the patient’s left. Leave room for the heart to swell.
+
+We tried sewing them shut before the transfer.
+
+One woke up in the night and undid all thirty stitches with his teeth. His hands were still on my table.`},
+    {id:"supper",level:4,x:-4,y:0,depth:47,kind:"diary",
+      author:"Morrow’s diaries",title:"The common vintage",
+      text:`They gave me a spoonful to see what the cask had kept.
+
+I was five. My father was peeling an apple in one long strip. When he reached the bottom I opened my mouth for the peel.
+
+The physician asked for his name.
+
+I asked for another spoonful.`},
+    {id:"echo",level:4,x:7,y:3.5,depth:36.4,kind:"order",
+      author:"The Order’s letters",title:"To the brother on the rafters",
+      text:`A voice below may call to you in distress. Ask it a question you have never asked the dead.
+
+I asked my sister what she thought of my new boots.
+
+She answered with the last thing I said at her bedside. I heard my own cough at the end of it.`},
+    {id:"commission",level:4,x:4,y:0,depth:59,kind:"register",
+      author:"The Royal Register",title:"Account for a private vintage",
+      text:`Common stock, by the tun. Charge to the receiving ward.
+
+Private stock, by the name. Charge to the Crown. A second warrant for the same soul must accompany the first.
+
+The headsman has submitted six warrants and a bill for six funerals. Pay him for the work. Ask him where he has put the mourners.`}
   ];
   const found = new Set(), read = new Set();
   const key = id => "cask-folio-v1-" + id;
@@ -214,7 +244,8 @@ I folded the slip twice and put it back in the lining of my coat. He likes to ho
     }};
   }
   function dress(n) {
-    world.userData.folios=sheets.filter(s=>s.level===n && !found.has(s.id)).map(model);
+    world.userData.folios=sheets.filter(s=>s.level===n && !found.has(s.id)).map(s=>
+      model(s.depth===undefined?s:{...s,z:world.userData.rotEdge-s.depth}));
   }
   function step() {
     const items = world.userData.folios;
@@ -295,7 +326,7 @@ I folded the slip twice and put it back in the lining of my coat. He likes to ho
     $("folioTitle").prepend(stamp(s.kind));
   }
   function number(s){
-    return "Leaf "+String(sheets.indexOf(s)+1).padStart(2,"0");
+    return "Leaf "+String(sheets.findIndex(item=>item.id===s.id)+1).padStart(2,"0");
   }
   function list(){
     browsing=true;

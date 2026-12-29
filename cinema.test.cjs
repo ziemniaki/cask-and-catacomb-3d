@@ -14,11 +14,11 @@ async function check(webgl){
     const shot=async label=>{
       if(process.env.SHOTS)await page.screenshot({path:"/tmp/"+label+webgl+".jpg"});
     };
-    assert.equal(await page.textContent("#buildVersion"),"v135");
+    assert.equal(await page.textContent("#buildVersion"),"v136");
     await page.evaluate(()=>display());
     await shot("title");
     await page.tap("#openFilms");
-    assert.equal(await page.locator("#filmList button:disabled").count(),9);
+    assert.equal(await page.locator("#filmList button:disabled").count(),10);
     await shot("locked");
     await page.tap("#film-wall");
     await page.keyboard.press("Escape");
@@ -60,11 +60,14 @@ async function check(webgl){
     await page.tap("#filmBack");
     await page.evaluate(()=>furthestReached=9);
     await page.tap("#openFilms");
-    assert.equal(await page.locator("#filmList button:enabled").count(),11);
+    assert.equal(await page.locator("#filmList button:enabled").count(),12);
     await page.waitForFunction(()=>[...document.querySelectorAll("#filmList img")].every(i=>i.naturalWidth>0),null,{polling:100});
     await shot("films");
     await page.setViewportSize({width:375,height:812});
     await shot("portrait");
+    await page.tap("#film-sealed");
+    assert.equal(await page.getAttribute("#opening","aria-label"),"The Sealed Bottles");
+    await page.tap("#skipWall");
     await page.tap("#film-escapement");
     assert.equal(await page.getAttribute("#opening","aria-label"),"The Escapement");
     await page.tap("#skipWall");

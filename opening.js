@@ -522,11 +522,12 @@ const prologue = (() => {
   ];
   const cellarLines=[
     [.85,4.19,"The whole cellar breathed in its sleep."],
-    [4.85,6.54,"Vesper’s handwriting."],
+    [4.85,6.54,"Morrow. In Vesper’s hand."],
     [7.03,9.12,"Are you there?","The cask"],
     [11.53,14.61,"“Don’t teach her the answer.”","Brother Seam"],
-    [18.06,19.5,"Always.","The cask"],
-    [22.65,25.24,"She’d been practising."],
+    [18.06,19.5,"Always.","My bird"],
+    [19.72,22.17,"Always.","Every cask"],
+    [22.65,26.82,"For a moment I’d heard my wife. Then I saw what had answered."],
   ];
   // Build descriptors lazily. Several stage factories load after this file.
   function catalogue(){
@@ -583,6 +584,18 @@ const prologue = (() => {
       {id:"tasting",name:"The Tasting",level:4,entry:true,place:"Barrel Rot",length:30,lines:cellarLines,
         build:()=>tastingStage(player,songbird),sound:()=>audio?tastingFoley():null,
         fadeIn:.81,fadeOut:.1,card:[27.14,27.22,27.73,29.28,29.96]},
+      {id:"sealed",name:"The Sealed Bottles",level:4,place:"After the Cask Mother",length:32,
+        build:()=>sealedStage(survivor),sound:()=>audio?warrantFoley({id:"sealed",length:32}):null,
+        fadeOut:.84,lines:[
+          [.58,4.23,"Behind the Mother’s cage I found a locked ward."],
+          [4.57,8.52,"“They keep spare bodies here. See where the ribs open?”","Brother Seam"],
+          [8.92,12.74,"“The common wine carries memories into the new flesh.”","Brother Seam"],
+          [13.14,16.91,"A whole cellar of that. And just three bottles under lock."],
+          [17.21,20.72,"“A private vintage. One name to a bottle.”","Brother Seam"],
+          [21,24.76,"“For those who come back after the King executes them.”","Brother Seam"],
+          [25.01,27.94,"Amontillado. Morrow’s bird in the wax."],
+          [28.26,31.52,"“Seam. We both drank it.”"]
+        ]},
       ...Object.entries(warrants).map(([level,film])=>{
         const cut=film.length-2.85;
         return {...film,level:Number(level),entry:true,build:()=>warrantStage(film,player,songbird),

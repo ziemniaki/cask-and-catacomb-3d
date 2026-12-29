@@ -25,7 +25,7 @@ async function check(webgl) {
       null,
       { polling: 100, timeout: 10000 },
     );
-    assert.equal(await page.locator("#buildVersion").textContent(),"v135");
+    assert.equal(await page.locator("#buildVersion").textContent(),"v136");
     assert.ok(await page.locator("#buildVersion").isVisible(),"build number on the title screen");
     await page.waitForFunction(()=>{
       const mat=masonry.find(bin=>bin.mesh.material.name==="Wall panel")?.mesh.material;
@@ -1850,7 +1850,13 @@ async function checkRegistrar(){
       floor=goal;p.copy(e.a.position);e.state="open";e.phase=2;e.hp=1;dashWindow=.4;
       slam(goal);
       frame(last+12);
-      return mode==="awakening" && awakened && knowBlade() && !enemies.includes(e);
+      return mode==="opening" && $("opening").getAttribute("aria-label")==="The Sealed Bottles" && !enemies.includes(e);
+    }));
+    await page.tap("#skipWall");
+    assert.ok(await page.evaluate(()=>{
+      const e=enemies.find(e=>e.boss===4);
+      frame(last+12);
+      return mode==="awakening" && awakened && knowBlade() && !e && !prologue.afterMother();
     }));
     const atReveal=await page.evaluate(()=>[time,run,health,goldCount]);
     await page.keyboard.press("j");
