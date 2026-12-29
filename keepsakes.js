@@ -71,7 +71,150 @@ const keepsakes = (() => {
       motion.push(t=>b.animate(t,0));
     }
   }
+  // Stone lettering is built from the same blocks as the tomb. Both
+  // renderers can show the inscription at any angle without a font atlas.
+  function tomb(parent){
+    const a=group(parent),stone=group(a),lid=group(a);
+    const glyph={
+      M:[17,27,21,17,17,17,17],O:[14,17,17,17,17,17,14],
+      R:[30,17,17,30,20,18,17],W:[17,17,17,17,21,27,17],
+      3:[30,1,1,14,1,1,30],1:[4,12,4,4,4,4,14],7:[31,1,2,4,8,8,8]
+    };
+    function carve(word,y,d){
+      [...word].forEach((letter,k)=>glyph[letter].forEach((row,j)=>{
+        for(let i=0;i<5;i++)if(row&(16>>i)){
+          const start=i;
+          while(i<4 && row&(8>>i))i++;
+          box(stone,0xffd68c,((k-(word.length-1)/2)*6+(start+i)/2-2)*d,
+            y+(3-j)*d,-.965,d*(i-start+1),d,.022,false);
+        }
+      }));
+    }
+    box(stone,0x735e4e,0,1.27,-1.23,2.24,2.51,.34);
+    box(stone,0x231821,0,1.83,-1.03,2.15,1.06,.105);
+    carve("MORROW",1.995,.053);carve("317",1.59,.036);
+    for(const s of [-1,1]){
+      box(stone,brass,0,1.83+s*.513,-.947,2.26,.051,.056);
+      box(stone,0x514c4c,.733*s,.451,0,.183,.9,2.38);
+      box(stone,0x514c4c,0,.451,1.105*s,1.33,.9,.173);
+      box(stone,brass,.731*s,.87,0,.212,.064,2.39);
+      box(stone,0x373439,s*1.11,1.25,-1.16,.172,2.6,.47);
+      tip(stone,brass,s*1.11,2.66,-1.16,.194,.44);
+      mesh(stone,hoop,brass,s*.47,.55,1.209,.208);
+    }
+    box(stone,0x100b11,0,.067,0,1.36,.129,2.17);
+    box(stone,0x34212a,0,.14,0,.87,.024,1.91);
+    // The stone beneath the missing occupant is lighter.
+    for(let i=0;i<7;i++)box(stone,0x594541,0,.162,.72-.24*i,.42+.066*i,.025,.225);
+    box(lid,0x686668,0,0,0,1.71,.198,2.44);
+    for(let i=-1;i<=1;i++)mesh(lid,hoop,brass,0,.109,.15*i,.61,.72,.75).rotation.x=pi/2;
+    batch(stone);batch(lid);
+    function open(u){lid.position.set(-1.48*u,1.008+.097*sin(pi*u)-.122*u,.19*u);lid.rotation.z=.92*u;}
+    open(1);
+    return {a,open};
+  }
+  // Tongs sort a bone into either tray. The next frame is laced together
+  // in the rack, held for inspection, then drops back into the bins.
+  function sorting(parent){
+    const a=group(parent),rack=group(a),bones=[],claw=group(a);
+    for(const s of [-1,1]){
+      box(rack,oak,s*1.28,1.26,0,.146,2.52,.244);
+      box(rack,oak,s*.638,.27,.12,1.23,.54,.91);
+      box(rack,brass,s*.638,.46,.59,1.23,.055,.049);
+      for(let i=0;i<5;i++){
+        const x=s*(.21+i*.201);
+        if(s<0)muzzle(rack,skullTone,ivory,x,.65,.25,.23,.27,.264).rotation.y=i*.46;
+        else cyl(rack,ivory,x,.623,.173,.1,.76).rotation.set(1.31,0,.235*i);
+      }
+    }
+    box(rack,steel,0,2.52,0,2.82,.18,.33);
+    cyl(claw,brass,0,0,0,.065,1.82);
+    for(const s of [-1,1])box(claw,steel,s*.092,-.982,0,.056,.285,.063).rotation.z=s*.43;
+    cyl(claw,ivory,0,-1.08,0,.077,.59).rotation.z=1.27;
+    function limb(x,y){
+      const o=group(a,x,y,.095);
+      bones.push({o,x,y});return o;
+    }
+    cyl(limb(0,1.23),ivory,0,0,0,.107,1.13);
+    for(const s of [-1,1]){
+      for(let i=0;i<2;i++)cyl(limb(s*.447,1.47-.43*i),ivory,0,0,0,.082,.452).rotation.z=s*(i?.33:-.31);
+    }
+    for(let i=0;i<5;i++)mesh(limb(0,1.29+i*.11),hoop,ivory,0,0,0,.51+i*.079,.6,.65).rotation.x=1.32;
+    muzzle(limb(0,2.11),skullTone,ivory,0,0,0,.548,.59,.521);
+    batch(rack);batch(claw);
+    return {a,pose(t){
+      const phase=t%6;
+      for(const [i,{o,x,y}] of bones.entries()){
+        const u=smooth((phase-i*.291)/1.06)-smooth((phase-5.2)/.71);
+        o.position.set(x*u+(i%2?.64:-.64)*(1-u),.48+(y-.48)*u,.095);
+        o.rotation.z=(1-u)*(i%2?1:-1)*1.84;
+      }
+      claw.position.set(.84*cos(t*pi/3),2.86-.75*cos(t*pi/3)**6,.51);
+    }};
+  }
+  function graveStage(survivor){
+    const set=new T.Scene(),stone=group(set),shot=filmCamera(.92);
+    set.background=new T.Color(0x0b0912);
+    set.fog=new T.FogExp2(0x19111c,.114);
+    const fire=new T.PointLight(0xffad59,8,7),moon=new T.DirectionalLight(0x94bcff,2.37);
+    moon.position.set(-3,6,-3);set.add(fire,moon,new T.HemisphereLight(0xffdfcc,0x836270,.64));
+    for(let j=-5;j<=5;j++){
+      box(stone,0x514c4c,j*1.26,-.1,0,1.245,.19,11);
+      for(let i=0;i<10;i++)box(stone,0x373439,j*1.26+(i%2)*.63,.24+i*.5,-3.3,1.245,.487,.5);
+    }
+    for(let i=-1;i<=1;i++)arch(stone,i*3.51,0,-2.61,1.58,2.63);
+    for(const s of [-1,1])for(let i=0;i<6;i++){
+      const h=.29+.21*cos(i*4);
+      cyl(stone,ivory,s*(1.37+i*.129),h/2,-.63,.109,h);
+      tip(stone,0xffc072,s*(1.37+i*.129),h+.084,-.63,.081,.22,.076,false);
+    }
+    batch(stone);
+    const grave=tomb(set),machine=sorting(set);
+    machine.a.position.set(-3.64,0,-1.74);
+    const {wake,catHead}=survivor(set);
+    wake.position.set(1.19,.047,.147);wake.rotation.y=-1.42;
+    cyl(wake,stitched,0,.57,0,.579,.936);
+    const {bird,body,winder,wings}=prologue.songbird(set);
+    bird.position.set(0,.902,1.123);
+    const glove=group(set);
+    ball(glove,hide,0,0,0,.24,.137,.22);
+    for(let i=0;i<4;i++)ball(glove,stitched,-.139,0,.062*i-.093,.208,.075,.057);
+    cyl(glove,stitched,.287,.056,0,.147,.513).rotation.z=-1.37;
+    batch(glove);
+    return {draw(t){
+      const u=smooth((t-11.45)/2.75);
+      grave.open(u);
+      machine.pose(t+.53);
+      wake.visible=t>=4.92;
+      catHead.rotation.set(.16+.51*u,-.53+.93*u,-.12);
+      glove.visible=t>10.9&&t<14.34 || t>=19;
+      glove.position.set(t<19?.692-.887*u:.54+.47*smooth((t-19)/.9),1.152+.089*sin(pi*u),t<19?.72:1.13);
+      bird.visible=t>=19;
+      const ask=[20.1,20.64,21.18].reduce((a,b)=>a+Math.exp(-((t-b)**2)/.011),0);
+      body.rotation.z=.29*ask;winder.rotation.y=t*3.5;
+      wings.forEach((w,i)=>w.rotation.x=(i?1:-1)*(.35+ask*.57));
+      fire.position.set(t<4.92?-3.26:.45,t<4.92?1.83:2.38,1.42);
+      fire.intensity=8+.32*sin(21*t);
+      if(t<4.92)shot.move(t,0,4.92,[-4.8,1.38,2.79,-3.64,1.4,-1.74,39],[-3.38,1.7,1.66,-3.64,1.58,-1.74,38]);
+      else if(t<8)shot.move(t,4.92,8,[-1.95,2.4,4.44,.15,1.24,0,37],[-1.49,2.46,3.54,.2,1.39,0,37]);
+      else if(t<11.45)shot(0,1.92,2.29,0,1.83,-.96,41);
+      else if(t<14.34)shot(.42,2.36,3.85,.13,1.22,.18,43);
+      else if(t<19)shot.move(t,14.34,19,[0,4.78,.93,0,.14,.12,41],[.18,3.87,.39,0,.14,0,41]);
+      else if(t<23.1)shot(.24,1.39,2.17,0,1.091,1.13,38);
+      else shot(-.03,1.47,1.2,1.19,1.55,.147,32);
+      renderer.render(set,camera);
+    },dispose(){set.traverse(o=>{if(o.isInstancedMesh)o.dispose();});}};
+  }
   function ossuary(){
+    const grave=tomb(world),machine=sorting(world);
+    grave.a.position.set(10.03,elevation(1,1,4),-10.55);grave.a.rotation.y=-1.24;grave.a.scale.setScalar(.62);
+    machine.a.position.set(-10.35,elevation(1,1,0),-10.6);machine.a.rotation.y=1.27;
+    place(8.27,elevation(1,1,4),-10.42,2.1,"MORROW · 317. The lid was heavier than I expected.");
+    place(-8.22,0,-10.51,2.04,"Skulls on the left. Long bones on the right. A copper a head.");
+    motion.push(t=>{
+      machine.a.visible=grave.a.visible=p.z>-16;
+      if(machine.a.visible)machine.pose(t);
+    });
     // The relief and the prisoner are flush against the first central pier.
     const a=group(world,0,0,-12.63), stone=group(a);
     frame(group(stone,0,1.77,0),1,3.22,3.17);
@@ -98,9 +241,15 @@ const keepsakes = (() => {
     ball(arm,skullTone,.29,.57,-.19,.21);
     for(let i=0;i<3;i++)cyl(arm,ivory,.29+i*.052,.62,-.261,.046,.23).rotation.x=-1.05;
     batch(arm);
-    place(0,0,-10.51,2.39,"He still turns the key. Someone stole it years ago.");
-    let beat=0;
+    place(0,0,-10.51,2.39,"He still turns the key. “How many times do I have to die before they let me out?”");
+    let beat=0,scrape=4.8;
     world.userData.keepsake={step(dt){
+      if(p.z < -48 && p.z > -62 && p.x>3){
+        const prev=scrape;
+        scrape=(prev+dt)%4.8;
+        if(scrape<1.78 && (prev>scrape || Math.floor(prev/.61)!==Math.floor(scrape/.61)))
+          strikeSound("scratch",.91+.08*scrape,.18);
+      }else scrape=4.8;
       if(gap(a.position)>7.5 || p.z<a.position.z)return;
       const prev=beat;
       beat=(beat+dt)%4;
@@ -239,7 +388,7 @@ const keepsakes = (() => {
     });
   }
   // Two fresh niches above the bridge. Someone has bricked in
-  // the occupants with their wine. Only the eyes in the eastern slit move.
+  // the occupants with their wine. Nails rake the mortar below the eastern slit.
   function niches(){
     for(const s of [-1,1]){
       const x=s*8.8;
@@ -265,6 +414,16 @@ const keepsakes = (() => {
       cyl(bottle,ivory,0,.42,0,.395,.27);
       mesh(bottle,gem,red,0,.42,.21,.17,.22,.11);
       if(s>0){
+        const nails=group(world,x+.18,1.97,-60.72);
+        for(let i=0;i<3;i++){
+          tip(nails,ivory,i*.081-.09,0,0,.063,.272,.088).rotation.x=.64;
+          box(wall,0x601422,.09+i*.081,1.19,.25,.037,.67,.021).rotation.z=-.064;
+        }
+        batch(nails);
+        motion.push(t=>{
+          nails.visible=p.z>-61 && p.z<-42;
+          nails.position.y=1.97-.183*abs(sin(t*5.15));
+        });
         const gaze=group(world,x+.18,1.97,-60.93);
         for(const k of [-1,1]){
           ball(gaze,0xffddb4,k*.2,0,0,.15,.073,.059,false);
@@ -277,7 +436,7 @@ const keepsakes = (() => {
         });
       }
     }
-    place(8.8,1.22,-58.97,2.1,"The same wine. The mortar is still wet.");
+    place(8.8,1.22,-58.97,2.1,"The same wine. Wet mortar. Someone is scratching from inside.");
   }
   function ferry(){
     // In the cut beside the Drowned Quay, never on a landing.
@@ -347,5 +506,5 @@ const keepsakes = (() => {
     if(n===2){vault();ferry();}
     if(n===3){belfry();archive();}
   }
-  return {dress,soulWindow};
+  return {dress,soulWindow,graveStage};
 })();

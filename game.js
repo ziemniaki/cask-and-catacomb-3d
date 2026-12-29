@@ -20895,6 +20895,12 @@ function struckSample(id) {
     mode(493, 0.064, 0.03);
     grit(0.52, 0.039, 0.043, 0.47);
     mode(141, 0.031, 0.034, 0.522);
+  } else if(id==="scratch"){
+    for(let i=0;i<19;i++){
+      const at=.016*i+.002*sin(i*7);
+      grit(at,.048,.29+.19*cos(i*2),.47);
+      mode(1710-38*i,.082,.009,at);
+    }
   } else if (id === "silver") {
     for (let [t, k, g] of [
       [0, 1, 1],

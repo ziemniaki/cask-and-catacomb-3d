@@ -23,7 +23,7 @@ To leave, follow the carpet back down the screen, walk around the stair and turn
 
 ## Loose pages
 
-Walk up to a floating sheet to keep it. Look just behind you on the left in the Tavern, then explore the first side landings in the Ossuary, Smuggler’s Vault and Last Belfry. Seven pages are available. Look on both sides of the Tavern, the Ossuary and the Smuggler’s Vault.
+Walk up to a floating sheet to keep it. Look just behind you on the left in the Tavern, then explore the first side landings in the Ossuary, Smuggler’s Vault and Last Belfry. Nine pages are available. Look on both sides of the Tavern, the Ossuary and the Smuggler’s Vault.
 
 Choose **Read now** or **Keep for later** in the Tavern and Casual. Timed runs collect pages without stopping. Open **Pause → Pages** anywhere, including back at the Tavern. A star marks unread entries. Use Tab and Enter or tap an action. Escape closes the reader. Collection progress stays in this browser across modes, deaths and restarts. If storage is unavailable, the reader warns that progress lasts only for this session.
 
@@ -41,11 +41,15 @@ For film scenes, call `storyCast.make(parent, id)` with an id from `storyCast.en
 
 ## Film Gallery · v126
 
-Open **Film Gallery** on the title screen or from Pause. The Wall and The Bargain are always available. The other six films unlock as you reach their levels. The gallery honours earlier level progress and films already watched or skipped in the campaign. Replaying a film returns you to the gallery. Close it to return to the title or the same paused run.
+Open **Film Gallery** on the title screen or from Pause. The Wall and The Bargain are always available. The other seven films unlock as you reach their levels. The gallery honours earlier level progress and films already watched or skipped in the campaign. Replaying a film returns you to the gallery. Close it to return to the title or the same paused run.
 
 Tap the playback controls or press P to pause, M to mute and Escape to skip. Space skips unless a playback button has focus. Switching apps pauses the film. The line above each subtitle identifies the speaker. Pause to see the elapsed time. The campaign clock excludes cinematics.
 
 The gallery loads small WebP stills captured from the game. A single stage is built on demand. The catalogue in `opening.js` supplies cues, stage and audio factories to `cinema.js`. For a brief in-level scene queue `prologue.interrupt(film, done)` during a simulation step. Give the scene a stable id, name, length in seconds, a build function returning draw and dispose, and optional timed lines with speaker names. The callback runs on completion or skip. A previously completed scene returns false. Keep mandatory rewards and checkpoints independent of that callback. Run `node cinema.test.cjs` with the same setup as the browser tests.
+
+## The Wrong Grave · v133
+
+The film runs once on first full entry to the Ossuary and unlocks in the Film Gallery. The grave sits on the east ledge in the entrance hall, opposite the sorting rack. Look either side of the prisoner for two loose pages, **In the pocket of an apron** and **A room above the ovens**. Listen at the wet mortar in the east aisle farther down. All three encounters are optional.
 
 ## The Wall · opening film
 

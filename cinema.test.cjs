@@ -14,11 +14,11 @@ async function check(webgl){
     const shot=async label=>{
       if(process.env.SHOTS)await page.screenshot({path:"/tmp/"+label+webgl+".jpg"});
     };
-    assert.equal(await page.textContent("#buildVersion"),"v132");
+    assert.equal(await page.textContent("#buildVersion"),"v133");
     await page.evaluate(()=>display());
     await shot("title");
     await page.tap("#openFilms");
-    assert.equal(await page.locator("#filmList button:disabled").count(),6);
+    assert.equal(await page.locator("#filmList button:disabled").count(),7);
     await shot("locked");
     await page.tap("#film-wall");
     await page.keyboard.press("Escape");
@@ -60,11 +60,15 @@ async function check(webgl){
     await page.tap("#filmBack");
     await page.evaluate(()=>furthestReached=9);
     await page.tap("#openFilms");
-    assert.equal(await page.locator("#filmList button:enabled").count(),8);
+    assert.equal(await page.locator("#filmList button:enabled").count(),9);
     await page.waitForFunction(()=>[...document.querySelectorAll("#filmList img")].every(i=>i.naturalWidth>0),null,{polling:100});
     await shot("films");
     await page.setViewportSize({width:375,height:812});
     await shot("portrait");
+    await page.tap("#film-grave");
+    assert.equal(await page.getAttribute("#opening","aria-label"),"The Wrong Grave");
+    await page.tap("#skipWall");
+    assert(await page.evaluate(()=>!prologue.seenOrder(1)));
     await page.tap("#film-tide");
     await page.tap("#skipWall");
     await page.tap("#filmBack");
@@ -86,6 +90,10 @@ async function check(webgl){
     await page.evaluate(()=>{for(let i=0;i<6;i++)frame(last+200)});
     assert.deepEqual(await page.evaluate(()=>[mode,doneCount,disposals,prologue.interrupt(short)]),["play",1,1,false]);
     assert.deepEqual((await state()).slice(1),paused.slice(1));
+    await page.evaluate(()=>{load(1);prologue.queueEntry(1);frame(last+50)});
+    assert.equal(await page.getAttribute("#opening","aria-label"),"The Wrong Grave");
+    await page.tap("#skipWall");
+    assert(await page.evaluate(()=>mode==="play" && prologue.seenOrder(1) && !prologue.queueEntry(1)));
     assert.deepEqual(errors,[]);
     console.log(webgl?"WebGL":"Canvas","film locks, legacy saves, rotation, paused replay and one-shot interruption passed");
   }finally{await browser.close()}

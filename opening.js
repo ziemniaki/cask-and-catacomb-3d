@@ -105,21 +105,19 @@ const prologue = (() => {
     }
   function survivor(set){
     const {ring}=clockwork([]);
-    const wake=group(set), catHead=group(wake,0,1.5,0), eyes=[];
+    const wake=group(set), catHead=group(wake,0,1.5,0);
     muzzle(catHead,veilFace,stitched,0,0,0,.465,.505,.487);
     for(const s of [-1,1]){
       const a=group(catHead,s*.138,.189,-.03);
       a.rotation.z=-s*(s>0?.48:.23);
       tip(a,stitched,0,.072,0,.194,s>0?.26:.34,.16);
       tip(a,hide,0,.067,.039,.127,.212,.088);
-      const eye=mesh(catHead,gem,0xffd26a,s*.123,.117,.208,.075,.05,.014,false);
-      eye.rotation.z=s*.26;
-      eyes.push(eye);
+
     }
     ring(catHead,gold,.225,.228,-.037,.091);
     cyl(wake,0x781223,0,1.247,0,.461,.14,.461);
     ball(wake,stitched,0,1.024,-.015,.798,.43,.472);
-    return {wake,catHead,eyes};
+    return {wake,catHead};
   }
   const bargainLines=[
     [.55,3.8,"“Where’s my wife? Where’s Morrow?”"],
@@ -165,9 +163,9 @@ const prologue = (() => {
     }
     ring(room,gold,.34,1.047,.36,.105).rotation.x=pi/2;
     batch(room);
-    const {wake,catHead,eyes}=survivor(set);
+    const {wake,catHead}=survivor(set);
     wake.position.set(-.81,.12,-.33);wake.rotation.y=.62;
-    eyes.forEach(o=>o.scale.y=.043);
+
     const seam=storyCast.brother(set),elder=storyCast.make(set,"elder");
     seam.a.position.set(.03,-.05,-1.32);
     elder.a.position.set(.89,0,-.52);elder.a.rotation.y=-.63;
@@ -380,7 +378,7 @@ const prologue = (() => {
     ball(lantern,0xffcb73,0,0,0,.149,.283,.148,false);
     ring(lantern,brass,0,.24,0,.14);
     batch(lantern);
-    const {wake,catHead,eyes}=survivor(set);
+    const {wake,catHead}=survivor(set);
     for(let i=0;i<66;i++){
       const o=mesh(sparks,gem,i%3?0xbc7544:0xf5c898,0,0,0,.003+i%5*.0016,.009,.004,false);
       soot.push(o);
@@ -473,7 +471,7 @@ const prologue = (() => {
       brethren.forEach((o,i)=>{o.rotation.z=(i?1:-1)*(.015+.042*raise);o.rotation.x=.13*raise;});
       catHead.rotation.x=.62*(1-ease(t,48.48,50.48))-.12;
       catHead.rotation.y=.27*(1-ease(t,48.7,51));
-      eyes.forEach(o=>o.scale.y=.001+.038*ease(t,49.94,50.22));
+
       const drift=calmCamera?0:1;
       if(t<5.1){
         const u=ease(t,0,5.1)*drift;
@@ -541,6 +539,18 @@ const prologue = (() => {
       {id:"bargain",name:"The Bargain",place:"Tavern",length:30,lines:bargainLines,
         build:bargain,sound:()=>audio?warrantFoley({id:"bargain",length:30}):null,
         fadeOut:.67,blackout:f=>max(f(11.44,11.68)*(1-f(11.68,12)),f(15.85,16.1)*(1-f(16.1,16.33)))},
+      {id:"grave",name:"The Wrong Grave",level:1,entry:true,place:"The Ossuary",
+        length:28,build:()=>keepsakes.graveStage(survivor),
+        sound:()=>audio?warrantFoley({id:"grave",length:28}):null,fadeOut:.72,
+        lines:[
+          [.54,4.62,"A copper for every man they put back together."],
+          [5.06,7.89,"I asked the sorter for my wife."],
+          [8.14,11.31,"“Morrow. Year 317.”","On the stone"],
+          [11.69,15.46,"Three hundred years before I met her."],
+          [15.86,18.75,"The grave was empty."],
+          [19.25,22.94,"I wound the bird and waited for the fourth knock."],
+          [23.67,27.56,"What if she’d already found a way out?"]
+        ]},
       {id:"registrar",name:"Dame Vesper",subtitle:"Registrar of the Dead",heading:"Dame Vesper",
         level:3,entry:true,place:"Last Belfry",length:24,lines:registerLines,
         build:()=>registrarStage(clockwork),sound:()=>audio?registrar.soundtrack():new Audio("registrar.mp3"),

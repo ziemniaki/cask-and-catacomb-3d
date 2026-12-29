@@ -63,12 +63,14 @@ async function check(webgl) {
     await tap("Keep for later");
     assert.equal(await walk(1),"play");
     assert.equal(await walk(2),"play");
+    assert.equal(await walk(1),"play");
+    assert.equal(await walk(1),"play");
     assert.deepEqual(await page.evaluate(()=>{
       menu("lost"); start();
       return [0,1,2,3].map(n=>{load(n);return world.userData.folios.length});
     }),[0,0,0,0]);
     assert.deepEqual(errors,[]);
-    console.log(webgl?"WebGL":"Canvas","seven pickups, pause, touch, speedrun, Casual, reload and death passed");
+    console.log(webgl?"WebGL":"Canvas","nine pickups, pause, touch, speedrun, Casual, reload and death passed");
   }finally{await browser.close();}
 }
 (async()=>{await check(false);await check(true)})().catch(err=>{console.error(err);process.exitCode=1});

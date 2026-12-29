@@ -17,7 +17,7 @@ async function check(webgl){
     const state=()=>page.evaluate(()=>[mode,run,time,level,health,goldCount,seed,...p.toArray(),
       localStorage.getItem("cask-wall-seen"),world.children.length,enemies.length]);
     await page.evaluate(()=>display());
-    assert.equal(await page.textContent("#buildVersion"),"v132");
+    assert.equal(await page.textContent("#buildVersion"),"v133");
     const menu=await state();
     await page.tap("#openFilms");
     await shot("gallery");

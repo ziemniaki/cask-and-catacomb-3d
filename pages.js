@@ -75,7 +75,27 @@ He has asked me to tell him what to say to his wife when we bring her back.
 
 I said he might begin by telling her where he has been.
 
-Seam`}
+Seam`},
+    {id:"apron",level:1,x:-4.4,y:0,z:-10.6,kind:"letter",
+      author:"Anonymous fragments",title:"In the pocket of an apron",
+      text:`Mam,
+
+They pay us for whole men. On Friday I had six left hands over and a gentleman without a right.
+
+I put him together as best I could. He sat up, took the pencil from me and signed for his wages with both hands at once.
+
+They paid him twice. I got my copper.
+
+I am sending you half.`},
+    {id:"rent",level:1,x:4.4,y:0,z:-10.6,kind:"letter",
+      author:"Anonymous fragments",title:"A room above the ovens",
+      text:`To whoever comes to collect the rent,
+
+A woman came asking after the room this morning. She knew about the loose board and the little blue cup under it. She even knew what was in the cup.
+
+My grandmother said the last lodger left it there. I got the rent book down for her.
+
+She ran her finger over the name Morrow until the ink came off on her glove.`}
   ];
   const found = new Set(), read = new Set();
   const key = id => "cask-folio-v1-" + id;
