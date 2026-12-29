@@ -72,6 +72,12 @@ function boneHall(index,edge){
     box(a,i%3?brass:ivory,0,0,2.89+index*.42,.082,.038,i%3?.38:1.04);
   }
   if(index===2){
+    // A row of preserved bodies beyond each side of the final gate.
+    for(const s of [-1,1])for(let i=0;i<5;i++){
+      const casework=group(stat,s*6.92,y,exit-.87-i*1.52);
+      casework.rotation.y=-s*1.28;
+      vaultCase(casework,i+(s>0?5:0));
+    }
     // Rib vault over the last die. Its crown remains after the body breaks.
     for(const s of [-1,1])for(let i=0;i<6;i++){
       const rib=group(stat,s*(11-i*.44),y,exit+1.24);
@@ -210,6 +216,10 @@ function boneStep(f,dt){
       f.active=r;
       if(r.index===2 && !calmCamera && !r.broken)
         f.reveal=sin(pi*clamp(r.age/1.94,0,1))**2*smooth((lead+12)/9);
+    }
+    if(r.index===2 && r.open && !r.visited && p.z<r.exit && health>0){
+      r.visited=true;
+      prologue.afterSaint();
     }
     if(r.open && r.grate && r.gate<1){
       r.gate=min(1,r.gate+dt*2.55);
@@ -735,4 +745,30 @@ function boneStain(r,b,size){
     m.setMatrixAt(m.count++,transform);
   }
   m.instanceMatrix.needsUpdate=true;
+}
+
+// The ten discarded bodies share the mark of a tight necklace.
+function vaultCase(g,i){
+  const dress=[0x4e202a,0x243b36,0x482843,0x64472c,0x292335][i%5];
+  box(g,oak,0,1.56,-.39,1.43,3.14,.28);
+  box(g,0x220e1a,0,1.56,-.23,1.22,2.89,.1);
+  mesh(g,hoop,brass,0,2.26,-.1,1.06,1.36,.41);
+  for(const s of [-1,1]){
+    cyl(g,brass,s*.663,1.53,.1,.074,3.08);
+    box(g,brass,0,1.53+s*1.45,.09,1.42,.09,.69);
+  }
+  const body=group(g,0,.19,.09);
+  body.scale.y=.94+.055*sin(i*8);
+  tip(body,dress,0,.69,0,1.09,1.38,.69);
+  ball(body,dress,0,1.23,0,.81,.59,.56);
+  cyl(body,boneTone,0,1.63,0,.24,.51);
+  cyl(body,0x6a1016,0,1.61,0,.25,.051);
+  const head=group(body,0,2.04,0);
+  head.rotation.z=.24*sin(i*7+1);head.rotation.x=.22;
+  muzzle(head,i%3?deadTone:skullTone,stitched,0,0,0,.56,.67,.52);
+  for(const s of [-1,1]){
+    mesh(head,gem,ivory,s*.25,.13,-.04,.17,.72,.21).rotation.z=s*.31;
+    cyl(body,ivory,s*.16,1.06,.269,.079,.62).rotation.z=-s*.94;
+  }
+  for(let k=0;k<=i;k++)box(g,0xffcb70,(k-i/2)*.084,.13,.452,.032,.124,.022,false);
 }

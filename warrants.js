@@ -7,7 +7,7 @@ const warrants={
     [1,4.2,"The Dowager financed the King’s trade in lives."],
     [4.6,8.35,"Pay her, and you were reborn ahead of the poor."],
     [8.78,12.41,"She’d bought eleven bodies for herself."],
-    [12.93,16.54,"I found our wedding date in her accounts."],
+    [12.93,16.54,"She signed the contract on our wedding day."],
     [16.97,20.55,"She paid a hundred crowns to have Morrow killed."],
     [20.84,23.22,"And me?"],
     [23.49,26.75,"I was in the price of the bricks."],
@@ -64,7 +64,13 @@ function warrantFoley(film){
     strike(t+.026,482,.88,.18);
     strike(t+.25,81,1.33,.16,.13);
   };
-  if(film.id==="sealed"){
+  if(film.id==="eleven"){
+    for(let i=0;i<10;i++)strike(.65+.73*i,109+4*i,.81,.21,.23);
+    for(let i=0;i<13;i++)strike(19.79+i*.099,683+231*(i%2),.08,.14,.35);
+    for(const t of [21.37,21.98,22.59])strike(t,417,.38,.46,.12);
+    for(let i=0;i<11;i++)strike(22.84+i*.094,1100-31*i,.23,.145,.12);
+    strike(29.04,61,2.1,.24,.1);
+  }else if(film.id==="sealed"){
     clang(.82);
     for(let i=0;i<13;i++)strike(1+i*.17,113+i*6,.46,.19,.52);
     for(let i=0;i<17;i++)strike(8.9+i*.21,318+91*sin(i*8),.18,.13);
@@ -519,4 +525,94 @@ function warrantStage(film,player,songbird){
       else shot(0,.93,9.97-2.1*kneel*motion,0,1.86,.62,60);
     };
   }
+}
+
+// Ten still bodies and one living creditor. The bird belongs to the thief
+// regardless of whether he rescued the other bird in the Smuggler’s Vault.
+function elevenStage(songbird){
+  const set=new T.Scene(),hall=group(set),shot=filmCamera(.91);
+  set.fog=new T.FogExp2(0x140913,.093);
+  set.background=new T.Color(0x10070d);
+  const key=new T.PointLight(0xffbb75,7,5),rim=new T.DirectionalLight(0xa6c6d9,1.42);
+  rim.position.set(1,4,-3);
+  set.add(key,rim,new T.HemisphereLight(0xffe6da,0x762832,1.04));
+  for(let i=-5;i<=5;i++){
+    box(hall,oak,.59*i,-.12,-2,.58,.24,15);
+    box(hall,0x420f20,i*.56,2,-8.6+.1*cos(i*4),.6,5,.31);
+  }
+  for(const s of [-1,1]){
+    for(let i=0;i<5;i++){
+      const cabinet=group(hall,s*2.15,0,-1.55*i);
+      cabinet.rotation.y=-s*1.35;
+      vaultCase(cabinet,i+(s>0?5:0));
+    }
+    for(let j=0;j<4;j++)cyl(hall,brass,s*(1.49+.15*j),2,-7.96,.094,4.7);
+    box(hall,brass,s*1.43,.006,-2,.052,.026,14.4);
+  }
+  mesh(hall,hoop,brass,0,1.8,-8.19,2.51,2.92,.85);
+  for(let i=0;i<27;i++){
+    const a=pi*2*i/27;
+    mesh(hall,gem,i%3?brass:ivory,1.11*sin(a),1.8+1.29*cos(a),-8.14,.083,.32,.067).rotation.z=-a;
+  }
+  const lady=storyCast.make(set,"bone");
+  lady.a.position.set(0,.15,-7.42);
+  const desk=group(hall,0,.92,-6.61);
+  box(desk,oak,0,-.52,0,2.65,.99,.96);
+  box(desk,brass,0,-.052,0,2.81,.074,1.08);
+  box(desk,0x48111f,0,0,0,2.85,.052,1.11);
+  for(const s of [-1,1]){
+    for(let i=0;i<6;i++)cyl(desk,brass,s*1.08,.06+.049*i,-.14,.26,.046);
+    box(desk,ivory,s*.25,.039,0,.48,.019,.53);
+    for(let i=0;i<7;i++)box(desk,ink,s*.25,.054,.06*i-.2,.37,.009,.012);
+  }
+  batch(hall);
+  const {bird,body,gears,wings,winder}=songbird(set);
+  bird.position.set(-.56,.958,-6.29);bird.scale.setScalar(1.37);
+  // One loose column of coins falls when her hand jerks back.
+  const coins=Array.from({length:11},()=>cyl(set,0xe9a838,0,0,0,.145,.026));
+  const arm=group(set),sleeve=cyl(set,0x310c1b,0,0,0,.187),
+    shoulder=new T.Vector3(),axis=new T.Vector3(),up=new T.Vector3(0,1,0);
+  ball(arm,0x310c1b,.05,.06,-.13,.24,.21,.38);
+  for(let i=0;i<4;i++)cyl(arm,ivory,.046*i-.056,0,.069,.036,.219-.019*i).rotation.x=1.38;
+  const E=(t,a,b)=>smooth((t-a)/(b-a));
+  return {draw(t){
+    const jolt=E(t,22.64,22.91),settle=E(t,23.05,24.09),lean=E(t,28.22,30.77);
+    const fear=jolt-.48*settle;
+    key.position.set(-.56,2.46,t<8.5?-.44-5*E(t,0,8.5):-5.71);
+    key.intensity=t<8.5?7:4.7+fear;
+    lady.torso.rotation.x=-.26*fear+.26*lean;
+    lady.head.rotation.y=.35+.09*sin(t*1.47)-.85*E(t,20.8,22.72)+.35*lean;
+    lady.head.rotation.x=.12+.08*sin(t*1.9)+.25*settle-.19*lean;
+    lady.head.rotation.z=.049*sin(t*1.53)+.22*fear-.19*lean;
+    arm.position.set(.366+.31*fear,1.02+.47*fear,-6.56-.34*fear);
+    arm.rotation.z=-fear;
+    shoulder.set(.25,1.42,-7.32-.09*fear+.09*lean);
+    axis.subVectors(shoulder,arm.position);
+    sleeve.position.copy(arm.position).addScaledVector(axis,.5);
+    sleeve.scale.y=axis.length();
+    sleeve.quaternion.setFromUnitVectors(up,axis.normalize());
+    coins.forEach((c,i)=>{
+      const u=max(0,t-22.69-i*.012),slide=E(u,0,.42+.024*i);
+      c.position.set(.27+slide*(.34+.42*sin(i*8)),.968+.029*i*(1-slide)+abs(sin(u*14))*.24*Math.exp(-u*3),
+        -6.38+slide*(.09+.13*cos(i*2)));
+      c.rotation.z=slide*(1-slide)*5;
+      c.rotation.y=i*1.7;
+    });
+    let tap=0;
+    for(const at of [21.37,21.98,22.59])tap+=E(t,at-.14,at)-E(t,at,at+.19);
+    const wind=E(t,19.65,21.2);
+    winder.rotation.y=wind*18;
+    for(const [wheel,rate] of gears)wheel.rotation.z=wind*rate*1.9+tap;
+    body.rotation.z=-.96*tap+.16*wind;
+    wings.forEach((wing,i)=>wing.rotation.x=(i?1:-1)*(.13+.8*tap));
+    if(t<4.4)shot.move(t,0,4.4,[0,1.48,4.2,0,1.58,-4,52],[0,1.62,1.93,0,1.63,-5,52]);
+    else if(t<6.56)shot.move(t,4.4,6.56,[.51,2.01,-.53,-2.14,1.91,-1.57,41],[-.26,1.8,-1.1,-2.14,1.89,-1.55,39]);
+    else if(t<8.5)shot.move(t,6.56,8.5,[-.27,1.92,-3.8,2.14,1.9,-4.65,39],[.53,1.85,-4.12,2.14,1.82,-4.65,38]);
+    else if(t<12.5)shot.move(t,8.5,12.5,[.34,1.42,-5.24,0,1.47,-7.42,37],[.05,1.65,-5.78,0,1.61,-7.42,37]);
+    else if(t<19.64)shot.move(t,12.5,19.64,[-.78,1.51,-3.79,0,1.53,-7.37,39],[.27,1.55,-4.54,0,1.54,-7.37,39]);
+    else if(t<22.65)shot(-.52,1.38,-5.01,-.57,1.19,-6.29,38);
+    else if(t<26.28)shot.move(t,22.65,26.28,[.24,1.35,-4.48,0,1.5,-7.13,38],[-.21,1.55,-4.85,0,1.5,-7.13,38]);
+    else shot.move(t,26.28,33,[-.57,1.72,-5.32,0,1.72,-7.42,36],[-.19,1.76,-5.7,0,1.77,-7.18,38]);
+    renderer.render(set,camera);
+  },dispose(){set.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}};
 }

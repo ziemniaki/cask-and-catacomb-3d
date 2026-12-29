@@ -14,11 +14,11 @@ async function check(webgl){
     const shot=async label=>{
       if(process.env.SHOTS)await page.screenshot({path:"/tmp/"+label+webgl+".jpg"});
     };
-    assert.equal(await page.textContent("#buildVersion"),"v136");
+    assert.equal(await page.textContent("#buildVersion"),"v137");
     await page.evaluate(()=>display());
     await shot("title");
     await page.tap("#openFilms");
-    assert.equal(await page.locator("#filmList button:disabled").count(),10);
+    assert.equal(await page.locator("#filmList button:disabled").count(),11);
     await shot("locked");
     await page.tap("#film-wall");
     await page.keyboard.press("Escape");
@@ -60,11 +60,14 @@ async function check(webgl){
     await page.tap("#filmBack");
     await page.evaluate(()=>furthestReached=9);
     await page.tap("#openFilms");
-    assert.equal(await page.locator("#filmList button:enabled").count(),12);
+    assert.equal(await page.locator("#filmList button:enabled").count(),13);
     await page.waitForFunction(()=>[...document.querySelectorAll("#filmList img")].every(i=>i.naturalWidth>0),null,{polling:100});
     await shot("films");
     await page.setViewportSize({width:375,height:812});
     await shot("portrait");
+    await page.tap("#film-eleven");
+    assert.equal(await page.getAttribute("#opening","aria-label"),"Eleven Lives");
+    await page.tap("#skipWall");
     await page.tap("#film-sealed");
     assert.equal(await page.getAttribute("#opening","aria-label"),"The Sealed Bottles");
     await page.tap("#skipWall");
@@ -116,6 +119,15 @@ async function check(webgl){
     assert.equal(await page.getAttribute("#opening","aria-label"),"Seventy-Three");
     await page.tap("#skipWall");
     assert(await page.evaluate(()=>mode==="play" && !prologue.afterVesper()));
+    await page.evaluate(()=>{
+      load(5);const f=world.userData.foundry,r=f.halls[2];
+      floor=r.bank;p.set(0,r.bank.y,r.bank.z);r.started=true;boneStep(f,0);
+      if(world.userData.reel)throw Error("Locked gate started film");
+      r.open=true;boneStep(f,0);frame(last+20);
+    });
+    assert.equal(await page.getAttribute("#opening","aria-label"),"Eleven Lives");
+    await page.tap("#skipWall");
+    assert(await page.evaluate(()=>mode==="play" && !prologue.afterSaint()));
     assert.deepEqual(errors,[]);
     console.log(webgl?"WebGL":"Canvas","film locks, legacy saves, rotation, paused replay and one-shot interruption passed");
   }finally{await browser.close()}

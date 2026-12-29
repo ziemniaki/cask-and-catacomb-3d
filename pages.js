@@ -182,7 +182,42 @@ She answered with the last thing I said at her bedside. I heard my own cough at 
 
 Private stock, by the name. Charge to the Crown. A second warrant for the same soul must accompany the first.
 
-The headsman has submitted six warrants and a bill for six funerals. Pay him for the work. Ask him where he has put the mourners.`}
+The headsman has submitted six warrants and a bill for six funerals. Pay him for the work. Ask him where he has put the mourners.`},
+    {id:"valuation",level:5,hall:0,landing:"entry",x:-4.6,kind:"register",
+      author:"The Dowager’s accounts",title:"A body, fitted",
+      text:`One adult body, sound at the joints. Twelve crowns.
+
+Hands trained to the needle. Four crowns extra.
+
+I have declined the hands. My own maid has spent thirty years learning how I like my hair pinned. Put the four crowns towards bringing her back.`},
+    {id:"auction",level:5,hall:0,landing:"bank",x:4.6,kind:"letter",
+      author:"Anonymous fragments",title:"Lot nineteen",
+      text:`They sold the next three lives of a boy who was asleep on his father’s knee.
+
+The father bid for the first one. When the bidding passed eight crowns he put his hand down very slowly, so as not to wake him.
+
+I bought the third. I had come for a horse.`},
+    {id:"arrears",level:5,hall:1,landing:"entry",x:4.6,kind:"register",
+      author:"The Royal Register",title:"Notice of inheritance",
+      text:`Your grandfather’s debt has passed to you.
+
+We have considered your objection that your grandfather has returned and is presently employed as a bellows boy in the mint.
+
+He has indeed been identified. His wages are already being withheld against the debt of his own grandfather.`},
+    {id:"pearls",level:5,hall:1,landing:"bank",x:-4.6,kind:"letter",
+      author:"The Dowager’s accounts",title:"Instructions to my jeweller",
+      text:`Take the pearls off the tenth before you lower her into the bath. The last solution ate through the silk.
+
+Fit the clasp on the left this time. The new shoulder does not turn.
+
+You may keep the earrings. I can still feel the weight of them.`},
+    {id:"bricks",level:5,hall:2,landing:"bank",x:4.6,kind:"register",
+      author:"The Dowager’s accounts",title:"A correction in red",
+      text:`Sixth day of the Ash Moon. Received the wedding notice. The bride is Morrow. Release one hundred crowns for her death. Send the private vintage to the cellar.
+
+The mason has entered the husband as a second commission.
+
+Strike out that line. He fits behind the same wall.`}
   ];
   const found = new Set(), read = new Set();
   const key = id => "cask-folio-v1-" + id;
@@ -244,8 +279,13 @@ The headsman has submitted six warrants and a bill for six funerals. Pay him for
     }};
   }
   function dress(n) {
-    world.userData.folios=sheets.filter(s=>s.level===n && !found.has(s.id)).map(s=>
-      model(s.depth===undefined?s:{...s,z:world.userData.rotEdge-s.depth}));
+    world.userData.folios=sheets.filter(s=>s.level===n && !found.has(s.id)).map(s=>{
+      if(s.hall!==undefined){
+        const q=world.userData.foundry.halls[s.hall][s.landing];
+        return model({...s,z:q.z,y:q.y});
+      }
+      return model(s.depth===undefined?s:{...s,z:world.userData.rotEdge-s.depth});
+    });
   }
   function step() {
     const items = world.userData.folios;

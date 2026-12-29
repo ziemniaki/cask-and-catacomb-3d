@@ -596,6 +596,19 @@ const prologue = (() => {
           [25.01,27.94,"Amontillado. Morrow’s bird in the wax."],
           [28.26,31.52,"“Seam. We both drank it.”"]
         ]},
+      {id:"eleven",name:"Eleven Lives",level:5,place:"Beyond the Wrong Saint",length:33,
+        build:()=>elevenStage(songbird),sound:()=>audio?warrantFoley({id:"eleven",length:33}):null,
+        fadeOut:.76,lines:[
+          [.5,4.23,"The Dowager kept her old bodies in the vault."],
+          [4.57,8.27,"Five on either side. Each with a groove round the neck."],
+          [8.68,12.37,"The eleventh was wearing the pearls."],
+          [12.73,16.06,"“You paid a hundred crowns for my wife’s death.”"],
+          [16.38,19.37,"“And yet here you are, asking for change.”","The Dowager"],
+          [19.78,22.07,"My wedding bird wound itself."],
+          [23.68,26.06,"“Stop it. Where did you get that?”","The Dowager"],
+          [26.4,28.46,"“Morrow made it for me.”"],
+          [28.85,32.31,"“She was still making them?”","The Dowager"]
+        ]},
       ...Object.entries(warrants).map(([level,film])=>{
         const cut=film.length-2.85;
         return {...film,level:Number(level),entry:true,build:()=>warrantStage(film,player,songbird),
