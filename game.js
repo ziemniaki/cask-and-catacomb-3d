@@ -3156,7 +3156,7 @@ function royalMaterials(){
       sovereignSkin.map=map;sovereignSkin.userData.pixels=px;
       sovereignSkin.color.setHex(0xffffff);sovereignSkin.needsUpdate=true;
     };
-    img.src="sovereign.webp?v=130";
+    img.src="sovereign.webp?v=131";
   }
   // The head, hands, knees and ribcage stand proud of a recessed apse.
   // Cancel the baseline perspective expansion at the reference viewpoint.
@@ -3631,6 +3631,10 @@ function courtMaterials(){
   const glass=regalia.glass=new T.MeshBasicMaterial({color:0x9e8897,fog:false});
   glass.userData.crypt=true;
   if(typeof Image!=="undefined")loadCourtGlass(glass);
+  sculptLichSkull();
+}
+function sculptLichSkull(){
+  if(lichSkull)return;
   // One continuous cheek-to-cheek surface. Recess the orbits and nasal
   // cavity behind the cheekbones. The occiput and mandible are separate.
   const xyz=[],uv=[],faces=[],cols=28;

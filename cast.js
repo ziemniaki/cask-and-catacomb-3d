@@ -220,8 +220,9 @@ const storyCast=(()=>{
     }
     for(const [i,s] of sides.entries()){
       const old=era==="decay"||era==="throne";
-      const recess=group(g,s*.117,old?-.032:-.008,.132);
-      recess.rotation.y=s*.255;
+      const recess=group(g,s*.159,old?-.119:-.105,.056);
+      recess.scale.set(.73,.71,.83);
+      recess.rotation.y=s*.49;
       recess.rotation.z=-s*(old?.25:.088);
       const {geo,mat}=voices[i];
       ball(recess,0x140c19,0,-.012,0,.159,.294,.096);
@@ -298,8 +299,7 @@ const storyCast=(()=>{
       wedding:[0,.84,.9,.82,.78],thief:[0,.84,.9,.82,.78],
       engineer:[0,.90,.85,.67,.67],artisan:[0,.77,1.12,.93,1],
       rebel:[0,1.08,.93,1.1,1.14],pretender:[0,.85,1.23,1.31,1.34],
-      young:[1,1.06,1.08,.91,.89],sovereign:[1,1.14,1.28,1.35,1.21],
-      throne:[1,.8,1.19,1.29,1.17],decay:[1,1.12,1.22,1.15,1.17],veil:[2,.88,.95,.77,1.04],ruff:[3,.76,1.22,1.41,1.28]
+      veil:[2,.88,.95,.77,1.04],ruff:[3,.76,1.22,1.41,1.28]
     }[era];
     if(!profiles.has(era)){
       // From chin to brow. The tip of the nose, lip ridges and brow project
@@ -330,14 +330,6 @@ const storyCast=(()=>{
         const fall=tile===3?.021*mound(.59,.26)*sin(pi*v):0;
         const mouth=Math.exp(-((y+.132)**2)/.003);
         const fitted=x*(1-.241*mouth*(1-q*q));
-        if(tile===1){
-          // Sink the cheeks behind the two small profiles. The uneven top
-          // lips of the recesses split the brow below the crown.
-          const f=clamp((.178-y)*13,0,1)*clamp((y+.196)*17,0,1);
-          const split=clamp((q-.316-.043*sin(37*y))*15,0,1);
-          z-=.097*split*f;
-          return [x*w*bone*(.897+.12*v),1.2*y,z,.5+x*.491,1-t];
-        }
         if(tile>1){
           z+=(tile===2?.063:.022)*mound(0,.154)*Math.exp(-((y+.049)**2)/.0012);
           z+=.031*mound(0,.376)*Math.exp(-((y+.201)**2)/.00078);
@@ -351,22 +343,35 @@ const storyCast=(()=>{
     wardrobe();
     const king=["young","sovereign","decay","throne"].includes(era);
     const face=group(head);
-    effigy(face,profile(era),pigments[king?1:0],0,0,0);
     if(king){
-      ball(face,0x20161f,0,.016,-.086,.452,.526,.349);
-      cyl(face,hide,0,-.183,0,.238,.297,.209);
+      sculptLichSkull();
+      // The same carved sockets and nasal cavity as the giant in the court.
+      // Keep the smaller faces tucked under the zygomatic arches.
+      const late=era==="decay"||era==="throne";
+      const gap=late?.043:.009;
+      const skull=group(face,0,.048,0);
+      effigy(skull,lichSkull,lining[0],0,0,0,.024,.027,.024);
+      effigy(skull,round,lining[3],0,.027,-.078,.419,.443,.316);
+      ball(skull,0x140e18,0,-.165,.009,.247,.249,.274);
       for(const s of sides){
-        cut(face,0xe3bd80,s*.209,-.033,.013,.067,.305,.123,-s*.098);
-        cut(face,0xb98a52,s*.179,-.176,.062,.047,.212,.058,-s*.514);
+        ball(skull,0x0d0911,s*.107,.009,.084,.129,.107,.101);
+        ball(skull,0xb32c13,s*.105,.01,.139,.027,.034,.018,false);
+        ball(skull,0xffbb4e,s*.105,.011,.149,.011,.021,.009,false);
+        cut(skull,0x8e2220,s*.029,.171,.171,.009,.14,.012,-s*.42);
+        cut(skull,0xcea252,s*.203,-.099,.02,.034,.273,.064,-s*.149);
+        effigy(skull,gem,lining[3],s*.111,-.202-gap/2,.081,.05,.255+gap,.073).rotation.x=-.68;
+      }
+      effigy(skull,round,lining[3],0,-.285-gap,.16,.205,.084,.103);
+      for(let j=-3;j<=3;j++){
+        if(late&&j===-2)continue;
+        effigy(skull,cone,lining[3],j*.026,-.244-gap,.193-.003*j*j,
+          .024,.063+.012*cos(j*4),.031).rotation.z=-j*.056;
       }
       witnesses(face,era);
-      if(era==="decay"||era==="throne"){
-        for(const s of sides)for(let i=0;i<3;i++)
-          cut(face,i%2?tendon:ivory,s*(.093+i*.022),-.245+i*.018,.082,.022,.224,.029,s*.091);
-      }
       batch(face);
       return;
     }
+    effigy(face,profile(era),pigments[0],0,0,0);
     nightbird(face,era);
     ball(face,hair,0,.054,-.096,.485,.585,.389);
     ball(face,hair,0,.22,-.028,.457,.246,.414);

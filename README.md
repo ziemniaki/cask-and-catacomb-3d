@@ -29,11 +29,11 @@ Choose **Read now** or **Keep for later** in the Tavern and Casual. Timed runs c
 
 Run `node library.test.cjs` and `node pages.test.cjs` with the same server and Playwright setup as the browser tests.
 
-## Cast portraits · v130
+## Cast portraits · v131
 
 The three Dowager studies follow one patron through different bodies. Her pearls and the blood beneath one eye connect the portraits hanging in the Vaults. The Level 5 film **Blood Money** explains what she sells and who paid for the murder.
 
-The Unremembered uses sculpted profiles with 128-pixel face textures from `memories.webp`. Morrow’s bird has a projecting beak and swept feathers. Two smaller 96-pixel profiles from `voices.webp` sit inside the King’s split mask. The Dowager wears successive shells of her face behind the red tear. The wedding portrait, the throne relief and the Vault paintings use `keepsakes.webp`, `sovereign.webp` and `dynasty.webp`. The last tile of `effigies.webp` wraps the eye at the centre of the Eightfold Mouth. The garment folds use `regalia.webp`.
+The Unremembered uses sculpted profiles with 128-pixel face textures from `memories.webp`. Morrow’s bird has a projecting beak and swept feathers. Two smaller 96-pixel profiles from `voices.webp` sit at the sides of the King’s skull. The skull shares its sculpted shape and painted bone with the giant in the court. The Dowager wears successive shells of her face behind the red tear. The wedding portrait, the throne relief and the Vault paintings use `keepsakes.webp`, `sovereign.webp` and `dynasty.webp`. The last tile of `effigies.webp` wraps the eye at the centre of the Eightfold Mouth. The garment folds use `regalia.webp`.
 
 Choose **Film Gallery → Cast (spoilers)** on the title or pause screen. The exhibition reveals all 22 designs immediately. Drag to turn a figure, switch to **Close-up**, or choose a different era from the list. Keyboard users can focus the figure and turn it with the arrow keys. Escape returns to the films. Viewing the cast leaves film unlocks and the current run intact.
 
