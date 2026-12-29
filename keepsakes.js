@@ -513,7 +513,7 @@ const keepsakes = (() => {
       rise=min(1,rise+dt*.71);
       if(!read && p.z<z+11 && abs(p.x-2)<6){
         read=true;
-        story("My name was crossed out. Morrow’s filled the next hundred pages.");
+        story("One line for me. A hundred pages of returns, claims and corrections for Morrow.");
         knell(bonePitches[0],.55,1.6);
       }
     }};
@@ -522,9 +522,9 @@ const keepsakes = (() => {
       if(!desk.visible)return;
       desk.position.y=y-4.3*(1-smooth(rise*1.78));
       leaves.forEach((leaf,i)=>leaf.rotation.y=(i?1:-1)*(-1.48+1.39*smooth((rise-.32)/.68)));
-      nib.visible=rise===1;
-      nib.position.x=1.38+.31*sin(3*t);
-      nib.rotation.z=.13*sin(15*t);
+      nib.visible=rise>.62;
+      nib.position.x=1.38+.31*sin(3*t)*(1-smooth(rise));
+      nib.rotation.z=.13*sin(15*t)*(1-smooth(rise));
       b?.animate(t,.32*abs(sin(t*4)));
     });
   }

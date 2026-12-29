@@ -64,7 +64,14 @@ function warrantFoley(film){
     strike(t+.026,482,.88,.18);
     strike(t+.25,81,1.33,.16,.13);
   };
-  if(film.id==="escapement"){
+  if(film.id==="seventy"){
+    clang(.18);
+    for(const t of [4,7.84,10.43,15.25,20.47]){
+      for(let j=0;j<6;j++)strike(t+j*.055,142+23*j,.17,.12,.97);
+      strike(t+.44,71,.52,.34,.23);
+    }
+    for(const t of [23.3,23.55,24.38])strike(t,573,.17,.17,.61);
+  }else if(film.id==="escapement"){
     for(let i=0;i<12;i++)strike(4.4+.231*i,893+71*(i%2),.12,.21,.23);
     strike(7.46,410,.32,.28,.15);
     for(let i=0;i<8;i++)strike(12.96+i*.071,854,.089,.147,.45);

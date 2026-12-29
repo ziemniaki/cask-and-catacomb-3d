@@ -132,7 +132,17 @@ function buildBindery(hall){
   }
   const mist=group(frame,dieX,0,0), drops=[];
   for(let i=0;i<15;i++)drops.push(part(mist,gem,i%5?"maw":"tooth",0,0,0,.09,.205,.103));
+  // A second die brands the outgoing volume one station past the binder.
+  const brand=group(frame,dieX+pitch,0,0);
+  iron(frame,dieX+pitch,1.22,-.69,.2,2.77,.2);
+  iron(frame,dieX+pitch,2.47,-.27,.45,.26,1.16);
+  part(brand,tube,"verde",0,.92,0,.19,1.78,.19);
+  seal(brand,0,.13,0,.81,.19,.81);
+  for(let i=-1;i<=1;i++)
+    part(brand,gem,"verde",i*.225,.29,.39,.2,i?.4:.64,.17);
   press.pose=(phase)=>{
+    const stamp=smooth((phase-.68)/.065)-smooth((phase-.8)/.18);
+    brand.position.y=1.28-.78*stamp;
     const advance=smooth(phase/.37);
     const down=smooth((phase-.43)/.069)*(1-smooth((phase-.617)/.195));
     const bound=phase>=.497;
@@ -233,18 +243,19 @@ function buildBindery(hall){
     mesh.setMatrixAt(mesh.count++,o.matrixWorld);
   }
   function draw(t,frustum){
+    const stopped=!enemies.some(e=>e.vesper);
     for(const mesh of rack.children)mesh.count=0;
     for(const line of lines){
       const {model,base,die,bounds,offset}=line;
       if(rangeXZ(line)>16 || abs(p.y-line.y)>10 || !frustum.intersectsBox(bounds))continue;
-      const beat=t/period+offset,phase=beat-Math.floor(beat);
+      const beat=stopped?.84:t/period+offset,phase=beat-Math.floor(beat);
       model.pose(phase);
       model.root.matrix.copy(base);
       model.root.updateMatrixWorld(true);
       model.root.traverseVisible(write);
       if(model===press){
         const hit=Math.floor(beat-.48);
-        if(hit!==line.beat && phase>=.48 && phase<.57){
+        if(!stopped && hit!==line.beat && phase>=.48 && phase<.57){
           const strength=1-hypot(die.x-p.x,die.y-p.y,die.z-p.z)/11;
           if(strength>0)registrar.stamp(die.x-p.x,strength*.19);
         }

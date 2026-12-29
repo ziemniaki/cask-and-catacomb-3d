@@ -120,7 +120,39 @@ The first time a particular woman laughed at your joke. Six crowns. We have thre
 
 One ordinary supper for two, at a table so low you must sit on the floor.
 
-Withdrawn. The seller came back for it.`}
+Withdrawn. The seller came back for it.`},
+    {id:"dentition",level:3,x:-4.4,y:0,z:-6.2,kind:"register",
+      author:"The Royal Register",title:"On the issue of bodies",
+      text:`A soul returning to the King’s service shall be entered under its first name. Allow a fresh line for each body.
+
+Carry forward debts, sentences and length of service.
+
+Teeth are issued by the set. Under no circumstances may a petitioner pick out the ones she remembers.`},
+    {id:"relative",level:3,x:0,y:0,z:-15,kind:"letter",
+      author:"Petitions",title:"Application for the return of a relative",
+      text:`Relationship to the deceased? My little brother.
+
+How will you recognise him? Put a bowl of soup in front of us. He will blow on mine before he touches his.
+
+Will you accept him at any age?
+
+I have crossed out my first answer. Yes. Even if I have to be the little one.`},
+    {id:"margins",level:3,x:-13.2,y:2.44,z:-15,kind:"order",
+      author:"Dame Vesper",title:"For the night clerk",
+      text:`Do not let the locksmith near the little door in the press.
+
+Yes, I know the locksmith is dead.
+
+If a tall woman with a burn on her cheek asks to use the privy, go with her. Count the keys when she leaves.`},
+    {id:"thumb",level:3,x:13.2,y:2.44,z:-19.4,kind:"diary",
+      author:"Morrow’s diaries",title:"The wrong thumb",
+      text:`317. Locksmith. Left thumb lost in a spring lock.
+
+428. Bell founder. Left thumb sound. Could still feel the spring close on it whenever the big bell rang.
+
+562. Ferryman. Two fine hands. Kept the left one in my pocket.
+
+I folded the slip twice and put it back in the lining of my coat. He likes to hold that hand.`}
   ];
   const found = new Set(), read = new Set();
   const key = id => "cask-folio-v1-" + id;

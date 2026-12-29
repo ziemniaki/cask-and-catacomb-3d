@@ -516,8 +516,8 @@ const prologue = (() => {
 
   const registerLines=[
     [.65,4.24,"The dead came here to have their names struck out."],
-    [4.57,7.99,"Vesper liked to hear them ask."],
-    [8.52,11.65,"So she kept bringing them back."],
+    [4.57,7.99,"Vesper stamped each new body with the King’s seal."],
+    [8.52,11.65,"Each life went under the same name."],
     [19.57,21.76,"“You. I crossed you out.”","Dame Vesper"],
   ];
   const cellarLines=[
@@ -568,6 +568,18 @@ const prologue = (() => {
         level:3,entry:true,place:"Last Belfry",length:24,lines:registerLines,
         build:()=>registrarStage(clockwork),sound:()=>audio?registrar.soundtrack():new Audio("registrar.mp3"),
         fadeIn:.62,fadeOut:.06,card:[21.86,21.92,22.26,23.41,23.98]},
+      {id:"seventy",name:"Seventy-Three",level:3,place:"After Vesper",length:29,
+        build:()=>seventyStage(survivor),sound:()=>audio?warrantFoley({id:"seventy",length:29}):null,
+        fadeIn:.47,fadeOut:.85,lines:[
+          [.58,3.98,"Vesper’s book opened by itself. My name was there once."],
+          [4.5,7.77,"Morrow’s took a hundred pages."],
+          [8.14,11.38,"A locksmith. A bell founder. A ferryman."],
+          [11.77,15.29,"Different bodies, centuries apart. All my Morrow."],
+          [15.65,20.42,"“Morrow, you complained about these very teeth three bodies ago.”","Vesper’s hand"],
+          [20.94,23.48,"The last order. Return seventy-three."],
+          [23.67,26.06,"No body assigned."],
+          [26.41,28.64,"There was still time."]
+        ]},
       {id:"tasting",name:"The Tasting",level:4,entry:true,place:"Barrel Rot",length:30,lines:cellarLines,
         build:()=>tastingStage(player,songbird),sound:()=>audio?tastingFoley():null,
         fadeIn:.81,fadeOut:.1,card:[27.14,27.22,27.73,29.28,29.96]},

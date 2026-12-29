@@ -256,3 +256,124 @@ function registrarStage(clockwork){
   }
   return {draw,dispose(){set.traverse(o=>{if(o.isInstancedMesh)o.dispose();});}};
 }
+
+// A pop-up register. Only the ink is flat. Each body folds into the spine
+// before the next leaf lands. The last order has no date or body.
+function seventyStage(survivor){
+  const set=new T.Scene(),shot=filmCamera(1.05);
+  set.background=new T.Color(0x100911);
+  set.fog=new T.FogExp2(0x100911,.04);
+  const lamp=new T.DirectionalLight(0xffdbac,2.1);
+  lamp.position.set(-3,4,4);
+  set.add(lamp,new T.HemisphereLight(0xffebcc,0xa35a68,1.3));
+  const book=group(set,0,1.6),gold=0xc6924a,oxblood=0x791b29,ink=0x23151b;
+  book.rotation.x=-.14;
+  const cover=group(book);
+  for(const s of [-1,1]){
+    box(cover,oxblood,s*1.09,0,-.17,2.23,2.98,.21);
+    box(cover,0xd1a66e,s*1.06,0,0,2.09,2.76,.19);
+    for(let i=0;i<5;i++)box(cover,0x623128,s*2.114,0,i*.035-.08,.018,2.69,.012);
+    for(const k of [-1,1]){
+      mesh(cover,gem,gold,s*2.14,k*1.36,.1,.29,.45,.16);
+      box(cover,gold,s*1.07,k*1.39,.11,2.13,.052,.04);
+    }
+    for(let i=0;i<7;i++){
+      const chain=group(cover,s*(2.33+.36*i),0,-1-i*.52);
+      for(let j=-5;j<7;j++)mesh(chain,hoop,0x66514a,0,.51*j,.1,.35,.68,.59).rotation.y=j%2*1.18;
+      mesh(chain,gem,oxblood,0,.56*sin(i*3),0,.64,1.52,.47);
+    }
+  }
+  cyl(cover,oxblood,0,-.21,.13,.084,3.54);
+  for(let i=-3;i<=3;i++)mesh(cover,hoop,gold,0,i*.41,.12,.27,.15,.29).rotation.x=.64;
+  box(cover,ink,-1.07,0,.12,1.86,2.55,.038);
+  mesh(cover,hoop,gold,-1.07,0,.17,1.68,2.35,.67);
+  for(let i=0;i<24;i++){
+    const a=pi*i/12;
+    mesh(cover,gem,i%3?0xad654a:gold,-1.07+.74*sin(a),1.02*cos(a),.19,.075,.133,.036).rotation.z=-a;
+  }
+  batch(cover);
+  const portraits=["self","engineer","artisan","thief"].map((id,i)=>{
+    const stand=group(book,-1.07,0,.24);
+    if(!i){
+      const {wake}=survivor(stand);
+      wake.position.y=-1.39;
+      for(const s of [-1,1])box(stand,oxblood,0,0,.55,.09,2.27,.05,false).rotation.z=s*.54;
+    }else{
+      const {a}=storyCast.make(stand,id);
+      a.position.y=-.97;
+      a.scale.multiplyScalar([0,1,.87,.96][i]);
+    }
+    return stand;
+  });
+  const leaf=group(book,0,0,.21);
+  box(leaf,0xe6c794,1.03,0,0,2.03,2.64,.024);
+  for(let i=-5;i<=5;i++)box(leaf,0x8e5846,1,i*.19,.018,1.45+.23*sin(i*4),.045,.012);
+  const plane=new T.PlaneGeometry(),pages=[
+    ["PETITIONER","HUSBAND","ONE ENTRY","Struck out"],
+    ["YEAR  317","MORROW","Locksmith","Left thumb lost"],
+    ["YEAR  428","MORROW","Bell founder","Burn on cheek"],
+    ["YEAR  562","MORROW","Ferryman","Hands sound"],
+    ["IN THE MARGIN","Morrow,","same complaint","three bodies ago!"],
+    ["ROYAL ORDER","MORROW","RETURN  73","Next body"]
+  ].map(([top,name,job,note],i)=>{
+    const c=document.createElement("canvas");
+    c.width=c.height=256;
+    const ctx=c.getContext("2d");
+    ctx.translate(0,256);ctx.scale(1,-1);
+    ctx.fillStyle="#efd29d";ctx.fillRect(0,0,256,256);
+    for(let k=0;k<4500;k++){
+      ctx.fillStyle=k%2?"#692f1810":"#fff7dd31";
+      ctx.fillRect(128+127*sin(27*k*k),128+127*cos(41*k),3,2);
+    }
+    ctx.strokeStyle="#854831";ctx.strokeRect(6,5,244,246);ctx.strokeRect(9,8,238,240);
+    ctx.textAlign="center";
+    function line(text,y,size,red=false){
+      ctx.font=(i===4?"italic ":"")+"bold "+size+"px serif";
+      ctx.fillStyle=red?"#931528":"#311821";
+      ctx.fillText(text,128,y,216);
+    }
+    line(top,41,20,true);line(name,93,37);line(job,139,27);line(note,180,24,i!==5);
+    ctx.fillRect(36,199,184,2);
+    if(i===4)line("— V.",231,25,true);
+    else if(i!==5)line("◆",234,27,true);
+    const pixels=new Uint8Array(ctx.getImageData(0,0,256,256).data.buffer);
+    const map=new T.DataTexture(pixels,256,256);
+    map.colorSpace=T.SRGBColorSpace;map.magFilter=map.minFilter=T.NearestFilter;map.needsUpdate=true;
+    const mat=new T.MeshBasicMaterial({map});
+    mat.userData.pixels=pixels;mat.userData.patina=true;
+    const page=new T.Mesh(plane,mat);
+    page.position.set(1.07,0,.134);page.scale.set(1.99,2.64,1);book.add(page);
+    return page;
+  });
+  const quill=group(book,.51,-.72,.2);
+  cyl(quill,gold,0,.66,0,.043,1.32);
+  for(let i=0;i<10;i++)for(const s of [-1,1])
+    mesh(quill,gem,i%2?0x362333:0x552432,s*.074,.71+.087*i,0,.139,.41,.068).rotation.z=-s*.51;
+  const bird=keepsakes.companion(book,-1.68,1.43,.22,1.62);
+  const flips=[4,7.84,10.43,15.25,20.47];
+  return {draw(t){
+    const i=flips.filter(at=>t>=at+.2).length;
+    const f=flips.find(at=>t>=at && t<at+.46);
+    leaf.visible=f!==undefined;
+    if(leaf.visible)leaf.rotation.y=-pi*smooth((t-f)/.46);
+    pages.forEach((page,j)=>page.visible=j===i);
+    portraits.forEach((stand,j)=>{
+      stand.visible=j===Math.min(i,3) && i<5;
+      stand.rotation.y=.35*sin(t*1.53);
+      stand.scale.setScalar(leaf.visible?.01:1);
+    });
+    quill.visible=i===5;
+    quill.rotation.z=.42+.03*sin(31*t)*(1-smooth(t-24));
+    quill.position.x=.49+.17*smooth((t-21)/2);
+    bird?.animate(t,.32*abs(sin(t*4)));
+    if(t<4)shot.move(t,0,4,[.4,2.8,7.3,0,1.6,0,37],[-.3,2.1,6.6,0,1.6,0,37]);
+    else if(t<15.25)shot.move(t,4,15.25,[-.5,2.47,6.68,0,1.6,0,37],[.61,2.28,6.55,0,1.6,0,37]);
+    else if(t<25.95)shot.move(t,15.25,25.95,[.67,2.37,4.41,1.05,1.61,0,38],[1.27,1.99,3.96,1.05,1.51,0,38]);
+    else shot.move(t,25.95,29,[0,2.47,6.8,0,1.6,0,37],[0,2.85,8.11,0,1.6,0,37]);
+    renderer.render(set,camera);
+  },dispose(){
+    for(const {material} of pages){material.map.dispose();material.dispose();}
+    plane.dispose();
+    set.traverse(o=>{if(o.isInstancedMesh)o.dispose()});
+  }};
+}

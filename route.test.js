@@ -2633,6 +2633,7 @@ console.log("Broodmother recovery crates, reserve pickup, longer openings, and s
   p.copy(b);p.z+=1.02;floor=shelf;
   vesperShift(v,"open",2);e.hp=4;
   contact({hit:new Set(),radial:true},p,b);
+  check(world.userData.reel?.film.id==="seventy");
   check(!enemies.includes(e) && locked() && loot.some(l=>l.kind==="gift" && l.q===shelf) &&
     !v.aim.parent && !v.landing.parent && v.trackSets.flat().every(h=>!h.rack.parent));
   const safe=belfryHall.rest;
