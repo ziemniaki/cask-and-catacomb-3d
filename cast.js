@@ -37,7 +37,7 @@ const storyCast=(()=>{
       glove.rotation.z=.87-1.18*lift+.112*sin(12*u)*lift;
       cog.rotation.z=(turn-2*smooth((u-1.5)/2.8))*pi/6;
     }
-    return Object.assign(actor,{glove,wind,pose:wind});
+    return tailored(Object.assign(actor,{glove,wind,pose:wind}),.795);
   }
   function dress(actor,era){
     const {torso,head}=actor;
@@ -75,29 +75,174 @@ const storyCast=(()=>{
     }
     return clasp(actor);
   }
-  // Faces are built in relief, including the socket, brow, cheeks and lips.
-  function features(head,skin,hair,age=0){
-    const face=group(head);
-    ball(face,hair,0,.076,-.084,.552,.638,.476);
-    ball(face,skin,0,.024,.014,.438,.552,.421);
-    cut(face,skin,0,-.119,.101,.375,.327,.218);
-    for(const s of sides){
-      ball(face,skin,s*.215,.01,0,.082,.14,.08);
-      cut(face,skin,s*.118,-.037,.159,.168,.126,.112,s*.35);
-      ball(face,0x331923,s*.092,.039,.198,.155,.095+age*.026,.057).rotation.z=s*.17;
-      ball(face,ivory,s*.093,.036,.223,.093,.037,.023);
-      ball(face,ink,s*.092,.035,.234,.035,.041,.012);
-      cut(face,hair,s*.099,.086,.211,.192,.041,.043,s*(.22-age*.32));
-      for(let i=0;i<age;i++)cut(face,hide,s*(.105+i*.014),-.076,.205,.008,.109,.009,s*.41);
+  // Painted tiles use the same flipped, nearest-sampled pixels on both renderers.
+  // Shared resources survive replays. Only the actor's instances are disposable.
+  let pigments,cloth,lining,pleats,oculus;
+  const profiles=new Map();
+  function wardrobe(){
+    if(pigments)return;
+    const paint=color=>{
+      const mat=new T.MeshPhongMaterial({color,flatShading:true,shininess:7,specular:0x191414});
+      mat.userData.crypt=true;
+      mat.onBeforeCompile=radialFog;
+      return mat;
+    };
+    pigments=[0xffeddb,0xf8ece7,0xffeee2,0xffe8ce].map(paint);
+    jungleAtlas("effigies.webp",pigments.slice(),[128,128,128,192]);
+    lining=[0xffedcd,0xffdda3,0xffb3bc,0xe3cfb6].map(paint);
+
+    // The second body uses the portrait already hanging in the Crown Vaults.
+    const portraits=[0xffeeee,0xffeddb,0xd4c19b,0xffe4af].map(paint);
+    jungleAtlas("dynasty.webp",portraits,[64,128,64,64]);
+    pigments.push(portraits[1]);
+    for(const surface of pigments){
+      surface.flatShading=false;
+      surface.emissive.setHex(0x573736);
     }
-    cut(face,skin,0,-.014,.226,.069,.19,.093).rotation.x=-.29;
-    cut(face,wine,0,-.133,.203,.14,.046,.048);
-    cut(face,ink,0,-.129,.226,.117,.009,.007);
+    cloth=new Map();
+    function dye(c,source,tint){
+      const m=paint(tint);
+      // The atlas may still be loading when the first shot begins.
+      m.userData.source=source;
+      cloth.set(surfaceMaterial(c,true),m);
+    }
+    for(const c of [wine,0x510c14])dye(c,lining[2],0xffcac1);
+    for(const c of [night,0x343338,ink])dye(c,lining[1],0x827c98);
+    for(const c of [peacock,0x538580])dye(c,lining[3],0x55a7a4);
+    for(const c of [0xd5b794,0xe9ce9d,0xbe9776])dye(c,lining[3],0xffebcc);
+    for(const c of [0x631c0b,0x351b1b,0x261e28,0x361a1a])dye(c,lining[2],0xb58d62);
+    jungleAtlas("regalia.webp",lining,[128,128,128,128],source=>{
+      for(const m of cloth.values())if(m.userData.source===source){
+        m.map=source.map;
+        m.userData.pixels=source.userData.pixels;
+        m.needsUpdate=true;
+      }
+    });
+    pleats=grid(36,5,(u,v,i)=>{
+      const a=pi*(2*u-1),r=(.505-.47*v)*(i%2?.925:1.04);
+      return [r*sin(a),v-.5,r*cos(a),u,v];
+    });
+  }
+  function grid(cols,rows,sample){
+    const xyz=[],uv=[],faces=[],g=new T.BufferGeometry();
+    for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+      const [x,y,z,u,v]=sample(i/cols,j/rows,i,j);
+      const n=xyz.length/3;
+      xyz.push(x,y,z);uv.push(u,v);
+      if(i&&j)faces.push(n-cols-2,n-cols-1,n,n-cols-2,n,n-1);
+    }
+    g.setAttribute("position",new T.Float32BufferAttribute(xyz,3));
+    g.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+    g.setIndex(faces);g.computeVertexNormals();
+    return g;
+  }
+  function tailored(actor,width){
+    wardrobe();
+    actor.torso.scale.x*=width;
+    actor.torso.scale.z*=.88;
+    actor.a.traverse(o=>{
+      if(!o.isMesh)return;
+      const dyed=cloth.get(o.material);
+      if(dyed){
+        o.material=dyed;
+        if(o.geometry===cone)o.geometry=pleats;
+      }
+    });
+    return actor;
+  }
+  // The face is a continuous surface. Each profile controls the jaw, bridge,
+  // cheekbones and hollows. The top quarter of the painted tile holds the eyes.
+  function features(head,era,hair){
+    wardrobe();
+    const [tile,jaw,nose,hollow,cheek]={
+      engineer:[0,.90,.85,.67,.67],artisan:[0,.77,1.12,.93,1],
+      rebel:[0,1.08,.93,1.1,1.14],pretender:[0,.85,1.23,1.31,1.34],
+      young:[1,1.06,1.08,.91,.89],sovereign:[1,1.14,1.28,1.35,1.21],
+      decay:[1,1.12,1.22,1.15,1.17],veil:[2,.88,.95,.77,1.04],ruff:[4,.76,1.22,1.41,1.28]
+    }[era];
+    if(!profiles.has(era)){
+      // From chin to brow. The tip of the nose, lip ridges and brow project
+      // beyond the eye line even when viewed in silhouette.
+      const rows=[
+        [-.225,.083,.101,.991],[-.201,.122,.166,.932],[-.161,.149,.158,.858],
+        [-.14,.156,.163,.814],[-.126,.161,.165,.774],[-.113,.165,.164,.749],
+        [-.09,.164,.161,.699],[-.064,.174,.159,.64],[-.042,.185,.164,.587],
+        [-.008,.204,.174,.482],[.027,.211,.174,.382],[.052,.207,.167,.304],
+        [.077,.207,.165,.241],[.098,.213,.174,.19],[.123,.217,.202,.131],
+        [.164,.213,.19,.05],[.21,.198,.171,.009]
+      ];
+      profiles.set(era,grid(24,rows.length-1,(u,v,i,j)=>{
+        const [y,w,d,t]=rows[j];
+        // Peel one half of the same monarch away along a ragged edge.
+        const edge=era==="decay"?.97+.084*sin(j*4.3)+.26*v:2;
+        const x=u*edge-1,q=abs(x);
+        const mound=(at,spread)=>Math.exp(-(((q-at)/spread)**2));
+        const bone=1+(jaw-1)*clamp((.02-y)*4,0,1);
+        let z=.014+(d-.014)*Math.sqrt(1-q*q);
+        z+=mound(0,.387)*[0,0,0,.014,.006,.02,.004,0,0,0,0,0,0,0,0,0,0][j];
+        z+=nose*[0,0,0,0,0,0,.019,.083,.086,.061,.039,.028,.022,.018,.009,0,0][j]*mound(0,j<9?.191:.139);
+        z+=cheek*.036*mound(.59,.312)*Math.exp(-((y-.011)**2)/.0012);
+        z-=hollow*.023*mound(.49,.211)*Math.exp(-((y-.077)**2)/.00044);
+        z-=hollow*.018*mound(.71,.193)*Math.exp(-((y+.086)**2)/.0025);
+        if(era==="rebel"&&x<0)z-=.022*mound(.38,.31);
+        const old=tile===4;
+        const mouth=Math.exp(-((y+.132)**2)/.003);
+        const fitted=x*(1-.241*mouth*(1-q*q));
+        return [x*w*bone,y,z,old?.5+fitted*.248:.5+fitted*.494,1-(old?.225+t*.399:t)];
+      }));
+    }
+    const face=group(head);
+    const skin=effigy(face,profiles.get(era),pigments[tile],0,0,0);
+    if(era==="decay"){
+      skin.scale.set(1.09,1.073,1.183);
+      skin.position.set(0,-.018,.06);
+      for(let i=0;i<5;i++){
+        const thread=cut(face,tendon,-.142+i*.027,-.179,.233,.021,.205+.09*sin(i),.046);
+        thread.rotation.x=-.19;
+      }
+      batch(face);
+      return;
+    }
+    ball(face,hair,0,.054,-.096,.485,.585,.389);
+    ball(face,hair,0,.22,-.028,.457,.246,.414);
+    cyl(face,hide,0,-.183,.025,.253,.25,.209);
+    for(const s of sides){
+      // A tiny catchlight sits in each socket. The painted pupil stays on the relief.
+      const glint=tile===4?.084:.102;
+      ball(face,0xecc88e,s*glint,.079,.153-.023*hollow,.007,.005,.009,false);
+      ball(face,hide,s*.202,.014,-.011,.052,.125,.076);
+      ring(face,brass,s*.211,-.051,.012,.057);
+      for(let i=0;i<5;i++){
+        const lock=cut(face,hair,s*(.184+.009*i),.151-i*.032,-.054+i*.019,.089,.336+i*.047,.152,-s*(.355-i*.096));
+        lock.rotation.x=.52-i*.163;
+      }
+    }
+    for(let i=-5;i<=5;i++){
+      const u=i*.187;
+      const fringe=cut(face,hair,.211*sin(u),.222-.029*abs(u),.157*cos(u),
+        .098,.111+.031*cos(i*7.1),.093,u*.26);
+      fringe.rotation.y=u;
+    }
+    if(tile===0){
+      for(let i=0;i<3;i++)ball(face,0xd29b50,.178-i*.016,.013-.026*i,.119+.002*i,.014);
+    }
+    if(era==="artisan"){
+      for(let j=0;j<3;j++){
+        const plait=group(face,-.201,.071,-.116);
+        plait.rotation.z=-.071*j;
+        for(let i=0;i<8;i++)ball(plait,hair,-.014*j+.009*sin(3*i+j),-i*.069,-j*.047,.104,.131,.099);
+        cyl(plait,brass,-.014*j,-.461,-j*.047,.117,.037);
+      }
+    }
+    if(era==="pretender"||era==="artisan"){
+      for(const s of sides)for(let i=0;i<5;i++)
+        ring(face,i%2?gold:brass,s*(.197-i*.015),-.073-i*.031,.036+.023*i,.039);
+    }
     batch(face);
   }
   function mantle(torso,color,span=.43,short=false){
     ball(torso,color,0,.09,0,span*1.54,.786,.462);
-    tip(torso,color,0,short?-.093:-.313,-.05,span*2.31,short?.911:1.49,.756);
+    if(short||color===0x243b36)tip(torso,color,0,short?-.093:-.313,-.05,span*2.31,short?.911:1.49,.756);
     for(const s of sides){
       ball(torso,color,s*span,.124,0,.314,.62,.416).rotation.z=s*.36;
       ball(torso,hide,s*span,-.125,.144,.172,.241,.179);
@@ -161,7 +306,7 @@ const storyCast=(()=>{
     }
     if(young){
       head.scale.set(1.09,1,.97);
-      features(head,0xb67550,0x351b1b);
+      features(head,era,0x351b1b);
       ball(head,hide,0,.234,-.048,.621,.319,.526);
       for(const s of sides){
         ball(head,ink,s*.127,.203,.196,.231,.207,.12);
@@ -183,8 +328,8 @@ const storyCast=(()=>{
       cyl(wrench,brass,.09,0,.039,.052,.704).rotation.z=-.38;
       ring(wrench,brass,.215,.338,.039,.158);
     }else if(royal){
-      features(head,0xd4a37a,0x631c0b,1);
-      head.scale.set(.88,1.13,1);
+      features(head,era,0x631c0b);
+      head.scale.set(.967,1.063,1);
       mantle(torso,peacock,.37);
       tip(torso,peacock,0,-.616,0,1.06,1.17,.77);
       brocade(torso,-.616,.53,1.17,.385,0x538580);
@@ -198,7 +343,7 @@ const storyCast=(()=>{
       for(const s of sides)cut(caliper,brass,.093*s,0,0,.057,.816,.06,-s*.28);
       ring(caliper,gold,0,.377,0,.133);
     }else if(rebel){
-      features(head,0x875340,0x261e28,2);
+      features(head,era,0x261e28);
       head.scale.set(1.14,.91,1);
       mantle(torso,0x343338,.444,true);
       for(const s of sides){
@@ -215,7 +360,7 @@ const storyCast=(()=>{
       for(const s of sides)cut(torso,hide,s*.238,-.474,.167,.234,.676,.133,s*.196);
       for(let i=0;i<4;i++)box(torso,steel,.346-i*.056,.196-i*.049,.239,.04,.258,.035).rotation.z=.43;
     }else{
-      features(head,0xd3c5a6,ink,2);
+      features(head,era,ink);
       mantle(torso,wine,.58);
       tip(torso,night,0,-.5,-.05,1.73,1.73,1.16);
       diadem(head,14,.651);
@@ -329,19 +474,14 @@ const storyCast=(()=>{
     const n=["young","sovereign","decay","throne"].indexOf(era);
     const actor=figure(parent,1.59+.097*n),{a,head,torso}=actor;
     mantle(torso,wine,.375+.082*n,n===0);
-    if(n===0)features(head,0xbd805c,hide);
+    if(n===0)features(head,era,hide);
     if(n===1){
-      features(head,0xb58868,ink,1);
+      features(head,era,ink);
       for(let i=-3;i<=3;i++)cut(head,night,i*.05,-.179,.125,.082,.561-.089*abs(i),.105,-i*.081);
     }
     if(n>=2){
       boneHead(head,0,-.024,.018,1.14);
-      if(n===2){
-        ball(head,0x89705c,-.118,-.012,.077,.238,.427,.304);
-        ball(head,ink,-.113,.041,.203,.147,.094,.069);
-        ball(head,0xff9832,-.102,.044,.238,.034,.022,.03,false);
-        for(let i=0;i<6;i++)cut(head,tendon,-.142+i*.024,-.168,.19,.032,.235+.093*sin(i),.052);
-      }
+      if(n===2)features(head,era,ink);
     }
     diadem(head,12,.213+.139*n);
     if(n===0){
@@ -407,7 +547,7 @@ const storyCast=(()=>{
       batch(seat);
       actor.pose=t=>{fingers[1].rotation.x=-.32*Math.pow(max(0,sin(t*.83)),10);};
     }
-    return actor;
+    return tailored(actor,n===3?.91:.765);
   }
   function dowager(parent,era){
     const n=["veil","ruff","bone"].indexOf(era);
@@ -417,7 +557,7 @@ const storyCast=(()=>{
     tip(torso,silk,0,-.514,0,[1.179,1.514,.94][n],1.203,1.026);
     brocade(torso,-.514,[.5895,.757,.47][n],1.203,.513,n===0?0xfcdeaa:0x391923);
     if(n===2)boneHead(head,0,-.009,0,1.148);
-    else features(head,n?0xa88865:0xe6b592,n?0x514036:hide,n*3);
+    else features(head,era,n?0x514036:hide);
     if(n===0){
       for(const s of sides)for(let i=0;i<5;i++){
         cut(head,i%2?ivory:silk,s*(.244+i*.023),-.163,-.112+i*.041,.109,1.167-i*.084,.144,s*.194);
@@ -429,13 +569,13 @@ const storyCast=(()=>{
       }
     }
     diadem(head,16,.311);
-    cut(head,wine,.103,-.021,.239,.027,.221,.029,.071);
+    if(n===2)cut(head,wine,.103,-.021,.239,.027,.221,.029,.071);
     for(let strand=0;strand<3;strand++)for(let i=-9;i<=9;i++){
       const u=i*.136;
       ball(torso,ivory,.329*sin(u),.296-(.258+.066*strand)*cos(u),.314*cos(u)+.015,.043);
     }
     cut(torso,wine,0,-.129,.356,.092,.183,.081);
-    return actor;
+    return tailored(actor,.762);
   }
   function keeper(parent){
     const a=group(parent),{pilot,head,key}=horologistFigure(a);
@@ -446,6 +586,56 @@ const storyCast=(()=>{
       key.rotation.y=t;
       for(const [g,s] of gears)g.rotation.z=s*t*.53;
     }};
+  }
+  // Beneath the eight voices a single eye strains against a ring of teeth.
+  // The socket stays rigid as the eye contracts. No change to the eight heads.
+  function throatEye(head){
+    wardrobe();
+    const well=group(head,0,0,1.04),eye=group(well,0,0,.108),lips=[];
+    oculus??=grid(24,24,(u,v)=>{
+      const x=u*2-1,y=v*2-1;
+      const r=x*x+y*y;
+      return [2.023*x*Math.sqrt(1-.48*y*y),1.807*y*Math.sqrt(1-.48*x*x),
+        .813-.777*r,.5+.483*x,.5+.483*y];
+    });
+    effigy(eye,oculus,pigments[3],0,0,0);
+    ball(eye,0xffe6a3,-.24,.33,.803,.109,.123,.065,false);
+    ball(eye,0xffb565,-.156,.22,.821,.037,.044,.035,false);
+    for(let i=0;i<32;i++){
+      const u=i*pi/16,s=sin(u),c=cos(u);
+      const rib=group(well,2.073*s,1.815*c,.024);
+      rib.rotation.z=-u;
+      const length=1.156+.283*cos(8*u)+.119*sin(5*u);
+      effigy(rib,gem,lining[1],0,.256,-.071,.656,length,.598);
+      ball(rib,tendon,0,-.077,.091,.433,.676,.598).rotation.z=.22;
+      const fang=effigy(rib,cone,lining[3],0,-.391,.412,.169,
+        .416+.23*cos(i*2.35)+.198*abs(c),.183);
+      fang.rotation.set(-.392,0,pi+.172*sin(i*3.769));
+      if(i%4===0){
+        ring(rib,brass,0,.344,.324,.425);
+        muzzle(rib,iris,tendon,0,.344,.265,.321,.391,.347);
+      }
+      if(i%2===0)ball(rib,gold,.021,.131,.455,.12);
+    }
+    for(const s of sides){
+      const lip=group(head,0,s*1.63,1.63);
+      for(let i=-6;i<=6;i++){
+        const u=i*.239;
+        ball(lip,tendon,u,-s*.198*u*u,.028,.421,.269,.324).rotation.z=-s*.39*u;
+        effigy(lip,gem,lining[1],u,s*(.092-.198*u*u),.179,.274,.296,.203);
+      }
+      batch(lip);
+      lips.push({s,lip});
+    }
+    well.remove(eye);
+    batch(well);
+    well.add(eye);
+    return t=>{
+      const pulse=Math.pow(max(0,cos(1.47*t+1.6)),32);
+      eye.scale.y=1-.59*pulse;
+      eye.rotation.y=.126*sin(.82*t);
+      for(const {s,lip} of lips)lip.position.y=s*(1.63-.77*pulse+.044*sin(t*3));
+    };
   }
   function choir(parent,era){
     const a=group(parent);
@@ -474,15 +664,9 @@ const storyCast=(()=>{
       }
       mouths.push(socket);
     }
-    if(final){
-      for(const s of sides){
-        ball(head,0xffbf4f,.91*s,.557,1.021,1.22,.772,.361,false);
-        cut(head,ink,.91*s,.557,1.248,.225,.795,.142);
-        cut(head,wine,1.073*s,1.091,1.059,2.35,.715,.719,s*.354);
-      }
-      muzzle(head,maw,tendon,0,-.807,1.139,2.03,2.265,.993);
-    }
+    const pulse=final?throatEye(head):null;
     return {a,head,torso,pose(t){
+      pulse?.(t);
       rim.rotation.z=t*.16;
       mouths.forEach((g,i)=>{
         g.position.z=.809+.64*sin(i+t*1.23);
@@ -555,6 +739,13 @@ function portraitStage(){
     index=(i+entries.length)%entries.length;
     const entry=entries[index];
     select.selectedIndex=index;
+    const caption=$("castNote");
+    caption.textContent=({
+      veil:"The Dowager bankrolled the King’s trade in new bodies.",
+      ruff:"Elected for life eleven times. Always the same pearls.",
+      bone:"She paid a hundred crowns to have Morrow killed."
+    })[entry.id]||"";
+    caption.hidden=!caption.textContent;
     $("castIndex").textContent=String(index+1).padStart(2,"0")+" / "+entries.length;
     angle=-.2;
     turntable.rotation.y=0;

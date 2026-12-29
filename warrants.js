@@ -4,11 +4,11 @@
 // camera and light falloff as the playable rooms, in a disposable scene.
 const warrants={
   5:{name:"Blood Money",place:"Crown Vaults",id:"mint",length:30,lines:[
-    [1,4.2,"A year of life cost a silver penny."],
-    [4.6,8.35,"A whole new body cost somebody else’s."],
-    [8.78,12.41,"The Dowager had bought eleven."],
+    [1,4.2,"The Dowager financed the King’s trade in lives."],
+    [4.6,8.35,"Pay her, and you were reborn ahead of the poor."],
+    [8.78,12.41,"She’d bought eleven bodies for herself."],
     [12.93,16.54,"I found our wedding date in her accounts."],
-    [16.97,20.55,"One hundred crowns for the death of Morrow."],
+    [16.97,20.55,"She paid a hundred crowns to have Morrow killed."],
     [20.84,23.22,"And me?"],
     [23.49,26.75,"I was in the price of the bricks."],
   ]},
@@ -288,6 +288,16 @@ function warrantStage(film,player,songbird){
     };
   }
   function bloodMoney(){
+    // Cut on the pearls. The original camera could put a standard between
+    // the viewer and the portraits. Keep this alcove behind the mint.
+    const alcove=group(set,0,2.2,-4.47);
+    const lives=["veil","ruff","bone"].map(id=>{
+      const actor=storyCast.make(alcove,id);
+      actor.a.position.y=1.6-actor.torso.position.y-actor.head.position.y;
+      return actor;
+    });
+    box(alcove,0x1d060c,0,1.58,-.59,6,4,.09);
+    mesh(alcove,hoop,brass,0,1.6,-.445,1.564,1.564,.42);
     const table=group(hall,0,.93,0),hammer=group(set),press=group(set);
     box(table,oak,0,0,0,5.76,.39,2.82);
     for(const s of [-1,1]){
@@ -339,6 +349,7 @@ function warrantStage(film,player,songbird){
     for(let i=-1;i<=1;i++)box(brick,ink,i*.3,.03,.35,.041,.19,.023).rotation.z=.22;
     batch(brick);
     return t=>{
+      alcove.visible=t>=8.55&&t<12.48;
       const open=E(t,12.55,14.01),drop=E(t,22.94,23.46);
       lamp.position.set(-1.6,3.7,2.25);lamp.intensity=8+2*sin(9*t);
       for(const [i,c] of pile.entries()){
@@ -360,8 +371,14 @@ function warrantStage(film,player,songbird){
       if(t<4.29)shot(-.34,2.17+.35*motion,2.91-.28*t*motion,-1.27,1.44+.137*t,.69,37);
       else if(t<8.55)shot(1.05-.96*motion*E(t,4.3,8.4),1.81,3.74,0,2.06,-.31,46);
       else if(t<12.48){
-        const x=5*(Math.floor((t-8.55)/1.31)-1);
-        shot(x,3.04,-.48,x,3.71,-6.64,50);
+        const i=min(2,Math.floor((t-8.55)/1.31));
+        lives.forEach(({a,head},j)=>{
+          a.visible=j===i;
+          head.rotation.y=motion*(-.32+.51*E(t,8.55,12.45));
+        });
+        lamp.position.set(-1.16,4.38,-3.22);
+        lamp.intensity=4.5;
+        shot(.09,3.76,-2.324,0,3.73,-4.41,34);
       }else if(t<20.74){
         const near=E(t,13,19)*motion;
         shot(.31*(1-near),5.96-near*1.53,2.43-.78*near,0,1.53,.44,39);

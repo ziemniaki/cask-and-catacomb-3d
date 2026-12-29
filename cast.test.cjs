@@ -17,11 +17,25 @@ async function check(webgl){
     const state=()=>page.evaluate(()=>[mode,run,time,level,health,goldCount,seed,...p.toArray(),
       localStorage.getItem("cask-wall-seen"),world.children.length,enemies.length]);
     await page.evaluate(()=>display());
-    assert.equal(await page.textContent("#buildVersion"),"v127");
+    assert.equal(await page.textContent("#buildVersion"),"v128");
     const menu=await state();
     await page.tap("#openFilms");
     await shot("gallery");
+    const atlas=page.waitForResponse(r=>r.url().endsWith("/effigies.webp"));
     await page.tap("#openCast");
+    assert.ok((await atlas).ok());
+    // Ensure the sculpted surfaces and the software renderer share the new paint.
+    await page.waitForFunction(()=>{
+      const g=new T.Group();
+      storyCast.make(g,"engineer");
+      let painted=false;
+      g.traverse(o=>{
+        if(o.isInstancedMesh)o.dispose();
+        if(o.isMesh && o.geometry.attributes.position.count===25*17 &&
+          o.material.userData.pixels?.length===128*128*4 && o.material.map)painted=true;
+      });
+      return painted;
+    },null,{polling:200});
     assert.equal(await page.locator("#castChoice option").count(),22);
     await page.tap("#castPrev");
     await step();
@@ -33,6 +47,8 @@ async function check(webgl){
       await page.selectOption("#castChoice",id);
       if(id==="mask")await page.waitForFunction(()=>offerings?.[0].userData.pixels?.length===256*256*4,null,{polling:100});
       await step();
+      assert.equal(await page.isVisible("#castNote"),["veil","ruff","bone"].includes(id));
+      if(id==="ruff")assert.match(await page.textContent("#castNote"),/eleven/);
       assert.equal(await page.textContent("#castIndex"),String(i+1).padStart(2,"0")+" / 22");
       assert(await page.evaluate(()=>[camera.fov,...camera.position.toArray()].every(Number.isFinite)),id);
       assert.deepEqual(errors,[],id+" "+errors);
@@ -50,6 +66,7 @@ async function check(webgl){
     await shot("turn");
     await page.setViewportSize({width:812,height:375});
     await page.tap("#castZoom");
+    await page.selectOption("#castChoice","veil");
     await step();
     await shot("wide");
     await page.keyboard.press("Escape");

@@ -975,6 +975,9 @@
       #portraits nav button {font-size:29px}
       #portraits header button {font-size:14px;width:95px}
       #castChoice {min-width:0;flex:1;text-align:center;text-align-last:center}
+      #castNote {max-width:31em;margin:0 auto 6px;padding:4px 8px;color:#ffe4b2;
+        font:italic clamp(14px,2.15vh,18px)/1.24 Georgia;background:#10070cdc;text-shadow:0 1px 3px #000}
+      @media(max-height:500px){#castNote:not([hidden])+span{display:none}}
       #castDrag {cursor:grab;touch-action:none}
       #castDrag:active {cursor:grabbing}
       #filmBack {color:#f6dfb4;border-color:#96754b;background:#150d0ecc}
@@ -1162,6 +1165,7 @@
       </header>
       <div id="castDrag" tabindex="0" role="group" aria-label="Turn figure by dragging or using the left and right arrow keys"></div>
       <footer>
+        <p id="castNote" hidden></p>
         <span>Drag to turn</span>
         <nav>
           <button id="castPrev" aria-label="Previous portrait">‹</button>
@@ -1180,7 +1184,7 @@
     </dialog>
     <div id="veil">
       <div id="reels"><button id="openFilms"><span aria-hidden="true">▷</span>Film Gallery</button></div>
-      <small id="buildVersion" aria-label="Version 127">v127</small>
+      <small id="buildVersion" aria-label="Version 128">v128</small>
       <div id="menu">
         <div id="crest">✦</div>
         <h1 id="title"><span>Cask &amp;</span><span>Catacomb</span></h1>
@@ -1235,7 +1239,7 @@
     <script src="props.js?v=8"></script>
     <script src="flensing.js?v=108"></script>
     <script src="cinema.js?v=127"></script>
-    <script src="cast.js?v=127"></script>
+    <script src="cast.js?v=128"></script>
     <script src="opening.js?v=127"></script>
     <script src="keepsakes.js?v=111"></script>
     <script src="registrar.js?v=126"></script>
@@ -1245,10 +1249,10 @@
     <script src="swordplay.js?v=117"></script>
     <script src="boneworks.js?v=118"></script>
     <script src="gallery.js?v=121"></script>
-    <script src="warrants.js?v=127"></script>
+    <script src="warrants.js?v=128"></script>
     <script src="astral.js?v=127"></script>
     <script src="pages.js?v=125"></script>
     <script src="library.js?v=125"></script>
-    <script src="game.js?v=127"></script>
+    <script src="game.js?v=128"></script>
   </body>
 </html>

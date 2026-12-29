@@ -14905,7 +14905,7 @@ function courtPaint(){
   });
   jungleAtlas("votive.webp",offerings,[256,128,256,128]);
 }
-function jungleAtlas(file,materials,sizes){
+function jungleAtlas(file,materials,sizes,loaded){
   if(typeof Image==="undefined")return;
   const atlas=new Image();
   atlas.onload=()=>materials.forEach((mat,i)=>{
@@ -14948,6 +14948,7 @@ function jungleAtlas(file,materials,sizes){
     if(mat.userData.dynasty)mat.color.setHex(mat.userData.dynasty);
     if(mat.userData.apseGlow){mat.color.setHex(0xffffff);mat.emissive.setHex(mat.userData.apseGlow);}
     mat.needsUpdate=true;
+    loaded?.(mat);
   });
   atlas.src=file;
 }
