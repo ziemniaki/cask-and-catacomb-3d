@@ -551,6 +551,19 @@ const prologue = (() => {
           [19.25,22.94,"I wound the bird and waited for the fourth knock."],
           [23.67,27.56,"What if she’d already found a way out?"]
         ]},
+      {id:"escapement",name:"The Escapement",level:2,entry:true,place:"Smuggler’s Vault",
+        length:28,build:()=>keepsakes.escapementStage(survivor),
+        sound:()=>audio?warrantFoley({id:"escapement",length:28}):null,fadeOut:.55,
+        lines:[
+          [.46,4.16,"They kept the confiscated clockwork here."],
+          [4.57,8.48,"Eleven teeth alike. The twelfth filed short."],
+          [8.93,12.76,"Morrow did that so our bird would hesitate."],
+          [13.03,15.46,"I wound ours."],
+          [15.89,18.64,"Dust lay thick on the other bird."],
+          [19.25,20.68,"Always.","The caged bird"],
+          [21,24.38,"“Morrow? Can you hear me?”"],
+          [24.9,27.54,"Then it asked me the question."]
+        ]},
       {id:"registrar",name:"Dame Vesper",subtitle:"Registrar of the Dead",heading:"Dame Vesper",
         level:3,entry:true,place:"Last Belfry",length:24,lines:registerLines,
         build:()=>registrarStage(clockwork),sound:()=>audio?registrar.soundtrack():new Audio("registrar.mp3"),

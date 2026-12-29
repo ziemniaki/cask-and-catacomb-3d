@@ -443,6 +443,7 @@ function tastingStage(player,songbird){
     delta.sub(target);part.scale.y=delta.length();
     part.quaternion.setFromUnitVectors(up,delta.normalize());
   }
+  const guide=keepsakes.companion(set,0,0,0,1.03);
   const bird=songbird(set),mother=group(set,0,18,-5.7);
   mother.rotation.z=pi;
   const breathe=motherEffigy(mother);
@@ -468,6 +469,12 @@ function tastingStage(player,songbird){
     mask.rotation.x=.39*grab-.97*reveal;
     grip.position.set(-1.16+.69*grab,1.06+.35*grab,.05+.53*grab);
     reach(sleeve,-1.26,1.22,seam.position.z,grip.position);
+    if(guide){
+      guide.bird.visible=t<4.64;
+      guide.bird.position.set(-.54+.81*walk,1.87+.31*sin(walk*pi),thief.a.position.z-.53*walk);
+      guide.bird.rotation.y=1.04*walk;
+      guide.animate(t,0,1);
+    }
     bird.bird.visible=t>=14.84;
     bird.bird.position.set(-.64+.47*pop+.12*peck,1.19+.306*pop+.24*sin(pop*pi),.94-.22*pop);
     bird.bird.scale.setScalar(1.36);bird.body.rotation.z=.07*sin(t*13)-.75*peck;

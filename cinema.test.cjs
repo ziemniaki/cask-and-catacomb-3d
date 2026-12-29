@@ -14,11 +14,11 @@ async function check(webgl){
     const shot=async label=>{
       if(process.env.SHOTS)await page.screenshot({path:"/tmp/"+label+webgl+".jpg"});
     };
-    assert.equal(await page.textContent("#buildVersion"),"v133");
+    assert.equal(await page.textContent("#buildVersion"),"v134");
     await page.evaluate(()=>display());
     await shot("title");
     await page.tap("#openFilms");
-    assert.equal(await page.locator("#filmList button:disabled").count(),7);
+    assert.equal(await page.locator("#filmList button:disabled").count(),8);
     await shot("locked");
     await page.tap("#film-wall");
     await page.keyboard.press("Escape");
@@ -60,11 +60,15 @@ async function check(webgl){
     await page.tap("#filmBack");
     await page.evaluate(()=>furthestReached=9);
     await page.tap("#openFilms");
-    assert.equal(await page.locator("#filmList button:enabled").count(),9);
+    assert.equal(await page.locator("#filmList button:enabled").count(),10);
     await page.waitForFunction(()=>[...document.querySelectorAll("#filmList img")].every(i=>i.naturalWidth>0),null,{polling:100});
     await shot("films");
     await page.setViewportSize({width:375,height:812});
     await shot("portrait");
+    await page.tap("#film-escapement");
+    assert.equal(await page.getAttribute("#opening","aria-label"),"The Escapement");
+    await page.tap("#skipWall");
+    assert(await page.evaluate(()=>!prologue.seenOrder(2)));
     await page.tap("#film-grave");
     assert.equal(await page.getAttribute("#opening","aria-label"),"The Wrong Grave");
     await page.tap("#skipWall");
@@ -94,6 +98,17 @@ async function check(webgl){
     assert.equal(await page.getAttribute("#opening","aria-label"),"The Wrong Grave");
     await page.tap("#skipWall");
     assert(await page.evaluate(()=>mode==="play" && prologue.seenOrder(1) && !prologue.queueEntry(1)));
+    await page.evaluate(()=>{load(2);prologue.queueEntry(2);frame(last+50)});
+    assert.equal(await page.getAttribute("#opening","aria-label"),"The Escapement");
+    await page.tap("#skipWall");
+    assert(await page.evaluate(()=>{
+      if(!prologue.seenOrder(2)||prologue.queueEntry(2)||keepsakes.companion(world,0,0,0,1))return false;
+      p.set(0,0,-5);floor=platforms.find(q=>q.y===0 && inside(q,0,-5));
+      for(let i=0;i<165;i++)step(.01);
+      attackQueue=.17;for(let i=0;i<48;i++)step(.01);
+      load(3);const saved=!!world.getObjectByName("The red-thread bird");
+      load(0);return saved && !keepsakes.companion(world,0,0,0,1);
+    }));
     assert.deepEqual(errors,[]);
     console.log(webgl?"WebGL":"Canvas","film locks, legacy saves, rotation, paused replay and one-shot interruption passed");
   }finally{await browser.close()}

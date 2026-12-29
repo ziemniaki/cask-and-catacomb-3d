@@ -31,7 +31,7 @@ const keepsakes = (() => {
     }
   }
   let gilt;
-  function perch(g,x,y,z,scale){
+  function perch(g,x,y,z,scale,lit=false){
     const {bird,body,beak,wings,winder,gears}=prologue.songbird(g);
     // The in-game bird is far smaller on screen than in the prologue.
     // Keep an amber glint without changing the film's shared materials.
@@ -39,7 +39,7 @@ const keepsakes = (() => {
       gilt=new T.MeshLambertMaterial({color:0xb27b39,emissive:0x733306,flatShading:true});
       gilt.onBeforeCompile=radialFog;
     }
-    bird.traverse(o=>{
+    if(!lit)bird.traverse(o=>{
       if(o.isMesh && (o.material===surfaceMaterial(gold) || o.material===surfaceMaterial(brass)))
         o.material=gilt;
     });
@@ -67,7 +67,7 @@ const keepsakes = (() => {
     }
     place(2.28,0,-3.94,1.09,home?"The second cup is still warm.":"We sat for the portrait. Then we stole the frame.");
     if(home && rescued){
-      const b=perch(world,3.47,2.14,-3.55,2.25);
+      const b=companion(world,3.47,2.14,-3.55,2.25);
       motion.push(t=>b.animate(t,0));
     }
   }
@@ -269,8 +269,141 @@ const keepsakes = (() => {
       for(let j=0;j<3;j++)cyl(a,brass,s*.86,j*1.27-1.11,.11,.16,.12);
     }
   }
-  function vault(){
-    const a=group(world,0,0,-7.78), cage=group(a);
+  // Distinguish the confiscated bird from the wedding present even in profile.
+  function ribbon(b){
+    const tie=group(b,-.154,.181,0);
+    tie.name="The red-thread bird";
+    for(const s of [-1,1]){
+      mesh(tie,hoop,0xe42924,0,0,s*.081,.11,.13,.099,false);
+      mesh(tie,gem,0xc41526,-.097,-.039,s*.09,.26,.061,.043,false).rotation.z=s*.31;
+    }
+  }
+  function companion(parent,x,y,z,size){
+    if(!rescued)return null;
+    const b=perch(parent,x,y,z,size);
+    ribbon(b.bird);
+    return b;
+  }
+  function freight(parent){
+    const a=group(parent),wood=group(a);
+    // The customs tag conceals an older seal. The occupant is packed upright.
+    box(wood,oak,0,1.27,-.286,1.29,2.52,.184);
+    const dead=group(wood,0,.026,-.036);
+    muzzle(dead,deadTone,stitched,0,2.052,.106,.57,.67,.584).rotation.z=-.36;
+    ball(dead,stitched,0,1.297,0,.829,1.11,.575);
+    for(const s of [-1,1]){
+      box(wood,oak,s*.594,1.27,0,.122,2.55,.716);
+      box(wood,steel,s*.594,1.27,.356,.071,2.55,.034);
+      box(wood,oak,0,1.27+s*1.214,0,1.3,.119,.712);
+      cyl(dead,hide,s*.163,.572,0,.29,1.05);
+      cyl(dead,ivory,s*.168,1.41,.271,.111,.665).rotation.z=-s*.959;
+    }
+    for(let i=0;i<5;i++)box(wood,boards,0,.22+i*.291,.39,1.31,.282,.088);
+    for(const y of [.35,1.13,1.66])box(wood,brass,0,y,.459,1.35,.072,.054);
+    for(const s of [-1,1]){
+      const tag=group(wood,.12*s,1.14+.24*s,.544+.078*s);
+      tag.rotation.z=.21*s;
+      box(tag,ivory,0,0,0,.809,.366,.029);
+      for(let j=0;j<3;j++)box(tag,ink,-.105,j*.067,.022,.32+.115*sin(s+j),.027,.013);
+      mesh(tag,gem,s<0?0x1b8c81:0xb81928,.239,-.067,.041,.197,.224,.088);
+    }
+    batch(wood);return a;
+  }
+  function customs(){
+    const coffin=freight(world);coffin.position.set(9.93,0,-10.65);coffin.rotation.y=-1.24;
+    const desk=group(world,-5.95,0,-11.86);desk.rotation.y=.62;
+    box(desk,boards,0,.405,0,1.27,.81,.774);
+    for(let i=-1;i<=1;i++){
+      const paper=group(desk,i*.327,1.11+i*.06,.155);
+      paper.rotation.x=-.58;paper.rotation.z=i*.16;
+      box(paper,ivory,0,0,0,.46,.697,.029);
+      for(let j=0;j<4;j++)box(paper,ink,0,.204-.079*j,.019,.306,.032,.01);
+      cyl(paper,red,.062,-.173,.054,.188,.067).rotation.x=pi/2;
+      mesh(paper,gem,gold,.062,-.173,.093,.092,.13,.047);
+    }
+    batch(desk);
+    place(-4.75,0,-10.72,1.77,"Permits for a second life. Three different names. The same thumbprint.");
+    place(8.63,0,-10.72,1.83,"The coffin says Orrel. The tag on his wrist says Linn.");
+    const wares=group(world,5.97,0,-15.39);
+    box(wares,boards,0,.228,0,.614,.456,1.44);
+    for(let i=-1;i<=1;i++){
+      const jar=group(wares,0,.46,.452*i);
+      cyl(jar,steel,0,.31,0,.39,.62);
+      picture(jar,2,-.164,.31,.116,.277,.47).rotation.y=-.95;
+      for(const y of [.04,.59])cyl(jar,brass,0,y,0,.432,.072);
+      cyl(jar,red,0,.691,0,.229,.149);
+    }
+    batch(wares);
+    place(4.4,0,-15.08,1.88,"The jars are priced by the hour. “I buy memories. Cash on waking.”");
+    motion.push(()=>{desk.visible=coffin.visible=p.z>-16;wares.visible=p.z>-21;});
+  }
+  function escapementStage(survivor){
+    const set=new T.Scene(),fixed=group(set),shot=filmCamera(.89);
+    set.background=new T.Color(0x080716);
+    set.fog=new T.FogExp2(0x18111b,.103);
+    const key=new T.PointLight(0xffbf76,7,6),rim=new T.DirectionalLight(0x83aacc,2.9);
+    rim.position.set(-2,3,-4);set.add(key,rim,new T.HemisphereLight(0xffdbac,0x522854,.66));
+    for(let i=-5;i<=5;i++){
+      box(fixed,boards,i*.88,-.067,0,.867,.13,9);
+      for(let j=0;j<9;j++)box(fixed,0x514c4c,i*.91+.455*(j%2),j*.47,-3,.9,.455,.54);
+    }
+    for(const s of [-1,1]){
+      arch(fixed,s*2.15,0,-2.36,1.72,2.8);
+      const cargo=freight(set);
+      cargo.position.set(s*2.58,0,-1.62);cargo.rotation.y=-s*.47;
+    }
+    const {b:captive}=birdcage(set,true);
+    const {wake,catHead}=survivor(set);
+    wake.position.set(-1.41,.14,.67);wake.rotation.y=1.28;
+    cyl(wake,stitched,0,.56,0,.58,.933);
+    box(fixed,oak,0,.391,1.69,3.98,.787,.999);
+    const own=perch(set,-.616,.79,1.73,1.27,true);
+    const gears=[],{wheel}=prologue.clockwork(gears);
+    for(const s of [-1,1])for(let i=0;i<4;i++){
+      const part=wheel(set,s*(1.17+.28*i),1.31+.413*(i%2),-.78,.35+i*.021,14+i,.3*s);
+      part.rotation.y=-s*.33;
+    }
+    // A clipped tooth hangs on the pallet for one extra beat.
+    const dial=group(set,.615,1.18,1.63);
+    cyl(fixed,ink,.615,1.18,1.544,.728,.044).rotation.x=pi/2;
+    mesh(fixed,hoop,brass,.615,1.18,1.581,.718);
+    cyl(fixed,steel,.615,.981,1.51,.091,.388);
+    mesh(dial,hoop,brass,0,0,0,.507);
+    mesh(dial,hoop,steel,0,0,0,.35);
+    for(let i=0;i<12;i++){
+      const angle=i*pi/6;
+      box(dial,i?0xc68a44:0xffe6a3,.259*sin(angle),.259*cos(angle),0,.052,i?.118:.05,.071).rotation.z=-angle;
+      if(i%2===0)box(dial,gold,.122*sin(angle),.122*cos(angle),0,.023,.24,.046).rotation.z=-angle;
+    }
+    mesh(dial,gem,red,0,0,.043,.126,.126,.067);
+    const pallet=group(set,.873,1.533,1.663);
+    box(pallet,steel,-.13,0,0,.343,.032,.042);
+    mesh(pallet,gem,ivory,-.258,-.032,0,.057,.118,.049);
+    batch(fixed);batch(dial);batch(pallet);
+    const beat=(t,at)=>Math.exp(-((t-at)**2)/.012);
+    return {draw(t){
+      const ticks=clamp((t-4.4)/.231,0,12),answer=beat(t,19.12);
+      const call=beat(t,13.63)+beat(t,14.26)+beat(t,14.89);
+      dial.rotation.z=(Math.floor(ticks)+smooth((ticks%1)*3))*pi/6;
+      pallet.rotation.z=.16*abs(sin(ticks*pi))+.26*smooth((t-7.18)/.2);
+      for(const [g,r] of gears)g.rotation.z=t*r;
+      own.animate(t,call);captive.animate(max(0,t-19),answer);
+      captive.bird.rotation.y=pi+.39+.42*smooth((t-18.89)/.44);
+      catHead.rotation.set(.46-.42*smooth((t-15)/3),-.61*smooth((t-19.2)/1.07),-.124*answer);
+      key.position.set(-.37,1.92,t>=4.4 && t<8.72?2.61:2.24);
+      key.intensity=(t>=4.4 && t<8.72?5:9)+.19*sin(18*t)+answer*2;
+      if(t<4.4)shot.move(t,0,4.4,[-1.28,2.43,6.42,0,1.27,0,44],[.71,1.91,4.94,0,1.23,.56,44]);
+      else if(t<8.72)shot(.827,1.52,2.77,.615,1.246,1.63,42);
+      else if(t<12.93)shot(.69,1.62,4.44,-.25,1.03,.82,39);
+      else if(t<15.52)shot(-.43,1.266,2.94,-.616,1.03,1.73,37);
+      else if(t<20.74)shot.move(t,15.52,20.74,[.11,1.35,2.54,0,.976,0,41],[.02,1.22,2.31,0,.974,0,43]);
+      else if(t<24.65)shot(-.57,1.74,1.77,-1.41,1.613,.67,33);
+      else shot(-.86,1.83,4.8,0,1.11,.44,41);
+      renderer.render(set,camera);
+    },dispose(){set.traverse(o=>{if(o.isInstancedMesh)o.dispose();});}};
+  }
+  function birdcage(parent,film=false){
+    const a=group(parent), cage=group(a);
     for(const y of [.23,2.09]){
       if(y<1)cyl(cage,oak,0,y,0,2.29,.19);
       mesh(cage,hoop,brass,0,y,0,2.16,1.48,1.21).rotation.x=pi/2;
@@ -290,7 +423,15 @@ const keepsakes = (() => {
       mesh(door,gem,gold,-s*1.02,-.55,.09,.144,.51,.19);
       batch(door);return door;
     });
-    const b=perch(a,0,.53,0,3.48), pos=new T.Vector3(0,1.12,-7.21);
+    const b=perch(a,0,.53,0,film?2.45:3.48,film);
+    ribbon(b.bird);
+    return {a,doors,b};
+  }
+  function vault(){
+    customs();
+    const {a,doors,b}=birdcage(world);
+    a.position.z=-7.78;
+    const pos=new T.Vector3(0,1.12,-7.21);
     lightPool(0,1.34,-6.55,0xffbb69,4.4,4.6,false);
     let elapsed=0, pulse=0, note=0, flight=0, open=false;
     world.userData.keepsake={
@@ -364,7 +505,7 @@ const keepsakes = (() => {
     const nib=group(binding,1.3,-1.09,.34);
     cyl(nib,brass,.3,.49,0,.06,1.26).rotation.z=-.55;
     mesh(nib,gem,ink,.68,1.14,0,.29,1.12,.18).rotation.z=-.55;
-    const b=rescued?perch(desk,-1.76,3.55,-.72,2.6):null;
+    const b=companion(desk,-1.76,3.55,-.72,2.6);
     let rise=0, read=false;
     desk.visible=false;
     world.userData.keepsake={step(dt){
@@ -506,5 +647,5 @@ const keepsakes = (() => {
     if(n===2){vault();ferry();}
     if(n===3){belfry();archive();}
   }
-  return {dress,soulWindow,graveStage};
+  return {dress,soulWindow,graveStage,escapementStage,companion};
 })();

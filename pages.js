@@ -95,7 +95,32 @@ A woman came asking after the room this morning. She knew about the loose board 
 
 My grandmother said the last lodger left it there. I got the rent book down for her.
 
-She ran her finger over the name Morrow until the ink came off on her glove.`}
+She ran her finger over the name Morrow until the ink came off on her glove.`},
+    {id:"filings",level:2,x:-4.4,y:0,z:-10.6,kind:"diary",
+      author:"Morrow’s diaries",title:"A tooth too short",
+      text:`I found a brass shaving on his pillow this morning.
+
+He had tried to make another bird while I slept. He’d copied the short tooth exactly, even the little nick where the file slipped.
+
+He could not get it to sing.
+
+I put the spring in for him before he woke. At breakfast he spent a very long time explaining to me how he’d done it.`},
+    {id:"manifest",level:2,x:4.4,y:0,z:-10.6,kind:"register",
+      author:"Smuggling records",title:"One occupied coffin",
+      text:`Entered as Orrel, cooper. Delivered as Linn, widow of the same.
+
+The body is sound. Both permits for rebirth bear the same print. Tell the man who cuts our seals to use another finger.
+
+The wife wants her husband’s memories removed before she takes delivery. She says she has heard most of them.`},
+    {id:"wares",level:2,x:8.42,y:0,z:-10.57,kind:"letter",
+      author:"Smuggling records",title:"Sold by the evening",
+      text:`Half a summer on the quay, rain included. Four crowns.
+
+The first time a particular woman laughed at your joke. Six crowns. We have three copies left.
+
+One ordinary supper for two, at a table so low you must sit on the floor.
+
+Withdrawn. The seller came back for it.`}
   ];
   const found = new Set(), read = new Set();
   const key = id => "cask-folio-v1-" + id;

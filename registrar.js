@@ -185,6 +185,7 @@ function registrarStage(clockwork){
 
   const puppet=group(set,0,.02,0), doll=vesperDoll(puppet,false,true);
   const {head,spring,crank,lid,heart,eyes,jaw}=doll;
+  const guide=keepsakes.companion(table,.693,1.055,.367,1.14);
   const strokes=[8.4,9.91,11.02];
   const shot=filmCamera(1.15);
   function draw(t){
@@ -193,6 +194,12 @@ function registrarStage(clockwork){
     const jam=t>=16.94 && t<17.54, jerk=jam?Math.floor(t*9)%2:sin(t*19);
     const snap=E(t,21.59,21.85), look=E(t,19.28,19.64);
     table.visible=t<11.68;
+    if(guide){
+      const flee=E(t,7.36,8.47);
+      guide.bird.position.set(.693+2.52*flee,1.055+2.86*flee,.367-.53*flee);
+      guide.bird.rotation.y=pi*(1-E(t,7.06,7.53));
+      guide.animate(t,.46*abs(sin(t*6)),flee>0?1:0);
+    }
     bell.rotation.z=.35*sin(4*t)*Math.exp(-t*.46);
     for(const [wheel,rate] of gears)wheel.rotation.z=(t+.08*Math.floor(t*2))*rate;
     let down=0,age=-1,count=0;

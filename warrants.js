@@ -64,7 +64,14 @@ function warrantFoley(film){
     strike(t+.026,482,.88,.18);
     strike(t+.25,81,1.33,.16,.13);
   };
-  if(film.id==="grave"){
+  if(film.id==="escapement"){
+    for(let i=0;i<12;i++)strike(4.4+.231*i,893+71*(i%2),.12,.21,.23);
+    strike(7.46,410,.32,.28,.15);
+    for(let i=0;i<8;i++)strike(12.96+i*.071,854,.089,.147,.45);
+    for(const [i,t] of [13.63,14.26,14.89,19.12].entries()){
+      strike(t,bonePitches[i%3]*4,i===3?1.62:.79,.49);
+    }
+  }else if(film.id==="grave"){
     for(let i=0;i<11;i++)strike(.34+i*.29,280+noise()*165,.35,.29,.26);
     strike(4.04,81,1.43,.34,.19);
     for(let i=0;i<67;i++)strike(11.45+i*.04,63+noise()*25,.19,.079,.77);
