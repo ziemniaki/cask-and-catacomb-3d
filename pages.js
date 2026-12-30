@@ -352,7 +352,29 @@ The men have asked to be paid in gold again. Refused.`},
 
 Should you hear anything beneath the stones, keep walking. The roots reach all the way to the King’s Court, and there is a voice there that knows how to call you by name.
 
-Do not answer it.`}
+Do not answer it.`},
+    {id:"finger",level:15,cell:[0,0],kind:"register",author:"The Royal Register",title:"A correction in the margin",
+      text:`I recorded the movement of the second finger as a pardon.
+
+The senior clerk turned my book round. From where he sits it is the fourth finger.
+
+I ran all the way to the yard. They had already taken the man down.`},
+    {id:"ribs",level:15,cell:[-9,1],kind:"letter",author:"Physicians’ notes",title:"Marrow · The night shift",
+      text:`We chalk the date on each new rib before we slide it under the old one. By dawn the old bone comes away in our hands.
+
+The white dust on the west staircase is His Majesty. Please ask the boys to stop making little men of it.`},
+    {id:"orchard",level:15,cell:[10,6],kind:"register",author:"The Royal Register",title:"Gall · The orchard",
+      text:`Received into His Majesty the entire winter campaign of the Third Army.
+
+Displaced into the green cistern, one afternoon in an orchard.
+
+There is a boy in the water who keeps trying to show us how high he can climb. Nobody here remembers the King as a boy.`},
+    {id:"choirroll",level:15,cell:[-9,26],kind:"letter",author:"Anonymous fragments",title:"Heart · The roll call",
+      text:`We used to count the mouths. Now we call the names.
+
+Today a woman answered from behind the seventh rib. She gave us her street and the colour of her front door. She asked if her son was still waiting outside.
+
+I went out to look. There is an old man there with a stool.`}
   ];
   const found = new Set(), read = new Set();
   const key = id => "cask-folio-v1-" + id;
@@ -462,6 +484,10 @@ Do not answer it.`}
   function dress(n) {
     dismiss();
     world.userData.folios=sheets.filter(s=>s.level===n && !found.has(s.id)).map(s=>{
+      if(s.cell){
+        const q=court.tile(...s.cell);
+        return model({...s,x:q.x-1.28,y:q.y,z:q.z+.85});
+      }
       if(s.wing){
         const q=reliquaryWing[s.wing];
         return model({...s,x:q.x+s.x,y:q.y,z:q.z+(s.wing==="court"?-8.3:1.04)});

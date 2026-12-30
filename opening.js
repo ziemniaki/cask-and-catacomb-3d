@@ -701,6 +701,22 @@ const prologue = (() => {
           [31.82,35.42,"Then I felt a second pulse beneath my feet."],
           [35.73,39.46,"The part of her I’d seen go into the King. Could I reach it?"],
           [39.76,42.71,"The roots led straight to his Court."]
+        ]},
+      {id:"majesty",name:"His Majesty",level:15,place:"The Court of Teeth",entry:true,length:46,
+        build:()=>majestyStage(survivor),sound:()=>audio?warrantFoley({id:"majesty",length:46}):null,
+        fadeOut:.76,lines:[
+          [.51,4.27,"It took me a while to see the King."],
+          [4.57,8.35,"I’d mistaken his boot for the wall."],
+          [8.64,12.77,"The skull was older than the city. The jaw was three days old."],
+          [13.03,16.76,"A clerk sat beneath his hand with a book of decrees."],
+          [17.02,19.86,"“How long since he spoke?”"],
+          [20.12,23.71,"“We stopped waiting in my grandfather’s time.”","Clerk of the Hand"],
+          [26.17,29.28,"“Second finger. Close the west passage.”","Clerk of the Hand"],
+          [29.51,32.71,"“That was a spasm.”"],
+          [32.93,35.87,"“I’ve already put it in the book.”","Clerk of the Hand"],
+          [36.13,39.31,"“Let me out. I can hear my son.”","A voice beneath the ribs"],
+          [39.52,42.71,"A hundred mouths answered. He never looked down."],
+          [42.91,45.68,"I had to get through the maze and reach the throne."]
         ]}
     ];
   }

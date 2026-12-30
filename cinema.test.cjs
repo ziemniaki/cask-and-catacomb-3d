@@ -14,11 +14,11 @@ async function check(webgl){
     const shot=async label=>{
       if(process.env.SHOTS)await page.screenshot({path:"/tmp/"+label+webgl+".jpg"});
     };
-    assert.equal(await page.textContent("#buildVersion"),"v144");
+    assert.equal(await page.textContent("#buildVersion"),"v145");
     await page.evaluate(()=>display());
     await shot("title");
     await page.tap("#openFilms");
-    assert.equal(await page.locator("#filmList button:disabled").count(),17);
+    assert.equal(await page.locator("#filmList button:disabled").count(),18);
     await shot("locked");
     await page.tap("#film-wall");
     await page.keyboard.press("Escape");
@@ -71,9 +71,14 @@ async function check(webgl){
     await page.tap("#skipWall");
     assert(await page.evaluate(()=>!localStorage.getItem("cask-lastlife-seen")));
     assert(await page.isDisabled("#film-jewel"));
+    assert(await page.isDisabled("#film-majesty"));
     await page.tap("#filmBack");
     await page.evaluate(()=>courtReached=true);
     await page.tap("#openFilms");
+    await page.tap("#film-majesty");
+    assert.equal(await page.getAttribute("#opening","aria-label"),"His Majesty");
+    await page.tap("#skipWall");
+    assert(await page.evaluate(()=>!prologue.seenOrder(15)));
     await page.tap("#film-jewel");
     assert.equal(await page.getAttribute("#opening","aria-label"),"The Crown Jewel");
     await page.tap("#skipWall");
@@ -218,6 +223,18 @@ async function check(webgl){
     assert(await page.evaluate(()=>{
       step(.01);display();
       return mode==="play" && !locked() && !prologue.stolen() && objective()[1]==="Reach the King’s Court";
+    }));
+    await page.evaluate(()=>{load(15);prologue.queueEntry(15);frame(last+12)});
+    assert.equal(await page.getAttribute("#opening","aria-label"),"His Majesty");
+    await page.tap("#skipWall");
+    assert(await page.evaluate(()=>{
+      if(mode!=="play"||prologue.queueEntry(15))return false;
+      for(const w of court.wards){
+        floor=w.q;p.set(floor.x,0,floor.z);step(.01);
+        if(!w.taken||!$("memory").textContent.includes(w.name))return false;
+        court.clock+=3.5;resetView();display();
+      }
+      return !locked();
     }));
     assert.deepEqual(errors,[]);
     console.log(webgl?"WebGL":"Canvas","film locks, legacy saves, rotation, paused replay and one-shot interruption passed");

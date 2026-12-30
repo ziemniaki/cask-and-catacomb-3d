@@ -45,7 +45,7 @@ function createCinema(catalogue){
   function watched(id){return seen.has(id)||flag(id,"seen");}
   function available(f){
     return f.id==="wall" || f.id==="bargain" || discovered.has(f.id) || watched(f.id) ||
-      flag(f.id,"discovered") || (f.id==="jewel" && casualAvailable(15)) || (f.id==="lastlife" && furthestReached>=10) || (f.level===8 && furthestReached>=9) || (f.id==="acquaintance" && furthestReached>=7) ||
+      flag(f.id,"discovered") || ((f.id==="jewel" || f.id==="majesty") && casualAvailable(15)) || (f.id==="lastlife" && furthestReached>=10) || (f.level===8 && furthestReached>=9) || (f.id==="acquaintance" && furthestReached>=7) ||
        (f.id==="eleven" && furthestReached>=6) || (f.id==="sealed" && furthestReached>=5) || (f.id==="seventy" && furthestReached>=4) || (f.entry && f.level<=furthestReached);
   }
   function gallery(focusId){
@@ -60,7 +60,7 @@ function createCinema(catalogue){
       const badge=document.createElement("span"), detail=document.createElement("span");
       button.disabled=!open;
       button.id="film-"+f.id;
-      number.textContent=(f.level?"Level "+f.level:f.place||"Prologue")+(open && f.level?"  ·  "+f.place:"");
+      number.textContent=(f.level?"Level "+(f.level===15?"10A":f.level):f.place||"Prologue")+(open && f.level?"  ·  "+f.place:"");
       title.textContent=open?f.name:"Undiscovered";
       detail.append(number,title);
       if(open){

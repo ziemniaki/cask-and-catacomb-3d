@@ -835,3 +835,56 @@ function eclipseSky(q){
     }
   };
 }
+
+// Both cameras use the actual Court rig. Times below are seconds since
+// acquisition, with a negative time for organs the player has yet to open.
+function throneAnatomy(c){
+  const [face,gilt,,bone]=regalia;
+  const pipes=group(c.body),ribs=[],drops=[],guests=[];
+  const [ivory,green,red,dark]=regalia.pulses??=[0xffdfa1,0x84f2bb,0xff4841,0x190a14]
+    .map(color=>new T.MeshBasicMaterial({color,fog:false}));
+  for(const s of [-1,1]){
+    for(let i=0;i<4;i++){
+      const rib=group(c.body,s*2.7,17.4-i*3.35,18);
+      sinew(rib,bone,[0,0,0],[s*7,2.4,.64],1.26);
+      sinew(rib,bone,[s*7,2.4,.64],[s*13,3.8,-3.9],1.22,true);
+      effigy(rib,round,ivory,s*7,2.4,.64,1.67,1.42,1.5);
+      batch(rib);ribs.push({rib,i,s});
+    }
+    const point=u=>[s*(10+14*sin(u*2.41)),32-46*u,10+6*sin(3.14*u)];
+    for(let i=0;i<13;i++){
+      const a=point(i/13),b=point((i+1)/13);
+      sinew(pipes,gilt,a,b,1.82);
+      effigy(pipes,round,dark,...a,2.21);
+    }
+    for(let j=0;j<4;j++)drops.push({m:effigy(c.body,gem,green,0,0,0,2.35,3.7,2.35),point,j});
+    for(let i=0;i<3;i++){
+      const g=group(c.body,s*(5.2+i*4.68),6.5+.96*i,19.5-.46*i);
+      effigy(g,round,dark,0,0,-.52,5,5.1,3.22);
+      effigy(g,lichSkull,face,0,0,0,.24);
+      const mouth=effigy(g,round,red,0,-1.23,1.71,1.58,.46,.58);
+      guests.push({g,mouth,i,s});
+    }
+  }
+  batch(pipes);
+  return (t,[marrow,gall,heart])=>{
+    for(const {rib,i,s} of ribs){
+      const u=smooth((marrow-i*.49)/1.2);
+      rib.visible=u>0;
+      rib.scale.x=max(.001,u);rib.rotation.z=s*.51*(1-u);
+    }
+    for(const {m,point,j} of drops){
+      m.visible=gall>=0;
+      if(m.visible)m.position.set(...point((gall*.34+j*.25)%1));
+    }
+    for(const {g,mouth,i,s} of guests){
+      const u=smooth((heart-.31*i)/.84);
+      g.visible=u>0;
+      if(!g.visible)continue;
+      g.scale.setScalar(u);
+      g.rotation.y=.27*sin(t*1.41+i*2+s);
+      g.rotation.z=s*.19*cos(t*1.68+i);
+      mouth.scale.y=.39+1.62*max(0,sin(7*t+2*i+s));
+    }
+  };
+}

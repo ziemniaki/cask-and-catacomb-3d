@@ -3684,9 +3684,9 @@ function sinew(g,mat,a,b,width,taper=false){
   const m=effigy(g,taper?cone:tube,mat,a[0]+d.x*.5,a[1]+d.y*.5,a[2]+d.z*.5,width,d.length(),width);
   m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return m;
 }
-function enthrone(c){
+function enthrone(c,parent=world){
   const [face,gilt,velvet,bone]=regalia;
-  c.nave=group(world);
+  c.nave=group(parent);
   c.nave.matrixAutoUpdate=false;
   c.lowEye=new T.Object3D();
   c.optics=new T.Matrix4();
@@ -3827,11 +3827,18 @@ function enthrone(c){
       const b=s<0?[-1,a[1],4]:[x*1.23,y-2,8-i*.8];
       const d=s<0?[-5,a[1]-1,1]:[x*1.34,y-8,10-i*.8];
       sinew(hand,bone,a,b,1.83);orb(hand,bone,...b,2.14);
-      sinew(hand,bone,b,d,1.53);
-      sinew(hand,gilt,d,[d[0]-1,d[1]-4,d[2]-2],1.73,true);
+      let digit=hand;
+      if(parent!==world && s>0 && i===1){
+        c.finger=group(hand,...b);
+        digit=group(c.finger,...b.map(x=>-x));
+      }
+      sinew(digit,bone,b,d,1.53);
+      sinew(digit,gilt,d,[d[0]-1,d[1]-4,d[2]-2],1.73,true);
     }
     sinew(hand,bone,[s*-3,2,0],[s*-8,-1,5],2.47);
+    if(c.finger)hand.remove(c.finger);
     batch(hand);
+    if(c.finger)hand.add(c.finger);
   }
   const neck=c.neck=group(body,0,38,6),head=group(neck);
   neck.scale.setScalar(1.09);
@@ -4207,6 +4214,7 @@ function buildCourt(){
   const S=courtPitch, cells=new Map();
   const c=court={cells,wards:[],tile:(x,z)=>cells.get(x+","+z),traps:[],clock:0,jolt:0,failed:0,run:-1,passed:false};
   enthrone(c);
+  c.anatomy=throneAnatomy(c);
   function carve(i,j){
     if(c.tile(i,j))return;
     const x=i*S,z=-j*S,a=group(stat,x,0,z);
@@ -4499,6 +4507,7 @@ function courtCamera(){
   c.jaw.rotation.x=.056+.072*sin(t*.92)+wake*.34;
   c.hands[1].rotation.x=.12+.21*sin(.89*t)+wake*.28;
   c.hands[0].rotation.z=.15*cos(.82*t);
+  c.anatomy(t,c.wards.map(w=>w.taken?t-w.takenAt:-1));
 }
 function courtScore(){
   if(!audio||muted)return;
@@ -4799,10 +4808,15 @@ function awardPickup(l,b) {
     if(l.ward){
       l.a.traverse(o=>{if(o.isInstancedMesh)o.dispose();});
       l.ward.taken=true;
+      l.ward.takenAt=court.clock;
       l.ward.marks.visible=false;
       ring(b,l.ward.color,1.48);
       knell([110,146.83,220][court.wards.indexOf(l.ward)],.82);
-      say(l.ward.name+" key · "+(l.q.i<0?"Return east →":"← Return west"));
+      story([
+        "Marrow · They grow him fresh ribs every night.  → East",
+        "Gall · His oldest memories drain out to make room.  ← West",
+        "Heart · Those voices are people still alive inside him.  → East"
+      ][court.wards.indexOf(l.ward)]);
     }else say("Brass key • Seal released");
   } else if (l.kind === "glaive") {
     l.a.traverse((o) => {

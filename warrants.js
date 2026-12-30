@@ -65,7 +65,15 @@ function warrantFoley(film){
     strike(t+.026,482,.88,.18);
     strike(t+.25,81,1.33,.16,.13);
   };
-  if(film.id==="jewel"){
+  if(film.id==="majesty"){
+    for(const t of [.74,1.42,2.1,2.78,3.46])strike(t,75,.39,.19,.51);
+    for(const t of [4.57,8.67,12.76,21.13,36.16,40.31])strike(t,38,3.5,.58,.21);
+    for(let i=0;i<5;i++)strike(10.08+i*.38,96+i*7,.43,.28,.33);
+    for(const t of [15.21,17.4,22.72,24.49,25.24])strike(t,416,.66,.24,.31);
+    for(let i=0;i<21;i++)strike(26.29+i*.119,133+noise()*39,.16,.134,.98);
+    clang(29.33);strike(29.39,46,2.1,.68,.37);
+    for(let i=0;i<47;i++)strike(36.15+i*.132,78+noise()*42,.71,.084,.5);
+  }else if(film.id==="jewel"){
     strike(.26,74,1.16,.41,.27);
     for(const t of [3.42,4.59,6.12])strike(t,522,.62,.18,.23);
     for(let i=0;i<27;i++)strike(8.42+i*.18,99+i%2*71,.28,.18,.19);
@@ -1476,6 +1484,111 @@ function jewelStage(survivor,clockwork,songbird){
     else if(t<35.67)shot.move(t,31.76,35.67,[.15,.42,5.22,0,.13,2.44,49],[.19,.57,.53,0,.21,-2.59,51]);
     else if(t<39.46)shot(.47,1.91,-1.71,0,1.89,-4.04,41);
     else shot.move(t,39.46,43,[0,1.38,.47,0,1.94,-4.36,51],[0,1.33,3.21,0,2.17,-4.41,47]);
+    renderer.render(set,camera);
+  },dispose(){set.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}};
+}
+
+// An isolated instance of the maze's King. The close-ups use the same bones
+// and skin as the distant figure, without the gameplay camera's second view.
+function majestyStage(survivor){
+  courtMaterials();
+  const set=new T.Scene(),king={},shot=filmCamera(.98);
+  set.background=new T.Color(0x110a16);set.fog=new T.FogExp2(0x140917,.047);
+  const fire=new T.PointLight(0xff973d,4,6),side=new T.DirectionalLight(0xc9d1ff,1.38);
+  side.position.set(-5,7,3);
+  set.add(fire,side,new T.HemisphereLight(0xffebcc,0x69223a,1.07));
+  enthrone(king,set);
+  king.throne.position.set(0,9.2,0);king.throne.scale.setScalar(.1);
+  const organs=throneAnatomy(king);
+  const floor=group(set),office=group(set),gate=group(set);
+  for(let i=-8;i<=8;i++)box(floor,basalt,i*.82,-.15,10,.812,.29,10);
+  for(const s of [-1,1]){
+    for(let i=0;i<7;i++){
+      const post=group(floor,s*(i%2?4.7:5.16),0,7+i*1.28);
+      cyl(post,nightstone,0,1.63,0,.42,3.26);
+      tip(post,ivory,0,3.45,0,.37,.74,.36);
+      mesh(post,gem,0xff6824,0,2.3,.22,.11,.44,.12,false);
+    }
+    const rail=group(gate,s*1.73,0,0);
+    box(rail,basalt,0,1.54,0,.54,3.08,.72);
+    for(let j=0;j<5;j++)box(rail,brass,0,.14+j*.71,0,.62,.11,.85);
+  }
+  batch(floor);
+  gate.position.set(-1.6,0,9.36);
+  box(gate,steel,0,3.11,0,4,.32,.6);
+  const teeth=group(gate);
+  for(let i=-4;i<=4;i++){
+    cyl(teeth,steel,i*.33,1.95,0,.16,3.32);
+    tip(teeth,ivory,i*.33,.28,0,.288,.64,.28).rotation.z=pi;
+  }
+  box(teeth,brass,0,.79,0,3,.17,.22);batch(teeth);
+  const {wake,catHead}=survivor(set);
+  tip(wake,0x511123,0,.62,0,.84,1.19,.56);
+  wake.scale.setScalar(.52);wake.rotation.y=pi+.19;
+  // A single digit can twitch independently of the rest of the hand.
+  const finger=king.finger;
+  effigy(finger,hoop,regalia[1],-.08,-3,1,2.38,2.38,2.7).rotation.x=1.25;
+
+  office.position.set(3.21,0,6.45);
+  const clerk=group(office,0,0,-.48),desk=group(office);
+  tip(clerk,0x522036,0,.68,0,.86,1.52,.68);
+  for(let j=0;j<5;j++)cyl(clerk,ivory,0,1.21+j*.032,0,.53+j*.061,.038);
+  const skull=boneHead(clerk,0,1.61,.062,1.24);
+  mesh(skull,hoop,brass,-.107,.046,.262,.245,.245,.47);
+  for(let i=0;i<4;i++)mesh(skull,hoop,gold,-.23,-.047*i,.22,.052,.09,.16).rotation.y=(i%2)*1.17;
+  cyl(skull,ink,0,.29,-.06,.87,.073);
+  tip(skull,0x49132a,0,.53,-.06,.59,.63,.54).rotation.z=.28;
+  box(desk,oak,0,.48,0,2.13,.96,.72);
+  for(let i=-2;i<=2;i++)box(desk,boards,i*.47,.982,0,.46,.085,.94);
+  for(const s of [-1,1]){
+    box(desk,0x630919,s*.269,1.04,0,.57,.047,.69);
+    box(desk,ivory,s*.264,1.103,.01,.51,.092,.62).rotation.z=-s*.069;
+    cyl(desk,brass,s*.88,1.08,-.24,.19,.15);
+    cyl(desk,ivory,s*.88,1.27,-.24,.107,.36);
+    mesh(desk,gem,0xffac43,s*.88,1.56,-.24,.094,.222,.103,false);
+  }
+  for(let j=0;j<10;j++)box(desk,ink,-.246,1.168,.24-.053*j,.31+.057*sin(j),.012,.013);
+  batch(desk);
+  const pen=group(office),marks=[];
+  cyl(pen,brass,0,.31,0,.027,.63);
+  mesh(pen,gem,0xa03c2c,0,.68,0,.14,.58,.057);
+  ball(pen,hide,0,.24,0,.146,.15,.13);
+  for(let j=0;j<4;j++)cyl(pen,boneTone,0,.18+.037*j,.051,.035,.16).rotation.z=pi/2;
+  for(let j=0;j<4;j++)marks.push(box(office,0x6d0e0a,.24,1.17,-.16+.066*j,.29,.012,.02));
+  return {draw(t){
+    const E=(a,b)=>smooth((t-a)/(b-a)),spasm=E(24.4,24.58)-E(24.65,25.25);
+    const writing=E(26.1,28.96),drop=E(28.96,29.35);
+    wake.visible=t<8.48 || t>=42.84;
+    wake.position.set(t<8.48?2.36:0,.02,t<8.48?9.11-1.12*E(0,3.8):11.73);
+    catHead.rotation.x=-.69;
+    gate.visible=t>=28.88&&t<32.88;
+    teeth.position.y=2.78*(1-drop);
+    office.visible=t>=12.91&&t<35.99;
+    fire.position.set(3.29,1.92,7.65);
+    if(gate.visible)fire.position.set(-1.71,2.38,11);
+    if(t<8.48)fire.position.set(2.94,1.46,8.28);
+    skull.rotation.x=.24-.62*E(17,19)+.76*E(25.31,26.36)-.56*E(32.83,33.84);
+    skull.rotation.y=-.25+.17*sin(2*t);
+    pen.position.set(.103+.29*((writing*4)%1),1.179+.052*abs(sin(t*16)),.066*Math.floor(writing*3.999)-.16);
+    pen.rotation.z=-.49+.12*sin(12*t);pen.rotation.x=-.38;
+    marks.forEach((g,i)=>{const u=clamp(writing*4-i,0,1);g.visible=u>0;g.scale.x=.29*u;g.position.x=.103+.145*u});
+    king.neck.rotation.set(-.081+.026*sin(t*.71),-.123+.04*sin(t*.43),-.093);
+    king.jaw.rotation.x=.067+.053*sin(t*2.56)+.19*E(10.1,11.31);
+    king.hands[1].rotation.x=-.14*spasm;
+    finger.rotation.x=-.74*spasm;
+    organs(t,[t-8.51,t-10,t-35.84]);
+    if(t<4.42)shot.move(t,0,4.42,[2.08,.51,10.96,2.72,.92,6.42,39],[2.31,.47,9.56,2.77,.91,6.14,41]);
+    else if(t<8.48)shot.move(t,4.42,8.48,[.27,.51,16.3,0,5.63,1.41,47],[.19,1.1,14.61,0,6.51,.91,48]);
+    else if(t<12.91)shot.move(t,8.48,12.91,[-1.41,7.21,5.28,0,9.19,0,41],[-.89,8.37,3.77,0,8.86,.51,39]);
+    else if(t<16.93)shot.move(t,12.91,16.93,[3.07,1.03,13,3.21,3.23,5.08,44],[3.3,1.27,11.71,3.21,2.96,5,45]);
+    else if(t<23.96)shot(2.91,1.51,7.97,3.21,1.53,6.01,39);
+    else if(t<26.05)shot(4.21,5.41,6.7,3.33,5.86,3.76,43);
+    else if(t<28.88)shot(3.57,2.29,7.37,3.28,1.16,6.45,39);
+    else if(t<32.88)shot(-1.21,1.13,13.67,-1.62,1.41,9.42,49);
+    else if(t<35.99)shot(3.75,1.42,7.59,3.21,1.56,6.06,36);
+    else if(t<39.44)shot(.31,6.26,4.31,.63,6.18,1.51,32);
+    else if(t<42.84)shot.move(t,39.44,42.84,[-.28,5.34,7.81,0,6.7,1.07,39],[.57,6.58,8.76,0,7.63,1.06,44]);
+    else shot(.26,.65,16.04,0,5.39,1.78,49);
     renderer.render(set,camera);
   },dispose(){set.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}};
 }
