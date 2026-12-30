@@ -65,7 +65,16 @@ function warrantFoley(film){
     strike(t+.026,482,.88,.18);
     strike(t+.25,81,1.33,.16,.13);
   };
-  if(film.id==="pretender" || film.id==="fracture"){
+  if(film.id==="lastlife"){
+    strike(.84,112,.53,.42,.26);
+    for(const t of [1.32,1.94,2.56])strike(t,811,1.23,.23,.08);
+    strike(13.18,1016,.58,.29,.12);
+    for(let i=0;i<16;i++)strike(15.28+i*.032,75+noise()*48,.23,.11,.73);
+    for(const t of [18.5,20.6,24.3,25.1,27.35,27.63])strike(t,576+noise()*170,.46,.17,.22);
+    for(let i=0;i<23;i++)strike(31+i*.113,93+noise()*41,.17,.096,.76);
+    strike(34.15,78,.47,.29,.21);strike(38.91,767,.52,.21,.08);
+    for(const t of [40.91,41.27,41.63,43.43])strike(t,117,.37,.31,.15);
+  }else if(film.id==="pretender" || film.id==="fracture"){
     const coup=film.id==="fracture";
     for(let i=0;i<(coup?22:47);i++)strike(.24+i*.51,106+i%2*41,.32,.19,.24);
     for(const t of coup?[4.4,8.81,12.56,19.52]:[4.1,8.04,16,24.1,24.31,24.6,32])clang(t);
@@ -1157,4 +1166,157 @@ function ashExecution(arena,ash,wake,catHead,shot,lamp){
       shot.move(t,45.96,48.33,[3.06,.56,5.51,1.67,.95,1.6,42],[2.48,.46,5.21,2.09,.63,1.89,39]);
     }
   };
+}
+
+// A fourth knock brings the memory back. The two thieves still have their
+// original bodies here. Their own table is much lower than the host's.
+function lastLifeStage(player,songbird){
+  const set=new T.Scene(),shot=filmCamera(.98),port=group(set),room=group(set);
+  set.background=new T.Color(0x15222e);
+  set.fog=new T.FogExp2(0x132331,.102);
+  const fire=new T.PointLight(0xffad59,6,8),moon=new T.DirectionalLight(0x92cafa,1.71);
+  moon.position.set(-4,5,1);
+  set.add(fire,moon,new T.HemisphereLight(0xffedd7,0x854438,1.27));
+  const pier=group(port),water=group(port),walls=group(room);
+  for(let i=-7;i<=7;i++){
+    box(pier,boards,i*.47,-.12,-1.62,.45,.24,4.6);
+    box(walls,oak,i*.47,-.13,0,.46,.25,6);
+    box(walls,i%3?timber:boards,i*.47,1.58,-1.77,.45,3.26,.19);
+  }
+  for(const s of [-1,1]){
+    cyl(pier,oak,s*2.35,.1,.38,.38,3.18);
+    harborCord(pier,s*2.35,1.28,.38,s*3.71,5,-4);
+    for(let i=0;i<5;i++)cyl(pier,hide,s*2.35,1+i*.054,.38,.058);
+    for(let i=0;i<5;i++)cyl(pier,oak,s*(2.88+i*.63),1,-5-i,.37,8);
+    box(walls,brass,s*1.52,1.08,-1.54,.12,2.38,.13);
+    for(let i=0;i<3;i++){
+      const x=s*(1.34+.23*i),h=1.12+.19*i;
+      cyl(walls,ivory,x,h,-1.22,.11,.44);
+      mesh(walls,gem,0xff9638,x,h+.32,-1.22,.097,.23,.102,false);
+    }
+  }
+  box(water,0x173544,0,-.8,2,43,.23,34);
+  for(let i=0;i<65;i++)box(water,i%2?0x536d78:0x27475a,4*sin(i*7),-.661+.012*sin(i),i*.19-3,1.01,.021,.12);
+  batch(water);batch(walls);batch(pier);
+  const {g:raft,bell,soul}=dockCoffin(port);
+  const girl=player(port,"morrow","thief"),man=player(port,"thief");
+  const pin=group(port),rings=[];
+  mesh(pin,hoop,brass,0,0,0,.29,.29,.52);
+  for(let i=-2;i<=2;i++)tip(pin,gold,i*.047,.06,.02,.048,.24-.06*abs(i),.046).rotation.z=-i*.19;
+  mesh(pin,gem,0xe73929,0,-.04,.052,.095,.15,.07,false);
+  for(let i=0;i<3;i++){
+    const ring=mesh(port,hoop,0x94b6bf,0,-.64,1.08,1,1,.44,false);
+    ring.rotation.x=pi/2;rings.push(ring);
+  }
+  const merchant=group(port);
+  tip(merchant,0x263e39,0,.57,.17,.89,1.58,.65);
+  ball(merchant,0x263e39,0,1.38,.14,.67,.91,.56);
+  cyl(merchant,hide,0,1.15,.16,.757,.16,.65);
+  for(const s of [-1,1])box(merchant,brass,s*.14,1.15,.51,.051,.17,.054);
+  ball(merchant,hide,0,1.22,.39,.45,.11,.27);
+  ball(merchant,stitched,0,1.97,.14,.53,.59,.56);
+  cyl(merchant,ink,0,2.13,.14,.96,.08);
+  cyl(merchant,ink,0,2.36,.14,.49,.43);
+  batch(merchant);
+  const purse=group(port,0,1.01,.58);
+  ball(purse,hide,0,0,0,.39,.39,.34);
+  cyl(purse,brass,0,.15,0,.17,.066);
+  tip(purse,hide,0,.23,0,.25,.19,.25).rotation.x=pi;
+  const hands=[-1,1].map(s=>{
+    const hand=group(port);
+    cyl(hand,s<0?0x510c14:0x343542,s*.245,0,0,.164,.49).rotation.z=pi/2;
+    ball(hand,stitched,0,0,0,.19,.17,.19);
+    return hand;
+  });
+  const wife=player(room,"morrow"),husband=player(room,"thief");
+  const table=group(room,0,.98,.46),legs=[],cups=[];
+  for(let i=-2;i<=2;i++)box(table,boards,0,0,i*.214,2.14,.095,.209);
+  for(const s of [-1,1]){
+    for(const z of [-.38,.38]){
+      const leg=group(table,s*.88,-.039,z);
+      box(leg,oak,0,-.5,0,.152,1,.15);
+      legs.push({leg,short:s===1&&z>0});
+    }
+    const cup=group(table);
+    cyl(cup,brass,0,.052,0,.19,.034);
+    cyl(cup,steel,0,.147,0,.047,.18);
+    cyl(cup,brass,0,.28,0,.31,.16,.15);
+    cyl(cup,0x790d23,0,.362,0,.283,.009);
+    cups.push({cup,s});
+  }
+  const saw=group(room);
+  box(saw,steel,0,0,0,.81,.037,.13);
+  box(saw,hide,-.56,0,0,.33,.079,.093);
+  ball(saw,stitched,-.57,.026,0,.21,.17,.19);
+  cyl(saw,0x510c14,-.83,.08,-.03,.16,.41).rotation.z=1.28;
+  for(let i=0;i<13;i++)tip(saw,ivory,i*.06-.35,0,.081,.063,.071,.036).rotation.x=pi/2;
+  batch(saw);
+  const coin=group(room);
+  cyl(coin,0xffbb39,0,0,0,.29,.055);
+  mesh(coin,hoop,0xffce68,0,.024,0,.27,.27,.21,false).rotation.x=pi/2;
+  mesh(coin,gem,brass,0,.029,0,.15,.017,.09);
+  const {bird,wings,beak,winder,gears}=songbird(table);
+  bird.position.set(0,.058,0);bird.scale.setScalar(1.13);
+  function pose(a,x,y,z,yaw){a.a.position.set(x,y,z);a.a.rotation.y=yaw;}
+  return {draw(t){
+    const E=(a,b)=>smooth((t-a)/(b-a)),home=t>=26.8,meet=t>=16.7;
+    port.visible=!home;room.visible=home;
+    fire.position.set(-.42,home?1.93:2.33,home?1.02:2.79);
+    fire.intensity=home?5.4:3.37;
+    if(t>=37.4&&t<39.96){fire.position.set(1.5,.51,1.51);fire.intensity=1.55;}
+    set.fog.density=home?.045:.102;
+    moon.intensity=home?.47:1.71;
+    raft.visible=t<8.64;raft.position.set(0,-.31+.048*sin(2*t),2.51);
+    bell.rotation.z=.92*sin(5.1*t)*E(.84,1.29)*(1-E(2.66,4.27));
+    soul.position.y=.76+.052*sin(4*t);water.position.x=.17*sin(t);
+    girl.a.visible=t>=8.64;man.a.visible=purse.visible=meet;
+    pose(girl,meet?-.65:0,0,meet?0:.21,meet?.63:.14);
+    pose(man,.65,0,0,-.66);girl.wind(t-9.83);
+    girl.head.rotation.x=.37-.35*E(19.21,20.52);
+    girl.head.rotation.z=.17*E(23.23,24.51);
+    man.head.rotation.x=.43-.51*E(19.83,20.94);
+    const fall=E(13.13,15.28);
+    pin.visible=t>=8.64&&t<15.28;
+    pin.position.set(-.14+.14*fall,1.32-2*fall*fall,.56+.52*fall);
+    pin.rotation.y=fall*pi*4;
+    rings.forEach((g,i)=>{const u=E(15.27+i*.16,16.58+i*.21);g.visible=u>0&&u<1;g.scale.set(1.34*u,1.34*u,.35)});
+    const take=E(21.54,23.41);
+    purse.position.x=.42*take;
+    merchant.visible=meet&&t<20.64;
+    merchant.position.z=-2.21*E(19.51,20.64);
+    for(const [i,g] of hands.entries()){
+      const s=i?1:-1;
+      g.visible=meet;
+      g.position.set(s*(.19+(i?.42:.14)*take+.23*(1-E(16.74+i*.62,18.42+i*.24))),1.11+.046*sin(t*9)*E(18.86,19.1)*(1-E(19.78,20.1)),.53);
+    }
+    const low=(E(31,31.28)+E(31.87,32.15)+E(32.76,33.04)+E(33.65,33.98))/4;
+    const shim=E(38.26,38.94),lean=E(40.43,44.82);
+    table.position.y=.98-.56*low;
+    table.rotation.z=-.048*(1-shim)+.054*sin(t*10)*low*(1-E(34,34.8));
+    for(const {leg,short} of legs)leg.scale.y=table.position.y-.039-(short?.055:0);
+    saw.visible=t>=30.85&&t<34.05;
+    saw.position.set(.88+.21*sin(21*t),.166,.81+.127*((t-30.86)% .89));
+    coin.visible=t>=37.41;coin.position.set(1.46-.58*shim,.029,.84);
+    for(const {cup,s} of cups)cup.position.set(.56*s+.28*(E(30.88,33.64)-E(39.19,40.5)),0,.16);
+    pose(wife,-.52+.22*lean,-.65*low,-.11,.48);
+    pose(husband,.52-.22*lean,-.65*low,-.11,-.48);
+    wife.wind(t-27);wife.head.rotation.z=-.14*lean;husband.head.rotation.z=.14*lean;
+    wife.head.rotation.x=.38-.39*lean;husband.head.rotation.x=.32-.31*lean;
+    winder.rotation.y=t*4;beak.rotation.z=-.33*sin(8*t);
+    wings.forEach((g,i)=>g.rotation.x=(i?1:-1)*(.51+.39*sin(t*9)));
+    for(const [g,r] of gears)g.rotation.z=r*t;
+    if(t<4.17)shot(.62,1.31,3.91,0,.97,2.24,40);
+    else if(t<8.64)shot.move(t,4.17,8.64,[2.2,2.53,6.21,0,.46,2.52,43],[1.04,1.07,4.38,.28,.34,2.87,41]);
+    else if(t<12.78)shot(-.19,1.76,2.29,0,1.45,.31,38);
+    else if(t<16.7)shot(.54,1.46-1.42*fall,1.89+.65*fall,0,1.27-1.91*fall,.6+.49*fall,39);
+    else if(t<20.64)shot(.06,1.31,2.14,0,1.13,.53,39);
+    else if(t<23.55)shot(0,1.57,3.26,0,1.41,.08,41);
+    else if(t<26.8)shot(.14,1.71,1.71,-.65,1.6,.05,37);
+    else if(t<30.85)shot.move(t,26.8,30.85,[.05,1.35,1.69,0,1.23,.46,36],[.21,1.74,2.99,0,1.39,.14,41]);
+    else if(t<33.7)shot(1.34,.42,2.38,.67,.29,.86,39);
+    else if(t<37.4)shot(.1,1.29,3.47,0,1.11-.48*low,.32,43);
+    else if(t<39.96)shot(1.42,.24,1.91,1.12,.13,.86,39);
+    else shot.move(t,39.96,47,[.11,1.39,3.36,0,.85,.23,42],[.04,1.12,2.01,0,.92,0,38]);
+    renderer.render(set,camera);
+  },dispose(){set.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}};
 }

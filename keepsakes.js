@@ -685,3 +685,82 @@ function sanctuaryRoot(g,side){
   mesh(g,hoop,brass,0,1.67,.82,1.34,1.34,.62);
   muzzle(g,maw,tendon,0,1.67,.91,.89,.93,.53);
 }
+
+// A bell, a breathing tube and a separate glass for the intercepted return.
+function dockCoffin(parent){
+  const g=group(parent),wood=group(g);
+  box(wood,oak,0,0,0,1.31,.68,2.81);
+  box(wood,boards,0,.38,0,1.42,.13,2.93);
+  for(const s of [-1,1])box(wood,brass,0,.08,s*.86,1.44,.78,.12);
+  cyl(wood,steel,0,1,-.82,.076,1.28);
+  box(wood,brass,0,1.6,-.54,.1,.11,.68);
+  boneHead(wood,0,.47,.74,.72);
+  for(let k=0;k<4;k++)relicPart(wood,tube,"bone",-.48+k*.087,.46,.31,.06,.37,.06).rotation.x=-.48;
+  for(const y of [.5,1.02])cyl(wood,brass,.48,y,.08,.36,.077);
+  for(const x of [.33,.63])cyl(wood,steel,x,.76,.08,.041,.53);
+  batch(wood);
+  const bell=group(g,0,1.56,-.27);
+  relicPart(bell,cone,"amber",0,-.22,0,.46,.54,.46);
+  relicPart(bell,round,"nick",0,-.5,0,.15,.15,.15);
+  relicPart(bell,hoop,"amber",0,-.449,0,.49,.49,.8).rotation.x=pi/2;
+  mesh(bell,gem,0xffac43,0,-.52,0,.11,.22,.11,false);
+  const soul=mesh(g,gem,0x74ffe2,.48,.76,.08,.19,.33,.2,false);
+  return {g,bell,soul};
+}
+function dockFreight(){
+  const cargo=[];
+  for(const s of [-1,1]){
+    const crane=group(stat,s*12.98,0,12);
+    cyl(crane,oak,0,.81,0,.58,9);
+    box(crane,oak,s*1.52,4.92,0,4.57,.42,.49);
+    for(let i=0;i<3;i++)mesh(crane,hoop,brass,s*(.42+i*1.2),4.61,.14,.74,.74,.37);
+    for(let i=0;i<3;i++){
+      const box=dockCoffin(world);
+      const x=s*(i?6.18:15.9),z=i?2-i*9:12;
+      box.g.position.set(x,0,z);
+      if(!i)for(const d of [-1,1])cyl(box.g,hide,0,2.71,d*.86,.062,4.58);
+      cargo.push({...box,x,z,i,s});
+    }
+  }
+  return time=>{
+    for(const {g,bell,soul,x,z,i,s} of cargo){
+      g.visible=abs(p.z-z)<32;
+      if(!g.visible)continue;
+      g.position.y=i?harborWaterY+.31+.12*sin(time*2+i):.18+1.23*sin(time*.78+s);
+      g.position.z=i?z+3.1*sin(time*.34+i+s):z;
+      g.rotation.z=.065*sin(2*time+s);
+      bell.rotation.z=.29*sin(time*5+i);
+      soul.position.y=.76+.053*sin(time*4+s);
+    }
+  };
+}
+
+// The shell tries to swallow the exposed fish. Its own plates shear off the jaw.
+function splitMaul(e){
+  const m=e.maul,base=e.a.position.y;
+  const torn=group(e.a);
+  const chunks=Array.from({length:28},(_,i)=>mesh(torn,gem,i%6?0x960c23:boneTone,0,0,0,.11,.26,.12));
+  strikeSound("iron",.57,.57,.37);strikeSound("gurgle",.67,.65,.42);
+  return t=>{
+    const shut=smooth((t-.18)/.19),burst=smooth((t-.37)/.5),sink=smooth((t-1.42)/.74);
+    maulPose(e,1-.94*shut);
+    m.fish.visible=true;
+    m.fish.position.set(1.7*burst,1.16+1.79*sin(pi*burst)-.77*burst,2.1-.94*shut+.91*burst);
+    m.fish.rotation.z=burst*4.76+.15*sin(t*24)*(1-sink);
+    m.jaw.rotation.x=.43+2*burst;
+    m.jaw.position.y=-.058-1.18*burst;
+    m.carapace.rotation.x=-.2-1.39*burst;
+    for(const [i,plate] of m.plates.entries()){
+      plate.position.x+=(i?1:-1)*2.71*burst;
+      plate.position.y+=1.38*sin(pi*burst)-.77*burst;
+      plate.rotation.z+=(i?1:-1)*4.41*burst;
+    }
+    torn.visible=t>=.37;
+    chunks.forEach((c,i)=>{
+      const u=max(0,t-.37),v=min(u,.74+i%4*.061);
+      c.position.set(3.13*sin(i*7)*v,max(.06,1.3+(3+i%5)*u-10*u*u),1.31+2.67*cos(i*7)*v);
+      c.rotation.z=i+u*6;
+    });
+    e.a.position.y=base-3.8*sink;
+  };
+}

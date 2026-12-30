@@ -643,6 +643,24 @@ const prologue = (() => {
         const cut=film.length-2.85;
         const entrance={...film,level:Number(level),entry:true,build:()=>warrantStage(film,player,songbird),
           sound:()=>audio?warrantFoley(film):null,card:[cut,cut,cut+.47,cut+2.17,cut+2.82]};
+        if(entrance.level===9)return [entrance,{
+          id:"lastlife",name:"The Last Life",level:9,place:"Loading Wharf",length:47,fadeOut:.85,
+          build:()=>lastLifeStage(player,songbird),sound:()=>audio?warrantFoley({id:"lastlife",length:47}):null,
+          lines:[
+            [.43,3.98,"I gave the bell its fourth knock."],
+            [4.23,8.52,"The Crown shipped the body in oak and the soul in glass."],
+            [8.78,12.58,"After the King took part of her, Morrow came down to these docks."],
+            [12.83,16.51,"Her last bit of royal gold went into the sea."],
+            [16.83,20.56,"We met that evening. We were robbing the same man."],
+            [20.83,23.44,"“You take the purse.”","Morrow"],
+            [23.68,26.61,"“I’ll take you to supper.”","Morrow"],
+            [26.91,30.71,"By winter we were married. She made me a bird."],
+            [30.96,34.32,"We spent a whole evening trying to mend a table."],
+            [34.59,37.34,"“One leg’s still too short.”","Morrow"],
+            [37.57,40.46,"Our last gold piece was just thick enough."],
+            [40.78,43.23,"“What shall we do tomorrow?”"],
+            [43.56,46.47,"“This. Can we do this again?”","Morrow"]
+          ]}];
         if(entrance.level!==8)return [entrance];
         const memory=(id,name,place,length,lines)=>({id,name,place,length,lines,level:8,
           build:()=>engineMemory(id,clockwork),sound:()=>audio?warrantFoley({id,length}):null});

@@ -72,7 +72,7 @@ async function check(webgl) {
     assert.equal(await walk(1),"play");
     assert.equal(await walk(3),"play");
     await page.evaluate(()=>{
-      for(const level of [3,4,5,6,7,8]){
+      for(const level of [3,4,5,6,7,8,9]){
         load(level);
         for(const {s,root} of [...world.userData.folios]){
           const q=platforms.find(q=>q.y===s.y && inside(q,s.x,s.z));
@@ -84,10 +84,10 @@ async function check(webgl) {
     });
     assert.deepEqual(await page.evaluate(()=>{
       menu("lost"); start();
-      return [0,1,2,3,4,5,6,7,8].map(n=>{load(n);return world.userData.folios.length});
-    }),[0,0,0,0,0,0,0,0,0]);
+      return [0,1,2,3,4,5,6,7,8,9].map(n=>{load(n);return world.userData.folios.length});
+    }),[0,0,0,0,0,0,0,0,0,0]);
     assert.deepEqual(errors,[]);
-    console.log(webgl?"WebGL":"Canvas","thirty-eight pickups, pause, touch, speedrun, Casual, reload and death passed");
+    console.log(webgl?"WebGL":"Canvas","forty-two pickups, pause, touch, speedrun, Casual, reload and death passed");
   }finally{await browser.close();}
 }
 (async()=>{await check(false);await check(true)})().catch(err=>{console.error(err);process.exitCode=1});

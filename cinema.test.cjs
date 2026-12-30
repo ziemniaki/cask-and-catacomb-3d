@@ -14,11 +14,11 @@ async function check(webgl){
     const shot=async label=>{
       if(process.env.SHOTS)await page.screenshot({path:"/tmp/"+label+webgl+".jpg"});
     };
-    assert.equal(await page.textContent("#buildVersion"),"v142");
+    assert.equal(await page.textContent("#buildVersion"),"v143");
     await page.evaluate(()=>display());
     await shot("title");
     await page.tap("#openFilms");
-    assert.equal(await page.locator("#filmList button:disabled").count(),15);
+    assert.equal(await page.locator("#filmList button:disabled").count(),16);
     await shot("locked");
     await page.tap("#film-wall");
     await page.keyboard.press("Escape");
@@ -62,6 +62,14 @@ async function check(webgl){
     await page.tap("#openFilms");
     assert.equal(await page.locator("#filmList button:enabled").count(),17);
     await page.waitForFunction(()=>[...document.querySelectorAll("#filmList img")].every(i=>i.naturalWidth>0),null,{polling:100});
+    assert(await page.isDisabled("#film-lastlife"));
+    await page.tap("#filmBack");
+    await page.evaluate(()=>furthestReached=10);
+    await page.tap("#openFilms");
+    await page.tap("#film-lastlife");
+    assert.equal(await page.getAttribute("#opening","aria-label"),"The Last Life");
+    await page.tap("#skipWall");
+    assert(await page.evaluate(()=>!localStorage.getItem("cask-lastlife-seen")));
     await shot("films");
     await page.setViewportSize({width:375,height:812});
     await shot("portrait");
@@ -178,6 +186,15 @@ async function check(webgl){
     assert.equal(await page.getAttribute("#opening","aria-label"),"The Fracture");
     await page.tap("#skipWall");
     assert(await page.evaluate(()=>mode==="play" && loot.some(l=>l.kind==="key") && !prologue.afterClock()));
+    await page.evaluate(()=>{
+      load(9);
+      const s=wharfBattle;
+      floor=s.deck;p.set(floor.x,floor.y,floor.z);
+      s.openAt=time-1;wharfStep();frame(last+12);
+    });
+    assert.equal(await page.getAttribute("#opening","aria-label"),"The Last Life");
+    await page.tap("#skipWall");
+    assert(await page.evaluate(()=>mode==="play" && wharfBattle.open && !prologue.afterWharf()));
     assert.deepEqual(errors,[]);
     console.log(webgl?"WebGL":"Canvas","film locks, legacy saves, rotation, paused replay and one-shot interruption passed");
   }finally{await browser.close()}

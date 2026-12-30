@@ -8956,6 +8956,7 @@ function beginWharfWave(s) {
 }
 function wharfStep() {
   const s=wharfBattle;
+  if(s?.freight)s.freight(time);
   if(!s || s.open)return;
   if(s.openAt!==null) {
     const t=clamp((time-s.openAt)/.78,0,1);
@@ -8966,6 +8967,7 @@ function wharfStep() {
         if(index!==-1)list.splice(index,1);
       }
       s.open=true;
+      prologue.afterWharf();
       say("The pier gate is clear");
     }
     return;
@@ -9138,6 +9140,7 @@ function saltKeep(start,landing) {
   place(0,tally.y,tally.z+.21,2.34,"Tally Hall · The keep counted every cask, never its crew.");
   place(exit.x,exit.y,exit.z-.46,2.22,"Sea Gate · The loading wharf lies below.");
   rigLoadingWharf(halls[8]);
+  wharfBattle.freight=dockFreight();
 }
 
 function cliffFace(x,z,crest,w,d,batter=0) {
@@ -23010,7 +23013,8 @@ function impact(e, b, heavy, kill, m) {
   monsterCry(e, kill, heavy);
   if(e.maul)strikeSound("gurgle",kill?.55:.99,kill?.65:.38);
   if (kill) {
-    if(!e.cast)corpses.push({ a: e.a, dir: e.recoil, life: 0.43, base: b.y, heavy });
+    if(e.maul)corpses.push({a:e.a,life:2.16,split:splitMaul(e)});
+    else if(!e.cast)corpses.push({ a: e.a, dir: e.recoil, life: 0.43, base: b.y, heavy });
     dc = max(0, dc - 0.28);
   }
 }
@@ -23051,18 +23055,21 @@ function aftermath(dt) {
   }
   for (let v of corpses.slice()) {
     v.life -= dt;
-    let t = clamp(1 - v.life / 0.43, 0, 1),
-      b = v.a.position;
-    let force = dt * (1 - t) * (v.heavy ? 12 : 6);
-    let x = b.x + v.dir.x * force,
-      z = b.z + v.dir.z * force;
-    if (!blocks.some((w) => inside(w, x, z, 0.27))) {
-      b.x = x;
-      b.z = z;
+    if(v.split)v.split(2.16-v.life);
+    else {
+      let t = clamp(1 - v.life / 0.43, 0, 1),
+        b = v.a.position;
+      let force = dt * (1 - t) * (v.heavy ? 12 : 6);
+      let x = b.x + v.dir.x * force,
+        z = b.z + v.dir.z * force;
+      if (!blocks.some((w) => inside(w, x, z, 0.27))) {
+        b.x = x;
+        b.z = z;
+      }
+      b.y = v.base + sin(t * pi) * (v.heavy ? 0.81 : 0.37) - t * t * 0.52;
+      v.a.rotation.x = -t * 2.25;
+      v.a.rotation.z = t * 0.94;
     }
-    b.y = v.base + sin(t * pi) * (v.heavy ? 0.81 : 0.37) - t * t * 0.52;
-    v.a.rotation.x = -t * 2.25;
-    v.a.rotation.z = t * 0.94;
     if (v.life <= 0) {
       world.remove(v.a);
       v.a.traverse((o) => {

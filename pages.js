@@ -304,7 +304,31 @@ Then she took the first man by the hand and walked through with him.`},
 
 Tonight I measured the distance from the seat to the pedals.
 
-I shall need a shorter chain.`}
+I shall need a shorter chain.`},
+    {id:"consignment",level:9,x:2.4,y:6.18,z:93,kind:"register",author:"The Royal Register",title:"A pair of sevens",
+      text:`Tie the same number to the jar and to the toe. Keep the glass upright. Send both to the Engine.
+
+Two sevens came loose in the crossing. One of the men has written to say the hands are right but his wife is a stranger.
+
+I have asked the other seven to write.`},
+    {id:"pockets",level:9,x:2.31,y:0,z:-2.1,kind:"diary",author:"Morrow’s diaries",title:"An honest division",
+      text:`I found his hand in the merchant’s pocket. He shook mine.
+
+I had picked a room with two doors and counted the steps to the quay, in case Ash came.
+
+By the time the soup arrived I had told him my real name.`},
+    {id:"room",level:9,x:.96,y:0,z:-26.6,kind:"letter",author:"Anonymous fragments",title:"To the two upstairs",
+      text:`I can hear every stroke of that saw through my ceiling.
+
+If you must have a shorter table, take the little one outside my door. I left it there an hour ago.
+
+And take the chairs. You will see why.`},
+    {id:"level",level:9,x:1.55,y:.12,z:-50.53,kind:"diary",author:"Morrow’s diaries",title:"A full cup",
+      text:`He fell asleep with his cheek on the table. I lay down opposite him.
+
+For years I had gone to bed hoping to remember more in the morning. Tonight I tried to forget a little, to make room for this.
+
+There is a crescent on his cheek where he slept on the rim of the cup.`}
   ];
   const found = new Set(), read = new Set();
   const key = id => "cask-folio-v1-" + id;

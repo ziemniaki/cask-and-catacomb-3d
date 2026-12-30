@@ -3299,6 +3299,13 @@ console.log("Veilspawn locks its landing; Gill Revenant follows, can be interrup
   p.set(b.x+4,q.y,b.z);immune=0;
   brineMaulStep(foe,.44);
   check(health===9);
+  foe.hp=1;t.open=1;maulPose(foe,1);
+  hit(b.x+sin(t.yaw)*3.25,b.z+cos(t.yaw)*3.25);
+  check(!enemies.includes(foe) && corpses.some(c=>c.a===foe.a && c.split));
+  aftermath(.77);
+  check(t.jaw.rotation.x>1 && t.plates[1].position.x>2 && loot.some(l=>l.kind==="gift"));
+  aftermath(1.41);
+  check(!foe.a.parent && !corpses.some(c=>c.a===foe.a));
   load(0);
   check(!world.children.includes(foe.mark) && !enemies.some(e=>e.maul));
   console.log("Brine Maul: locked target, armor, directional fish hit, rebound and delayed surf passed");
