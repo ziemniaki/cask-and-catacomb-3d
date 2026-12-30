@@ -14,7 +14,7 @@ async function check(webgl){
     const shot=async label=>{
       if(process.env.SHOTS)await page.screenshot({path:"/tmp/"+label+webgl+".jpg"});
     };
-    assert.equal(await page.textContent("#buildVersion"),"v141");
+    assert.equal(await page.textContent("#buildVersion"),"v142");
     await page.evaluate(()=>display());
     await shot("title");
     await page.tap("#openFilms");
@@ -147,7 +147,18 @@ async function check(webgl){
     });
     assert.equal(await page.getAttribute("#opening","aria-label"),"An Old Acquaintance");
     await page.tap("#skipWall");
-    assert(await page.evaluate(()=>mode==="play" && loot.some(l=>l.kind==="gift") && !prologue.afterAsh()));
+    assert(await page.evaluate(()=>mode==="play" && loot.some(l=>l.kind==="gift")));
+    // A repeat kill gets the short execution, even on a pre-v142 save.
+    await page.evaluate(()=>{
+      load(6);const e=enemies.find(e=>e.command);
+      floor=goal;p.copy(e.a.position);e.command.phase=3;e.hp=1;e.exposed=time+2;dashWindow=.4;
+      slam(goal);frame(last+12);
+    });
+    assert.equal(await page.getAttribute("#opening","aria-label"),"An Old Acquaintance");
+    await page.tap("#wallPause");
+    assert.match(await page.textContent("#filmTime"),/0:06$/);
+    await page.tap("#skipWall");
+    assert(await page.evaluate(()=>mode==="play" && loot.some(l=>l.kind==="gift")));
     await page.evaluate(()=>{load(7);prologue.queueEntry(7);frame(last+12)});
     assert.equal(await page.getAttribute("#opening","aria-label"),"The First Machine");
     await page.tap("#skipWall");

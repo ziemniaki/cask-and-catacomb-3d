@@ -183,3 +183,7 @@ Use the world’s own language in dialogue, props, documents and interface text.
 - Which ending, if either, is merciful?
 
 Keep the uncertainty here. The marriage was real, the senior monks knew, the wine affected both equally, the rescue window allowed one revival, the divine guardian dies and the player’s choice changes the fate of the Wheel.
+
+## Boss deaths
+
+Give every boss a short, distinctive, gruesome death animation. Show the finishing blow and its consequence in gameplay or in the victory film. Draw on the boss’s own weapons, anatomy or rituals. Ash’s jaw bell rings after the blade falls in An Old Acquaintance.

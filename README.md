@@ -55,6 +55,10 @@ Level 8 still opens with The Lens. Watch the reader on the right at the Sorting 
 
 Enter Level 7 from the start or replay **The First Machine** in the Film Gallery once you reach the Shadow Steps. Watch what happens to the brother from the Level 3 petition. Four loose pages trace the machine from the Needle Maze entrance through the first refuge, the Cracked Observatory and the Meridian. Red roots have split the stone along the way.
 
+## Ash’s last order · v142
+
+The full film now ends with the execution. A repeat victory plays just the last six seconds. Skip either and collect the blue relic as usual. The Film Gallery always plays the full version.
+
 ## An Old Acquaintance · v138
 
 The King’s Hand plays on entering the Red Gallery. Look for two pages on the parade ground, two at the ends of the portrait bridge and one in the underpass. Defeat Ash to hear his testimony. The blue relic remains in the arena when the film ends.

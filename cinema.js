@@ -239,7 +239,17 @@ function createCinema(catalogue){
   // Queue at the simulation boundary, after the triggering action resolves.
   // Entry shots preserve the split. Mid-level shots sample the active clock.
   function queue(film,done){
-    if(!film || watched(film.id) || world.userData.reel)return false;
+    if(!film || world.userData.reel)return false;
+    if(watched(film.id)){
+      if(!film.encore)return false;
+      // Repeat victories use only the last shot sequence. Keep gallery timing intact.
+      const full=film,offset=full.encore;
+      film={...full,length:full.length-offset,lines:[],fadeIn:.12,
+        sound:()=>full.sound(offset),build:()=>{
+          const stage=full.build();
+          return {draw:t=>stage.draw(offset+t),dispose:()=>stage.dispose?.()};
+        }};
+    }
     world.userData.reel={film,done};
     return true;
   }

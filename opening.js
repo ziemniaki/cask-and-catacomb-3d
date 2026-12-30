@@ -609,8 +609,8 @@ const prologue = (() => {
           [26.4,28.46,"“Morrow made it for me.”"],
           [28.85,32.31,"“She was still making them?”","The Dowager"]
         ]},
-      {id:"acquaintance",name:"An Old Acquaintance",level:6,place:"After Ash",length:43,
-        build:()=>acquaintanceStage(survivor),sound:()=>audio?warrantFoley({id:"acquaintance",length:43}):null,
+      {id:"acquaintance",name:"An Old Acquaintance",level:6,place:"After Ash",length:49,encore:42.75,
+        build:()=>acquaintanceStage(survivor),sound:(offset=0)=>audio?warrantFoley({id:"acquaintance",length:49,offset}):null,
         fadeOut:.92,lines:[
           [.54,3.8,"“How many times did you kill her?”"],
           [4.08,7.44,"“I stopped counting when she started greeting me by name.”","Ash"],

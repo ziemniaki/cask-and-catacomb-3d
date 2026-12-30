@@ -44,7 +44,7 @@ const warrants={
 };
 
 function warrantFoley(film){
-  const sr=16000,track=audio.createBuffer(1,sr*film.length,sr),out=track.getChannelData(0);
+  const sr=16000,track=audio.createBuffer(1,sr*(film.length-(film.offset||0)),sr),out=track.getChannelData(0);
   let seed=381,lo=0,air=0;
   const noise=()=>((seed=seed*16807%2147483647)/1073741824)-1;
   for(let i=0;i<out.length;i++){
@@ -53,7 +53,8 @@ function warrantFoley(film){
     out[i]=(.71+.31*sin(.91*t))*(.36*lo+.035*air+.018*sin(251*t+sin(t*.72)*3));
   }
   function strike(at,f,d,g,rasp=0){
-    const first=Math.round(sr*at);
+    const first=Math.round(sr*(at-(film.offset||0)));
+    if(first<0)return;
     for(let i=0;i<d*sr && i+first<out.length;i++){
       const t=i/sr,u=2*pi*f*t+.44*sin(30*t);
       out[first+i]+=g*Math.exp(-6*t/d)*(.46*sin(u)+.28*sin(2.87*u)+.18*sin(u*4.74)+noise()*(rasp+.41*Math.exp(-128*t)));
@@ -90,6 +91,16 @@ function warrantFoley(film){
     for(let i=0;i<19;i++)strike(23+i*.288,124+(i%3)*13,.19,.16,.34);
     strike(38.56,697,.39,.19,.18);
     for(let i=0;i<8;i++)strike(39.35+.062*i,73+14*i,1,.29,.26);
+    for(let i=0;i<11;i++)strike(43.19+i*.029,91+37*i,.24,.13,.51);
+    strike(43.76,75,.38,.38,.37);
+    for(let i=0;i<12;i++)strike(44.27+i*.019,202-i*12,.29,.12,.87);
+    strike(44.5,72,.72,.69,.38);strike(44.51,953,.94,.33,.23);
+    for(let i=0;i<27;i++)strike(44.54+i*.034,53+48*noise(),.21,.17-.004*i,.79);
+    clang(45.65);
+    for(const [t,g] of [[45.94,.52],[46.37,.32],[46.61,.14]]){
+      strike(t,58,.68,g,.51);strike(t+.04,1381,1.66,g*.59);
+    }
+    strike(47.16,1381,1.12,.084);
   }else if(film.id==="eleven"){
     for(let i=0;i<10;i++)strike(.65+.73*i,109+4*i,.81,.21,.23);
     for(let i=0;i<13;i++)strike(19.79+i*.099,683+231*(i%2),.08,.14,.35);
@@ -656,7 +667,7 @@ function acquaintanceStage(survivor){
   const floorboards=group(arena);
   for(let i=-6;i<=6;i++){
     box(floorboards,basalt,.69*i,-.13,0,.68,.26,11);
-    box(floorboards,0x511320,i*.69,3,-2.62+.09*sin(i),.71,7,.24);
+    box(floorboards,0x511320,i*.69,4,-2.62+.09*sin(i),.71,10,.24);
   }
   for(const s of [-1,1])royalPanel(floorboards,3,2.52*s,2.58,-2.31,2.28,3.54,true);
   batch(floorboards);
@@ -664,6 +675,7 @@ function acquaintanceStage(survivor){
   ash.a.rotation.y=-.32;
   ash.e.spear.visible=ash.e.shield.visible=false;
   wake.position.set(-1.23,.1,2.13);wake.rotation.y=2.58;
+  const lastOrder=ashExecution(arena,ash,wake,catHead,shot,lamp);
   const planks=group(memory);
   for(let i=-5;i<=5;i++){
     box(planks,oak,i*.47,-.12,0,.456,.23,4);
@@ -739,7 +751,7 @@ function acquaintanceStage(survivor){
   return {draw(t){
     memory.visible=t>=7.65&&t<15.72;
     workshop.visible=t>=18.96&&t<29.79;
-    court.visible=t>=33.98;
+    court.visible=t>=33.98&&t<42.75;
     arena.visible=!(memory.visible||workshop.visible||court.visible);
     lamp.position.set(-.42,arena.visible?3.6:2.1,arena.visible?3.03:1.88);
     lamp.intensity=arena.visible?10:4;
@@ -769,7 +781,8 @@ function acquaintanceStage(survivor){
         }
       }
     }
-    if(t<3.96||t>=15.72&&t<18.96||t>=29.79&&t<33.98)
+    if(t>=42.75)lastOrder(t);
+    else if(t<3.96||t>=15.72&&t<18.96||t>=29.79&&t<33.98)
       shot(-.44,1.96,.79,-1.23,1.67,2.13,39);
     else if(t<7.65)shot.move(t,4,7.65,[-2.13,2.28,4.42,-.19,3.14,.72,37],[-1.53,2.69,3.53,-.19,3.14,.74,37]);
     else if(t<11.63)shot.move(t,7.65,11.63,[-1.24,1.74,4.24,0,1.32,0,45],[.32,1.44,3.36,0,.96,.29,41]);
@@ -1033,4 +1046,115 @@ function engineMemory(id,clockwork){
     act(t,(a,b)=>smooth((t-a)/(b-a)));
     renderer.render(set,camera);
   },dispose(){set.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}};
+}
+
+// His last order. One timebase for blade contact, the helmet's two bounces
+// and the bell under the jaw. All poses are sampled, including slow frames.
+function ashExecution(arena,ash,wake,catHead,shot,lamp){
+  const coat=group(wake),effects=group(arena);
+  for(const s of [-1,1])box(effects,basalt,s*4.56,4,0,.24,10,9);
+  const flash=new T.PointLight(0xff4021,0,6);
+  flash.position.set(0,3.8,1.56);effects.add(flash);
+  const streaks=Array.from({length:11},(_,i)=>
+    mesh(effects,gem,i<3?0xfff8d8:0xe37539,0,0,0,.16,.03,.044,false));
+  effects.visible=coat.visible=false;
+  tip(coat,0x431221,0,.73,-.04,.83,.88,.51);
+  cyl(coat,hide,0,.83,0,.54,.16);
+  mesh(coat,gem,brass,0,.82,.26,.16,.17,.047);
+  const legs=[-1,1].map(s=>{
+    const leg=group(coat,.16*s,.66,0);
+    cyl(leg,ink,0,-.27,0,.22,.52);
+    ball(leg,hide,0,-.54,.06,.24,.21,.38);
+    return leg;
+  });
+  const arm=group(coat,-.31,1.14,0),grip=group(arm,0,0,.58);
+  cyl(arm,stitched,0,0,.3,.187,.61).rotation.x=pi/2;
+  ball(grip,hide,0,0,0,.225,.21,.238);
+  ball(coat,stitched,.31,1.02,-.16,.22,.32,.49);
+  cyl(grip,hide,0,0,-.04,.09,.56).rotation.x=pi/2;
+  cyl(grip,brass,0,0,.2,.29,.056).rotation.x=pi/2;
+  for(let i=0;i<8;i++){
+    const z=.31+i*.207,y=.003*i*i;
+    box(grip,steel,0,y,z,.114,.044,.22).rotation.x=-i*.029;
+    box(grip,0xfff3cf,-.056,y,z,.029,.048,.22,false).rotation.x=-i*.029;
+  }
+  mesh(grip,gem,ivory,0,.19,1.96,.14,.05,.33).rotation.x=-.21;
+  const stump=group(ash.torso,0,.87,0);
+  stump.visible=false;
+  cyl(stump,tendon,0,0,0,.55,.13);
+  for(let i=0;i<5;i++)tip(stump,i===0?boneTone:0x971230,.14*sin(i*2),.086,.1*cos(i*2),.16,.27-.029*i,.12);
+  const pool=ball(effects,0x750919,1.94,.019,1.67,1,.04,1);
+  const spray=Array.from({length:67},(_,i)=>{
+    const bone=i%9===0,a=i*2.4;
+    const m=mesh(effects,gem,bone?boneTone:i%3?0x9a071b:0xe1221e,0,0,0);
+    return {m,bone,delay:.007*i,vx:2.86*sin(a)+.77,vy:1.55+(i*19%29)*.179,vz:2.46*cos(a)+.9};
+  });
+  const E=(u,a,b)=>smooth((u-a)/(b-a));
+  return t=>{
+    const u=t-44.5,leap=E(u,-.76,-.07),land=E(u,.13,.89),air=leap-land;
+    const crouch=E(u,-1.23,-.76)-leap+land-E(u,.89,1.46);
+    coat.visible=effects.visible=true;
+    wake.position.set(-1.28+4.39*E(u,-.42,.96),.05+1.97*air-.22*crouch,1.64-.42*air-.88*land);
+    wake.rotation.y=2.57+.42*E(u,-1.61,-.87)-1.38*E(u,-.18,.34)+2.1*land;
+    wake.rotation.x=.39*crouch;
+    catHead.rotation.x=-.44+.48*leap+.23*land;
+    legs[0].rotation.x=-.73*air;legs[1].rotation.x=1.04*air;
+    arm.rotation.x=.85-.92*E(u,-1.28,-.48)+.56*land;
+    arm.rotation.y=1.16-2.11*E(u,-.18,.18);
+    grip.rotation.y=.35-.62*E(u,-.14,.21);
+    flash.intensity=calmCamera?0:8*(1-E(abs(u),0,.19));
+    streaks.forEach((m,i)=>{
+      const v=u-i*.013,angle=4.5-3.57*E(v,-.18,.18);
+      m.visible=v>-.16&&v<.17;
+      m.position.set(-.37+2.35*sin(angle),3.29+.018*i,1.23+2.35*cos(angle));
+      m.rotation.y=angle;m.scale.x=.41*(1-i/12);
+    });
+    const kneel=E(u,.23,1.15);
+    ash.rig.a.position.y=-.79*kneel;
+    ash.torso.rotation.x=.22+.93*kneel;
+    for(const l of ash.rig.limbs){
+      l.hip.rotation.x=-1.49*kneel;l.knee.rotation.x=1.49*kneel;
+      l.shoulder.rotation.x=-.83-.34*kneel;
+    }
+    ash.head.rotation.x=.06;ash.head.rotation.y=-.31;
+    giveOrder(ash.mask,t,.7*E(u,-1.52,-.72));
+    stump.visible=u>=0;
+    if(u>=0){
+      // Preserve the actual helmet, articulated jaw and bell through the cut.
+      if(ash.head.parent!==arena)arena.add(ash.head);
+      ash.head.scale.copy(ash.rig.a.scale);
+      const f=min(1,u/1.44),b=E(u,1.44,2.25);
+      const rebound=(start,d,h)=>{const v=clamp((u-start)/d,0,1);return 4*h*v*(1-v)};
+      ash.head.position.set(-.13+2.39*f-.12*b,3.514+4.71*f-7.40*f*f+
+        rebound(1.44,.43,.32)+rebound(1.87,.24,.086),.38+1.27*f+.21*b);
+      ash.head.rotation.set(.265+2*pi*f-.41*b,-.63+.93*f-.17*b,-.08-.48*f+.32*b);
+      const bell=ash.mask.bell;
+      bell.rotation.z=1.13*sin(21*u);
+      if(u>=1.44){
+        if(bell.parent!==arena)arena.add(bell);
+        const v=clamp((u-1.44)/1.22,0,1);
+        bell.scale.setScalar(2.07);
+        bell.position.set(2.27-.07*v,.84+1.53*v-2.27*v*v,2.52+.56*v);
+        bell.rotation.set(.4,0,-.7+5.42*v+.18*sin(22*u)*Math.exp(-5*max(0,u-2.66)));
+      }
+      ash.mask.jaw.rotation.x=.04+.37*Math.exp(-3*max(0,u-1.44));
+    }
+    pool.visible=u>1.44;pool.scale.set(2.42*E(u,1.44,3.6),.037,1.54*E(u,1.44,3.21));
+    for(const {m,bone,delay,vx,vy,vz} of spray){
+      const v=u-delay;
+      m.visible=v>=0;
+      if(!m.visible)continue;
+      const y=3.22+vy*v-8.8*v*v,d=min(v,(vy+Math.sqrt(vy*vy+35.2*3.22))/17.6);
+      m.position.set(-.08+d*vx,max(.033,y),.31+d*vz);
+      m.rotation.z=-vx*d*3;
+      m.scale.set(y<0?.21:.082,y<0?.032:bone?.16:.26,y<0?.29:.094);
+    }
+    if(u<-.77)shot(-.68,1.39,.31,-1.28,1.23,1.64,48);
+    else if(u<.77)shot(-.94,2.59,6.66,-.13,2.2+1.02*leap,.47,45);
+    else if(u<1.46)shot(2.62,1.26,6.34,1,1.98,.56,48);
+    else{
+      lamp.position.set(1.57,2.31,3.36);lamp.intensity=4.7;
+      shot.move(t,45.96,48.33,[3.06,.56,5.51,1.67,.95,1.6,42],[2.48,.46,5.21,2.09,.63,1.89,39]);
+    }
+  };
 }
