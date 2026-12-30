@@ -271,8 +271,38 @@ A nail through his boot had caught between two boards. I had it out with the poi
     catch { volatile = true; }
   }
 
-  // A hinged triptych of paper. All pieces use the game's shared low-poly
-  // geometry and palette so the software renderer sees the same silhouette.
+  // One shared low-resolution print per binding. Both renderers sample
+  // the same fibres, ragged lines of ink and red illuminated initial.
+  const prints=new Map();
+  let block;
+  function illuminated(kind){
+    if(!prints.has(kind)){
+      block??=new T.PlaneGeometry();
+      const n=32,pixels=new Uint8Array(n*n*4),royal=kind==="register";
+      for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+        const grain=(x*29+y*53+x*y*7)%27-13;
+        const edge=Math.min(x,y,31-x,31-y);
+        const initial=x<11 && y>18;
+        const rune=initial && (x===4 || x===9 || y===27 || y===20 || x+y===30);
+        const gutter=(x===2 || x===29 || y===1 || y===30);
+        const stroke=x>3 && x<28-(y%4) && y>3 && y<28 && !initial &&
+          (y%4===0 || y%4===1 && grain<2 || y%4===3 && grain>5);
+        const rgb=gutter||rune?(royal?[234,154,52]:[137,30,17]):
+          stroke?(royal?[247,194,97]:[69,33,19]):
+          royal?[86,30,36]:kind==="diary"?[248,184,99]:[241,211,148];
+        for(let i=0;i<3;i++)pixels[(y*n+x)*4+i]=Math.max(0,Math.min(255,rgb[i]+grain-(edge?0:39)));
+        pixels[(y*n+x)*4+3]=255;
+      }
+      const map=new T.DataTexture(pixels,n,n);
+      map.colorSpace=T.SRGBColorSpace;map.magFilter=map.minFilter=T.NearestFilter;map.needsUpdate=true;
+      const mat=new T.MeshBasicMaterial({map});
+      mat.userData.pixels=pixels;mat.userData.patina=true;mat.onBeforeCompile=radialFog;
+      prints.set(kind,mat);
+    }
+    const front=new T.Mesh(block,prints.get(kind));
+    front.position.z=.021;front.scale.set(.68,.62,1);
+    return front;
+  }
   function model(s) {
     const root = group(world,s.x,s.y+1.06,s.z);
     const royal = s.kind==="register", diary = s.kind==="diary", order = s.kind==="order";
@@ -290,14 +320,15 @@ A nail through his boot had caught between two boards. I had it out with the poi
       if(royal)box(flap,0xe29d43,0,side*.176,0,.76,.045,.066,false);
       if(diary)box(flap,mark,-.25,side*.09,.02,.025,.18,.02,false);
     }
-    if(diary)box(leaf,mark,-.25,0,.02,.025,.62,.02,false);
-    for(let i=0;i<5;i++)
-      box(leaf,mark,-.025,.22-i*.086,.023,[.35,.43,.29,.44,.21][i],.027,.013,false);
-    if(royal || diary) {
-      box(leaf,0x972233,.18,-.34,.04,.082,.39,.032,false);
-      mesh(leaf,gem,0xde3724,.18,-.23,.078,.18,.19,.09,false);
+    leaf.add(illuminated(s.kind));
+    // Folded ends, two ribbon tails and a faceted sealing-wax rosette.
+    for(const side of [-1,1]){
+      const flap=tips[side>0?1:0];
+      cyl(flap,paper,0,side*.164,.031,.072,.69).rotation.z=pi/2;
+      box(leaf,0x851421,.177+.047*side,-.377,.054,.066,.31,.028).rotation.z=side*.19;
     }
-    if(order)for(let i=0;i<6;i++)box(leaf,mark,-.283,.266-i*.102,.019,.082,.021,.015,false);
+    cyl(leaf,0x9b1612,.177,-.264,.081,.192,.055).rotation.x=pi/2;
+    mesh(leaf,gem,0xffac43,.177,-.261,.119,.084,.11,.029,false);
     const motes = [0,1,2,3].map(()=>mesh(root,gem,edge,0,0,0,.052,.095,.052,false));
     return {s,root,animate(t){
       root.position.y=s.y+1.07+.097*sin(t*2.7);
@@ -313,7 +344,23 @@ A nail through his boot had caught between two boards. I had it out with the poi
       });
     }};
   }
+  let latest=null,until=0;
+  function dismiss(){
+    latest=null;
+    $("quickLeaf").hidden=true;
+  }
+  function quickRead(){
+    if(!latest || mode!=="play" || time>=until || sinking || bonusPortal || health<=0)return false;
+    const s=latest;
+    menu("pause");
+    $("veil").hidden=true;
+    returnToPlay=true;
+    browsing=false;
+    view(s);
+    return true;
+  }
   function dress(n) {
+    dismiss();
     world.userData.folios=sheets.filter(s=>s.level===n && !found.has(s.id)).map(s=>{
       if(s.post){
         const q=world.userData.gallery[s.post];
@@ -327,6 +374,7 @@ A nail through his boot had caught between two boards. I had it out with the poi
     });
   }
   function step() {
+    if(latest && time>=until)dismiss();
     const items = world.userData.folios;
     if(!items?.length || mode!=="play" || sinking || bonusPortal || health<=0)return;
     for(const item of items) {
@@ -336,15 +384,13 @@ A nail through his boot had caught between two boards. I had it out with the poi
       world.remove(root);
       items.splice(items.indexOf(item),1);
       save(s.id);
-      tone(880,317,.115,"triangle",.047);
-      tone(235,1320,.18,"sine",.038);
-      if(level && !labSession) {
-        say((volatile?"Session only · ":"Page kept · ")+s.title+" · Pause to read");
-      } else {
-        menu("pause");
-        $("veil").hidden=true;
-        open(s);
-      }
+      tone(584,233,.1,"triangle",.024);
+      tone(1190,710,.18,"sine",.018);
+      latest=s;until=time+4;
+      const tab=$("quickLeaf");
+      tab.hidden=false;
+      tab.textContent=touch?"Read":"Read · F";
+      tab.onclick=quickRead;
       break;
     }
   }
@@ -352,9 +398,11 @@ A nail through his boot had caught between two boards. I had it out with the poi
   let returnToPlay=false;
   function show(kicker,title,body,buttons){
     const reader=$("folio");
+    reader.dataset.view=browsing && !body?"index":"page";
     $("folioSource").textContent=kicker;
     $("folioTitle").textContent=title;
     $("folioText").textContent=body;
+    $("folioText").tabIndex=body?0:-1;
     $("folioWarning").hidden=!volatile;
     const actions=$("folioActions");
     // A touch on READ can release over Leave desk when the index fills the screen.
@@ -371,87 +419,122 @@ A nail through his boot had caught between two boards. I had it out with the poi
     if(!reader.open)reader.showModal();
     actions.firstChild.focus({preventScroll:true});
     reader.scrollTop=0;
+    $("folioText").scrollTop=0;
   }
   function close(){
     $("folio").close();
+    if(!returnToPlay)$("veil").hidden=false;
     if(returnToPlay){
       returnToPlay=false;
       if(document.hidden || !document.hasFocus())$("veil").hidden=false;
       else start();
     }
   }
-  // Ink stamps from the four collections. Reuse them on the index and leaf.
-  const stamps={
-    order:"M5 31Q16 3 27 31L22 29Q16 25 10 29ZM10 26Q16 14 22 26Q16 32 10 26M16 3V9M10 6L12 10M22 6L20 10",
-    letter:"M3 9H29V26H3ZM3 10L16 21L29 10M3 26L12 18M29 26L20 18M13 18A3 3 0 1 0 19 18A3 3 0 1 0 13 18",
-    diary:"M3 24L10 15Q12 10 19 12Q22 4 26 10L31 12L26 14Q23 27 11 22ZM6 22L17 16L13 21M15 24V28M20 23V28M11 28H24M23 10V12",
-    register:"M4 10L12 15L16 6L20 15L28 10L25 22H7ZM7 26H25M11 18V20M16 17V20M21 18V20"
-  };
-  function stamp(kind){
-    const ns="http://www.w3.org/2000/svg";
-    const icon=document.createElementNS(ns,"svg"), line=document.createElementNS(ns,"path");
-    icon.setAttribute("viewBox","0 0 32 32");
-    icon.setAttribute("aria-hidden","true");
-    line.setAttribute("d",stamps[kind] || stamps.letter);
-    icon.appendChild(line);
-    return icon;
+  // The reader borrows the same atlas cells as the cast and the gallery.
+  function portrait(author){
+    const face=document.createElement("span");
+    face.className="leafPortrait";
+    face.setAttribute("aria-hidden","true");
+    const [atlas,column,row]=({
+      "Morrow’s diaries":["voices",0,0],
+      "Ash’s campaign journal":["ash",0,0],
+      "The Dowager’s accounts":["dynasty",1,0],
+      "The Royal Register":["dynasty",1,1],
+      "Physicians’ notes":["regalia",0,0],
+      "Anonymous fragments":["keepsakes",0,1],
+      "Dame Vesper":["keepsakes",1,1],
+      "Petitions":["voices",1,1],
+      "Smuggling records":["ash",1,0]
+    })[author]||["keepsakes",1,0];
+    face.style.backgroundImage="url("+atlas+".webp)";
+    face.style.backgroundPosition=column*100+"% "+row*100+"%";
+    return face;
   }
-  let browsing=false;
+  // Low-resolution vellum. Fibre, stains, creases and torn edges are baked
+  // once per opening, independently of the resolution of the text.
+  function parchment(seed){
+    const canvas=document.createElement("canvas"),w=192,h=256;
+    canvas.width=w;canvas.height=h;
+    const ctx=canvas.getContext("2d"),im=ctx.createImageData(w,h);
+    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    const scars=Array.from({length:12},(_,i)=>[rand()*w,i%2?rand()*24:h-rand()*24,4+rand()*22]);
+    const top=Array.from({length:w},()=>rand()*2);
+    for(let y=0;y<h;y++){
+      const rag=rand()*1.8;
+      for(let x=0;x<w;x++){
+        const edge=Math.min(x-rag-1.6*Math.sin(y*.19),w-1-x-rag+Math.cos(y*.25),
+          y-top[x]-2*Math.sin(x*.17),h-1-y-top[w-x-1]+Math.sin(.21*x));
+        if(edge<1)continue;
+        let v=rand()*15-8+4*Math.sin(y*.143+x*.09)+3*Math.sin(x*.4+y*.11);
+        v-=94*Math.exp(-edge/5)+26*Math.exp(-edge/23);
+        for(const [a,b,r] of scars){
+          const d=((a-x)**2+(b-y)**2)/(r*r);
+          if(d<1)v-=9+14*d;
+        }
+        if(Math.abs(y-132-.019*x)<1)v-=13;
+        if(Math.abs(x-94+.017*y)<1)v-=8;
+        const k=(y*w+x)*4;
+        im.data.set([225+v,190+v*1.14,130+v*.93,255],k);
+      }
+    }
+    ctx.putImageData(im,0,0);
+    return "url("+canvas.toDataURL()+")";
+  }
+  let browsing=false,scroll=0;
   function view(s){
     save(s.id,true);
     menuButton(true);
-    show(s.author+" · "+number(s),s.title,s.text,
+    show(s.author+"   ·   "+number(s),s.title,s.text,
       browsing?[["All pages",list]]:[["Continue",close]]);
-    $("folioTitle").prepend(stamp(s.kind));
+    $("folio").style.setProperty("--vellum",parchment(sheets.findIndex(item=>item.id===s.id)+87));
+    $("leafCrest").replaceChildren(portrait(s.author));
   }
   function number(s){
-    return "Leaf "+String(sheets.findIndex(item=>item.id===s.id)+1).padStart(2,"0");
+    return "Leaf "+String(sheets.findIndex(item=>item.id===s.id)+1).padStart(2,"0");
   }
   function list(){
     browsing=true;
+    $("veil").hidden=true;
     const unread=found.size-read.size;
-    show("Library of the Unreturned","Recovered pages",
-      found.size+" / "+sheets.length+" collected  ·  "+unread+" unread",
+    show(found.size+" / "+sheets.length+" kept"+(unread?"   ·   "+unread+" unread":""),"Library of the Unreturned","",
       [[returnToPlay?"Leave desk":"Back to pause",close]]);
+    $("leafCrest").replaceChildren(portrait("Physicians’ notes"));
     const index=document.createElement("div");
     index.id="folioIndex";
-    for(const author of new Set(sheets.map(s=>s.author))){
-      const heading=document.createElement("h3");
-      heading.textContent=author;
-      index.appendChild(heading);
-      for(const s of sheets.filter(s=>s.author===author)){
-        const button=document.createElement("button"), known=found.has(s.id);
-        button.disabled=!known;
-        button.append(stamp(s.kind),number(s)+"  ·  "+(known?s.title:"Missing — "+names[s.level]));
-        if(known && !read.has(s.id)){
-          const flag=document.createElement("small");
-          flag.textContent="Unread";button.appendChild(flag);
-        }
-        button.onclick=()=>view(s);
-        index.appendChild(button);
+    // Show only the player's collection. Preserve discovery order this run.
+    if(!found.size)index.textContent="The shelves are empty.";
+    for(const id of [...found].reverse()){
+      const s=sheets.find(item=>item.id===id);
+      const button=document.createElement("button"),label=document.createElement("span");
+      label.textContent=s.title;
+      const by=document.createElement("em");
+      by.textContent=s.author;
+      label.appendChild(by);
+      button.append(portrait(s.author),label);
+      if(!read.has(id)){
+        const flag=document.createElement("small");
+        flag.textContent="Unread";button.appendChild(flag);
       }
+      button.onclick=()=>{scroll=$("folioText").scrollTop;view(s)};
+      index.appendChild(button);
     }
     $("folioText").appendChild(index);
-    index.querySelector("button:enabled")?.focus({preventScroll:true});
+    $("folioText").scrollTop=scroll;
+    const focus=index.querySelector("button");
+    if(focus && !scroll)focus.focus({preventScroll:true});
   }
   function atDesk(){
     menu("pause");
-    $("veil").hidden=true;
-    returnToPlay=true;
+    returnToPlay=true;scroll=0;
     list();
   }
-  function open(s){
-    browsing=false;
-    returnToPlay=true;
-    show("Page found · "+s.author,s.title,s.text.split("\n").find(line=>line.length>12),
-      [["Read now",()=>view(s)],["Keep for later",close]]);
-  }
   function menuButton(paused) {
+    dismiss();
     const b=$("folioShelf");
     b.hidden=!paused;
     b.textContent="Pages · "+found.size+"/"+sheets.length+(found.size>read.size?" ✦":"");
-    b.onclick=list;
+    b.onclick=()=>{scroll=0;list()};
     $("folio").oncancel=e=>{e.preventDefault();close();};
   }
-  return {dress,step,menuButton,atDesk,sheets,has:id=>found.has(id)};
+  return {dress,step,menuButton,quickRead,atDesk,sheets,has:id=>found.has(id)};
 })();

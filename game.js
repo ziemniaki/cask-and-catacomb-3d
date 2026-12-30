@@ -25305,6 +25305,7 @@ onkeydown = (e) => {
     if (k === "Space" || k === "Enter") $("go").onclick();
     return;
   }
+  if(k==="KeyF" && folios.quickRead()){e.preventDefault();return;}
   if (k === "KeyJ" || k === "KeyX") {
     if (action("hit")) return;
   }

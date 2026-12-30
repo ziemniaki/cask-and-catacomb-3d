@@ -25,7 +25,7 @@ To leave, follow the carpet back down the screen, walk around the stair and turn
 
 Walk up to a floating sheet to keep it. Look just behind you on the left in the Tavern, then explore the first side landings in the Ossuary, Smuggler’s Vault and Last Belfry. Thirty pages are available, including five in the Red Gallery. Look on both sides of the Tavern, the Ossuary and the Smuggler’s Vault.
 
-Choose **Read now** or **Keep for later** in the Tavern and Casual. Timed runs collect pages without stopping. Open **Pause → Pages** anywhere, including back at the Tavern. A star marks unread entries. Use Tab and Enter or tap an action. Escape closes the reader. Collection progress stays in this browser across modes, deaths and restarts. If storage is unavailable, the reader warns that progress lasts only for this session.
+Every pickup goes straight to the library without interrupting play. Tap **Read** or press **F** within four seconds to read the latest page. Continue returns you to the action. Open **Pause → Pages** anywhere, including back at the Tavern. The shelf shows collected pages with unread entries marked. Use Tab and Enter or tap an action. Escape closes the reader. Collection progress stays in this browser across modes, deaths and restarts. If storage is unavailable, the reader warns that progress lasts only for this session.
 
 Run `node library.test.cjs` and `node pages.test.cjs` with the same server and Playwright setup as the browser tests.
 

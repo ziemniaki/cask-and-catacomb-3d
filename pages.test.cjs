@@ -35,8 +35,9 @@ async function check(webgl) {
       if(item.root.parent)throw Error("Missed page "+n+" at "+p.toArray()+" in "+mode);
       return mode;
     },{n,casual});
-    assert.equal(await walk(0),"pause");
-    await tap("Read now");
+    assert.equal(await walk(0),"play");
+    assert.equal(await page.evaluate(()=>!$("folio").open && !$("quickLeaf").hidden),true);
+    await page.tap("#quickLeaf");
     assert.match(await page.innerText("#folioText"),/lantern/);
     const before=await page.evaluate(()=>[time,run,health]);
     await page.keyboard.press("r");
@@ -45,8 +46,9 @@ async function check(webgl) {
     await tap("Continue");
     assert.equal(await walk(1),"play");
     assert.equal(await page.evaluate(()=>$("folio").open),false);
-    assert.equal(await walk(2,true),"pause");
-    await tap("Keep for later");
+    assert.equal(await walk(2,true),"play");
+    await page.evaluate(()=>{time+=4.2;folios.step()});
+    assert(await page.evaluate(()=>$("quickLeaf").hidden && !$("folio").open));
     assert.equal(await page.evaluate(()=>mode),"play");
     await page.reload();
     await page.setViewportSize({width:812,height:375});
@@ -59,8 +61,10 @@ async function check(webgl) {
     assert.equal(await page.evaluate(()=>mode),"pause");
     await page.keyboard.press("Escape");
     assert.equal(await walk(3),"play");
-    assert.equal(await walk(0),"pause");
-    await tap("Keep for later");
+    assert.equal(await walk(0),"play");
+    await page.keyboard.press("f");
+    assert(await page.evaluate(()=>$("folio").open));
+    await tap("Continue");
     assert.equal(await walk(1),"play");
     assert.equal(await walk(2),"play");
     for(let i=0;i<3;i++)assert.equal(await walk(2),"play");

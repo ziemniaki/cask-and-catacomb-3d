@@ -37,7 +37,7 @@ async function check(webgl){
     assert(await page.evaluate(()=>archiveRoom.near()));
     if(webgl)await page.keyboard.press("l");else await page.tap("#heavy");
     if(process.env.SHOTS)await page.screenshot({path:"/tmp/index"+webgl+".jpg"});
-    assert.equal(await page.locator("#folioIndex button:disabled").count(),29);
+    assert.equal(await page.locator("#folioIndex button").count(),1);
     await page.tap("#folioIndex button:enabled");
     assert.match(await page.innerText("#folioText"),/lantern/);
     await page.getByText("All pages",{exact:true}).tap();
