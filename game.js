@@ -4821,7 +4821,9 @@ function awardPickup(l,b) {
     say(gifts[relics++] + " • +4 HP");
   } else if (l.kind === "vault") {
     health = 13;
-    say("Reliquary stolen • Run for the Tavern!");
+    reliquaryWing.stolenAt=time;
+    prologue.stolen();
+    say("Reliquary stolen • Reach the King’s Court");
   } else if (l.kind === "heal") {
     health = min(lifeLimit(), health + 2);
     say("Blood cordial • +2 HP");
@@ -10779,6 +10781,7 @@ function buildReliquaryWing(edge) {
 }
 function reliquaryStep() {
   const r=reliquaryWing, g=r?.gate;
+  if(r?.sky)r.sky(time,r.stolenAt);
   if(!g||g.open)return;
   if(g.start===null) {
     if(r.officers.some(e=>enemies.includes(e)))return;
@@ -19049,6 +19052,7 @@ function objective() {
       "Enter the Loading Wharf" : wharfBattle.wave===1 ? "Watch the hatches" : "Pier gate opening"];
   }
   const rw=reliquaryWing;
+  if(rw?.stolenAt!=null)return [door.position,"Reach the King’s Court"];
   if(rw && floor) {
     const crew=floor===rw.gallery&&!rw.gate.open ? rw.officers : floor===rw.court ? rw.protectors : null;
     const guard=crew?.find(e=>enemies.includes(e));
@@ -20041,12 +20045,10 @@ function load(n, lobby = false, enteringBonus = false) {
     }
     if (n === 10) {
       pickup(end, "vault", 0, -10.36);
-      let relic = loot.at(-1).a;
+      const relic=loot.at(-1).a;
       relic.clear();
-      for (let i = 0; i < 3; i++)
-        relicPart(relic, hoop, "iron", 0, 0, 0, 1.72, 1.72, 1.72).rotation.y = (i * pi) / 3;
-      relicPart(relic, gem, "amber", 0, 0, 0, 0.84, 1.46, 0.84);
-      relicPart(relic, gem, "nick", 0, 0.08, 0.31, 0.12, 0.86, 0.21);
+      crownInstrument(relic);
+      reliquaryWing.sky=eclipseSky(end);
     }
     for (let s of [-1, 1]) {
       lamp(end.y > 0 ? group(stat,0,end.y,0) : stat, s * (end.w / 2 - 0.6), end.z + end.d / 2 - 0.7);

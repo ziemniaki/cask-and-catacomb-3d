@@ -65,7 +65,20 @@ function warrantFoley(film){
     strike(t+.026,482,.88,.18);
     strike(t+.25,81,1.33,.16,.13);
   };
-  if(film.id==="lastlife"){
+  if(film.id==="jewel"){
+    strike(.26,74,1.16,.41,.27);
+    for(const t of [3.42,4.59,6.12])strike(t,522,.62,.18,.23);
+    for(let i=0;i<27;i++)strike(8.42+i*.18,99+i%2*71,.28,.18,.19);
+    clang(13.18);
+    for(let i=0;i<38;i++)strike(13.28+i*.056,811+noise()*420,.52,.085,.38);
+    for(let i=0;i<6;i++)strike(16.87+i*i*.103,137-i*16,.65,.32,.11);
+    for(let i=0;i<14;i++)strike(21.22+i*.147,428,.18,.17,.28);
+    for(let i=0;i<27;i++)strike(28.16+i*.106,615+i%2*128,.09,.13,.33);
+    for(let i=0;i<9;i++){
+      strike(31.87+i*1.22,54,.74,.48,.12);
+      strike(32.12+i*1.22,78,.49,.26,.1);
+    }
+  }else if(film.id==="lastlife"){
     strike(.84,112,.53,.42,.26);
     for(const t of [1.32,1.94,2.56])strike(t,811,1.23,.23,.08);
     strike(13.18,1016,.58,.29,.12);
@@ -1317,6 +1330,152 @@ function lastLifeStage(player,songbird){
     else if(t<37.4)shot(.1,1.29,3.47,0,1.11-.48*low,.32,43);
     else if(t<39.96)shot(1.42,.24,1.91,1.12,.13,.86,39);
     else shot.move(t,39.96,47,[.11,1.39,3.36,0,.85,.23,42],[.04,1.12,2.01,0,.92,0,38]);
+    renderer.render(set,camera);
+  },dispose(){set.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}};
+}
+
+// The Crown Jewel. The brass apparatus and the living roots keep separate time.
+function jewelStage(survivor,clockwork,songbird){
+  const set=new T.Scene(),shot=filmCamera(1.02),gears=[],{wheel}=clockwork(gears);
+  const hall=group(set),watch=group(set),dais=group(set),dial=group(set),road=group(set);
+  set.fog=new T.FogExp2(0x140c19,.067);set.background=new T.Color(0x120b17);
+  const torch=new T.PointLight(0xffaf63,5,8),sky=new T.PointLight(0x6eefff,9,10);
+  const rim=new T.DirectionalLight(0xadc2ed,1.44);
+  rim.position.set(-4,6,2);
+  set.add(torch,sky,rim,new T.HemisphereLight(0xfde5cb,0x762031,1.17));
+  sky.position.set(0,3,-.67);
+  for(let i=-7;i<=7;i++){
+    box(hall,shrineStone,i*.86,-.18,0,.849,.36,12);
+    box(hall,nightstone,i*.86,3,-6,.849,7,.64);
+  }
+  for(const s of [-1,1]){
+    for(let i=0;i<4;i++){
+      cyl(hall,basalt,s*3.48,2.4,2-i*2.31,.88,6);
+      cyl(hall,brass,s*3.48,.61,2-i*2.31,1.03,.22);
+    }
+    const a=group(watch,s*1.52,0,-.96),rig=blackKnightRig(a,s>0);
+    a.rotation.y=-s*.51;rig.head.rotation.x=.44;
+    for(const {arm} of rig.arms)arm.rotation.x=-.38;
+    wheel(dais,2.53*s,2.58,-3.22,1.62,24,s*.77);
+    wheel(dais,1.11*s,.91,-3.22,.63,10,-s*1.87);
+  }
+  const fallen=group(watch,0,.71,1.54),guard=blackKnightRig(fallen,true);
+  fallen.rotation.x=-pi/2;
+  guard.head.rotation.y=-.44;
+  for(const {arm,s} of guard.arms)arm.rotation.z=s*.62;
+  const tags=group(watch,1.27,.047,1.19);
+  for(const s of [-1,1]){
+    const tag=group(tags,s*.178,0,.24*s);
+    tag.rotation.y=-s*.38;
+    box(tag,brass,0,0,0,.33,.043,.62);
+    mesh(tag,hoop,gold,0,.032,-.26,.136,.152,.27).rotation.x=pi/2;
+    for(let j=0;j<7;j++)box(tag,ink,.024*sin(j),.024,-.1+.05*j,.14+.099*sin(j*3+s),.013,.018);
+    mesh(tag,gem,s<0?0xaf1726:0x84ffdb,0,.036,.217,.092,.026,.067,false);
+  }
+  const stars=group(dais,0,2.43,-2.14),rotate=captiveSky(stars);
+  const stand=group(dais);
+  cyl(stand,nightstone,0,.53,0,.83,1.06);
+  for(const y of [.14,.91,1.05])cyl(stand,brass,0,y,0,.97,.069);
+  const jewel=group(dais);crownInstrument(jewel);jewel.scale.setScalar(.52);
+  const {wake,catHead}=survivor(dais);
+  wake.position.set(-1.06,.04,.48);wake.rotation.y=1.79;
+  tip(wake,0x431221,0,.61,0,.86,1.17,.54);
+  const hand=group(dais);
+  ball(hand,stitched,0,0,0,.229,.161,.218);
+  for(let i=0;i<4;i++)ball(hand,hide,.063,.029,i*.04-.062,.154,.117,.037);
+  const arm=cyl(dais,stitched,0,0,0,.182,1),origin=new T.Vector3(-1,1.16,.47);
+  const axis=new T.Vector3(),up=new T.Vector3(0,1,0);
+  const souls=Array.from({length:26},(_,i)=>{
+    const g=group(dais);
+    mesh(g,gem,0x79ffdf,0,0,0,.19,.31,.16,false);
+    for(let j=1;j<=3;j++)mesh(g,gem,0x68d3cd,.043*sin(i+j),-.115*j,0,.08/j,.13,.076/j,false);
+    return g;
+  });
+  const reader=group(dial,0,1.47,.12);
+  crownInstrument(reader);reader.scale.setScalar(.72);
+  const needle=group(dial,0,1.47,.84);
+  tip(needle,gold,0,.39,0,.078,.81,.062);
+  ball(needle,0xbd2236,0,0,0,.13);
+  const engineer=storyCast.make(dial,"engineer"),rebel=storyCast.make(dial,"rebel");
+  const bird=songbird(dial);
+  bird.bird.position.set(0,1.37,.32);bird.bird.scale.setScalar(1.55);
+  const beats=[],path=group(road);
+  for(const s of [-1,1]){
+    let prev=[0,0,4];
+    for(let i=0;i<22;i++){
+      const point=[s*(.47+.086*i+.16*sin(i*1.73)),.09+max(0,i-16)*.69,4-min(i,16)*.54];
+      sinew(path,surfaceMaterial(0x741422),prev,point,.25);
+      beats.push({i,m:mesh(road,gem,0xf13822,...point,.19,.15,.25,false)});
+      prev=point;
+    }
+    for(let j=0;j<6;j++)tip(path,ivory,s*(.29+j*.41),3.7,-4.47,.41,.97+.67*sin(j*2),.36).rotation.z=pi;
+  }
+  box(path,ink,0,1.82,-4.89,4.74,4.21,.26);
+  muzzle(path,iris,tendon,0,3.98,-4.18,1.37,1.53,.61);
+  const shard=storyCast.make(road,"fragment");
+  shard.a.position.set(0,.22,-4.02);
+  batch(hall);batch(path);batch(tags);batch(stand);
+  return {draw(t){
+    const E=(a,b)=>smooth((t-a)/(b-a)),pull=E(12.46,13.89),off=E(13.19,14.18);
+    watch.visible=t<8.3;dais.visible=t>=8.3&&t<20.56;
+    dial.visible=t>=20.56&&t<31.76;road.visible=t>=31.76;
+    sky.intensity=9*(1-off);
+    torch.position.set(-.51,2.42,2.37);
+    torch.intensity=road.visible?2.45:5.81;
+    if(dais.visible){
+      rotate(t,13.18);
+      for(const [w,r] of gears)w.rotation.z=r*(min(t,16.87)+1.58*(1-Math.exp(-max(0,t-16.87)/1.58)));
+      jewel.position.set(-.53*pull,1.68+.37*sin(pi*pull)-.23*pull,.42*pull);
+      jewel.rotation.y=(t-10)*.34+.16;
+      catHead.rotation.x=-.27+.54*pull;
+      const reach=E(10.47,12.41);
+      hand.position.set(-.82+.76*reach-.53*pull,1.01+.19*reach+.37*sin(pi*pull)-.23*pull,.45-.42*reach+.42*pull);
+      axis.subVectors(hand.position,origin);
+      arm.position.copy(hand.position).lerp(origin,.5);
+      arm.scale.y=axis.length();arm.quaternion.setFromUnitVectors(up,axis.normalize());
+      souls.forEach((g,i)=>{
+        const u=(t-16.8-.075*i)/2.07;
+        g.visible=u>=0&&u<1;
+        g.position.set((i%2?1:-1)*(1.31-1.25*u)+.33*sin(i+6*u),1.41+u*3.64+.46*cos(i),-3.02+6.78*u);
+        g.rotation.z=.51*sin(i+6*u);
+      });
+    }
+    if(dial.visible){
+      const lost=t>=27.73;
+      reader.rotation.y=2*pi*E(20.8,24)+.84*(1-E(20.9,22.17));
+      reader.position.z=t>=24.07?-.67:.12;
+      needle.visible=t<24.07||lost;
+      needle.position.y=lost?.96:1.47;
+      needle.scale.setScalar(lost?.72:1);
+      needle.rotation.z=lost?.54*sin(31*t):5.51*E(20.93,24.07)-2.51*E(25.71,26);
+      engineer.a.visible=t>=24.07&&t<25.81;
+      rebel.a.visible=t>=25.81&&!lost;
+      for(const actor of [engineer,rebel])if(actor.a.visible){
+        actor.a.position.set(0,-.04,.55);actor.pose?.(t);
+      }
+      bird.bird.visible=lost;
+      bird.winder.rotation.y=t*4;
+      bird.wings.forEach((g,i)=>g.rotation.x=(i?1:-1)*.47*E(27.84,28.28));
+      needle.position.z=lost?.49:.84;
+    }
+    if(road.visible){
+      const u=t-31.76;
+      for(const {i,m} of beats)m.scale.setScalar(.1+.31*max(0,cos(4.5*u-.49*i))**4);
+      shard.a.visible=t>35.67&&t<39.46;
+      shard.pose(t);
+      torch.position.set(0,1.7,2.91-6.02*E(31.76,36.16));torch.intensity=3.54+.77*sin(5*t);
+    }
+    if(t<4.4)shot.move(t,0,4.4,[1.26,2.16,4.26,0,1.07,0,47],[.42,1.51,2.68,0,.64,.04,45]);
+    else if(t<8.3)shot(1.47,1.45,1.66,1.27,0,1.19,47);
+    else if(t<13)shot.move(t,8.3,13,[1.46,2.05,3.93,-.33,1.53,0,39],[.57,1.79,2.41,-.29,1.55,0,39]);
+    else if(t<16.75)shot(0,2.1,5.17,0,2.14,-1.45,46);
+    else if(t<20.56)shot(.21,2.67,1.61,0,2.72,-2.56,54);
+    else if(t<24.07)shot(.18,1.61,2.56,0,1.47,.18,39);
+    else if(t<27.73)shot(.08,1.67,1.89,0,1.46,.53,43);
+    else if(t<31.76)shot(.21,1.61,2.59,0,1.39,.14,41);
+    else if(t<35.67)shot.move(t,31.76,35.67,[.15,.42,5.22,0,.13,2.44,49],[.19,.57,.53,0,.21,-2.59,51]);
+    else if(t<39.46)shot(.47,1.91,-1.71,0,1.89,-4.04,41);
+    else shot.move(t,39.46,43,[0,1.38,.47,0,1.94,-4.36,51],[0,1.33,3.21,0,2.17,-4.41,47]);
     renderer.render(set,camera);
   },dispose(){set.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}};
 }

@@ -14,11 +14,11 @@ async function check(webgl){
     const shot=async label=>{
       if(process.env.SHOTS)await page.screenshot({path:"/tmp/"+label+webgl+".jpg"});
     };
-    assert.equal(await page.textContent("#buildVersion"),"v143");
+    assert.equal(await page.textContent("#buildVersion"),"v144");
     await page.evaluate(()=>display());
     await shot("title");
     await page.tap("#openFilms");
-    assert.equal(await page.locator("#filmList button:disabled").count(),16);
+    assert.equal(await page.locator("#filmList button:disabled").count(),17);
     await shot("locked");
     await page.tap("#film-wall");
     await page.keyboard.press("Escape");
@@ -70,6 +70,14 @@ async function check(webgl){
     assert.equal(await page.getAttribute("#opening","aria-label"),"The Last Life");
     await page.tap("#skipWall");
     assert(await page.evaluate(()=>!localStorage.getItem("cask-lastlife-seen")));
+    assert(await page.isDisabled("#film-jewel"));
+    await page.tap("#filmBack");
+    await page.evaluate(()=>courtReached=true);
+    await page.tap("#openFilms");
+    await page.tap("#film-jewel");
+    assert.equal(await page.getAttribute("#opening","aria-label"),"The Crown Jewel");
+    await page.tap("#skipWall");
+    assert(await page.evaluate(()=>!localStorage.getItem("cask-jewel-seen")));
     await shot("films");
     await page.setViewportSize({width:375,height:812});
     await shot("portrait");
@@ -195,6 +203,22 @@ async function check(webgl){
     assert.equal(await page.getAttribute("#opening","aria-label"),"The Last Life");
     await page.tap("#skipWall");
     assert(await page.evaluate(()=>mode==="play" && wharfBattle.open && !prologue.afterWharf()));
+    await page.evaluate(()=>{
+      load(10);
+      const r=reliquaryWing;
+      floor=r.court;p.set(0,floor.y,floor.z-10.36);
+      wardens=0;for(const l of [...loot])if(l.kind==="key")loot.splice(loot.indexOf(l),1);
+      step(.01);
+      if(!loot.some(l=>l.kind==="vault")||world.userData.reel)throw Error("unguarded theft");
+      enemies.splice(0,enemies.length);
+      frame(last+32);
+    });
+    assert.equal(await page.getAttribute("#opening","aria-label"),"The Crown Jewel");
+    await page.tap("#skipWall");
+    assert(await page.evaluate(()=>{
+      step(.01);display();
+      return mode==="play" && !locked() && !prologue.stolen() && objective()[1]==="Reach the King’s Court";
+    }));
     assert.deepEqual(errors,[]);
     console.log(webgl?"WebGL":"Canvas","film locks, legacy saves, rotation, paused replay and one-shot interruption passed");
   }finally{await browser.close()}

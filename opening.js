@@ -686,7 +686,22 @@ const prologue = (() => {
             [21.54,24.83,"Morrow lay breathing on the floor."],
             [25.01,28.59,"“I can still see through his eyes.”","Morrow"]
           ])];
-      })
+      }),
+      {id:"jewel",name:"The Crown Jewel",level:10,place:"Eclipse Court",length:43,fadeOut:.72,
+        build:()=>jewelStage(survivor,clockwork,songbird),sound:()=>audio?warrantFoley({id:"jewel",length:43}):null,
+        lines:[
+          [.46,4.23,"Each Blackwatch knight wore two names under his armour."],
+          [4.52,8.17,"His own, and the name of someone the King promised to bring back."],
+          [8.44,12.77,"With this little wheel the King chose where the dead were born."],
+          [13.03,16.54,"I took the Reliquary. Every star went out."],
+          [16.87,20.36,"The Engine stopped. The dead slipped through its teeth."],
+          [20.71,23.91,"I turned the wheel and asked for Morrow."],
+          [24.19,27.61,"It found the engineer. It found the rebel."],
+          [27.86,31.54,"Where my wife should have been, the needle shook."],
+          [31.82,35.42,"Then I felt a second pulse beneath my feet."],
+          [35.73,39.46,"The part of her I’d seen go into the King. Could I reach it?"],
+          [39.76,42.71,"The roots led straight to his Court."]
+        ]}
     ];
   }
   return {...createCinema(catalogue),songbird,player,clockwork};

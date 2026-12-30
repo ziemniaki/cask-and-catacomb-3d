@@ -764,3 +764,74 @@ function splitMaul(e){
     e.a.position.y=base-3.8*sink;
   };
 }
+
+// The same nested cage in the court and in the thief's hands.
+function crownInstrument(a){
+  for(let i=0;i<3;i++){
+    const ring=group(a);
+    ring.rotation.y=i*pi/3;
+    relicPart(ring,hoop,i===0?"amber":"iron",0,0,0,1.72,1.72,1.72);
+    for(const s of [-1,1]){
+      relicPart(ring,gem,"nick",s*.84,0,0,.19,.29,.15);
+      mesh(ring,gem,0x86ffdb,s*.86,0,.074,.071,.149,.061,false);
+    }
+  }
+  relicPart(a,gem,"amber",0,0,0,.84,1.46,.84);
+  for(const s of [-1,1]){
+    muzzle(a,iris,tendon,0,0,s*.31,.51,.57,.23).rotation.y=s<0?pi:0;
+    for(let i=-1;i<=1;i++)
+      relicPart(a,cone,"amber",i*.17,s*.83,0,.14,i?.35:.62,.14).rotation.z=(s<0?pi:0)-i*.26;
+  }
+  batch(a);
+}
+
+// Cut power to the brass rings. The living pulse has a separate clock.
+function captiveSky(parent){
+  const stars=group(parent),lights=[],bands=[];
+  for(let k=0;k<3;k++){
+    const ring=group(stars),r=1.28+.46*k;
+    mesh(ring,hoop,brass,0,0,0,2*r,2*r,.36);
+    for(let i=0;i<12;i++){
+      const a=i*pi/6;
+      box(ring,steel,r*sin(a),r*cos(a),0,.085,.23,.09).rotation.z=-a;
+      const light=mesh(parent,gem,0x88ffe0,0,0,0,.116,.22,.11,false);
+      lights.push({light,a,k,r});
+    }
+    batch(ring);bands.push(ring);
+  }
+  return (t,cut)=>{
+    const dt=cut==null?-1:t-cut;
+    const turn=dt<0?t:cut+.28*(1-Math.exp(-dt*3.57));
+    bands.forEach((g,k)=>g.rotation.z=(k===1?-1:1)*turn*(.33+k*.12));
+    for(const {light,a,k,r} of lights){
+      const theta=a-bands[k].rotation.z,u=max(0,dt-k*.21-.06*a);
+      light.visible=u<1.6;
+      if(light.visible)light.position.set((r+u*u*1.7)*sin(theta+u*.48),r*cos(theta)+u*u*3,.13+u*.69);
+    }
+  };
+}
+function eclipseSky(q){
+  const sky=group(world,q.x,q.y,q.z),cage=group(sky,0,8.15,-16.26);
+  cage.scale.setScalar(1.63);
+  const rotate=captiveSky(cage),roots=group(sky),beats=[];
+  for(const side of [-1,1]){
+    let prev=[side*.81,.05,-9.6];
+    for(let j=0;j<13;j++){
+      const point=[side*(.81+.14*sin(j*1.68)+j*.134),.056+max(0,j-8)*.77,-9.6-min(8,j)*.706];
+      if(j)sinew(roots,surfaceMaterial(0x711625),prev,point,.18);
+      beats.push({j,m:mesh(sky,gem,0xff4832,...point,.16,.13,.23,false)});
+      prev=point;
+    }
+  }
+  batch(roots);
+  sky.visible=false;
+  return (t,cut)=>{
+    sky.visible=rangeXZ(q)<42;
+    if(!sky.visible)return;
+    rotate(t,cut);
+    for(const {j,m} of beats){
+      m.visible=cut!=null;
+      m.scale.setScalar(.095+.24*max(0,cos(5*t-j*.76))**4);
+    }
+  };
+}

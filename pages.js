@@ -328,7 +328,31 @@ And take the chairs. You will see why.`},
 
 For years I had gone to bed hoping to remember more in the morning. Tonight I tried to forget a little, to make room for this.
 
-There is a crescent on his cheek where he slept on the rim of the cup.`}
+There is a crescent on his cheek where he slept on the rim of the cup.`},
+    {id:"ninegraves",level:10,wing:"landing",x:-3,kind:"letter",author:"Anonymous fragments",title:"A recruit’s first watch",
+      text:`Our captain took us out to the nine graves and asked which of them we would open for a hundred crowns.
+
+The new boy said he would open any of them.
+
+He got the post. The rest of us got shovels.`},
+    {id:"socket",level:10,wing:"split",x:3,kind:"diary",author:"Morrow’s diaries",title:"Small enough to steal",
+      text:`The King grew tired of climbing the stairs to the Engine. Could I give him a little wheel he could turn from his bed?
+
+I made one that fits in his hand.
+
+Now a man can go to sleep in the palace and wake up with a thousand people’s lives caught between his fingers.`},
+    {id:"relief",level:10,wing:"gallery",x:6.25,kind:"register",author:"The Royal Register",title:"Blackwatch pay",
+      text:`Each knight may reserve one place in the next procession for a member of his household.
+
+Should the Jewel leave its socket, all reservations lapse.
+
+The men have asked to be paid in gold again. Refused.`},
+    {id:"wild",level:10,wing:"court",x:-5.2,kind:"letter",author:"Correspondence of the Order",title:"Instructions for the bearer",
+      text:`Take the Reliquary straight back to us.
+
+Should you hear anything beneath the stones, keep walking. The roots reach all the way to the King’s Court, and there is a voice there that knows how to call you by name.
+
+Do not answer it.`}
   ];
   const found = new Set(), read = new Set();
   const key = id => "cask-folio-v1-" + id;
@@ -438,6 +462,10 @@ There is a crescent on his cheek where he slept on the rim of the cup.`}
   function dress(n) {
     dismiss();
     world.userData.folios=sheets.filter(s=>s.level===n && !found.has(s.id)).map(s=>{
+      if(s.wing){
+        const q=reliquaryWing[s.wing];
+        return model({...s,x:q.x+s.x,y:q.y,z:q.z+(s.wing==="court"?-8.3:1.04)});
+      }
       if(s.refuge!==undefined){
         const q=platforms.find(q=>q.needleIndex===s.refuge);
         return model({...s,x:q.x+s.x,z:q.z-.46,y:q.y});
