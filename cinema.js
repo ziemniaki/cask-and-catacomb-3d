@@ -45,7 +45,7 @@ function createCinema(catalogue){
   function watched(id){return seen.has(id)||flag(id,"seen");}
   function available(f){
     return f.id==="wall" || f.id==="bargain" || discovered.has(f.id) || watched(f.id) ||
-      flag(f.id,"discovered") || (f.id==="acquaintance" && furthestReached>=7) ||
+      flag(f.id,"discovered") || (f.level===8 && furthestReached>=9) || (f.id==="acquaintance" && furthestReached>=7) ||
        (f.id==="eleven" && furthestReached>=6) || (f.id==="sealed" && furthestReached>=5) || (f.id==="seventy" && furthestReached>=4) || (f.entry && f.level<=furthestReached);
   }
   function gallery(focusId){
@@ -253,6 +253,8 @@ function createCinema(catalogue){
     afterVesper:()=>queue(all().find(f=>f.id==="seventy")),
     afterMother:()=>queue(all().find(f=>f.id==="sealed")),
     afterSaint:()=>queue(all().find(f=>f.id==="eleven")),
+    atMill:()=>queue(all().find(f=>f.id==="pretender")),
+    afterClock:()=>queue(all().find(f=>f.id==="fracture")),
     afterAsh:()=>queue(all().find(f=>f.id==="acquaintance")),
     interrupt:(film,done)=>mode==="play" && queue(film,done),
     seenVesper:()=>watched("registrar"),seenTasting:()=>watched("tasting"),

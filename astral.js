@@ -168,6 +168,10 @@ function buildEngine(start){
   // Starting at centre used to shred both before the player could see them.
   for(const [q,role] of [[lanes[1][1],"unfinished"],[lanes[3][2],"enumerator"]])
     millFoe(q,role,q.x,q.z+3.26);
+  h.reader=returnReader(world);
+  h.reader.a.position.set(10.82,4.6,-53.8);
+  h.reader.a.rotation.y=-.92;
+  h.reader.a.scale.setScalar(1.43);
   const pier=h.pier=refuge(deck(0,10.36,-100,13,7),"Planetary Mill · Reach the spindle");
   pier.kiln=true;
   // Board the south rim, move inward, then leave by the north rim.
@@ -363,6 +367,8 @@ function millMotion(h,dt){
 }
 function millDraw(h){
   const t=h.t;
+  h.reader.a.visible=rangeXZ(h.reader.a.position)<27;
+  if(h.reader.a.visible)h.reader.run(t*2%20);
   for(const a of h.dials){
     a.visible=rangeXZ(a.position)<44;
     a.rotation.y=t*.102;
@@ -415,6 +421,9 @@ function millStep(h,dt){
     h.frameX+=((target.x-p.x)*.45-h.frameX)*k;
     h.frameZ+=((target.z-p.z)*.44-h.frameZ)*k;
   }
+  if(!h.testimony && (floor===h.pier || floor===h.far) && health>0){
+    h.testimony=true;prologue.atMill();
+  }
   if(floor===h.far && !h.touched)story("I’d slipped past the spindle. It was still turning.");
   if(floor===h.hub||floor===h.far)h.touched=true;
   if(floor?.mill!=null)h.advance=floor.mill;
@@ -446,7 +455,7 @@ function millStep(h,dt){
     h.molt=true;story("The same procession, again and again. Each time in different bodies.");
   }
   if(!h.record && p.z<-218 && p.y>30 && p.x>11){
-    h.record=true;story("MORROW · Return 73. Memory retained. Send her back.");
+    h.record=true;story("Old order · MORROW · Return 73. Memory retained. Send her back.");
   }
   if(!h.answer && gap(h.top)<4.4){
     h.answer=true;story("She made me one bird. Who were the others for?");
@@ -560,6 +569,7 @@ function millDeath(e){
     e.hands.visible=false;
     const key=pickup(e.q,"key",b.x-e.q.x,b.z-e.q.z);
     key.a.clear();key.a.add(e.key);e.key.position.set(0,-.17,0);e.key.scale.setScalar(.68);
+    prologue.afterClock();
     story("The islands stopped. Something in the sun knocked three times.");
     for(const j of [0,.4,.8])strikeSound("iron",.44,.68,j);
   }
@@ -854,4 +864,42 @@ function millShredder(){
     }
   }
   batch(drum);drum.visible=false;return drum;
+}
+
+// One cycle in the Sorting House. The Horologist slows this same rig down for the film.
+function returnReader(parent){
+  const a=group(parent),rail=group(a),old=group(a,-.88,1,0),fresh=group(a,.89,1,0);
+  for(const s of [-1,1]){
+    cyl(rail,brass,s*1.41,1.31,-.42,.15,2.77);
+    mesh(rail,hoop,brass,s*.88,1,-.29,1.09,1.46,.82);
+    for(let i=0;i<5;i++)box(rail,steel,s*.88+.21*(i-2),.34,-.03,.15,.13,.86);
+  }
+  box(rail,oak,0,2.67,-.41,3.14,.28,.48);
+  box(rail,0x770912,0,1.11,0,.81,.97,.18);
+  for(const y of [.72,1.51])box(rail,gold,0,y,.12,.84,.053,.08);
+  for(let j=0;j<7;j++)box(rail,ivory,-.052+.05*sin(j),.87+j*.08,.1,.51+.11*sin(j),.024,.034);
+  for(const g of [old,fresh]){
+    boneHead(g,0,.18,0,1.21);
+    for(let j=0;j<4;j++)box(g,g===old?boneTone:tendon,0,-.22-j*.096,0,.57-j*.068,.073,.29);
+    batch(g);
+  }
+  batch(rail);
+  const feeler=box(a,gold,0,1.4,.175,.77,.046,.069);
+  const light=mesh(a,gem,0x74ffe2,0,0,0,.222,.36,.19,false);
+  const mote=mesh(a,gem,0xffb232,0,0,0,.146,.19,.15,false);
+  const blade=group(a,0,2.62,.43);
+  box(blade,steel,0,0,0,.18,.83,.116);
+  box(blade,ivory,0,-.4,0,.47,.12,.14).rotation.z=.21;
+  return {a,run(t){
+    const ease=(start,end)=>smooth((t-start)/(end-start));
+    feeler.position.y=1.42-.51*ease(0,4);
+    const lift=ease(4.5,7.63),send=ease(12,15.34),fall=ease(16.49,18);
+    light.position.set(-.88+.56*lift+1.21*send,1.14+.88*(lift-send)+.21*sin(pi*send),.39);
+    light.visible=t>=4.5;
+    blade.position.y=2.92-.85*(ease(8,8.4)-ease(9.2,10.36));
+    mote.position.set(light.position.x+.51,light.position.y-2.7*ease(8.42,11.06),.35);
+    mote.visible=t>5 && t<11.06;
+    old.position.y=1-fall*3;old.rotation.z=fall*2;old.visible=t<18;
+    fresh.rotation.y=-.66*ease(15.34,16.3);
+  }};
 }

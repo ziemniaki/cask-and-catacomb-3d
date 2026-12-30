@@ -639,10 +639,35 @@ const prologue = (() => {
           [35.64,38.93,"The next family brought gold."],
           [39.31,43.46,"The King took half. Morrow counted the rest into her purse."]
         ]},
-      ...Object.entries(warrants).map(([level,film])=>{
+      ...Object.entries(warrants).flatMap(([level,film])=>{
         const cut=film.length-2.85;
-        return {...film,level:Number(level),entry:true,build:()=>warrantStage(film,player,songbird),
+        const entrance={...film,level:Number(level),entry:true,build:()=>warrantStage(film,player,songbird),
           sound:()=>audio?warrantFoley(film):null,card:[cut,cut,cut+.47,cut+2.17,cut+2.82]};
+        if(entrance.level!==8)return [entrance];
+        const memory=(id,name,place,length,lines)=>({id,name,place,length,lines,level:8,
+          build:()=>engineMemory(id,clockwork),sound:()=>audio?warrantFoley({id,length}):null});
+        return [entrance,
+          memory("pretender","The Pretender","Planetary Mill",39,[
+            [.51,3.98,"“Morrow built this little reader.”","The Horologist"],
+            [4.1,7.85,"“It finds your name in the red book and draws you out.”","The Horologist"],
+            [8.04,11.76,"“Here we cut out the memory of your death.”","The Horologist"],
+            [11.92,15.77,"“You go to the body your family paid for.”","The Horologist"],
+            [16.01,19.84,"“The old one goes down the chute.”","The Horologist"],
+            [20.05,23.89,"“And if we couldn’t pay?”","The Thief"],
+            [24.07,27.87,"“You waited. Until she broke the locks.”","The Horologist"],
+            [28.06,31.76,"“I let them all through. I’d do it again.”","Morrow"],
+            [32.01,35.18,"“When we take the King down, who decides?”","The Horologist"],
+            [35.34,38.71,"“I do. I remember what it costs.”","Morrow"]
+          ]),
+          memory("fracture","The Fracture","After the Horologist",29,[
+            [.58,4.11,"In the sun I saw her again, wearing a crown."],
+            [4.38,8.52,"She turned the Engine on the King. She meant to take his place."],
+            [8.81,12.24,"The reader found her name first."],
+            [12.56,16.81,"Something tore loose. It had her face."],
+            [17.02,21.21,"I watched it go into the King."],
+            [21.54,24.83,"Morrow lay breathing on the floor."],
+            [25.01,28.59,"“I can still see through his eyes.”","Morrow"]
+          ])];
       })
     ];
   }

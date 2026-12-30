@@ -23,7 +23,7 @@ To leave, follow the carpet back down the screen, walk around the stair and turn
 
 ## Loose pages
 
-Walk up to a floating sheet to keep it. Look just behind you on the left in the Tavern, then explore the first side landings in the Ossuary, Smuggler’s Vault and Last Belfry. Thirty-four pages are available, including four in the Shadow Steps. Look on both sides of the Tavern, the Ossuary and the Smuggler’s Vault.
+Walk up to a floating sheet to keep it. Look just behind you on the left in the Tavern, then explore the first side landings in the Ossuary, Smuggler’s Vault and Last Belfry. Thirty-eight pages are available, including four in the Astral Engine. Look on both sides of the Tavern, the Ossuary and the Smuggler’s Vault.
 
 Every pickup goes straight to the library without interrupting play. Tap **Read** or press **F** within four seconds to read the latest page. Continue returns you to the action. Open **Pause → Pages** anywhere, including back at the Tavern. The shelf shows collected pages with unread entries marked. Use Tab and Enter or tap an action. Escape closes the reader. Collection progress stays in this browser across modes, deaths and restarts. If storage is unavailable, the reader warns that progress lasts only for this session.
 
@@ -46,6 +46,10 @@ Open **Film Gallery** on the title screen or from Pause. The Wall and The Bargai
 Tap the playback controls or press P to pause, M to mute and Escape to skip. Space skips unless a playback button has focus. Switching apps pauses the film. The line above each subtitle identifies the speaker. Pause to see the elapsed time. The campaign clock excludes cinematics.
 
 The gallery loads small WebP stills captured from the game. A single stage is built on demand. The catalogue in `opening.js` supplies cues, stage and audio factories to `cinema.js`. For a brief in-level scene queue `prologue.interrupt(film, done)` during a simulation step. Give the scene a stable id, name, length in seconds, a build function returning draw and dispose, and optional timed lines with speaker names. The callback runs on completion or skip. A previously completed scene returns false. Keep mandatory rewards and checkpoints independent of that callback. Run `node cinema.test.cjs` with the same setup as the browser tests.
+
+## The Pretender and The Fracture · v141
+
+Level 8 still opens with The Lens. Watch the reader on the right at the Sorting House. The Pretender plays on the Planetary Mill landing, with a second trigger at the Aviary if you bypass the first. The Fracture follows the Horologist. Both films are skippable and unlock in the Film Gallery on discovery or with a save at Level 9 or beyond. Four pages lie at the Receiving Mouth, Sorting House, Aviary and Black Meridian.
 
 ## The First Machine · v140
 

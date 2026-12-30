@@ -280,7 +280,31 @@ At dusk the youngest of us pressed his ear to one. He says he heard rain in the 
 
 Three to the royal purse. Three to the artificer Morrow.
 
-The first household brought only broth. His Majesty asks that the bowls be returned before anyone mistakes this for an accepted form of payment.`}
+The first household brought only broth. His Majesty asks that the bowls be returned before anyone mistakes this for an accepted form of payment.`},
+    {id:"milk",level:8,x:3,y:0,z:-9,kind:"diary",author:"Morrow’s diaries",title:"Milk teeth",
+      text:`I saw my mother buying pears. She had a gap between her teeth where the new one had yet to come in.
+
+I bought her a pear. She ran to her mother and pointed at me.
+
+I remember that woman too.`},
+    {id:"cut",level:8,x:-3,y:4.5,z:-52,kind:"register",author:"The Royal Register",title:"A narrow cut",
+      text:`The widow asks why her husband has forgotten her.
+
+The last sight before he drowned was his wife leaning over the rail. The cutter took her with the water.
+
+Remit the fee for the second cut.`},
+    {id:"bolts",level:8,x:3,y:12.9,z:-162,kind:"letter",author:"Anonymous fragments",title:"The night the bolts came out",
+      text:`There were people at the gate who had waited so long they had forgotten how to ask.
+
+Morrow knocked the pins out with a hammer. We stood aside. Nobody moved.
+
+Then she took the first man by the hand and walked through with him.`},
+    {id:"chair",level:8,x:43,y:12,z:-119,kind:"diary",author:"Morrow’s diaries",title:"The chair",
+      text:`We voted to burn the chair. I put up both hands.
+
+Tonight I measured the distance from the seat to the pedals.
+
+I shall need a shorter chain.`}
   ];
   const found = new Set(), read = new Set();
   const key = id => "cask-folio-v1-" + id;

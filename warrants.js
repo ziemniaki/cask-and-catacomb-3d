@@ -64,7 +64,12 @@ function warrantFoley(film){
     strike(t+.026,482,.88,.18);
     strike(t+.25,81,1.33,.16,.13);
   };
-  if(film.id==="first"){
+  if(film.id==="pretender" || film.id==="fracture"){
+    const coup=film.id==="fracture";
+    for(let i=0;i<(coup?22:47);i++)strike(.24+i*.51,106+i%2*41,.32,.19,.24);
+    for(const t of coup?[4.4,8.81,12.56,19.52]:[4.1,8.04,16,24.1,24.31,24.6,32])clang(t);
+    if(coup)for(let i=0;i<34;i++)strike(12.56+i*.13,330-i*8,.54,.15,.46);
+  }else if(film.id==="first"){
     for(let i=0;i<6;i++){
       strike(.81+i*1.29,53,.81,.39,.09);
       strike(1.05+i*1.29,76,.56,.23,.12);
@@ -929,6 +934,103 @@ function firstMachineStage(clockwork){
     else if(t<35.5)shot.move(t,28.59,35.5,[.09,1.67,3.43,0,1.23,.31,38],[.13,1.49,2.68,.09,1.23,.32,37]);
     else if(t<39)shot(.05,1.83,3.77,0,1.22,.3,42);
     else shot.move(t,39,44,[.03,2.44,3.55,0,1.02,.66,42],[-.44,1.85,2.73,-.45,1.03,.69,39]);
+    renderer.render(set,camera);
+  },dispose(){set.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}};
+}
+
+// The succession. Repeat the reader's amber cut at human scale.
+function engineMemory(id,clockwork){
+  const coup=id==="fracture",set=new T.Scene(),gears=[],shot=filmCamera(1.02);
+  const {wheel}=clockwork(gears),stone=group(set);
+  set.background=new T.Color(0x100817);
+  set.fog=new T.FogExp2(0x100817,.068);
+  const fire=new T.PointLight(0xffb675,6,9),rim=new T.DirectionalLight(0x88cfff,1.64);
+  fire.position.set(.66,2.34,2.05);rim.position.set(-4,5,2);
+  set.add(fire,rim,new T.HemisphereLight(0xffedcc,0x82222a,1.36));
+  for(let i=-6;i<=6;i++){
+    box(stone,nightstone,i*.87,2,-3,.86,6,.57);
+    box(stone,shrineStone,i*.87,-.19,0,.85,.36,9);
+  }
+  for(const s of [-1,1]){
+    wheel(set,s*2.35,1.56,-2,1.38,26,-.43);
+    for(let j=0;j<7;j++)tip(stone,brass,s*(1.71+j*.27),2.2,-2.46,.17,4+.74*sin(j),.17);
+  }
+  wheel(set,0,2.53,-1.89,1.12,18,.61);
+  muzzle(stone,iris,tendon,0,2.53,-1.41,.84,.84,.36);
+  batch(stone);
+  function cast(role,x,z,turn){
+    const actor=storyCast.make(set,role);
+    actor.a.position.set(x,0,z);actor.a.rotation.y=turn;
+    return actor;
+  }
+  let act;
+  if(!coup){
+    const reader=returnReader(set),maker=cast("artisan",-1.92,.1,.69);
+    const rebel=cast("rebel",-.97,.51,.51),queen=cast("pretender",-.97,.51,.51);
+    const keeper=cast("keeper",1.01,.31,-.61);
+    const bars=Array.from({length:7},(_,i)=>cyl(set,steel,(i-3)*.33,1.22,-.36,.096,2.54));
+    const crowd=bars.map(()=>group(set));
+    crowd.forEach((g,i)=>{
+      boneHead(g,0,.32,0,1.12);
+      tip(g,i%2?0x264545:0x5b1228,0,-.27,0,.61,.98,.46);
+      batch(g);
+    });
+    act=(t,E)=>{
+      maker.a.visible=t<4;reader.a.visible=t<20;
+      if(reader.a.visible)reader.run(t);
+      rebel.a.visible=t>=20&&t<35.25;queen.a.visible=t>=35.25;
+      keeper.a.visible=t>=20;
+      for(const actor of [maker,rebel,queen,keeper])if(actor.a.visible)actor.pose?.(t);
+      bars.forEach((b,i)=>{
+        const u=E(24+i*.085,25.17+i*.085);
+        b.visible=t>=20&&u<1;b.position.y=1.22+3.1*u;
+        const g=crowd[i],v=E(25+i*.49,27.33+i*.49);
+        g.visible=t>=20&&v<1;
+        g.position.set(.27*(i%3-1)+v*1.1,.89+.07*sin(8*t+i),-1.11-.13*i+v*5.31);
+      });
+      if(t<4)shot.move(t,0,4,[-.54,2.08,5.63,-.58,1.4,0,43],[-.8,1.92,4.52,-.72,1.42,0,43]);
+      else if(t<8)shot(-.51,1.51,2.61,-.39,1.55,0,42);
+      else if(t<12)shot(.27,2.11,1.94,0,1.91,.25,35);
+      else if(t<16)shot(.35,1.57,2.91,.31,1.52,0,41);
+      else if(t<20)shot(-.57,.71,2.97,-.67,.66,0,43);
+      else if(t<28)shot(0,1.46,4.54,0,1.22,0,42);
+      else if(t<32)shot(-.18,1.71,2.21,-.97,1.47,.51,39);
+      else if(t<35.25)shot(.18,1.47,2.49,1.01,1.08,.31,41);
+      else shot.move(t,35.25,39,[-.16,1.9,2.86,-.97,1.99,.51,38],[-.38,1.9,2.05,-.97,1.92,.51,37]);
+    };
+  }else{
+    const queen=cast("pretender",-1.02,.16,.53),king=cast("sovereign",1.02,.16,-.51);
+    const shard=cast("fragment",-1,.31,0);
+    const dial=wheel(set,0,1.12,.58,.48,14,0);
+    const cut=mesh(set,gem,0xffbe38,0,0,.73,.11,.25,.13,false);
+    const pulse=mesh(king.torso,gem,0x76ffe6,0,.19,.41,.13,.22,.11,false);
+    act=(t,E)=>{
+      const split=E(12.52,15.82),enter=E(16.19,19.52),fall=E(19.62,21.5);
+      queen.pose?.(t);king.pose?.(t);shard.pose(t);
+      dial.rotation.z=-5*E(4.6,8.61)+8*E(8.81,12.41);
+      cut.visible=t>8.81&&t<12.62;
+      cut.position.set(-1.01*E(8.81,10.45),1.18+.82*E(8.81,10.45)-1.22*E(10.49,12.6),.74);
+      shard.a.visible=t>=12.52&&enter<1;
+      const k=.97-.94*enter;
+      shard.a.scale.setScalar(k);
+      shard.a.position.set(-1.02+.91*split+1.01*enter,1.9+.43*split-.96*enter-1.9*k,.36+.5*sin(pi*enter));
+      shard.a.rotation.y=.56+enter*.39;
+      pulse.visible=t>=19.47;
+      king.head.rotation.y=.42*E(19.52,20.86);
+      queen.a.rotation.order="ZYX";queen.a.rotation.y=.53*(1-fall);queen.a.rotation.z=1.36*fall;
+      queen.a.position.y=fall*(.11+.024*sin(t*4));
+      queen.head.rotation.x=.37*split-.37*fall-.12*E(24,26);
+      if(t<4.32)shot(-.16,2.11,2.21,-1.02,1.93,.16,39);
+      else if(t<8.81)shot(0,1.43,4.69,0,1.38,0,42);
+      else if(t<12.56)shot(-.31,1.51,3.04,-.59,1.52,.31,42);
+      else if(t<17)shot(-.43,1.92,3.26,-.53,1.88,.18,42);
+      else if(t<21.34)shot(.19,1.9,3.14,.66,1.66,.25,43);
+      else shot.move(t,21.34,29,[-2.35,1.48,2.83,-2.48,.47,.18,43],[-2.84,.77,2.29,-2.81,.53,.21,40]);
+    };
+  }
+  return {draw(t){
+    for(const [w,r] of gears)w.rotation.z=t*r;
+    act(t,(a,b)=>smooth((t-a)/(b-a)));
     renderer.render(set,camera);
   },dispose(){set.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}};
 }
