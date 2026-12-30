@@ -646,6 +646,42 @@ const keepsakes = (() => {
     if(n===1){ossuary();niches();}
     if(n===2){vault();ferry();}
     if(n===3){belfry();archive();}
+    if(n===7){
+      for(const [i,side] of [[0,1],[6,-1],[12,-1],[18,1],[18,-1],[27,1],[32,-1]]){
+        const q=platforms.find(q=>q.needleIndex===i);
+        const g=group(stat,q.x+side*(q.w*.5+1.49),q.y,q.z-1.6);
+        g.rotation.y=-side*.64;
+        sanctuaryRoot(g,side);
+      }
+    }
   }
   return {dress,soulWindow,graveStage,escapementStage,companion};
 })();
+
+// A pierced pier is repeated in the memory and at the refuges. All branches
+// sit beyond the cap rim and share the Rootfall leaf mesh.
+function sanctuaryRoot(g,side){
+  for(let i=0;i<6;i++){
+    const block=group(g,.09*sin(i*3),i*1.02-2.61,0);
+    block.rotation.z=.074*sin(i*4);
+    box(block,basalt,0,0,0,1.47,.99,1.33);
+    box(block,brass,0,.36,0,1.53,.053,1.4);
+  }
+  for(const s of [-1,1]){
+    let a=[0,-4,.59];
+    for(let i=0;i<10;i++){
+      const b=[s*(.55+.33*sin(i*1.36)),i*.85-3.23,.71+.29*cos(i*1.37)];
+      sinew(g,surfaceMaterial(0x9b1920),a,b,.42-.023*i);
+      ball(g,0x861124,...b,.46-.023*i);
+      if(i===5||i===8){
+        for(let j=0;j<5;j++){
+          const leaf=belfryPart(g,rootLeaf,"vineLeaf",...b,.94,1.32,1.56);
+          leaf.rotation.set(-.76+.32*j,pi+s*(j*.56-1.09),.27*side);
+        }
+      }
+      a=b;
+    }
+  }
+  mesh(g,hoop,brass,0,1.67,.82,1.34,1.34,.62);
+  muzzle(g,maw,tendon,0,1.67,.91,.89,.93,.53);
+}

@@ -64,7 +64,19 @@ function warrantFoley(film){
     strike(t+.026,482,.88,.18);
     strike(t+.25,81,1.33,.16,.13);
   };
-  if(film.id==="acquaintance"){
+  if(film.id==="first"){
+    for(let i=0;i<6;i++){
+      strike(.81+i*1.29,53,.81,.39,.09);
+      strike(1.05+i*1.29,76,.56,.23,.12);
+    }
+    for(let i=0;i<20;i++)strike(20.36+i*.155,737+(i%2)*111,.13,.18,.29);
+    clang(23.61);
+    strike(26.65,98,1.87,.47,.14);
+    strike(29.35,677,.67,.23,.05);strike(30.28,569,.61,.21,.04);
+    for(let i=0;i<13;i++)strike(32.4+i*.076,69,.31,.05,.97);
+    for(const t of [36.31,36.49,36.73,37.01,39.58,40.08,40.58,41.08,41.58,42.08])
+      strike(t,923+noise()*192,.61,.26,.23);
+  }else if(film.id==="acquaintance"){
     strike(.17,84,1.52,.38,.16);
     for(const t of [8.14,8.98,9.82])strike(t,101,.71,.22,.21);
     for(let i=0;i<16;i++)strike(11.84+.038*i,413+12*i,.15,.058,.28);
@@ -762,6 +774,161 @@ function acquaintanceStage(survivor){
     else if(t<37.8)shot.move(t,34,37.8,[0,1.57,17.2,0,5.2,0,45],[-.65,2.51,13.7,0,6.49,0,43]);
     else if(t<39.05)shot(-1.72,3.64,4.83,-3.15,3.41,3.24,38);
     else shot(0,1.44,18.4,0,3.8,1.6,45);
+    renderer.render(set,camera);
+  },dispose(){set.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}};
+}
+
+// The first intervention. Follow one light out of the old orbit and into
+// a waiting chest. Only the brasswork belongs to the two inventors.
+function firstMachineStage(clockwork){
+  const set=new T.Scene(),shot=filmCamera(.98),gears=[],{wheel}=clockwork(gears);
+  const chapel=group(set),stone=group(chapel),kitchen=group(set),sale=group(set);
+  set.background=new T.Color(0x0b080f);
+  set.fog=new T.FogExp2(0x110813,.063);
+  const fire=new T.PointLight(0xffbd76,6,7),spark=new T.PointLight(0x72ffcf,2,4),
+    rim=new T.DirectionalLight(0xc9d2fa,1.61);
+  rim.position.set(-4,6,3);
+  set.add(fire,spark,rim,new T.HemisphereLight(0xffebcc,0x74332e,1.16));
+  for(let i=-6;i<=6;i++){
+    box(stone,shrineStone,i*.86,-.18,0,.846,.36,9);
+    box(stone,nightstone,i*.86,2.1,-3.18,.85,6,.6);
+  }
+  for(const s of [-1,1]){
+    const pier=group(stone,s*2.85,.56,-1.44);
+    pier.rotation.y=-s*.32;
+    sanctuaryRoot(pier,s);
+  }
+  const orbit=group(stone,0,2.37,-1.83);
+  for(const d of [2.41,3.54,4.14])mesh(orbit,hoop,d===3.54?ivory:brass,0,0,0,d,d,.89);
+  for(let i=0;i<8;i++){
+    const a=pi*i/4,mask=group(orbit,1.51*sin(a),1.51*cos(a),.13);
+    mask.rotation.z=-a;
+    mesh(mask,gem,0x510c14,0,0,0,.69,1.27,.45);
+    muzzle(mask,maw,tendon,0,0,.24,.55,.72,.28);
+  }
+  muzzle(orbit,iris,basalt,0,0,.19,1.64,1.58,.81);
+  const bench=group(stone,0,.77,.1);
+  box(bench,oak,0,-.46,0,4,.9,1.04);
+  for(const y of [-.79,-.08])box(bench,brass,0,y,.52,4.08,.067,.088);
+  for(const s of [-1,1]){
+    cyl(bench,steel,s*.91,.49,0,.14,1.26);
+    mesh(bench,hoop,brass,s*.91,1.11,0,.43,.43,.37);
+  }
+  wheel(chapel,-.55,1.13,.53,.446,18,1);
+  wheel(chapel,.169,1.13,.52,.279,12,-1.5);
+  const catchArm=group(chapel,.17,1.13,.67);
+  box(catchArm,brass,0,.396,0,.066,.83,.089);
+  mesh(catchArm,gem,0xb63b25,0,.8,0,.21,.31,.16);
+  const paths=[];
+  for(let j=0;j<9;j++){
+    const a=group(chapel),n=1-j*.078;
+    mesh(a,gem,j?0x83e7cb:0xf5ffd9,0,0,0,.19*n,.31*n,.17*n,false);
+    paths.push(a);
+  }
+  batch(stone);
+  const morrow=storyCast.make(set,"engineer"),king=storyCast.make(set,"young");
+  // The face and its stitches are identical in the cradle and at supper.
+  function sibling(parent,sister){
+    const a=group(parent),torso=group(a,0,.82,0),head=group(torso,0,.63,.017);
+    const cloth=sister?0x510c14:0x314942;
+    tip(torso,cloth,0,-.27,0,.87,1.11,.58);
+    ball(torso,cloth,0,.13,0,.72,.55,.45);
+    cyl(torso,brass,0,.386,0,.35,.085);
+    muzzle(head,sister?ragTone:deadTone,stitched,0,0,0,.48,.59,.47);
+    for(const s of [-1,1]){
+      ball(torso,cloth,s*.303,.061,0,.207,.63,.254).rotation.z=s*.19;
+      if(sister)mesh(head,gem,0x78222b,s*.211,-.014,-.044,.18,.79,.27).rotation.z=s*.18;
+    }
+    if(!sister)for(let i=-2;i<=2;i++)
+      box(head,brass,.135,.046*i,.199,.086,.013,.024).rotation.z=.39;
+    return {a,torso,head};
+  }
+  const vessel=sibling(chapel,false);
+  vessel.a.position.set(1.38,.79,.28);
+  const heart=mesh(vessel.torso,gem,0x77ffd4,0,.106,.251,.18,.255,.112,false);
+  const brother=sibling(kitchen,false),sister=sibling(kitchen,true);
+  brother.a.position.set(-.521,0,0);sister.a.position.set(.521,0,0);
+  const table=group(kitchen,0,.848,.54);
+  for(let i=-4;i<=4;i++)box(table,oak,i*.29,-.094,0,.284,.19,1.07);
+  for(let i=-5;i<=5;i++)box(table,oak,i*.33,.56,-1.68,.321,3.47,.31);
+  const steam=[];
+  for(const s of [-1,1]){
+    const bowl=group(table,s*.41,.036,.016);
+    ball(bowl,0x913521,0,.059,0,.504,.271,.504);
+    cyl(bowl,brass,0,.138,0,.489,.043);
+    cyl(bowl,0xd78e33,0,.163,0,.431,.016);
+    for(let i=0;i<6;i++)steam.push({s,i,m:mesh(kitchen,gem,0xffdda8,0,0,0,.017,.043,.013,false)});
+  }
+  batch(table);
+  // Six coins. Three stay under the crown, three vanish into Morrow's bag.
+  const counter=group(sale);
+  box(counter,oak,0,.668,.51,3.6,.38,1.32);
+  for(let j=-4;j<=4;j++)box(counter,0x510c14,j*.5,1.51,-1.29,.52,4,.34);
+  ball(counter,hide,-.894,.994,.68,.513,.324,.41);
+  cyl(counter,ink,-.894,1.126,.68,.29,.084);
+  mesh(counter,hoop,brass,-.894,1.169,.68,.303,.303,.44).rotation.x=pi/2;
+  for(let j=0;j<4;j++)box(counter,brass,.886,.883,.71,.039,.036,.71).rotation.y=j*pi/4;
+  batch(counter);
+  const coins=Array.from({length:6},()=>{
+    const c=group(sale);
+    cyl(c,gold,0,0,0,.218,.048);
+    mesh(c,gem,brass,0,.029,0,.153,.026,.076);
+    return c;
+  });
+  const E=(t,a,b)=>smooth((t-a)/(b-a));
+  return {draw(t){
+    chapel.visible=t<28.59;kitchen.visible=t>=28.59&&t<35.5;sale.visible=t>=35.5;
+    const turn=E(t,20.31,23.61),wake=E(t,26.49,28.28);
+    fire.position.set(-.54,2.37,2.37);fire.intensity=kitchen.visible?3.2:6;
+    morrow.a.visible=king.a.visible=t>=8.64&&!kitchen.visible;
+    vessel.a.visible=t>=20.03;
+    if(t>=20.03&&chapel.visible)king.a.visible=false;
+    morrow.a.position.set(sale.visible?-.81:-1.38,0,sale.visible?0:.79);
+    king.a.position.set(sale.visible?.81:1.26,0,sale.visible?0:1.04);
+    morrow.a.rotation.y=sale.visible?.24:.57;
+    king.a.rotation.y=sale.visible?-.27:-.58;
+    morrow.wind(t-8.64);morrow.head.rotation.x=.15+.29*turn;
+    king.head.rotation.y=.23*sin(t*.94);
+    king.head.rotation.x=.08+.21*E(t,17.4,19.5);
+    for(const [w,rate] of gears)w.rotation.z=turn*rate*pi*2;
+    catchArm.rotation.z=.92-1.74*turn;
+    for(const [j,m] of paths.entries()){
+      const u=t-j*.044,a=1.27*(u-23.61),v=E(u,23.61,26.65);
+      m.position.set((1-v)*1.51*sin(a)+v*1.38,(1-v)*(2.37+1.51*cos(a))+v*1.716,
+        -1.16+1.7*v+1.34*sin(pi*v));
+      m.visible=u<26.69;
+    }
+    spark.position.copy(paths[0].position);spark.position.z+=.29;
+    spark.intensity=chapel.visible?1.86+.81*sin(4*t):0;
+    vessel.head.rotation.x=.71-.79*wake;
+    vessel.head.rotation.y=-.63*wake;
+    heart.visible=t>26.47;heart.scale.setScalar(.156+.041*sin(t*9));
+    const bow=E(t,30.77,32.51)-E(t,33.62,35.42);
+    brother.torso.rotation.set(.63*bow,1.04*bow,-.38*bow);
+    brother.head.rotation.x=.16+.096*bow;
+    sister.head.rotation.set(.43-.53*E(t,32.76,34.49),-.94*E(t,31,34),.096);
+    for(const {s,i,m} of steam){
+      const u=(t*.93+i/6)%1,air=s>0?E(t,32.2,32.62)-E(t,33.37,34.14):0;
+      m.position.set(s*.41+.052*sin(6*u+i)+.46*u*air,1.046+u*(.29-.18*air),.556);
+      m.scale.set(.014,.046,.017).multiplyScalar(sin(u*pi));
+      m.rotation.z=-air*1.21;
+    }
+    coins.forEach((c,i)=>{
+      const start=i<3?39.58+i*.5:41.08+(i-3)*.5;
+      const drop=E(t,35.76+i*.21,36.31+i*.21),u=E(t,start-.45,start),s=i<3?1:-1;
+      c.position.set(s*(.161+.728*u),.888+(1-drop)*1.96+u*(s<0?.29:(i%3)*.06)+.43*sin(pi*u),.69+(i%3-1)*.239*(1-u));
+      c.rotation.x=3*(1-drop);c.visible=s>0||u<1;
+    });
+    if(t<8.64)shot.move(t,0,8.64,[.32,2.54,7.53,0,2.18,-1,48],[.08,2.61,3.59,0,2.43,-1.69,43]);
+    else if(t<12.93)shot.move(t,8.64,12.93,[.11,1.84,6.11,0,1.38,.48,44],[.03,1.94,5.48,0,1.32,.42,44]);
+    else if(t<16.82)shot(-.62,1.62,2.32,-1.38,1.42,.8,39);
+    else if(t<20.03)shot(.59,1.74,2.89,1.26,1.67,1.04,38);
+    else if(t<23.62)shot(-.46,1.52,2.42,-.22,1.21,.56,45);
+    else if(t<26.41)shot(.29,2.47,5.72,.57,2.62,-.52,43);
+    else if(t<28.59)shot(2.42,2.48,2.22,1.38,2.02,.37,38);
+    else if(t<35.5)shot.move(t,28.59,35.5,[.09,1.67,3.43,0,1.23,.31,38],[.13,1.49,2.68,.09,1.23,.32,37]);
+    else if(t<39)shot(.05,1.83,3.77,0,1.22,.3,42);
+    else shot.move(t,39,44,[.03,2.44,3.55,0,1.02,.66,42],[-.44,1.85,2.73,-.45,1.03,.69,39]);
     renderer.render(set,camera);
   },dispose(){set.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}};
 }

@@ -624,6 +624,21 @@ const prologue = (() => {
           [34.14,37.76,"“I’ve hardly heard him speak in three hundred years.”","Ash"],
           [40.35,42.57,"“He doesn’t need to.”","Ash"]
         ]},
+      {id:"first",name:"The First Machine",level:7,place:"The Shadow Steps",entry:true,length:44,
+        build:()=>firstMachineStage(clockwork),sound:()=>audio?warrantFoley({id:"first",length:44}):null,
+        fadeIn:.58,fadeOut:.85,lines:[
+          [.6,4.27,"Long before the King, the dead were born again."],
+          [4.57,8.48,"Something beneath the old sanctuary tended to each return."],
+          [8.82,12.67,"The King was young when Morrow brought him here."],
+          [13.02,16.56,"“I can catch one as it passes. Tell me who.”","Morrow"],
+          [16.96,19.86,"“A woman upstairs has lost her brother.”","The young King"],
+          [20.18,24.41,"Morrow turned a little brass wheel. I knew those teeth."],
+          [24.77,28.35,"She drew him into a body they had made ready."],
+          [28.72,31.66,"His sister put two bowls of soup on the table."],
+          [32.01,35.18,"He blew on hers first."],
+          [35.64,38.93,"The next family brought gold."],
+          [39.31,43.46,"The King took half. Morrow counted the rest into her purse."]
+        ]},
       ...Object.entries(warrants).map(([level,film])=>{
         const cut=film.length-2.85;
         return {...film,level:Number(level),entry:true,build:()=>warrantStage(film,player,songbird),

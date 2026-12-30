@@ -14,11 +14,11 @@ async function check(webgl){
     const shot=async label=>{
       if(process.env.SHOTS)await page.screenshot({path:"/tmp/"+label+webgl+".jpg"});
     };
-    assert.equal(await page.textContent("#buildVersion"),"v139");
+    assert.equal(await page.textContent("#buildVersion"),"v140");
     await page.evaluate(()=>display());
     await shot("title");
     await page.tap("#openFilms");
-    assert.equal(await page.locator("#filmList button:disabled").count(),12);
+    assert.equal(await page.locator("#filmList button:disabled").count(),13);
     await shot("locked");
     await page.tap("#film-wall");
     await page.keyboard.press("Escape");
@@ -60,11 +60,15 @@ async function check(webgl){
     await page.tap("#filmBack");
     await page.evaluate(()=>furthestReached=9);
     await page.tap("#openFilms");
-    assert.equal(await page.locator("#filmList button:enabled").count(),14);
+    assert.equal(await page.locator("#filmList button:enabled").count(),15);
     await page.waitForFunction(()=>[...document.querySelectorAll("#filmList img")].every(i=>i.naturalWidth>0),null,{polling:100});
     await shot("films");
     await page.setViewportSize({width:375,height:812});
     await shot("portrait");
+    await page.tap("#film-first");
+    assert.equal(await page.getAttribute("#opening","aria-label"),"The First Machine");
+    await page.tap("#skipWall");
+    assert(await page.evaluate(()=>!prologue.seenOrder(7)));
     await page.tap("#film-acquaintance");
     assert.equal(await page.getAttribute("#opening","aria-label"),"An Old Acquaintance");
     await page.tap("#skipWall");
@@ -139,6 +143,10 @@ async function check(webgl){
     assert.equal(await page.getAttribute("#opening","aria-label"),"An Old Acquaintance");
     await page.tap("#skipWall");
     assert(await page.evaluate(()=>mode==="play" && loot.some(l=>l.kind==="gift") && !prologue.afterAsh()));
+    await page.evaluate(()=>{load(7);prologue.queueEntry(7);frame(last+12)});
+    assert.equal(await page.getAttribute("#opening","aria-label"),"The First Machine");
+    await page.tap("#skipWall");
+    assert(await page.evaluate(()=>mode==="play" && prologue.seenOrder(7) && !prologue.queueEntry(7)));
     assert.deepEqual(errors,[]);
     console.log(webgl?"WebGL":"Canvas","film locks, legacy saves, rotation, paused replay and one-shot interruption passed");
   }finally{await browser.close()}

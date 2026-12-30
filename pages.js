@@ -252,7 +252,35 @@ I asked him whether it had been loose before we took the wall down. He put it in
 
 I thought, at last, one of them has refused.
 
-A nail through his boot had caught between two boards. I had it out with the point of my sword. Down he went.`}
+A nail through his boot had caught between two boards. I had it out with the point of my sword. Down he went.`},
+    {id:"masonry",level:7,refuge:0,x:2.55,kind:"letter",
+      author:"Anonymous fragments",title:"The mason’s plumb line",
+      text:`The red root came through six courses of stone while we slept.
+
+The master told us to build round it. He said the root had been there first.
+
+This morning I found a wet green leaf folded inside my boot. There is snow on every step up here.`},
+    {id:"escapement",level:7,refuge:6,x:-1.64,kind:"diary",
+      author:"Morrow’s diaries",title:"One tooth filed short",
+      text:`At first I let the wheel spin freely. The man woke up knowing every word of a lullaby and none of the people who had sung it to him.
+
+I filed one tooth short. In the pause between clicks he remembered a kitchen.
+
+Tomorrow I shall try for the woman standing in it.`},
+    {id:"eight",level:7,refuge:18,x:-3.1,kind:"order",
+      author:"The Order’s letters",title:"Before the brass",
+      text:`Under the oldest gear we uncovered eight mouths cut into the same stone.
+
+We took the gear away. The mouths went on breathing.
+
+At dusk the youngest of us pressed his ear to one. He says he heard rain in the leaves and a great voice counting very softly.`},
+    {id:"halves",level:7,refuge:27,x:1.75,kind:"register",
+      author:"The Royal Register",title:"The first tariff",
+      text:`Six crowns received from the second household.
+
+Three to the royal purse. Three to the artificer Morrow.
+
+The first household brought only broth. His Majesty asks that the bowls be returned before anyone mistakes this for an accepted form of payment.`}
   ];
   const found = new Set(), read = new Set();
   const key = id => "cask-folio-v1-" + id;
@@ -362,6 +390,10 @@ A nail through his boot had caught between two boards. I had it out with the poi
   function dress(n) {
     dismiss();
     world.userData.folios=sheets.filter(s=>s.level===n && !found.has(s.id)).map(s=>{
+      if(s.refuge!==undefined){
+        const q=platforms.find(q=>q.needleIndex===s.refuge);
+        return model({...s,x:q.x+s.x,z:q.z-.46,y:q.y});
+      }
       if(s.post){
         const q=world.userData.gallery[s.post];
         return model({...s,x:q.x+s.x,z:q.z,y:q.y});
