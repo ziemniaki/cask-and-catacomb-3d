@@ -322,7 +322,7 @@ function floodClock(t,dt){
   }
 }
 function floodHeld(){
-  if(keys.has("Space"))return true;
+  if(pcInput.jump || keys.has("Space"))return true;
   for(const node of gameplayPointers.values())if(node===$("jump"))return true;
   return false;
 }

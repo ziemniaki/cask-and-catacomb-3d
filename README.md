@@ -4,14 +4,20 @@
 
 A single-player, third-person platform adventure. Start at the Tavern, greet Frida and Zuza, then follow the compass across ten depths. Steal the Clockwork Astral Reliquary and escape the Court of Teeth, ride down Rootfall and cross the Hollow Canopy. Bring it back to the Tavern for 5,000 gold.
 
-| Action | Keyboard | Touch |
-| --- | --- | --- |
-| Move | WASD or arrows | Left stick |
-| Jump again in the air | Space twice | Tap Jump twice |
-| Attack | Hold J or X | Hold Slash |
-| Heavy attack / aerial plunge | L or C | Heavy |
-| Dash | Shift or K | Dash |
-| Pause | Escape | II |
+Open **Controls** on the PC title or pause screen. Connect a controller by USB or Bluetooth and press a button with the game in focus. Check the name under **Gamepad**. Click a binding and press the new button or key. Assigning an occupied input swaps the two actions. Changes save in this browser. **Restore defaults** resets the selected tab.
+
+| Action | Keyboard | Standard gamepad | Touch |
+| --- | --- | --- | --- |
+| Move | WASD or arrows | Left stick or D-pad | Left stick |
+| Look | — | Right stick | Drag |
+| Double jump | Space twice | A / ✕ twice | Tap Jump twice |
+| Slash | Hold J or X | Hold X / □ | Hold Slash |
+| Heavy attack, plunge or use | L or C | Y / △ | Heavy |
+| Dash | Shift or K | B / ○ | Dash |
+| Read a new page | F | LB / L1 | Read |
+| Pause | Escape | Start / Options | II |
+
+Raise the stick dead zone if the cat drifts at rest. In menus, navigate with the left stick or D-pad, select with A / ✕ and go back with B / ○. These menu bindings stay fixed. Disconnecting the pad pauses play.
 
 Use your shadow to judge landings. Red floors mark incoming attacks. Jump clear or dash through them, then close in during recovery for 1.5× damage. Walk onto each blue relic to unlock the portal. A fall into a dungeon pit costs 2 HP. Landing on a lower deck is free. Side passages hold optional 500-gold diamonds. The best successful haul stays in this browser.
 

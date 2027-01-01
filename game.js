@@ -2881,7 +2881,7 @@ function contact(m, base, point) {
         e.flash = 0.035;
         noiseSweep(2150, 420, 0.17, 0.22);
         blood(b, 5, 0x9acf37);
-        say("Toxic film • Dash-strike (Shift + J/L)!");
+        say("Toxic film • Dash and strike!");
         continue;
       }
     }
@@ -5351,9 +5351,9 @@ function applyVesperCurse(kind,turn,duration){
 }
 const moveIntent={x:0,z:0};
 function movementIntent(){
-  const x=joyX+Number(keys.has("KeyD")||keys.has("ArrowRight"))-
+  const x=joyX+pcInput.x+Number(keys.has("KeyD")||keys.has("ArrowRight"))-
     Number(keys.has("KeyA")||keys.has("ArrowLeft"));
-  const z=joyZ+Number(keys.has("KeyS")||keys.has("ArrowDown"))-
+  const z=joyZ+pcInput.z+Number(keys.has("KeyS")||keys.has("ArrowDown"))-
     Number(keys.has("KeyW")||keys.has("ArrowUp"));
   if(tribunal){
     moveIntent.x=abs(x)>.16?clamp(x*1.24,-1,1):0;moveIntent.z=0;
@@ -25285,9 +25285,11 @@ function action(k) {
     tone(520, 70, 0.23, "triangle");
   }
 }
+const pcInput=createControls();
 onkeydown = (e) => {
   if ($("folio").open || $("cinema").open) return;
-  let k = e.code;
+  let k = pcInput.key(e);
+  if(!k)return;
   if(mode==="awakening"){
     if(["Space","Enter","Escape"].includes(k)){
       e.preventDefault();
@@ -25337,7 +25339,7 @@ onkeydown = (e) => {
   if (k === "Space") action("jump");
   if (k.startsWith("Shift") || k === "KeyK") action("dash");
 };
-onkeyup = (e) => keys.delete(e.code);
+onkeyup = e => keys.delete(pcInput.code(e.code));
 let stickId = null;
 const gameplayPointers = new Map();
 function captureGameplayPointer(node, id) {
@@ -25628,7 +25630,7 @@ function display() {
             }[e.vesper.state] || "Bell Thief"))
             : e.choir?.state==="grasp" ? (jungle.rain.realm.grasp.organs?.active?"IV · ":"III · Grasp · ")+graspHint(jungle.rain.realm.grasp)
             : e.choir ? (e.choir.phase===3?"V · Eightfold Mouth · ":e.choir.phase===2?"II · Thousand Eyes · ":"Hollow Choir · ")+(
-              e.choir.state==="wheel"?(e.choir.echo?"Shift or jump again":"Leave the spokes"):
+              e.choir.state==="wheel"?(e.choir.echo?"Dash or jump again":"Leave the spokes"):
               e.choir.state==="split"?"Watch the wheel":
               e.choir.state==="open"?"Strike the throat":
               e.choir.state==="break"?"The court unmoors":
@@ -25739,7 +25741,7 @@ function display() {
     if (e?.boss === 4 && inside(goal, p.x, p.z, 0.25)) {
       hint = e.state==="tasting" ? (e.vat.beat ? "Move off the mouths!" : "Slash the golden catch • Jump the wave") :
         e.state === "open"
-          ? "Shift + J / L • Dash-strike the glowing core!"
+          ? "Dash and slash the glowing core!"
           : e.state === "snap"
             ? "Dash back before the carapace snaps!"
             : e.state === "transform"
@@ -25753,14 +25755,14 @@ function display() {
     const readingHint=archiveRoom.hint();
     const heavyLabel=archiveRoom.near()?"READ":enterPrompt?"ENTER":"HEAVY";
     if($("heavy").textContent!==heavyLabel)$("heavy").textContent=heavyLabel;
-    if(caskActive)hint=touch?"Casual • Tap Enter":"Casual • Press L to enter";
+    if(caskActive)hint=touch?"Casual • Tap Enter":"Casual • Press "+pcInput.label("heavy")+" to enter";
     else if(!labSession && level===0 &&
       (floor?.hubRoom==="Cooper’s Wake" || floor?.hubRoom?.startsWith("Cooper’s stair")))
       hint="Casual → Follow the stairs to the cask";
     if (labHall) {
       hint=gate ? labLabel(gate.n)+(casualAvailable(gate.n) ?
         (gate.n===7 ? " · Heavy: start / Slash: maze" :
-         labBoss(gate.n) ? (touch ? " · Enter: full level" : " · L: full level / J: boss") : " · Heavy to enter") :
+         labBoss(gate.n) ? (touch ? " · Enter: full level" : " · "+pcInput.label("heavy")+": full level / "+pcInput.label("hit")+": boss") : " · Heavy to enter") :
         bonusFor(gate.n) ? " · Find the crowned coin in Level "+bonusFor(gate.n).source : " · Locked: reach in Speedrun")
         : furthestReached ? "Level Gallery · "+(furthestReached+Number(casualAvailable(15)))+"/14 · Bonus "+bonuses.filter(b=>b.found).length+"/"+bonuses.length :
           "No levels yet · Reach level 1 in Speedrun";
@@ -26016,6 +26018,7 @@ function display() {
 }
 let last = performance.now();
 function frame(now) {
+  pcInput.poll(now);
   if(mode==="play" && world.userData.revelation && !world.userData.reel)revealBlade();
   if(mode==="opening"){last=now;prologue.frame(now);requestAnimationFrame(frame);return;}
   if (renderer.isWebGLRenderer && mode === "play")

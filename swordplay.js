@@ -126,7 +126,7 @@ function readBlade(dt){
     return;
   }
   const tap=cuts[0],strong=tap?tap.heavy:heavyQueue>0;
-  const repeat=held || keys.has("KeyJ") || keys.has("KeyX");
+  const repeat=held || pcInput.hit || keys.has("KeyJ") || keys.has("KeyX");
   if(!tap && !strong && !repeat && attackQueue<=0)return;
   // Never interrupt an active edge, including the second half of a crosscut.
   const link=pending?.link??1;

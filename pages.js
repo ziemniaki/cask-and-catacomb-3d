@@ -523,7 +523,7 @@ I went out to look. There is an old man there with a stool.`}
       latest=s;until=time+4;
       const tab=$("quickLeaf");
       tab.hidden=false;
-      tab.textContent=touch?"Read":"Read · F";
+      tab.textContent=touch?"Read":"Read · "+pcInput.label("read");
       tab.onclick=quickRead;
       break;
     }

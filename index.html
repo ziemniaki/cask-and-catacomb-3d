@@ -1131,6 +1131,7 @@
       body:has(#folio[open]) #icons {visibility:hidden}
       @media(prefers-reduced-motion:reduce){#icons #quickLeaf{animation:none}}
     </style>
+    <link rel="stylesheet" href="controls.css?v=146">
   </head>
   <body>
     <div id="fallShade" aria-hidden="true"></div>
@@ -1228,9 +1229,22 @@
       </header>
       <div id="filmList"></div>
     </dialog>
+    <dialog id="bindings" aria-labelledby="bindingsTitle">
+      <h2 id="bindingsTitle">Controls</h2>
+      <nav><button id="bindPad">Gamepad</button><button id="bindKeys">Keyboard</button></nav>
+      <div id="padOptions">
+        <div id="padStatus" role="status"></div>
+        Left stick or D-pad · Move &nbsp; Right stick · Look<br>
+        Menus · A / ✕ selects &nbsp; B / ○ goes back
+        <label>Stick dead zone <input id="drift" type="range" min="5" max="45" step="1"><output id="driftValue"></output></label>
+      </div>
+      <div id="bindList"></div>
+      <p id="bindHint" aria-live="polite"></p>
+      <footer><button id="bindReset">Restore defaults</button><button id="bindDone">Done</button></footer>
+    </dialog>
     <div id="veil">
-      <div id="reels"><button id="openFilms"><span aria-hidden="true">▷</span>Film Gallery</button></div>
-      <small id="buildVersion" aria-label="Version 145">v145</small>
+      <div id="reels"><button id="openFilms"><span aria-hidden="true">▷</span>Film Gallery</button><button id="openControls">Controls</button></div>
+      <small id="buildVersion" aria-label="Version 146">v146</small>
       <div id="menu">
         <div id="crest">✦</div>
         <h1 id="title"><span>Cask &amp;</span><span>Catacomb</span></h1>
@@ -1292,15 +1306,16 @@
     <script src="keepsakes.js?v=145"></script>
     <script src="registrar.js?v=135"></script>
     <script src="bindery.js?v=135"></script>
-    <script src="flood.js?v=115"></script>
+    <script src="flood.js?v=146"></script>
     <script src="cellar.js?v=136"></script>
-    <script src="swordplay.js?v=117"></script>
+    <script src="swordplay.js?v=146"></script>
     <script src="boneworks.js?v=137"></script>
     <script src="gallery.js?v=138"></script>
     <script src="warrants.js?v=145"></script>
     <script src="astral.js?v=141"></script>
-    <script src="pages.js?v=145"></script>
+    <script src="pages.js?v=146"></script>
     <script src="library.js?v=136"></script>
-    <script src="game.js?v=145"></script>
+    <script src="controls.js?v=146"></script>
+    <script src="game.js?v=146"></script>
   </body>
 </html>
